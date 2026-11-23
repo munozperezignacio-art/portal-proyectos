@@ -1,5 +1,9 @@
 project_id = "wegphblwwcfidvdbdtdq"
 
+# Registros EMINSG: autentica con el secreto interno de Cron.
+[functions.trello-registros]
+verify_jwt = false
+
 # Estas funciones no usan el JWT del gateway porque son tareas internas de
 # pg_cron. Ambas rechazan toda solicitud cuyo x-cron-secret no coincida con el
 # secreto privado almacenado en Vault.

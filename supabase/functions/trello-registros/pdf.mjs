@@ -1,0 +1,275 @@
+// Adapted from Obraxis pdfGenerator; PDF engine is supplied by the server.
+
+/**
+ * Genera un archivo PDF a partir del formulario y las respuestas dadas.
+ * Retorna la representación en string Base64 del archivo PDF generado.
+ */
+export async function generateFormPdf({ form, metadata, answers, mainSignature, companyLogo, jsPDF }) {
+
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4'
+  });
+
+  let y = 20;
+  const pageHeight = 297;
+  const margin = 20;
+  const contentWidth = 170; // 210 - 20*2
+  const signatureField = (form.campos || []).find(field => field.type === 'signature');
+
+  const checkPage = (heightNeeded) => {
+    if (y + heightNeeded > pageHeight - margin) {
+      doc.addPage();
+      y = margin;
+      drawHeader();
+    }
+  };
+
+  const drawHeader = () => {
+    // Caja del encabezado corporativo de tres columnas Obraxis
+    doc.setDrawColor(148, 163, 184); // Borde gris (slate 400)
+    doc.setFillColor(255, 255, 255);
+    doc.rect(margin, y, contentWidth, 24, 'FD');
+
+    // Separadores verticales
+    doc.line(margin + 45, y, margin + 45, y + 24);
+    doc.line(margin + 125, y, margin + 125, y + 24);
+
+    // Columna 1: Logo
+    if (companyLogo) {
+      try {
+        // Cada empresa puede usar un logo con proporciones distintas. Se escala
+        // dentro del recuadro disponible sin deformarlo y se centra visualmente.
+        const image = doc.getImageProperties(companyLogo);
+        const maxWidth = 39;
+        const maxHeight = 18;
+        const scale = Math.min(maxWidth / image.width, maxHeight / image.height);
+        const logoWidth = image.width * scale;
+        const logoHeight = image.height * scale;
+        const logoX = margin + (45 - logoWidth) / 2;
+        const logoY = y + (24 - logoHeight) / 2;
+        doc.addImage(companyLogo, image.fileType || 'PNG', logoX, logoY, logoWidth, logoHeight);
+      } catch {
+        doc.setTextColor(15, 23, 42);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.text(form.empresa || 'OBRAXIS', margin + 22.5, y + 13, { align: 'center' });
+      }
+    } else {
+      doc.setTextColor(15, 23, 42);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.text(form.empresa || 'OBRAXIS', margin + 22.5, y + 13, { align: 'center' });
+    }
+
+    // Columna 2: Título y Subtítulo Central
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('REGISTRO OPERACIONAL DIGITAL', margin + 85, y + 8, { align: 'center' });
+    
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(15, 23, 42);
+    const titleText = (form.titulo || 'Formulario de Prevención').toUpperCase();
+    doc.text(doc.splitTextToSize(titleText, 74).slice(0, 3), margin + 85, y + 13, { align: 'center' });
+
+    // Columna 3: Metadatos de la Revisión
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(51, 65, 85);
+    doc.text(`Código: ${form.codigo || 'N/A'}`, margin + 128, y + 7);
+    doc.text(`Fecha: ${form.fecha_revision || 'N/A'}`, margin + 128, y + 13);
+    doc.text(`Revisión: ${form.revision || 'N/A'}`, margin + 128, y + 19);
+
+    y += 32;
+  };
+
+  // 1. Dibujar Encabezado
+  drawHeader();
+
+  // 2. Tabla de Metadatos de la Inspección
+  doc.setDrawColor(226, 232, 240); // Slate 200
+  doc.setFillColor(248, 250, 252); // Slate 50
+  
+  // Fondo de tabla metadatos
+  doc.rect(margin, y, contentWidth, 22, 'FD');
+  
+  doc.setTextColor(71, 85, 105);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  
+  doc.text('Inspector / Autor:', margin + 5, y + 8);
+  doc.text('Obra / Proyecto:', margin + 5, y + 16);
+  
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(15, 23, 42);
+  doc.text(doc.splitTextToSize(metadata.inspector || 'Anónimo', 65).slice(0, 2), margin + 40, y + 6);
+  doc.text(doc.splitTextToSize(metadata.proyecto_nombre || 'General', 120).slice(0, 2), margin + 40, y + 15);
+
+  // Fecha y hora a la derecha
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(71, 85, 105);
+  doc.text('Fecha:', margin + 110, y + 8);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(15, 23, 42);
+  doc.text(metadata.fecha || 'Sin fecha', margin + 125, y + 8);
+  
+  y += 32;
+
+  // 3. Detalle de Respuestas del Formulario
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Registro:', margin, y);
+  y += 6;
+
+  (form.campos || []).forEach((field) => {
+    // La firma principal se almacena separada en respuestas históricas. Si el
+    // formulario contiene un campo firma, pertenece a ese campo y no a un
+    // segundo bloque genérico de firma al final del documento.
+    const val = answers[field.id] ?? (field.id === signatureField?.id ? mainSignature : undefined);
+    
+    // Calcular altura estimada requerida para la pregunta
+    let heightNeeded = 12;
+    if (field.type === 'repeater' && Array.isArray(val)) {
+      heightNeeded = 15 + (val.length * 15);
+    } else if (field.type === 'signature' && val) {
+      heightNeeded = 25;
+    }
+    
+    checkPage(heightNeeded);
+
+    // Dibujar Pregunta / Campo
+    doc.setDrawColor(226, 232, 240);
+    doc.line(margin, y, margin + contentWidth, y);
+    y += 5;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(51, 65, 85);
+    const labelLines = doc.splitTextToSize(field.label || 'Campo', contentWidth);
+    labelLines.forEach(line => { checkPage(5); doc.text(line, margin, y); y += 5; });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(15, 23, 42);
+
+    if (field.type === 'repeater') {
+      if (Array.isArray(val) && val.length > 0) {
+        val.forEach((instance, instIdx) => {
+          if (instIdx > 0) {
+            checkPage(7);
+            doc.setDrawColor(226, 232, 240);
+            doc.line(margin + 5, y, margin + contentWidth - 5, y);
+            y += 5;
+          }
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(15, 23, 42);
+          
+          Object.entries(instance).forEach(([subId, subVal]) => {
+            const subField = field.subFields?.find(sf => sf.id === subId);
+            const subLabel = subField ? subField.label : subId;
+            
+            checkPage((subField?.type === 'photo' || subField?.type === 'signature') && subVal ? 45 : 10);
+            if ((subField?.type === 'signature' || subField?.type === 'photo') && subVal) {
+              doc.text(`- ${subLabel}: ${subField?.type === 'photo' ? '[Evidencia fotográfica]' : '[Firma Digital]'}`, margin + 10, y);
+              try {
+                doc.addImage(subVal, 'PNG', margin + 50, y - 4, subField?.type === 'photo' ? 60 : 40, subField?.type === 'photo' ? 35 : 15);
+                y += subField?.type === 'photo' ? 32 : 12;
+              } catch {
+                // Si la imagen falla
+              }
+            } else {
+              const lines = doc.splitTextToSize(`- ${subLabel}: ${Array.isArray(subVal) ? subVal.join(', ') : subVal ?? 'Sin respuesta'}`, contentWidth - 15);
+              lines.forEach(line => { checkPage(5); doc.text(line, margin + 10, y); y += 5; });
+            }
+            y += 5;
+          });
+          y += 2;
+        });
+      } else {
+        doc.setFont('helvetica', 'italic');
+        doc.text('Sin registros ingresados', margin + 5, y);
+        y += 5;
+      }
+    } else if (field.type === 'signature' && val) {
+      try {
+        doc.addImage(val, 'PNG', margin, y - 3, 40, 15);
+        y += 15;
+      } catch {
+        doc.text('[Firma Registrada]', margin, y);
+        y += 5;
+      }
+    } else if (field.type === 'photo' && val) {
+      checkPage(40);
+      try {
+        doc.addImage(val, 'JPEG', margin, y - 3, 60, 35);
+        y += 37;
+      } catch {
+        doc.text('[Evidencia fotográfica registrada]', margin, y);
+        y += 5;
+      }
+    } else if (field.type === 'attachments' && Array.isArray(val)) {
+      for (const attachment of val) {
+        checkPage(12);
+        doc.splitTextToSize(attachment.name || 'Archivo adjunto', contentWidth).forEach(line => { checkPage(5); doc.text(line, margin, y); y += 5; });
+        if (typeof attachment.data === 'string' && /^data:image\/(png|jpeg|jpg);base64,/.test(attachment.data)) {
+          try {
+            const props = doc.getImageProperties(attachment.data);
+            const scale = Math.min(150 / props.width, 90 / props.height);
+            const w = props.width * scale, h = props.height * scale;
+            checkPage(h + 5); doc.addImage(attachment.data, props.fileType, margin, y, w, h); y += h + 5;
+          } catch { doc.text('[Imagen no disponible en el PDF]', margin, y); y += 5; }
+        } else { doc.text('Archivo conservado en el registro de Obraxis.', margin, y); y += 5; }
+      }
+    } else if (field.type === 'checkbox') {
+      doc.splitTextToSize(Array.isArray(val) && val.length ? val.join(', ') : 'Sin alternativas marcadas', contentWidth).forEach(line => { checkPage(5); doc.text(line, margin, y); y += 5; });
+    } else if (field.type === 'data_lookup' && val && typeof val === 'object') {
+      Object.entries(val).filter(([key]) => !key.startsWith('_')).forEach(([key, itemValue]) => {
+        const label = field.sourceColumns?.find(column => column.key === key)?.label || key;
+        const lines = doc.splitTextToSize(`${label}: ${itemValue ?? 'Sin información'}`, contentWidth - 5);
+        lines.forEach(line => { checkPage(5); doc.text(line, margin + 5, y); y += 5; });
+      });
+    } else {
+      const textVal = field.type === 'signature' ? '[Espacio para firma]' : field.type === 'photo' ? '[Espacio para evidencia fotográfica]' : (val && typeof val === 'object' ? JSON.stringify(val) : String(val ?? 'Sin respuesta'));
+      // Ajustar texto largo en múltiples líneas
+      const splitText = doc.splitTextToSize(textVal, contentWidth);
+      splitText.forEach((line) => {
+        checkPage(5);
+        doc.text(line, margin, y);
+        y += 5;
+      });
+    }
+
+    y += 3; // Margen entre preguntas
+  });
+
+  // 4. Firma del Inspector al Pie
+  if (mainSignature && !signatureField) {
+    checkPage(35);
+    y += 5;
+    doc.setDrawColor(15, 23, 42);
+    doc.line(margin, y, margin + contentWidth, y);
+    y += 8;
+    
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.text('FIRMA CONFORMIDAD INSPECTOR', margin, y);
+    y += 4;
+    
+    try {
+      doc.addImage(mainSignature, 'PNG', margin, y, 50, 20);
+      y += 22;
+    } catch {
+      doc.setFont('helvetica', 'italic');
+      doc.text('[Firma digital cargada]', margin, y);
+      y += 8;
+    }
+  }
+
+  // Generar string Base64 del PDF sin prefijos (data:application/pdf;base64,)
+  const pdfOutput = doc.output('datauristring');
+  const base64Prefix = 'data:application/pdf;filename=generated.pdf;base64,';
+  return pdfOutput.substring(base64Prefix.length);
+}
