@@ -1,5 +1,5 @@
 import { drawMachineryReport } from './machineryPdfLayout.mjs';
-// Server adaptation: injected jsPDF engine.
+// Engine injection only; export sourced from the published web commit.
 
 const present = value => value !== null && value !== undefined && value !== '';
 const number = value => present(value) && Number.isFinite(Number(value)) ? Number(value) : null;

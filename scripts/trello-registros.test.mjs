@@ -18,16 +18,19 @@ test('machinery report and questionnaire with same ID remain distinct',()=>{
 });
 test('recovers ambiguous create/upload and verifies fields without duplicate card or PDF',async()=>{
  const model=recordModel(response,form),fields=Object.fromEntries(FIELD_NAMES.map((n,i)=>[n,String(i)]));
- const cards=[],attachments=[],items=[];let fail=true,creates=0,uploads=0;
+ const cards=[],attachments=[{id:'old',name:'previous.pdf',isUpload:true,mimeType:'application/pdf',bytes:3},{id:'user',name:'user.pdf',isUpload:true,mimeType:'application/pdf',bytes:3}],items=[];let fail=true,creates=0,uploads=0;
  const api=async(path,method='GET',body)=>{
   if(path.includes('/cards/all'))return cards;
+  if(method==='DELETE'){const index=attachments.findIndex(a=>a.id===path.split('/').at(-1));attachments.splice(index,1);return null;}
   if(path==='cards'&&method==='POST'){creates++;const card={id:'card',idBoard:BOARD,idList:body.idList,...body,shortUrl:'https://trello.com/c/test'};cards.push(card);return card;}
   if(path.endsWith('/attachments')){if(method==='POST'){uploads++;attachments.push({id:'file',name:body.get('name'),isUpload:true,mimeType:'application/pdf',bytes:4});if(fail){fail=false;throw new Error('Network timeout after upload');}return attachments[0];}return attachments;}
   if(path.includes('/customField/')){const id=path.split('/')[3];const i=items.find(i=>i.idCustomField===id);if(i)i.value=body.value;else items.push({idCustomField:id,value:body.value});return {};}
   if(path.endsWith('/customFieldItems'))return items;
   if(method==='PUT'){Object.assign(cards[0],body);return cards[0];}return cards[0];
  };
- const options={api,model,listId:'list',fields,pdf:new Uint8Array(4),onCard:async()=>{}};
+ const options={api,model,listId:'list',fields,pdf:new Uint8Array(4),obsoleteAttachmentId:'old',onCard:async()=>{}};
  await assert.rejects(syncRecord(options),/timeout/);
+ assert.ok(attachments.some(a=>a.id==='old'));
  const result=await syncRecord(options);assert.equal(result.cardId,'card');assert.equal(creates,1);assert.equal(uploads,1);
+ assert.ok(!attachments.some(a=>a.id==='old'));assert.ok(attachments.some(a=>a.id==='user'));
 });

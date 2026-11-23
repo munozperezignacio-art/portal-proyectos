@@ -20,7 +20,7 @@ export async function ensureFields(api){
  }
  return result;
 }
-export async function syncRecord({api,model,listId,cardId,fields,pdf,onCard}){
+export async function syncRecord({api,model,listId,cardId,fields,pdf,onCard,obsoleteAttachmentId}){
  let card;
  if(cardId)card=await api(`cards/${cardId}?fields=idBoard,idList,closed,desc,shortUrl,name`);
  else {
@@ -51,5 +51,9 @@ export async function syncRecord({api,model,listId,cardId,fields,pdf,onCard}){
  }
  const [verified,items,files]=await Promise.all([api(`cards/${card.id}?fields=idBoard,idList,name,desc`),api(`cards/${card.id}/customFieldItems`),api(`cards/${card.id}/attachments`)]);
  if(verified.idBoard!==BOARD||verified.idList!==listId||verified.name!==model.title||verified.desc!==model.description||Object.entries(model.values).some(([name,value])=>!items.some(i=>i.idCustomField===fields[name]&&i.value?.text===value))||!files.some(a=>a.id===attachment.id&&a.name===model.pdfName&&a.bytes===pdf.length))throw new Error('La verificación de la tarjeta o del PDF no coincide.');
+ if(obsoleteAttachmentId&&obsoleteAttachmentId!==attachment.id){
+  const previous=attachments.find(a=>a.id===obsoleteAttachmentId);
+  if(previous?.isUpload&&previous.mimeType==='application/pdf')await api(`cards/${card.id}/attachments/${obsoleteAttachmentId}`,'DELETE');
+ }
  return {cardId:card.id,url:card.shortUrl,attachmentId:attachment.id};
 }

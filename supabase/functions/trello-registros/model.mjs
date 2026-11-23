@@ -1,6 +1,13 @@
 export const BOARD='6b0499e96ab52a084310fac0';
 export const COMPANY='EMINSG';
 export const FIELD_NAMES=['Quién realiza','Obra','Fecha','Equipo','Marca','Modelo'];
+export const WEB_PDF_VERSION='web-ec5a2f5';
+export function webForm(form,response){
+ const stored=form.campos,control=stored&&!Array.isArray(stored)?stored.control_documental||{}:{};
+ const configured=Array.isArray(stored)?stored:stored?.items||[];
+ const fallback=Object.entries(response.respuestas||{}).map(([id,value])=>({id,label:id.replace(/_/g,' ').replace(/\b\w/g,l=>l.toUpperCase()),type:typeof value==='string'&&value.startsWith('data:image')?'photo':'text'}));
+ return {...form,campos:configured.length?configured:fallback,codigo:control.codigo||form.codigo,revision:control.revision||form.revision,fecha_revision:control.fecha_revision||form.fecha_revision};
+}
 const text=v=>typeof v==='string'||typeof v==='number'?String(v).trim():'';
 const norm=v=>text(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 export function splitBrandModel(value){

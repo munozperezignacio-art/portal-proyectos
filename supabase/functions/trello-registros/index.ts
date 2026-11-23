@@ -1,6 +1,6 @@
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.110.6';
 import {jsPDF} from 'npm:jspdf@4.2.1';
-import {BOARD,COMPANY,recordModel,machineryModel} from './model.mjs';
+import {BOARD,COMPANY,recordModel,machineryModel,webForm,WEB_PDF_VERSION} from './model.mjs';
 import {trelloClient,ensureFields,syncRecord} from './trello.mjs';
 import {generateFormPdf} from './pdf.mjs';
 import {readMachineryExport,createMachineryPdf} from './machinery.mjs';
@@ -48,7 +48,7 @@ Deno.serve(async(req)=>{
   }
   const equipment=await all(()=>db.from('inventario_maquinaria').select('id,empresa,tipo,marca,patente').eq('empresa',COMPANY).order('id'));
   const branding=await checked(db.from('config_empresa').select('logo_base64').eq('empresa',COMPANY).maybeSingle());
-  const logo=typeof branding?.logo_base64==='string'&&branding.logo_base64.startsWith('data:image/')?branding.logo_base64:undefined;
+  const logo=branding?.logo_base64;
   const results=[];
   for(const job of jobs){
    if(Date.now()-started>45000)break;
@@ -64,19 +64,21 @@ Deno.serve(async(req)=>{
      pdf=new Uint8Array(doc.output('arraybuffer'));
     }else{
      const response=await checked(db.from('prevencion_respuestas').select('*').eq('id',job.respuesta_id).eq('formulario_id',job.formulario_id).single());
-     const current=await checked(db.from('prevencion_formularios').select('id,empresa').eq('id',job.formulario_id).eq('empresa',COMPANY).single());
+     const current=await checked(db.from('prevencion_formularios').select('id,empresa,titulo,campos,codigo,revision,fecha_revision').eq('id',job.formulario_id).eq('empresa',COMPANY).single());
      if(!current)throw new Error('El formulario ya no pertenece a EMINSG.');
      model=recordModel(response,job.formulario,equipment);
-     const base64=await generateFormPdf({form:model.form,metadata:{inspector:model.values['Quién realiza'],proyecto_nombre:model.values.Obra,fecha:model.displayDate},answers:model.answers,mainSignature:response.firma_url,companyLogo:logo,jsPDF});
+     const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+     const base64=await generateFormPdf({form:webForm(current,response),metadata:{inspector:response.inspector||'',proyecto_nombre:response.proyecto_nombre||'',fecha:today},answers:response.respuestas||{},mainSignature:response.firma_url,companyLogo:logo,jsPDF});
      pdf=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
     }
+    model.pdfName=model.pdfName.replace(/\.pdf$/,`-${WEB_PDF_VERSION}.pdf`);
     if(pdf.length>10*1024*1024)throw new Error('El PDF supera 10 MB. Revisar tamaño antes de enviarlo.');
     const mapping=mappings.find((m:any)=>m.formulario_id===job.formulario_id);
     if(!mapping)continue;
     const list=lists.find((l:any)=>l.id===mapping.lista_id);
     if(!list||list.closed)throw new Error('La columna fue archivada o movida.');
     if(body.preview===true){results.push({fuente:job.fuente,id:job.respuesta_id,title:model.title,values:model.values,pdfBytes:pdf.length});continue;}
-    const synced=await syncRecord({api,model,listId:mapping.lista_id,cardId:job.tarjeta_id,fields,pdf,onCard:async(card:any)=>updateJob(job,{tarjeta_id:card.id,tarjeta_url:card.shortUrl})});
+    const synced=await syncRecord({api,model,listId:mapping.lista_id,cardId:job.tarjeta_id,fields,pdf,obsoleteAttachmentId:job.adjunto_id,onCard:async(card:any)=>updateJob(job,{tarjeta_id:card.id,tarjeta_url:card.shortUrl})});
     await updateJob(job,{estado:'Sincronizado',adjunto_id:synced.attachmentId,tarjeta_url:synced.url,ultimo_error:null,sincronizado_at:new Date().toISOString()});
     results.push({fuente:job.fuente,id:job.respuesta_id,...synced});
    }catch(error){
