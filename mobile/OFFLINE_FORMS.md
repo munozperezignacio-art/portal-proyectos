@@ -4,13 +4,20 @@ Implementación local, noviembre 2026. No generar ni publicar APK sin nueva auto
 
 ## Uso
 
-- Obra → Registros operacionales, o Prevención → Formularios de Prevención.
+- Obra → Registros operacionales reúne todos los formularios de la obra,
+  incluidos los de Prevención. Prevención solo consulta respuestas de su categoría.
 - Descargar con sesión y conexión: catálogo publicado, preguntas, versión firmada,
-  centros y opciones vinculadas. Sincronizar descubre formularios nuevos.
+  centros y opciones vinculadas. El catálogo se descarga automáticamente al iniciar,
+  volver a primer plano, entrar al listado o recuperar conexión, solo si pasaron
+  24 horas desde el último intento. La marca persiste por empresa/usuario.
+  «Actualizar ahora» permite adelantar la descarga. Un fallo conserva el catálogo
+  anterior y permite reintento manual; no genera consultas repetitivas.
 - Completar, fotografiar, firmar y recuperar borradores sin conexión.
 - Finalizar congela el registro. Solo los finalizados pasan a la cola.
-- La app abierta reintenta al recuperar conexión, volver a primer plano o cada
-  15 segundos. Android con la app cerrada no se promete como servicio de fondo.
+- La app abierta envía finalizados al recuperar conexión, volver a primer plano
+  o finalizar el registro. No hay temporizador periódico para formularios.
+  El envío de pendientes no espera la actualización diaria del catálogo.
+  Android con la app cerrada no se promete como servicio de fondo.
 - Borradores, Pendientes y Enviados son los registros de ese usuario/teléfono.
   Los registros históricos de Prevención siguen disponibles en su consulta actual.
 - No borrar datos de la app/desinstalar mientras haya pendientes. Guardado local

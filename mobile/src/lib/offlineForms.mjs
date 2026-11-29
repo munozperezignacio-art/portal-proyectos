@@ -1,6 +1,23 @@
 // Pure durable outbox. A draft is never sent until Finalizar has persisted it.
 export const fieldsOf=form=>Array.isArray(form?.campos)?form.campos:form?.campos?.items||[];
 export const formSection=form=>form.categoria==='prevencion'?'prevencion':'operacionales';
+// Persist attempts as well as successes so a failed catalogue does not poll repeatedly.
+export function createDailyRefresh({storage,key,read,refresh,online,now=Date.now}){
+ let flight;
+ return (force=false)=>{
+  if(flight)return flight;
+  flight=(async()=>{
+   const cached=await read();
+   if(!await online())return cached;
+   const attempted=Number(await storage.getItem(key)||0);
+   const last=Math.max(attempted,Date.parse(cached.downloadedAt||'')||0);
+   if(!force&&last>0&&now()>=last&&now()-last<86400000)return cached;
+   await storage.setItem(key,String(now()));
+   return refresh();
+  })().finally(()=>{flight=null;});
+  return flight;
+ };
+}
 export function createChunkStorage(storage,uuid){return {
  async getItem(key){const raw=await storage.getItem(key);if(!raw)return null;const manifest=JSON.parse(raw);const values=await storage.multiGet(manifest.chunks);if(values.some(([,v])=>v===null))throw new Error('El registro local está incompleto. No borres los datos de la app.');return values.map(([,v])=>v).join('');},
  async setItem(key,value){const old=await storage.getItem(key);const prefix=`${key}:${uuid()}`;const entries=[];for(let i=0;i<value.length;i+=160000)entries.push([`${prefix}:${i}`,value.slice(i,i+160000)]);await storage.multiSet(entries);await storage.setItem(key,JSON.stringify({chunks:entries.map(([k])=>k)}));if(old)await storage.multiRemove(JSON.parse(old).chunks).catch(()=>{});}

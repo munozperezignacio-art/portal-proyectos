@@ -3,8 +3,9 @@ import {randomUUID} from 'expo-crypto';
 import {supabase} from './supabase';
 import {can,canAccessWork,type Profile} from './types';
 import {formStorage} from './formStorage';
-import {createFormStore} from './offlineForms.mjs';
+import {createFormStore,createDailyRefresh} from './offlineForms.mjs';
 const stores=new Map<string,ReturnType<typeof createFormStore>>();
+const downloads=new Map<string,ReturnType<typeof createDailyRefresh>>();
 async function responseError(result:any){if(result.data?.error)return result.data.error;try{const body=await result.error?.context?.json();if(body?.error)return body.error;}catch{}return result.error?.message||'No fue posible sincronizar';}
 export const canReadForms=(p:Profile|null)=>can(p,'formularios.formularios.ver')||can(p,'prevencion.registros.ver');
 export const canFillForms=(p:Profile|null)=>can(p,'formularios.formularios.crear')||can(p,'prevencion.registros.crear');
@@ -22,7 +23,13 @@ export function formsFor(p:Profile){
  }}));
  return stores.get(scope)!;
 }
-export async function downloadForms(p:Profile){
+export async function downloadForms(p:Profile,force=false){
+ if(!canReadForms(p))throw new Error('No tienes permiso para consultar formularios.');
+ const scope=`${p.empresa}:${p.auth_user_id||p.id}`;
+ if(!downloads.has(scope))downloads.set(scope,createDailyRefresh({storage:formStorage,key:`obraxis:forms:refresh:${scope}`,read:()=>formsFor(p).read(),refresh:()=>fetchFormCatalog(p),online}));
+ return downloads.get(scope)!(force);
+}
+async function fetchFormCatalog(p:Profile){
  if(!canReadForms(p))throw new Error('No tienes permiso para consultar formularios.');
  const store=formsFor(p);if(!await online())return store.read();
  const list:any[]=[];

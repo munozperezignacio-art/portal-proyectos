@@ -11,7 +11,7 @@ export function WorkPrevention({profile,workName}:{profile:Profile;workName:stri
  const allowed=can(profile,'obras.prevencion.ver')&&canAccessWork(profile,workName);
  const load=useCallback(async(start=0)=>{setLoading(true);setError('');try{
   if(!allowed)throw new Error('No tienes permiso para consultar Prevención de esta obra.');
-  const result=await supabase.from('prevencion_respuestas').select('id,formulario_id,proyecto_nombre,inspector,created_at,prevencion_formularios!inner(titulo,categoria,empresa)').eq('prevencion_formularios.empresa',profile.empresa).eq('proyecto_nombre',workName).order('created_at',{ascending:false}).order('id',{ascending:false}).range(start,start+49);
+  const result=await supabase.from('prevencion_respuestas').select('id,formulario_id,proyecto_nombre,inspector,created_at,prevencion_formularios!inner(titulo,categoria,empresa)').eq('prevencion_formularios.empresa',profile.empresa).eq('prevencion_formularios.categoria','prevencion').eq('proyecto_nombre',workName).order('created_at',{ascending:false}).order('id',{ascending:false}).range(start,start+49);
   if(result.error)throw result.error;setRows(prev=>start?[...prev,...(result.data||[])]:result.data||[]);setMore(result.data?.length===50);
  }catch(e:any){setError(e.message);}finally{setLoading(false);}},[allowed,profile.empresa,workName]);
  // Fetch the selected work when its authorization or identity changes.

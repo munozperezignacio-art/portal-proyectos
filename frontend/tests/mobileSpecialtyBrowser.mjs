@@ -81,6 +81,8 @@ try{for(const width of [390,1440]){
  await page.screenshot({path:`C:/Users/ignac/AppData/Local/Temp/mobile-execution-simple-${width}.png`,fullPage:true});
  await page.evaluate(async()=>{const {WorkPrevention}=await import('/src/components/WorkPrevention.tsx');window.answers=[{id:1,proyecto_nombre:'Asturias',inspector:'Tester',created_at:'2026-11-28',prevencion_formularios:{titulo:'Inspección EPP'}},{id:2,proyecto_nombre:'Otra',prevencion_formularios:{titulo:'Ajeno'}}];window.mount.render(window.React.createElement(WorkPrevention,{profile:window.profile,workName:'Asturias'}));});
  await page.getByText('Inspección EPP',{exact:true}).waitFor();assert.equal(await page.getByText('Ajeno',{exact:true}).count(),0);assert.equal(await page.evaluate(()=>window.filters['prevencion_formularios.empresa']),'TEST');
+ assert.equal(await page.evaluate(()=>window.filters['prevencion_formularios.categoria']),'prevencion');
+ assert.equal(await page.getByRole('button',{name:'Completar formulario',exact:true}).count(),0);
  await page.getByText('Ver respuestas →',{exact:true}).click();assert.equal(await page.evaluate(()=>window.navigation.params.id),'1');
  await page.screenshot({path:`C:/Users/ignac/AppData/Local/Temp/mobile-prevention-${width}.png`,fullPage:true});
  await page.evaluate(()=>{

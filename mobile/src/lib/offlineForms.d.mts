@@ -1,5 +1,6 @@
 export function fieldsOf(form:any):any[];
 export function formSection(form:any):string;
+export function createDailyRefresh(options:any):(force?:boolean)=>Promise<any>;
 export function createChunkStorage(storage:any,uuid:()=>string):{getItem(key:string):Promise<string|null>;setItem(key:string,value:string):Promise<void>};
 export function createFormStore(options:any):{
  read():Promise<any>;catalog(bundles:any[]):Promise<void>;

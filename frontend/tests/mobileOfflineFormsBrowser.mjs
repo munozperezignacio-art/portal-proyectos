@@ -29,9 +29,9 @@ try{
   window.List=(await import('/src/components/OfflineWorkForms.tsx')).OfflineWorkForms;window.Form=(await import('/src/app/registro-offline/[id].tsx')).default;
   window.showList=key=>window.mount.render(window.React.createElement(window.List,{key,profile:window.profile,workId:1,workName:'Mercado Talcahuano'}));window.showList('initial');
  });
- await page.getByText('Inspección operacional',{exact:true}).waitFor();assert.equal(await page.getByText('Otra obra',{exact:true}).count(),0);assert.equal(await page.getByText('Seguridad',{exact:true}).count(),0);
+ await page.getByText('Inspección operacional',{exact:true}).waitFor();assert.equal(await page.getByText('Otra obra',{exact:true}).count(),0);assert.equal(await page.getByText('Seguridad',{exact:true}).count(),1);
  await page.screenshot({path:'C:/Users/ignac/AppData/Local/Temp/obraxis-offline-forms-list.png'});
- await page.getByRole('button',{name:'Completar formulario',exact:true}).click();
+ await page.getByRole('button',{name:'Completar formulario',exact:true}).first().click();
  await page.waitForFunction(()=>window.navigation?.params?.id);
  await page.evaluate(()=>{window.offline=true;window.params=window.navigation.params;window.mount.render(window.React.createElement(window.Form,{key:'fill'}));});
  await page.getByPlaceholder('Escribe aquí…').fill('Equipo revisado sin conexión');
@@ -46,7 +46,7 @@ try{
  await page.getByText('Pendientes',{exact:true}).click();await page.getByText('Ver registro →',{exact:true}).waitFor();
  await page.screenshot({path:'C:/Users/ignac/AppData/Local/Temp/obraxis-offline-forms-pending.png',fullPage:true});
  await page.evaluate(()=>{window.offline=false;window.catalog.push({form:{id:4,titulo:'Formulario nuevo',categoria:'general',campos:[]},centros:[{id:1,obra_id:1}],mobile_snapshot:{}});});
- await page.getByRole('button',{name:'Sincronizar ahora'}).click();await page.getByText('Enviados',{exact:true}).click();await page.getByText('Enviado',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Actualizar ahora'}).click();await page.getByText('Enviados',{exact:true}).click();await page.getByText('Enviado',{exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>window.sentIds.size),1);await page.getByText('Formularios',{exact:true}).click();await page.getByText('Formulario nuevo',{exact:true}).waitFor();
  assert.deepEqual(errors,[]);console.log('PASS mobile form UI: scope/category, offline filling, camera/signature persistence, restart, finalize, sync, new catalog forms');
 }finally{await browser.close();await server.close();}
