@@ -4,6 +4,7 @@ import SpecialtyReports from './SpecialtyReports';
 import QualityWorkflowTabs from './QualityWorkflowTabs';
 import SpecialtyAssignmentDialog from './SpecialtyAssignmentDialog';
 import ProtocolReviewAction from './ProtocolReviewAction';
+import SpecialtyRegistrationSettings from './SpecialtyRegistrationSettings';
 const field='w-full rounded-xl border border-slate-300 bg-white p-3 text-sm';
 const button='rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 disabled:opacity-40';
 const primary=`${button} !bg-emerald-700 !text-white`;
@@ -60,6 +61,7 @@ export default function QualitySpecialties({work,user,parts=[]}){
     {!types.length&&<p className="text-sm text-slate-600">Todavía no hay formatos. Agrega un tipo de protocolo con sus controles para esta especialidad.</p>}
     {workflow==='protocols'&&!draft&&(!part||!type)&&<p className="text-sm text-slate-600">Para crear un protocolo, selecciona una partida y un tipo.</p>}
    </div>
+   {workflow==='settings'&&<SpecialtyRegistrationSettings key={specialty} workId={work.id} specialtyId={specialty}/>}
    {format&&state.can_configure&&<form className={box} onSubmit={e=>{e.preventDefault();run(async()=>{const r=await call('type',{...format,especialidad_id:specialty,controles:format.controles.split('\n').map(s=>s.trim()).filter(Boolean)});setType(r.id);setFormat(null);setNotice('Formato guardado. Los protocolos existentes mantienen sus controles.');});}}>
     <h4 className="font-bold">Formato del protocolo · {chosen.nombre}</h4><p className="text-sm">Define los puntos a revisar. Cada uno tendrá un resultado y comentario opcional. Los cambios solo se aplican a protocolos nuevos.</p>
     <label className="block">Nombre del tipo de protocolo<input className={field} required maxLength={120} value={format.nombre} onChange={e=>setFormat({...format,nombre:e.target.value})}/></label>

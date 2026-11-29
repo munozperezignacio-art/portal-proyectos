@@ -12,9 +12,11 @@ try{for(const width of [1440,390])for(const work of works){
  if(state.elements.length)state.elements[0].topografia={observaciones:'Conservar',tipo_ensayo:'BST'};
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('https://**/*',async route=>{
+  if(route.request().url().includes('/rpc/specialty_registration_api'))return route.fulfill({json:{types:[]}});
   if(!route.request().url().includes('/rpc/specialty_api'))return route.abort();
   const p=route.request().postDataJSON();
   if(p.p_action==='state')return route.fulfill({json:state});
+  if(p.p_action==='save')return route.fulfill({json:{revision:1}});
   writes.push(p);assert.equal(p.p_action,'topography','Only topography may write in this test');
   if(failOnce){failOnce=false;return route.fulfill({status:503,json:{message:'Conexión interrumpida de prueba'}});}
   const el=state.elements.find(e=>e.id===p.p_data.element_id);assert.ok(el);el.topografia=p.p_data.datos;el.revision_topografia++;
@@ -24,15 +26,18 @@ try{for(const width of [1440,390])for(const work of works){
  await page.route(server.resolvedUrls.local[0],r=>r.fulfill({contentType:'text/html',body:html}));await page.goto(server.resolvedUrls.local[0]);
  await page.evaluate(async work=>{
   await import('/src/index.css');const R=await import('/node_modules/.vite/deps/react.js'),D=await import('/node_modules/.vite/deps/react-dom_client.js'),React=R.default||R;
-  const Reports=(await import('/src/components/SpecialtyReports.jsx')).default,Actions=(await import('/src/components/SpecialtyAdvanceActions.jsx')).default;
+  const Reports=(await import('/src/components/SpecialtyAdvanceSelector.jsx')).default,Actions=(await import('/src/components/SpecialtyAdvanceActions.jsx')).default;
   const root=document.getElementById('root');root.style.display='none';const mount=document.createElement('main');document.body.append(mount);
-  function App(){const [history,setHistory]=React.useState({}),[mode,setMode]=React.useState('registro');return React.createElement('div',{className:'p-3 space-y-4'},React.createElement('nav',{className:'flex flex-wrap gap-2'},React.createElement(Actions,{workId:work.id,parts:work.parts,history,mode,onChange:setMode})),React.createElement('div',{hidden:!['especialidad','topografia'].includes(mode)},React.createElement(Reports,{work,user:{empresa:'TEST',id:1},parts:work.parts,onHistory:setHistory,mode:mode==='topografia'?'topography':'journal',active:false})),React.createElement('span',{'data-testid':'loaded'},history.workId||''));}
+  function App(){const [history,setHistory]=React.useState({}),[mode,setMode]=React.useState('registro');return React.createElement('div',{className:'p-3 space-y-4'},React.createElement('nav',{className:'flex flex-wrap gap-2'},React.createElement(Actions,{workId:work.id,parts:work.parts,history,mode,onChange:setMode})),React.createElement(Reports,{work,user:{empresa:'TEST',id:1},parts:work.parts,onHistory:setHistory,active:mode==='especialidad'}),React.createElement('span',{'data-testid':'loaded'},history.workId||''));}
   (D.default||D).createRoot(mount).render(React.createElement(App));
  },work);
  await page.getByTestId('loaded').filter({hasText:String(work.id)}).waitFor();
  if(!work.piles){assert.equal(await page.getByRole('button').count(),0);await page.close();console.log(`${work.nombre} ${width}: no operational entry without piles`);continue;}
- await page.getByRole('button',{name:'Pilas de grava · Ejecución',exact:true}).click();
- assert.equal(await page.getByLabel('Partida asociada').locator('option').count(),1);
+ await page.getByRole('button',{name:'Avance por especialidad',exact:true}).click();
+ await page.getByRole('button',{name:new RegExp(work.parts.find(p=>work.settings.some(s=>s.partida_id===p.id)).partida)}).click();
+ await page.getByRole('button',{name:'Ejecución Pilas de grava',exact:true}).click();
+ await page.getByLabel('Fecha de la jornada').waitFor();
+ assert.equal(await page.getByLabel('Partida asociada').count(),0,'No second part selector inside execution');
  assert.equal(await page.getByRole('button',{name:/Configurar/}).count(),0);
  await page.getByLabel('Fecha de la jornada').fill('2026-11-28');await page.getByRole('button',{name:'Iniciar jornada de trabajo'}).click();
  const search=page.getByRole('searchbox');await search.fill('NOEXISTE');await page.getByText('No se encontraron pilas con ese número o frente en esta partida.').waitFor();
@@ -46,7 +51,8 @@ try{for(const width of [1440,390])for(const work of works){
  await search.fill('PILA 1');await page.getByRole('button',{name:'Agregar pila 1',exact:true}).click();await page.getByRole('button',{name:'En esta jornada'}).waitFor();
  await search.fill('pila 2');assert.equal(await page.locator('tbody tr').count(),0);
  if(work.id===98)assert.equal(await page.getByRole('button',{name:'Ejecución ya registrada'}).isDisabled(),true);
- await page.getByRole('button',{name:'Pilas de grava · Topografía',exact:true}).click();
+ await page.getByRole('button',{name:'Cambiar tipo de registro'}).click();
+ await page.getByRole('button',{name:'Topografía Pilas de grava',exact:true}).click();
  await page.getByRole('heading',{name:'Registrar topografía por pila'}).waitFor();
  if(work.id===100){
   const finder=page.getByRole('searchbox');assert.equal(await page.getByRole('button',{name:/^Agregar pila \d+$/}).count(),290);
@@ -68,7 +74,7 @@ try{for(const width of [1440,390])for(const work of works){
    const el=document.createElement('div');el.id=id;document.body.append(el);(D.default||D).createRoot(el).render(React.createElement(A,{workId:work.id,parts:work.parts,history:{workId,settings:work.settings,elements:work.elements,can_execute:execute,can_topography:topo},onChange:()=>{}}));
   }
  },work);
- await page.locator('#topo-only button').waitFor();assert.equal(await page.locator('#topo-only button').textContent(),'Pilas de grava · Topografía');assert.equal(await page.locator('#execute-only button').textContent(),'Pilas de grava · Ejecución');assert.equal(await page.locator('#no-permission button, #stale-work button').count(),0);
+ await page.locator('#topo-only button').waitFor();assert.equal(await page.locator('#topo-only button').textContent(),'Avance por especialidad');assert.equal(await page.locator('#execute-only button').textContent(),'Avance por especialidad');assert.equal(await page.locator('#no-permission button, #stale-work button').count(),0);
  if(work.id===100){
   await page.evaluate(async elements=>{
    document.querySelector('main').hidden=true;const R=await import('/node_modules/.vite/deps/react.js'),D=await import('/node_modules/.vite/deps/react-dom_client.js'),React=R.default||R;

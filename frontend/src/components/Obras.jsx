@@ -89,7 +89,7 @@ import { buildAdvanceEmailSummary, renderAdvanceSummaryHtml, advanceCurveAttachm
 const ContextualEmailConfigModal = React.lazy(() => import('./ContextualEmailConfigModal'));
 const LastPlannerLookahead = React.lazy(() => import('./LastPlannerLookahead'));
 const CalidadObras = React.lazy(() => import('./CalidadObras'));
-const SpecialtyReports = React.lazy(() => import('./SpecialtyReports'));
+const SpecialtyAdvanceSelector = React.lazy(() => import('./SpecialtyAdvanceSelector'));
 const SpecialtyAdvanceActions = React.lazy(() => import('./SpecialtyAdvanceActions'));
 const SpecialtyProgressDiagram = React.lazy(() => import('./SpecialtyProgressDiagram'));
 const LibroObrasDigital = React.lazy(() => import('./LibroObrasDigital'));
@@ -3690,7 +3690,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   <React.Suspense fallback={null}><SpecialtyAdvanceActions workId={selectedObra.id} parts={partidasList} history={specialtyHistory} mode={avanceSubTab} onChange={setAvanceSubTab}/></React.Suspense>
                 </div>
               </div></WorkHeaderActions>
-              <div hidden={!['especialidad','topografia'].includes(avanceSubTab)}><React.Suspense fallback={<p>Cargando especialidades…</p>}><SpecialtyReports key={selectedObra.id} work={selectedObra} user={user} parts={partidasList} mode={avanceSubTab==='topografia'?'topography':'journal'} active={['especialidad','topografia'].includes(avanceSubTab)} settingsRevision={specialtySettingsRevision} onHistory={setSpecialtyHistory} onSaved={()=>fetchObraDetails(selectedObra.nombre)}/></React.Suspense></div>
+              <React.Suspense fallback={<p>Cargando especialidades…</p>}><SpecialtyAdvanceSelector key={selectedObra.id} work={selectedObra} user={user} parts={partidasList} active={avanceSubTab==='especialidad'} settingsRevision={specialtySettingsRevision} onHistory={setSpecialtyHistory} onSaved={()=>fetchObraDetails(selectedObra.nombre)}/></React.Suspense>
 
               {/* SUB-PESTAÑA 1: VISOR DE AVANCE FÍSICO (BARRAS DE PROGRESO DE PARTIDAS DE LA OBRA) */}
               {avanceSubTab === 'visor' && canObraAvancesView && (

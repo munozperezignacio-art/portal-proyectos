@@ -497,6 +497,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
   };
 
   const resolveResponseForm = async (response) => {
+    if (response.respuestas?._mobile && response.respuestas?._qr_formulario) return { ...response, prevencion_formularios: response.respuestas._qr_formulario };
     if (response.prevencion_formularios?.campos) return response;
     if (!response.formulario_id) return response;
     const { data, error } = await supabase.from('prevencion_formularios').select('*').eq('id', response.formulario_id).maybeSingle();

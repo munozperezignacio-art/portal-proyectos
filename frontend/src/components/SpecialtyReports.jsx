@@ -15,14 +15,14 @@ const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',yea
 const storage={getItem:async k=>localStorage.getItem(k),setItem:async(k,v)=>localStorage.setItem(k,v)};
 const empty={settings:[],elements:[],sessions:[],protocols:[],users:[]};
 const executionFields=[['paladas','Paladas'],['volumen','Volumen m³'],['longitud','Longitud m'],['longitud_perforacion','Perforación m'],['profundidad','Profundidad m']];
-export default function SpecialtyReports({work,user,parts=[],quality=false,settingsOnly=false,assignmentOnly=false,onSaved=()=>{},settingsRevision=0,onHistory,mode='journal',active=true}){
+export default function SpecialtyReports({work,user,parts=[],quality=false,settingsOnly=false,assignmentOnly=false,onSaved=()=>{},settingsRevision=0,onHistory,mode='journal',active=true,selectedPartId=null}){
  const [state,setState]=useState(empty),[partId,setPartId]=useState(''),[draft,setDraft]=useState(null),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
  const [tab,setTab]=useState(settingsOnly?'settings':quality?'protocols':mode),[config,setConfig]=useState({});
  useEffect(()=>{if(!quality&&!settingsOnly){setTab(mode);setNotice('');}},[mode,quality,settingsOnly]);
  const call=useCallback(async(action,data={})=>{const r=await supabase.rpc('specialty_api',{p_work:work.id,p_action:action,p_data:data});if(r.error)throw r.error;return r.data;},[work.id]);
  const refresh=useCallback(async()=>{try{const next=await call('state');setState(next);onHistory?.({workId:work.id,sessions:next.sessions,elements:next.elements,settings:next.settings,can_execute:next.can_execute,can_topography:next.can_topography});setNotice('');}catch(e){setNotice(e.message);}},[call,onHistory,work.id]);
  useEffect(()=>{refresh();},[refresh,settingsRevision]);
- const availableParts=useMemo(()=>settingsOnly?parts.filter(p=>!p.es_titulo):configuredAdvanceParts(parts,state.settings,quality?null:state.elements),[settingsOnly,quality,parts,state.settings,state.elements]);
+ const availableParts=useMemo(()=>settingsOnly?parts.filter(p=>!p.es_titulo):configuredAdvanceParts(parts,state.settings,null),[settingsOnly,parts,state.settings]);
  useEffect(()=>{if(!availableParts.some(p=>String(p.id)===partId))setPartId(String(availableParts[0]?.id||''));},[availableParts,partId]);
  const cfg=state.settings.find(s=>String(s.partida_id)===partId);
  useEffect(()=>{setConfig(cfg||{activa_desde:today()});},[cfg]);
@@ -52,7 +52,7 @@ export default function SpecialtyReports({work,user,parts=[],quality=false,setti
  if(!settingsOnly&&!quality&&!availableParts.length)return notice?<p role="status">{notice}</p>:null;
  return <section className={quality||assignmentOnly?'space-y-4':'rounded-2xl border border-slate-200 bg-white p-5 space-y-4'}>
   {!quality&&!assignmentOnly&&<div><h3 className="text-lg font-bold text-slate-900">{settingsOnly?'Configuración por partida':tab==='topography'?'Pilas de grava · Topografía':'Pilas de grava · Ejecución'}</h3></div>}
-  <div className={assignmentOnly?'':'rounded-xl border border-slate-200 bg-white p-4'}>{quality&&availableParts.length===1?<div><span className="block text-xs font-bold text-slate-500">Partida asociada</span><strong className="text-sm text-slate-900">{availableParts[0].partida} · {availableParts[0].unidad}</strong></div>:<label className="block text-sm font-bold">Partida asociada<select className={field} value={partId} onChange={e=>{setPartId(e.target.value);setPileSearch('');setDraft(null);}}>{availableParts.map(p=><option key={p.id} value={p.id}>{p.partida} · {p.unidad}</option>)}</select></label>}</div>
+  {!selectedPartId&&<div className={assignmentOnly?'':'rounded-xl border border-slate-200 bg-white p-4'}>{quality&&availableParts.length===1?<div><span className="block text-xs font-bold text-slate-500">Partida asociada</span><strong className="text-sm text-slate-900">{availableParts[0].partida} · {availableParts[0].unidad}</strong></div>:<label className="block text-sm font-bold">Partida asociada<select className={field} value={partId} onChange={e=>{setPartId(e.target.value);setPileSearch('');setDraft(null);}}>{availableParts.map(p=><option key={p.id} value={p.id}>{p.partida} · {p.unidad}</option>)}</select></label>}</div>}
   {!settingsOnly&&quality&&<QualityWorkflowTabs value={tab} onChange={setTab} items={[...(state.can_configure||state.can_import||state.can_create_piles||state.can_edit_piles||state.protocol_edit||state.can_quality?[['settings','Configurar']]:[]),['protocols','Protocolos'],['topography','Topografía'],...(state.can_configure?[['reconciliation','Conciliaciones']]:[]),['review','Revisar y emitir protocolos']]}/>}
   {notice&&<p role="status" className="rounded-lg bg-amber-50 p-3 text-sm">{notice}</p>}
   {!cfg&&tab!=='settings'&&<p>Esta partida no tiene una especialidad configurada. La configuración se administra en Calidad → Especialidades de la obra.</p>}

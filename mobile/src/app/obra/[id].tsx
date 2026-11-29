@@ -1,6 +1,8 @@
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-import {SpecialtyJournal} from '@/components/SpecialtyJournal';
+import {SpecialtyAdvanceNavigator as SpecialtyJournal} from '@/components/SpecialtyAdvanceNavigator';
 import {WorkPrevention} from '@/components/WorkPrevention';
+import {OfflineWorkForms} from '@/components/OfflineWorkForms';
+import {canReadForms} from '@/lib/formService';
 import type { ThemeColors } from '@/lib/theme';
 /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
 import { Ionicons } from '@expo/vector-icons';
@@ -14,6 +16,8 @@ import { Badge, Card, Empty, ErrorBox, Header, Loading, Screen, Segments } from 
 import { ManualAttendance } from '@/components/ManualAttendance';
 import { WorkEntryActions } from '@/components/WorkEntryActions';
 import { supabase } from '@/lib/supabase';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import NetInfo from '@react-native-community/netinfo';
 
 import { can, canAccessWork } from '@/lib/types';
 
@@ -25,7 +29,7 @@ type Row = Record<string, any>;
 const tabs = [
   { key: 'avance', label: 'Avance' }, { key: 'equipos', label: 'Maquinaria' },
   { key: 'asistencia', label: 'Asistencia' }, { key: 'subcontratos', label: 'Subcontratos' },
-  { key: 'prevencion', label: 'Prevención' },{ key: 'estadisticas', label: 'Estadísticas' },
+  { key: 'prevencion', label: 'Prevención' },{key:'operacionales',label:'Registros operacionales'},{ key: 'estadisticas', label: 'Estadísticas' },
 ];
 const day = (value: any) => String(value || '').slice(0, 10);
 const today = localToday;
@@ -50,6 +54,17 @@ export default function WorkDetail() {
     setLoading(true); setError('');
     if (!authorized) { setError('No tienes acceso asignado a esta obra.'); setLoading(false); return; }
     try {
+      const cacheKey=`obraxis:offline-work:v1:${profile!.empresa}:${profile!.auth_user_id||profile!.id}:${id}`;
+      const network=await NetInfo.fetch();
+      if(network.isConnected===false||network.isInternetReachable===false){
+        const raw=await AsyncStorage.getItem(cacheKey);
+        if(!raw)throw new Error('Abre esta obra con conexión una vez para descargar sus partidas y el catálogo de pilas.');
+        const saved=JSON.parse(raw);
+        if(!canAccessWork(profile,saved.work?.nombre))throw new Error('No tienes acceso asignado a esta obra.');
+        setData(current=>({...current,work:saved.work,parts:saved.parts}));
+        setError('Sin conexión: partidas guardadas en este teléfono. Los demás resúmenes requieren conexión.');
+        return;
+      }
       const work=await supabase.from('obras').select('*').eq('empresa',profile!.empresa).eq('id',Number(id)).maybeSingle();
       if(work.error)throw work.error;
       if(!work.data||!canAccessWork(profile,work.data.nombre))throw new Error('No tienes acceso a esta obra o ya no está disponible.');
@@ -81,6 +96,7 @@ export default function WorkDetail() {
       }
       const projectStart = day(work.data?.fecha_inicio_real || work.data?.fecha_inicio || work.data?.created_at) || today();
       const parts = normalizeParts(p.data || [], budgetRows, scheduleRows, projectStart);
+      await AsyncStorage.setItem(cacheKey,JSON.stringify({work:work.data,parts}));
       const equipment = e.data || []; const ids = new Set(equipment.map(item => item.id));
       setData({ work: work.data, parts, adv: a.data || [], equip: equipment, attendance: att.data || [], workers: assignedWorkPersonnel(w,work.data,today()), sub: sub.data || [], subAdv: sa.data || [], subAttendance: sat.data || [], subPayments: sep.data || [], maintenance: (m.data || []).filter(item => ids.has(item.equipo_id)) });
     } catch (x) { setError(x instanceof Error ? x.message : 'No fue posible cargar la obra.'); } finally { setLoading(false); }
@@ -101,8 +117,9 @@ export default function WorkDetail() {
   return <Screen refreshing={loading} onRefresh={load}>
     <Pressable onPress={() => router.back()} style={s.back}><Ionicons color={colors.ink} name="arrow-back" size={20} /><Text style={s.backText}>Volver a obras</Text></Pressable>
     <Header title={data.work?.nombre || nombre || 'Obra'} subtitle="Vista operativa en terreno" icon="business-outline" />
-    <Segments value={tab} options={tabs.filter(item => item.key === 'avance' ? can(profile,'obras.avances.ver')||can(profile,'obras.topografia.editar') : item.key === 'equipos' ? can(profile,'obras.maquinaria.ver') : item.key === 'asistencia' ? can(profile,'obras.personal.ver') : item.key === 'subcontratos' ? can(profile,'obras.subcontratos.ver') : item.key==='prevencion'?can(profile,'obras.prevencion.ver'):can(profile,'obras.gestion.ver'))} onChange={setTab} />
-    {tab==='prevencion'&&authorized&&profile&&data.work&&<WorkPrevention profile={profile} workName={data.work.nombre}/>}
+    <Segments value={tab} options={tabs.filter(item => item.key==='operacionales'?canReadForms(profile):item.key === 'avance' ? can(profile,'obras.avances.ver')||can(profile,'obras.topografia.editar') : item.key === 'equipos' ? can(profile,'obras.maquinaria.ver') : item.key === 'asistencia' ? can(profile,'obras.personal.ver') : item.key === 'subcontratos' ? can(profile,'obras.subcontratos.ver') : item.key==='prevencion'?can(profile,'obras.prevencion.ver'):can(profile,'obras.gestion.ver'))} onChange={setTab} />
+    {tab==='operacionales'&&authorized&&profile&&<OfflineWorkForms profile={profile} workId={Number(id)} workName={data.work?.nombre||nombre||''}/>}
+    {tab==='prevencion'&&authorized&&profile&&<><OfflineWorkForms profile={profile} workId={Number(id)} workName={data.work?.nombre||nombre||''} section="prevencion"/>{data.work&&<WorkPrevention profile={profile} workName={data.work.nombre}/>}</>}
     {tab === 'avance' && authorized && profile && <SpecialtyJournal key={id} onOpenChange={setSpecialtyOpen} initialOpen={especialidad==='1'} profile={profile} workId={Number(id)} parts={data.parts||[]} onSaved={load} quantityAction={can(profile,'obras.avances.crear')?<WorkEntryActions mode="progress" profile={profile} workId={Number(id)} workName={data.work?.nombre || nombre || ''} parts={data.parts} onSaved={load}/>:null}/>}
     {tab === 'asistencia' && data.work && can(profile,'obras.personal.crear') && <ManualAttendance profile={profile!} workId={Number(id)} workName={data.work?.nombre || nombre || ''} work={data.work} onSaved={load} />}
     <ErrorBox text={error} />

@@ -1,0 +1,25 @@
+import {useEffect,useRef,useState} from 'react';
+import {Alert,Pressable,Text,View} from 'react-native';
+import {router,useLocalSearchParams} from 'expo-router';
+import {useAuth} from '@/auth/AuthProvider';
+import {useTheme} from '@/theme/ThemeProvider';
+import {Card,ErrorBox,Header,Loading,Screen} from '@/components/ui';
+import {FieldInput,FormCatalogContext} from '../formulario/[id]';
+import {canAccessWork} from '@/lib/types';
+import {canFillForms,canReadForms,formsFor,online} from '@/lib/formService';
+import {fieldsOf} from '@/lib/offlineForms.mjs';
+import {visibleFormFields,validateFormAnswers,removeHiddenAnswers} from '@/lib/formRules.mjs';
+type Row=Record<string,any>;
+export default function OfflineForm(){
+ const {id}=useLocalSearchParams<{id:string}>(),{profile}=useAuth(),{colors}=useTheme();
+ const [record,setRecord]=useState<Row|null>(null),[error,setError]=useState(''),[saved,setSaved]=useState(false),[busy,setBusy]=useState(false);
+ const latest=useRef<Row|null>(null),writes=useRef(Promise.resolve()),lock=useRef(false);
+ const store=profile?formsFor(profile):null;
+ useEffect(()=>{let active=true;if(store)void store.read().then((data:Row)=>{if(!active)return;const r=data.records.find((r:Row)=>r.id===id);if(!r||!canReadForms(profile)||!canAccessWork(profile,r.context.workName)){setError('No tienes acceso a este registro.');return;}latest.current=r;setRecord(r);setSaved(true);}).catch((e:Error)=>setError(e.message));return()=>{active=false;};},[store,id,profile]);
+ const update=(field:string,value:any)=>{const current=latest.current;if(!current||current.status!=='draft'||lock.current)return;const next={...current,answers:{...current.answers,[field]:value}};latest.current=next;setRecord(next);setSaved(false);writes.current=writes.current.catch(()=>{}).then(async()=>{await store!.edit(id,next.answers);if(latest.current===next)setSaved(true);}).catch((e:Error)=>{setSaved(false);setError(`No se pudo guardar en el teléfono: ${e.message}`);throw e;});void writes.current.catch(()=>{});};
+ const finish=async()=>{if(lock.current||!record||!canFillForms(profile))return;lock.current=true;setBusy(true);setError('');try{await writes.current;const answers={...latest.current!.answers},fields=fieldsOf(record.bundle.form);removeHiddenAnswers(fields,answers);const errors=validateFormAnswers(fields,answers);if(errors.length)throw new Error(errors.join('\n'));if(JSON.stringify(answers).length>9*1024*1024)throw new Error('Las fotografías superan el tamaño permitido. Reduce la cantidad antes de finalizar.');await store!.edit(id,answers);await store!.finalize(id);if(await online())await store!.sync();const next=(await store!.read()).records.find((r:Row)=>r.id===id);latest.current=next;setRecord(next);Alert.alert(next.status==='sent'?'Registro enviado':'Guardado en este teléfono',next.status==='sent'?'El envío fue confirmado por Obraxis.':'Quedó pendiente de envío. No borres los datos de la app.');}catch(e:any){setError(e.message);}finally{lock.current=false;setBusy(false);}};
+ if(!record)return <Screen><ErrorBox text={error}/>{!error&&<Loading/>}</Screen>;
+ const readOnly=record.status!=='draft'||!canFillForms(profile),fields=visibleFormFields(fieldsOf(record.bundle.form),record.answers);
+ const catalogs=Object.fromEntries(Object.entries(record.bundle.catalogos||{}).map(([key,items])=>[key,(items as Row[]).filter(item=>(!item.obra_id||Number(item.obra_id)===Number(record.context.workId))&&(!item.centro_gestion_id||Number(item.centro_gestion_id)===Number(record.context.centerId)))]));
+ return <Screen><Pressable onPress={()=>router.back()}><Text style={{color:colors.blue}}>← Volver a registros</Text></Pressable><Header title={record.bundle.form.titulo} subtitle={`${record.context.workName} · Rev. ${record.bundle.form.revision||0}`} icon="clipboard-outline"/><ErrorBox text={error}/><Text style={{color:colors.muted}}>{record.status==='sent'?'Enviado':record.status==='pending'?'Pendiente de envío':saved?'Borrador guardado en este teléfono':'Guardando borrador…'}</Text>{record.error&&<ErrorBox text={record.error}/>}<FormCatalogContext.Provider value={catalogs}><View pointerEvents={readOnly||busy?'none':'auto'} style={{gap:12}}>{fields.map((field:Row)=><Card key={field.id}><Text style={{color:colors.ink,fontWeight:'700'}}>{field.label}{field.required?' *':''}</Text><FieldInput field={field as any} value={record.answers[field.id]} onChange={value=>update(field.id,value)}/></Card>)}</View></FormCatalogContext.Provider>{!readOnly&&<><Pressable disabled={busy} onPress={()=>{void writes.current.then(()=>router.back()).catch(()=>{});}} style={{padding:15,borderWidth:1,borderColor:colors.line,borderRadius:12}}><Text style={{color:colors.ink}}>Guardar borrador</Text></Pressable><Pressable disabled={busy} onPress={()=>void finish()} style={{padding:16,borderRadius:12,backgroundColor:colors.primary,opacity:busy?.5:1}}><Text style={{color:colors.onPrimary,fontWeight:'700'}}>{busy?'Guardando…':'Finalizar'}</Text></Pressable></>}</Screen>;
+}

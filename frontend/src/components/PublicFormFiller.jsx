@@ -9,7 +9,7 @@ import {
   Send, CheckCircle2, Camera, AlertCircle, Loader2, Plus
 } from 'lucide-react';
 
-export default function PublicFormFiller({ formToken, qrContext = null }) {
+export default function PublicFormFiller({ formToken, qrContext = null, specialtyContext = null }) {
   const [form, setForm] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -77,7 +77,7 @@ export default function PublicFormFiller({ formToken, qrContext = null }) {
     setError('');
     try {
       const { data: publicPayload, error: err } = await supabase.functions.invoke('formulario-publico', {
-        body: { action: 'cargar', token: String(formToken), qrContext }
+        body: { action: 'cargar', token: String(formToken), qrContext, specialty_context:specialtyContext }
       });
       const data = publicPayload?.form;
       if (err) throw err;
@@ -121,7 +121,7 @@ export default function PublicFormFiller({ formToken, qrContext = null }) {
     } finally {
       setLoading(false);
     }
-  }, [formToken, normalizeForm, qrContext]);
+  }, [formToken, normalizeForm, qrContext,specialtyContext?.workId,specialtyContext?.tipo_id,specialtyContext?.partida_id]);
 
   useEffect(() => {
     if (formToken) {
@@ -307,7 +307,7 @@ export default function PublicFormFiller({ formToken, qrContext = null }) {
       if (validationErrors.length) throw new Error(validationErrors.join('\n'));
       const { data: result, error: insErr } = await supabase.functions.invoke('formulario-publico', {
         body: {
-          action: 'enviar', token: String(formToken), qrContext,
+          action: 'enviar', token: String(formToken), qrContext, specialty_context:specialtyContext,
           centro_gestion_id: fillMetadata.centro_gestion_id ? Number(fillMetadata.centro_gestion_id) : null,
           obra_id: fillMetadata.obra_id ? Number(fillMetadata.obra_id) : null,
           proyecto_nombre: fillMetadata.proyecto_nombre.trim() || null,
@@ -372,7 +372,7 @@ export default function PublicFormFiller({ formToken, qrContext = null }) {
   }
 
   return (
-    <div className={qrContext?"w-full space-y-5 font-sans":"min-h-screen bg-slate-100/60 py-8 px-4 flex items-center justify-center font-sans"}>
+    <div className={qrContext||specialtyContext?"w-full space-y-5 font-sans":"min-h-screen bg-slate-100/60 py-8 px-4 flex items-center justify-center font-sans"}>
       <div className={qrContext?"w-full space-y-5":"bg-white border border-slate-200 rounded-3xl shadow-xl w-full max-w-2xl p-6 sm:p-8 space-y-6"}>
         
         {qrContext?<EquipmentFormHeader title={form.titulo} company={form.empresa} code={form.codigo} revision={form.revision}/>:<> {/* Cabecera corporativa del formulario público Obraxis */}

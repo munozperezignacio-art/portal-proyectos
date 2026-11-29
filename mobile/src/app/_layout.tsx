@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OfflineSync } from '@/components/OfflineSync';
+import { OfflineFormSync } from '@/components/OfflineFormSync';
 import { NotificationSetup } from '@/components/NotificationSetup';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { BiometricGate } from '@/components/BiometricGate';
@@ -25,5 +26,5 @@ function AppShell() {
     const base=mode==='dark'?DarkTheme:DefaultTheme;
     return {...base,colors:{...base.colors,background:colors.soft,card:colors.surface,text:colors.ink,border:colors.line,primary:colors.blue,notification:colors.red}};
   },[mode,colors]);
-  return <NavigationThemeProvider value={navigationTheme}><BiometricGate><OfflineSync/><NotificationSetup/><StatusBar style={mode==='dark'?'light':'dark'}/><Stack screenOptions={{headerShown:false,contentStyle:{backgroundColor:colors.soft}}}/></BiometricGate>{!ready&&<View style={[StyleSheet.absoluteFill,{backgroundColor:colors.soft,alignItems:"center",justifyContent:"center"}]}><ActivityIndicator color={colors.blue}/></View>}</NavigationThemeProvider>;
+  return <NavigationThemeProvider value={navigationTheme}><BiometricGate><OfflineSync/><OfflineFormSync/><NotificationSetup/><StatusBar style={mode==='dark'?'light':'dark'}/><Stack screenOptions={{headerShown:false,contentStyle:{backgroundColor:colors.soft}}}/></BiometricGate>{!ready&&<View style={[StyleSheet.absoluteFill,{backgroundColor:colors.soft,alignItems:"center",justifyContent:"center"}]}><ActivityIndicator color={colors.blue}/></View>}</NavigationThemeProvider>;
 }

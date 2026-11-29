@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+import {specialtyOptions} from '../../mobile/src/lib/specialtyOptions.mjs';
+test('one entry per configured part; type names and permissions belong to its specialty',()=>{
+ const parts=[{id:1,partida:'Pilas'},{id:2,partida:'Hormigón'},{id:3,partida:'No configurada'}];
+ const type={id:'type',nombre:'Recepción de hormigón',especialidad:'Hormigón',part_ids:[2],formulario_id:1,allowed:true};
+ const result=specialtyOptions(parts,[{partida_id:1}],[type],{can_execute:true,can_topography:false});
+ assert.deepEqual(result.map(r=>r.id),[2,1]);assert.deepEqual(result[0].actions.map(a=>a.name),['Recepción de hormigón']);assert.deepEqual(result[1].actions.map(a=>a.name),['Ejecución']);
+ assert.deepEqual(specialtyOptions(parts,[],[],{}),[]);
+ assert.deepEqual(specialtyOptions(parts,[],[{...type,allowed:false}],{}),[]);
+ assert.deepEqual(specialtyOptions(parts,[],[{...type,activo:false}],{}),[]);
+ assert.equal(specialtyOptions(parts,[{partida_id:1}],[],{can_topography:true})[0].actions[0].name,'Topografía');
+});
+test('registration configuration and resolution enforce company, work, part, form, revision and permissions',async()=>{
+ const db=new PGlite();try{
+ await db.exec(`create schema private;create schema auth;create role anon;create role authenticated;
+ create function auth.uid() returns uuid language sql as $$select nullif(current_setting('test.uid',true),'')::uuid$$;
+ create table obras(id integer primary key,empresa text,nombre text);
+ create table usuarios(auth_user_id uuid,empresa text,nombre text,usuario text);
+ create table partidas_obra(id integer primary key,obra_id integer,empresa text,partida text,es_titulo boolean);
+ create table prevencion_formularios(id integer primary key,empresa text,titulo text,publico_token text,campos jsonb);
+ create function private.rrhh_partidas_permiso(text,integer,text) returns boolean language sql as $$select $2=1$$;
+ create function private.obraxis_permission(text,text) returns boolean language sql as $$select $2<>coalesce(current_setting('test.denied',true),'')$$;
+ insert into obras values(1,'A','Obra A'),(2,'B','Obra B');
+ insert into partidas_obra values(1,1,'A','Hormigón',false),(2,1,'A','Excavación',false),(3,2,'B','Otra',false);
+ insert into prevencion_formularios values(1,'A','Control','abcdefgh','{}'),(2,'B','Ajeno','bcdefghi','{}');
+ set test.uid='00000000-0000-4000-8000-000000000001';`);
+ await db.exec(await readFile(new URL('../../supabase/schema/quality-specialties.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('../../supabase/migrations/20261129015409_specialty_registration_types.sql',import.meta.url),'utf8'));
+ const call=async(a,d={},w=1)=>(await db.query('select public.specialty_registration_api($1,$2,$3) r',[w,a,JSON.stringify(d)])).rows[0].r;
+ const specialty=(await db.query("select public.quality_specialties_api(1,'specialty',$1) r",[JSON.stringify({nombre:'Hormigón',part_ids:[1]})])).rows[0].r.id;
+ const config={especialidad_id:specialty,nombre:'Recepción',formulario_id:1,permiso:'obras.avances.crear'};
+ await assert.rejects(call('state',{},2),/Sin acceso/);
+ await assert.rejects(call('type',{...config,formulario_id:2}),/formulario publicado/);
+ await db.exec("set test.denied='obras.especialidad.configurar'");await assert.rejects(call('type',config),/Falta permiso/);
+ await db.exec("set test.denied=''");const type=(await call('type',config)).id;
+ const payload={tipo_id:type,partida_id:1,formulario_id:1};
+ assert.equal((await call('resolve',payload)).suma_avance,false);
+ assert.equal((await call('state')).types[0].allowed,true);
+ await assert.rejects(call('resolve',{...payload,partida_id:2}),/no habilitado/);
+ await assert.rejects(call('resolve',{...payload,formulario_id:2}),/no habilitado/);
+ await assert.rejects(call('resolve',{...payload,formulario_id:null}),/no habilitado/);
+ await db.exec("set test.denied='obras.avances.crear'");assert.equal((await call('state')).types[0].allowed,false);await assert.rejects(call('resolve',payload),/no habilitado/);
+ await db.exec("set test.denied=''");await call('type',{...config,id:type,revision:1,activo:false});await assert.rejects(call('resolve',payload),/no habilitado/);
+ await assert.rejects(call('type',{...config,id:type,revision:1}),/modificada/);
+ await db.exec("set test.uid=''");await assert.rejects(call('state'),/Sin acceso/);
+ }finally{await db.close();}
+});

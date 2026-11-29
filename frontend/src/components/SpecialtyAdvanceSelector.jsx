@@ -1,0 +1,19 @@
+import React,{useEffect,useState} from 'react';
+import {supabase} from '../supabaseClient';
+import {specialtyOptions} from '../../../mobile/src/lib/specialtyOptions.mjs';
+import SpecialtyReports from './SpecialtyReports';
+import PublicFormFiller from './PublicFormFiller';
+const button='rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700';
+export default function SpecialtyAdvanceSelector({work,user,parts,active,onHistory,onSaved,settingsRevision}){
+ const [state,setState]=useState({}),[part,setPart]=useState(''),[action,setAction]=useState(null),[search,setSearch]=useState(''),[error,setError]=useState('');
+ useEffect(()=>{let alive=true;(async()=>{try{const [p,r]=await Promise.all([supabase.rpc('specialty_api',{p_work:work.id,p_action:'state',p_data:{}}),supabase.rpc('specialty_registration_api',{p_work:work.id,p_action:'state',p_data:{}})]);if(p.error)throw p.error;if(r.error)throw r.error;if(alive){const next={...p.data,workId:work.id,registrationTypes:r.data.types||[]};setState(next);onHistory?.(next);setError('');}}catch(e){if(alive)setError(e.message);}})();return()=>{alive=false;};},[work.id,settingsRevision,active,onHistory]);
+ const choices=specialtyOptions(parts,state.settings,state.registrationTypes,state),selected=choices.find(p=>String(p.id)===part);
+ const change=()=>{if(action?.mode==='form'&&!window.confirm('¿Cambiar de partida? Las respuestas sin enviar de este formulario se perderán.'))return;setAction(null);setPart('');};
+ if(!active)return null;
+ return <section className="space-y-4"><div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3"><div className="flex flex-wrap justify-between items-center gap-3"><h3 className="font-bold text-slate-900">Avance por especialidad</h3>{selected&&<button className={button} onClick={change}>Cambiar partida</button>}</div>{error&&<p role="alert">{error}</p>}
+ {!selected?<><label className="block text-sm font-bold">Seleccionar partida<input aria-label="Buscar partida configurada" placeholder="Buscar partida o especialidad" className="mt-2 w-full rounded-xl border border-slate-300 bg-white p-3 font-normal" value={search} onChange={e=>setSearch(e.target.value)}/></label><div className="max-h-80 overflow-y-auto space-y-2">{choices.filter(p=>`${p.partida} ${p.actions.map(a=>a.specialty).join(' ')}`.toLocaleLowerCase('es').includes(search.toLocaleLowerCase('es'))).map(p=><button key={p.id} className={`${button} block w-full text-left`} onClick={()=>{setPart(String(p.id));setAction(null);}}><span className="block">{p.partida} · {p.unidad}</span><span className="block text-xs font-normal text-slate-500">{[...new Set(p.actions.map(a=>a.specialty))].join(' · ')}</span></button>)}</div>{!choices.length&&<p>No hay partidas con registros de especialidad habilitados para tu rol.</p>}</>:<><p className="font-bold">{selected.partida} · {selected.unidad}</p>{!action?<><p className="text-sm text-slate-500">Selecciona el tipo de registro</p><div className="flex flex-wrap gap-2">{selected.actions.map(a=><button key={a.id} className={button} onClick={()=>setAction(a)}>{a.name}<span className="block text-xs font-normal">{a.specialty}</span></button>)}</div></>:<div className="flex items-center justify-between gap-3"><span>{action.specialty} · {action.name}</span><button className={button} onClick={()=>{if(action.mode!=='form'||window.confirm('¿Volver sin enviar este formulario?'))setAction(null);}}>Cambiar tipo de registro</button></div>}</>}
+ </div>
+ {selected&&action&&action.mode!=='form'&&<SpecialtyReports key={`${part}:${action.mode}`} work={work} user={user} parts={parts.filter(p=>String(p.id)===part)} selectedPartId={part} mode={action.mode} active={active} onSaved={onSaved}/>}
+ {selected&&action?.mode==='form'&&<PublicFormFiller key={`${part}:${action.id}`} formToken={action.token} specialtyContext={{workId:work.id,partida_id:Number(part),tipo_id:action.id}}/>}
+ </section>;
+}

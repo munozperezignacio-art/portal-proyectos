@@ -12,10 +12,11 @@ import type {Profile} from '@/lib/types';
 import {matchesPile,sortPiles} from '@/lib/pileSearch.mjs';
 type Row=Record<string,any>;
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-export function SpecialtyJournal({profile,workId,parts,onSaved,initialOpen=false,quantityAction,onOpenChange}:{profile:Profile;workId:number;parts:Row[];onSaved:()=>void;initialOpen?:boolean;quantityAction?:import('react').ReactNode;onOpenChange?:(open:boolean)=>void}){
+export function SpecialtyJournal({profile,workId,parts,onSaved,initialOpen=false,quantityAction,onOpenChange,lockedPartId=0,initialMode='journal',embedded=false}:{profile:Profile;workId:number;parts:Row[];onSaved:()=>void;initialOpen?:boolean;quantityAction?:import('react').ReactNode;onOpenChange?:(open:boolean)=>void;lockedPartId?:number;initialMode?:string;embedded?:boolean}){
  const {colors}=useTheme();
  const [open,setOpen]=useState(initialOpen),[state,setState]=useState<Row>({settings:[],elements:[],sessions:[],protocols:[]}),[selectedPartId,setPartId]=useState(0),[draft,setDraft]=useState<Row|null>(null),[message,setMessage]=useState(''),[search,setSearch]=useState(''),[tab,setTab]=useState('journal');
- const partId=selectedPartId||state.settings[0]?.partida_id||0;
+ const partId=lockedPartId||selectedPartId||state.settings[0]?.partida_id||0;
+ useEffect(()=>{if(embedded){setOpen(true);setTab(initialMode);}},[embedded,initialMode]);
  const cache=`obraxis:specialty:catalog:${profile.empresa}:${profile.auth_user_id||profile.id}:${workId}`;
  const call=useCallback(async(action:string,data:Row={})=>{const result=await supabase.rpc('specialty_api',{p_work:workId,p_action:action,p_data:data});if(result.error)throw result.error;return result.data;},[workId]);
  const load=useCallback(async()=>{try{const network=await NetInfo.fetch();if(network.isConnected===false||network.isInternetReachable===false){const saved=await AsyncStorage.getItem(cache);if(!saved)throw new Error('Abre esta especialidad con conexión para descargar su catálogo primero.');setState(JSON.parse(saved));setMessage('Sin conexión: catálogo guardado en este teléfono.');return;}const next=await call('state');await AsyncStorage.setItem(cache,JSON.stringify(next));setState(next);}catch(e:any){setMessage(e.message);}},[cache,call]);
@@ -29,17 +30,21 @@ export function SpecialtyJournal({profile,workId,parts,onSaved,initialOpen=false
  const edit=async(next:Row)=>{setDraft(next);try{await journal.edit(next);setMessage('Guardado en el teléfono');}catch(e:any){setMessage(`No se pudo guardar localmente: ${e.message}`);}};
  const cfg=state.settings.find((s:Row)=>s.partida_id===partId),elements=state.elements.filter((e:Row)=>e.partida_id===partId),rows:Row[]=draft?.datos?.pilas||[];
  const canExecute=state.can_execute===true,canTopo=state.can_topography===true;
- const configured=configuredPileParts(state.settings,parts).filter((s:Row)=>state.elements.some((e:Row)=>Number(e.partida_id)===Number(s.partida_id)));
+ const configured=configuredPileParts(state.settings,parts);
  const active=open&&configured.length>0;
+ // Notify the parent in the press event so its summary and this view change
+ // together. The effect below only reconciles catalogue/initial-state changes.
+ const openJournal=(mode:string)=>{onOpenChange?.(true);setTab(mode);setOpen(true);};
+ const closeJournal=()=>{onOpenChange?.(false);setOpen(false);setSearch('');};
  useEffect(()=>{onOpenChange?.(active);},[active,onOpenChange]);
  const box={borderWidth:1,borderColor:colors.line,borderRadius:12,padding:12,gap:10} as const;
  const input={borderWidth:1,borderColor:colors.line,borderRadius:9,padding:10,color:colors.ink,backgroundColor:colors.surface} as const;
  const button=(label:string,fn:()=>void,disabled=false)=><Pressable accessibilityRole="button" disabled={disabled} onPress={fn} style={{padding:12,borderRadius:10,backgroundColor:disabled?colors.soft:colors.primary}}><Text style={{color:disabled?colors.muted:colors.onPrimary,fontWeight:'700'}}>{label}</Text></Pressable>;
- return <View style={{gap:10}}>{!active&&quantityAction}{!active&&configured.length>0&&<View style={{gap:8}}>{canExecute&&button('Pilas de grava · Ejecución',()=>{setTab('journal');setOpen(true);})}{canTopo&&button('Pilas de grava · Topografía',()=>{setTab('topography');setOpen(true);})}</View>}{active&&<>
-  {button('Volver al resumen de avances',()=>{setOpen(false);setSearch('');})}
+ return <View style={{gap:10}}>{!active&&quantityAction}{!active&&configured.length>0&&<View style={{gap:8}}>{canExecute&&button('Pilas de grava · Ejecución',()=>openJournal('journal'))}{canTopo&&button('Pilas de grava · Topografía',()=>openJournal('topography'))}</View>}{active&&<>
+  {!embedded&&button('Volver al resumen de avances',closeJournal)}
   {tab==='journal'&&<Text accessibilityRole="header" style={{fontSize:18,fontWeight:'700',color:colors.ink}}>Pilas de grava · Ejecución</Text>}
   {message?<Text accessibilityRole="alert" style={{color:colors.ink}}>{message}</Text>:null}
-  {configured.length===1?<Text style={{color:colors.muted}}>{parts.find(p=>p.id===partId)?.partida}</Text>:<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{configured.map((s:Row)=><View key={s.partida_id}>{button(parts.find(p=>p.id===s.partida_id)?.partida||String(s.partida_id),()=>{setPartId(s.partida_id);setSearch('');})}</View>)}</View>}
+  {!embedded&&(configured.length===1?<Text style={{color:colors.muted}}>{parts.find(p=>p.id===partId)?.partida}</Text>:<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{configured.map((s:Row)=><View key={s.partida_id}>{button(parts.find(p=>p.id===s.partida_id)?.partida||String(s.partida_id),()=>{setPartId(s.partida_id);setSearch('');})}</View>)}</View>)}
   {!cfg?<Text style={{color:colors.muted}}>No hay especialidad configurada para esta obra. Configura la partida, el catálogo y los responsables desde la web antes de trabajar sin conexión.</Text>:<>
   {tab==='journal'&&(!canExecute?<Text style={{color:colors.muted}}>Tu rol no tiene permiso para registrar avances en esta obra.</Text>:!draft?button('Iniciar / continuar jornada',()=>{const active=state.sessions.find((s:Row)=>s.partida_id===partId&&s.estado==='abierta');edit(active||{id:randomUUID(),partida_id:partId,fecha:today(),revision:0,datos:{pilas:[],observaciones:''}});}):<>
    <Text style={{color:colors.ink,fontWeight:'700'}}>{draft.fecha} · {rows.filter(r=>r.terminada).length} pilas terminadas</Text>

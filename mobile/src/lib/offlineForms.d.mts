@@ -1,0 +1,8 @@
+export function fieldsOf(form:any):any[];
+export function formSection(form:any):string;
+export function createChunkStorage(storage:any,uuid:()=>string):{getItem(key:string):Promise<string|null>;setItem(key:string,value:string):Promise<void>};
+export function createFormStore(options:any):{
+ read():Promise<any>;catalog(bundles:any[]):Promise<void>;
+ start(bundle:any,context:any):Promise<any>;edit(id:string,answers:any,context?:any):Promise<any>;
+ finalize(id:string):Promise<any>;sync():Promise<number>;
+};

@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { workCatalog, responsibleCatalog, removeHiddenAnswers, validateFormAnswers } from "../_shared/formFields.mjs";
 import { normalizeRut, checklistCandidates } from '../_shared/equipmentQr.mjs';
+import {signMobileForm,verifyMobileForm,mobileFormPermission,mobileWorkAllowed} from '../_shared/mobileForms.mjs';
 
 const cors={"Access-Control-Allow-Origin":"https://www.obraxis.cl","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -27,6 +28,40 @@ Deno.serve(async(req)=>{
     const log=async(exitoso:boolean)=>{await db.from("formulario_publico_intentos").insert({token_hash:tokenHash,ip_hash:ipHash,accion:action,exitoso});};
     const {data:form,error:formError}=await db.from("prevencion_formularios").select("id,titulo,descripcion,categoria,campos,publico_token,codigo,revision,fecha_revision,empresa,cargos_obligados").eq("publico_token",token).maybeSingle();
     if(formError||!form){await log(false);return json({error:"Formulario no disponible"},404);}
+    const mobile=body.mobile_catalog===true||Boolean(body.mobile_request_id);
+    let mobileActor:any=null,mobileSnapshot:any=null;
+    if(mobile){
+      const jwt=(req.headers.get('authorization')||'').replace(/^Bearer\s+/i,'');
+      const {data:identity,error:identityError}=await db.auth.getUser(jwt);
+      if(identityError||!identity.user)return json({error:'Inicia sesión para sincronizar tus formularios.'},401);
+      const actor=await db.from('usuarios').select('id,auth_user_id,empresa,nombre,usuario,rol,rol_base,obras,permisos').eq('auth_user_id',identity.user.id).eq('empresa',form.empresa).maybeSingle();
+      if(actor.error||!actor.data)return json({error:'No tienes acceso a esta empresa.'},403);
+      const role=await db.from('roles').select('permisos').eq('empresa',form.empresa).eq('nombre',actor.data.rol||actor.data.rol_base||'').maybeSingle();
+      if(role.error)throw role.error;
+      mobileActor={...actor.data,permisos:{...(role.data?.permisos||{}),...(actor.data.permisos||{})}};
+      if(!mobileFormPermission(mobileActor,action==='enviar'?'crear':'ver'))return json({error:'Tu rol no permite esta acción sobre formularios.'},403);
+      if(action==='enviar'){
+        if(!/^[0-9a-f-]{36}$/i.test(body.mobile_request_id))return json({error:'Identificador de registro inválido.'},400);
+        const work=await db.from('obras').select('nombre').eq('id',Number(body.obra_id)).eq('empresa',form.empresa).maybeSingle();
+        if(work.error||!work.data||!mobileWorkAllowed(mobileActor,work.data.nombre))return json({error:'No tienes acceso a esta obra.'},403);
+        const previous=await db.from('prevencion_respuestas').select('id').eq('formulario_id',form.id).eq('respuestas->_mobile->>request_id',body.mobile_request_id).eq('respuestas->_mobile->>user_id',identity.user.id).maybeSingle();
+        if(previous.error)throw previous.error;
+        if(previous.data)return json({id:previous.data.id,replayed:true});
+        mobileSnapshot=await verifyMobileForm(body.mobile_snapshot,identity.user.id,form,key);
+        // Keep current access restrictions; use the signed question version only.
+        const items=Array.isArray(mobileSnapshot.campos)?mobileSnapshot.campos:mobileSnapshot.campos?.items||[];
+        form.campos={...(Array.isArray(form.campos)?{}:form.campos),items};
+        body.inspector=mobileActor.nombre||mobileActor.usuario;
+      }
+    }
+    let specialtyContext:any=null;
+    if(body.specialty_context){
+      const caller=createClient(url,Deno.env.get('SUPABASE_ANON_KEY')||key,{global:{headers:{Authorization:req.headers.get('authorization')||''}},auth:{persistSession:false,autoRefreshToken:false}});
+      const resolved=await caller.rpc('specialty_registration_api',{p_work:Number(body.specialty_context.workId),p_action:'resolve',p_data:{tipo_id:body.specialty_context.tipo_id,partida_id:body.specialty_context.partida_id,formulario_id:form.id}});
+      if(resolved.error||!resolved.data)return json({error:resolved.error?.message||'Registro de especialidad no autorizado'},403);
+      specialtyContext=resolved.data;
+      body.obra_id=specialtyContext.obra_id;body.proyecto_nombre=specialtyContext.obra;
+    }
     let qrEquipment:any=null,qrActor:any=null,qrWork:any=null,qrDate='';
     if(body.qrContext){
       const qrToken=clean(body.qrContext.token,100),rut=normalizeRut(body.qrContext.rut);
@@ -119,6 +154,11 @@ Deno.serve(async(req)=>{
       }));
       if(usage)catalogEntries.push(["__usage_equipment",await catalogFor(usageField,centers||[])]);
       const initialAnswers:any={},initialMetadata:any={};
+      if(specialtyContext){
+        const center=(centers||[]).find((c:any)=>Number(c.obra_id)===Number(specialtyContext.obra_id));
+        if(!center)return json({error:'El formulario no está disponible para esta obra.'},403);
+        Object.assign(initialMetadata,{proyecto_nombre:specialtyContext.obra,obra_id:specialtyContext.obra_id,centro_gestion_id:center.id});
+      }
       if(qrEquipment){
         Object.assign(initialAnswers,Object.fromEntries(Object.entries(coreAnswers).filter(([id])=>fields.some((f:any)=>f.id===id))));
         if(fields.some((f:any)=>f.id==='qr_horometro'))initialAnswers.qr_horometro=qrEquipment.horometro_inicial??0;
@@ -132,11 +172,16 @@ Deno.serve(async(req)=>{
           if(f.source==='works')initialAnswers[f.id]=(catalogEntries.find(([id]:any)=>id===String(f.id))?.[1]||[]).find((r:any)=>Number(r.obra_id)===Number(qrWork?.id));
         }
       }
-      await log(true); return json({form,branding:branding||null,centros:Array.isArray(centers)?centers:[],catalogos:Object.fromEntries(catalogEntries),initialAnswers,initialMetadata});
+      const mobileReady=!usage&&!form.campos?.control_documental?.equipo_checklist_id;
+      const mobile_snapshot=mobileActor&&mobileReady?await signMobileForm(form,mobileActor.auth_user_id,key):null;
+      await log(true); return json({form,branding:branding||null,centros:Array.isArray(centers)?centers:[],catalogos:Object.fromEntries(catalogEntries),initialAnswers,initialMetadata,mobile_snapshot});
     }
     if(action!=="enviar")return json({error:"Acción inválida"},400);
     const answers=body?.respuestas;
     if(!answers||typeof answers!=="object"||Array.isArray(answers))return json({error:"Respuestas inválidas"},400);
+    delete answers._mobile;
+    delete answers._especialidad;
+    if(mobile&&usage)return json({error:'Los reportes de uso de maquinaria deben completarse en su módulo específico.'},400);
     if(qrEquipment){
       Object.assign(answers,Object.fromEntries(Object.entries(coreAnswers).filter(([id])=>fields.some((f:any)=>f.id===id))));
       if(fields.some((f:any)=>f.id==='qr_horometro')&&(!Number.isFinite(Number(answers.qr_horometro))||Number(answers.qr_horometro)<0))return json({error:'Ingresa un horómetro válido.'},400);
@@ -184,7 +229,10 @@ Deno.serve(async(req)=>{
       const equipment=(await catalogFor(usageField,centers)).find((r:any)=>r.patente && String(r.patente).toUpperCase()===String(selected?.patente||selected).toUpperCase() && (!workId||Number(r.obra_id)===workId));
       if(!equipment)return json({error:"Selecciona un equipo del inventario autorizado."},400);
     }
+    if(mobileActor&&mobileSnapshot){answers._mobile={request_id:body.mobile_request_id,user_id:mobileActor.auth_user_id};answers._qr_formulario=mobileSnapshot;}
+    if(specialtyContext)answers._especialidad=specialtyContext;
     const {data:saved,error:saveError}=await db.from("prevencion_respuestas").insert({formulario_id:form.id,centro_gestion_id:centerId,obra_id:workId,proyecto_nombre:workName,inspector,respuestas:answers,firma_url:signature}).select("id").single();
+    if(saveError?.code==='23505'&&mobileActor){const previous=await db.from('prevencion_respuestas').select('id').eq('formulario_id',form.id).eq('respuestas->_mobile->>request_id',body.mobile_request_id).eq('respuestas->_mobile->>user_id',mobileActor.auth_user_id).maybeSingle();if(previous.data)return json({id:previous.data.id,replayed:true});}
     if(saveError){await log(false);throw saveError;}
     if(control.tipo_registro==="maquinaria_uso"){
       const patent=clean(((answers as any).equipo_patente?.patente || (answers as any).equipo_patente),40).toUpperCase();
