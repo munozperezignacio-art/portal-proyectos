@@ -1,12 +1,12 @@
-import React,{useEffect,useState} from 'react';
+import React,{useCallback,useEffect,useState} from 'react';
 import {supabase} from '../supabaseClient';
 import SpecialtyAssignmentDialog from './SpecialtyAssignmentDialog';
 const button='rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 disabled:opacity-40';
 const field='mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm';
 export default function SpecialtyRegistrationSettings({workId,specialtyId}){
  const [data,setData]=useState({types:[],forms:[]}),[draft,setDraft]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const call=async(action,payload={})=>{const r=await supabase.rpc('specialty_registration_api',{p_work:workId,p_action:action,p_data:payload});if(r.error)throw r.error;return r.data;};
- useEffect(()=>{let active=true;call('state').then(d=>{if(active)setData(d);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[workId,specialtyId]);
+ const call=useCallback(async(action,payload={})=>{const r=await supabase.rpc('specialty_registration_api',{p_work:workId,p_action:action,p_data:payload});if(r.error)throw r.error;return r.data;},[workId]);
+ useEffect(()=>{let active=true;call('state').then(d=>{if(active)setData(d);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[call,specialtyId]);
  const rows=data.types.filter(t=>t.especialidad_id===specialtyId);
  return <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-3"><div className="flex flex-wrap items-center justify-between gap-3"><h4 className="font-bold">Tipos de registro en Avances</h4>{data.can_configure&&<button className={button} onClick={()=>setDraft({nombre:'',formulario_id:'',permiso:'obras.avances.crear',activo:true})}>Agregar tipo de registro</button>}</div>
  <p className="text-sm text-slate-500">Se muestran al elegir una partida de esta especialidad, en la web y la app. Cada tipo usa un formulario de la biblioteca. Son controles: no suman avance ni cambian costos.</p>

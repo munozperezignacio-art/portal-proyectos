@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 
 export default function PublicFormFiller({ formToken, qrContext = null, specialtyContext = null }) {
+  const specialtyWork=specialtyContext?.workId,specialtyType=specialtyContext?.tipo_id,specialtyPart=specialtyContext?.partida_id;
   const [form, setForm] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -77,7 +78,7 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
     setError('');
     try {
       const { data: publicPayload, error: err } = await supabase.functions.invoke('formulario-publico', {
-        body: { action: 'cargar', token: String(formToken), qrContext, specialty_context:specialtyContext }
+        body: { action: 'cargar', token: String(formToken), qrContext, specialty_context:specialtyType?{workId:specialtyWork,tipo_id:specialtyType,partida_id:specialtyPart}:null }
       });
       const data = publicPayload?.form;
       if (err) throw err;
@@ -121,7 +122,7 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
     } finally {
       setLoading(false);
     }
-  }, [formToken, normalizeForm, qrContext,specialtyContext?.workId,specialtyContext?.tipo_id,specialtyContext?.partida_id]);
+  }, [formToken, normalizeForm, qrContext,specialtyWork,specialtyType,specialtyPart]);
 
   useEffect(() => {
     if (formToken) {
