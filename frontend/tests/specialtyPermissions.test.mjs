@@ -5,10 +5,10 @@ import {PGlite} from '@electric-sql/pglite';
 import * as XLSX from 'xlsx';
 import {parsePileWorkbook} from '../src/utils/specialtyWorkbook.js';
 
-test('coordinates accept design-only workbook',()=>{
+test('coordinates accept design-only workbook',async()=>{
  const b=XLSX.utils.book_new();
  XLSX.utils.book_append_sheet(b,XLSX.utils.aoa_to_sheet([['','Numero','Etapa','Norte','Este'],['',1,'A',123,456]]),'DISEÑO');
- const result=parsePileWorkbook(XLSX.write(b,{type:'buffer',bookType:'xlsx'}));
+ const result=await parsePileWorkbook(XLSX.write(b,{type:'buffer',bookType:'xlsx'}));
  assert.equal(result.catalog.length,1);assert.deepEqual(result.history,[]);
 });
 
@@ -49,7 +49,7 @@ test('permissions independent from duties; configure/import/report and preserve 
  await assert.rejects(call('catalog',{partida_id:1,rows:[{numero:'2',etapa:'A',norte:2,este:3,frente:'No existe'}]}),/no coincide/);
  const input=process.env.COORDINATES_TEST_FILE;
  if(input){
-  const actual=parsePileWorkbook(await readFile(input));assert.equal(actual.sheet,'Coordenadas');assert.equal(actual.catalog.length,277);
+  const actual=await parsePileWorkbook(await readFile(input));assert.equal(actual.sheet,'Coordenadas');assert.equal(actual.catalog.length,277);
   const rows=actual.catalog.map(r=>({...r,etapa:'General',frente:'Frente Principal'}));
   await call('catalog',{partida_id:1,rows});await call('catalog',{partida_id:1,rows});
   assert.equal((await call('state')).elements.filter(e=>e.etapa==='General').length,277);

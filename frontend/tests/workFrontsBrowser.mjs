@@ -5,7 +5,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {readFile} from 'node:fs/promises';
 import {parsePileWorkbook} from '../src/utils/specialtyWorkbook.js';
 const file='C:/Users/ignac/Downloads/Coordenadas_Pilas_Asturias_III_RevF.xlsx';
-const parsed=parsePileWorkbook(await readFile(file),{frontColumn:3});
+const parsed=await parsePileWorkbook(await readFile(file),{frontColumn:3});
 assert.equal(parsed.catalog.length,290);assert.equal(parsed.catalog[0].frente,'TORRE A');
 const db=new PGlite();
 await db.exec(`create schema private;create schema auth;create role anon;create role authenticated;

@@ -52,11 +52,16 @@ export default function PlatformNotificationCenter({ user, onNavigate, compact =
   }, [invoke, user?.id]);
 
   useEffect(() => {
-    load();
-    const timer = window.setInterval(() => load(true), 60000);
-    const refresh = () => load(true);
+    if (!document.hidden) load();
+    const refresh = () => { if (!document.hidden) load(true); };
+    const timer = window.setInterval(refresh, 60000);
     window.addEventListener('obraxis:notifications', refresh);
-    return () => { window.clearInterval(timer); window.removeEventListener('obraxis:notifications', refresh); };
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('obraxis:notifications', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [load]);
 
   useEffect(() => { if (open) load(true); }, [load, open]);
