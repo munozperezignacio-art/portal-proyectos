@@ -1,0 +1,26 @@
+<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module">
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import Maquinaria from '../../src/components/Maquinaria.jsx';
+import RoleExplorer from '../../src/components/RoleExplorer.jsx';
+import {supabase} from '../../src/supabaseClient.js';
+import {PERMISSIONS_CATALOG} from '../../src/utils/permissionsCatalog.js';
+import '../../src/index.css';
+const query=new URLSearchParams(location.search),section=query.get('section')||'inventario',action=query.get('action')||'crear';
+const permissions=Object.fromEntries(PERMISSIONS_CATALOG.find(m=>m.id==='maquinaria').menus.flatMap(s=>s.actions.map(a=>[`maquinaria.${s.id}.${a}`,a==='ver'])));
+permissions[`maquinaria.${section}.${action}`]=query.get('deny')!=='1';
+const user={id:999,empresa:'TEST_ONLY',rol:'Maquinarias',rol_base:'Personalizado',usuario:'TEST',permisos:permissions,_rolePreview:query.has('preview')};
+const equipment={id:1,empresa:user.empresa,tipo:'Excavadora de prueba',patente:'TEST-01',marca:'Prueba',obra_nombre:null,horometro_inicial:100,planes_mantencion:[],costo_interno:10,unidad_costo_interno:'$/día'};
+window.writes=[];
+supabase.from=table=>{
+ let operation=null,payload=null,single=false;
+ const result=()=>{if(operation){window.writes.push({table,operation,payload});return {data:[{id:1}],error:null};}
+ const rows=table==='usuarios'?[user]:table==='roles'?[{nombre:user.rol,rol_base:user.rol_base,empresa:user.empresa,permisos:permissions}]:table==='inventario_maquinaria'?[equipment]:table==='obras'?[{id:1,nombre:'Obra de prueba'}]:table==='maquinaria_operadores'?[{id:'1',nombre:'Operador de prueba'}]:[];
+ return {data:single?(rows[0]||null):rows,error:null};};
+ const q={select(){return q},eq(){return q},in(){return q},order(){return q},range(){return q},limit(){return q},maybeSingle(){single=true;return q},single(){single=true;return q},insert(p){operation='insert';payload=p;return q},update(p){operation='update';payload=p;return q},delete(){operation='delete';return q},then(resolve,reject){return Promise.resolve(result()).then(resolve,reject)}};return q;
+};
+supabase.rpc=async(name,args)=>({data:[],error:null});
+createRoot(document.getElementById('root')).render(React.createElement(React.Fragment,null,
+query.has('preview')&&React.createElement(RoleExplorer,{user:{...user,rol:'Administrador Empresa',rol_base:'Administrador Empresa'},name:'Maquinarias',onChange:()=>{location.href='?section=inventario'}}),
+React.createElement(Maquinaria,{user,companyBranding:{},onBack:()=>{}})));
+</script></body></html>

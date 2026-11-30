@@ -39,7 +39,8 @@ export const PERMISSIONS_CATALOG = [
   ]},
   { id: 'maquinaria', label: 'Maquinaria y Equipos', menus: [
     {id:'enex',label:'Combustible Enex',actions:['ver','importar','editar','enviar']},
-    { id: 'inventario', label: 'Inventario, asignaciones y mantenimiento', actions: ['ver', 'crear', 'editar', 'eliminar', 'revisar', 'descargar', 'configurar'] },
+    { id: 'inventario', label: 'Inventario de equipos', actions: ['ver', 'crear', 'editar', 'eliminar', 'revisar', 'descargar', 'configurar'] },
+    { id: 'arriendos', label: 'Arriendos a terceros', actions: ['ver', 'crear', 'editar', 'descargar'] },
     { id: 'uso', label: 'Registros de uso', actions: ['ver', 'crear', 'editar', 'eliminar', 'descargar'] },
     { id: 'fallas', label: 'Fallas de equipos', actions: ['ver', 'crear', 'editar', 'eliminar', 'revisar', 'descargar'] },
     { id: 'mantenimiento', label: 'Mantenciones', actions: ['ver', 'crear', 'editar', 'eliminar', 'revisar', 'descargar', 'configurar'] },

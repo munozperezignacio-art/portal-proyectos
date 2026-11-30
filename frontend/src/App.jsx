@@ -878,6 +878,7 @@ function App() {
 
         {/* MAIN PANEL CONTENT (Desktop & Mobile) */}
         <main className="p-3 sm:p-5 lg:p-8 flex-1 max-w-7xl w-full mx-auto space-y-5 sm:space-y-6">
+          {preview&&<div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><div><strong>Ver como {preview.role.nombre} · Solo lectura</strong><p className="mt-1 text-xs">Esta vista no permite crear, editar, eliminar ni enviar registros. Tu sesión sigue siendo la de administrador.</p></div><button type="button" onClick={()=>switchRole(null)} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-bold">Volver a mi rol</button></div>}
           <React.Suspense fallback={<ModuleLoader />}>
           {currentModule!=='dashboard' && modulePermissionsLoading ? <ModuleLoader/> : !canAccessCurrentModule ? <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950">Este módulo no está habilitado para tu empresa o perfil. <button type="button" onClick={()=>setCurrentModule('dashboard')} className="ml-2 font-bold underline">Volver al inicio</button></div> : currentModule === 'dashboard' ? (
             <div className="space-y-6">

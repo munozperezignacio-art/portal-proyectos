@@ -15,6 +15,7 @@ import {
 import { formatRut, formatNumberWithDots, parseNumberFromDots } from '../utils/rutUtils';
 import useUserPermissions from '../utils/useUserPermissions';
 import { can } from '../utils/permissionsCatalog';
+import {machineryPermission} from '../utils/machineryPermissions.js';
 import MachineryMeterAI from './MachineryMeterAI';
 import MachineryEquipmentDetailModal from './MachineryEquipmentDetailModal';
 import MachineryDownload from './MachineryDownload';
@@ -88,11 +89,12 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
   const machineryCharge=useMachineryCharge();
   const reportDateConfirmation=useReportDateConfirmation();
   const { permissions, loading: permissionsLoading } = useUserPermissions(user);
-  const canView = can(user, permissions, 'maquinaria.inventario.ver');
-  const canCreate = can(user, permissions, 'maquinaria.inventario.crear');
-  const canEdit = can(user, permissions, 'maquinaria.inventario.editar');
-  const canDelete = can(user, permissions, 'maquinaria.inventario.eliminar');
-  const canConfigure = can(user, permissions, 'maquinaria.inventario.configurar');
+  const allowed = (section,action) => machineryPermission(user,permissions,section,action,permissionsLoading);
+  const canView = ['inventario','uso','reservas','asignaciones','estadisticas','arriendos','enex'].some(section=>allowed(section,'ver'));
+  const canCreate = allowed('inventario','crear');
+  const canEdit = allowed('inventario','editar');
+  const canDelete = allowed('inventario','eliminar');
+  const canConfigure = allowed('inventario','configurar');
   const [categories,setCategories]=useState([]);
   const [categoriesOpen,setCategoriesOpen]=useState(false);
   const [inventoryView,setInventoryView]=useState('list');
@@ -330,6 +332,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
   // 1. Handlers Formulario Inventario Equipo
   const handleOpenAddModal = () => {
+    if (!canCreate) return;
     setEditingEquip(null);
     setMaintenanceDraft({ nombre: '', intervalo: '', unidad: 'horas', ultima_lectura: '', ultima_fecha: '' });
     setFormData({
@@ -361,6 +364,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
   };
 
   const handleOpenEditModal = (equip) => {
+    if (!canEdit) return;
     setEditingEquip(equip);
     setMaintenanceDraft({ nombre: '', intervalo: '', unidad: 'horas', ultima_lectura: '', ultima_fecha: '' });
     setFormData({
@@ -427,7 +431,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
       categoria_id:formData.categoria_id?Number(formData.categoria_id):null,
       patente: formData.patente.toUpperCase().trim(),
       marca: formData.marca.trim(),
-      ...equipmentLocationFields(editingEquip, formData),
+      ...(allowed('asignaciones','editar') ? equipmentLocationFields(editingEquip, formData) : {}),
       ...(!editingEquip ? {horometro_inicial: parseFloat(formData.horometro_inicial) || 0} : {}),
       planes_mantencion: formData.planes_mantencion || [],
       costo_interno: parseFloat(formData.costo_interno) || 0,
@@ -500,7 +504,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
   // 3. Handler Registro de Uso y Horómetros
   const handleUsoSubmit = async (e) => {
     e.preventDefault();
-    if (!canCreate) { setErrorMsg('Tu perfil no está autorizado para registrar uso de equipos.'); return; }
+    if (!allowed('uso','crear')) { setErrorMsg('Tu perfil no está autorizado para registrar uso de equipos.'); return; }
     if (!usoForm.equipo_id) {
       alert('Seleccione un equipo.');
       return;
@@ -550,7 +554,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
   // 4. Handler Reserva de Equipo Futuro (Con Soporte para Edición y Eliminación)
   const handleReservaSubmit = async (e) => {
     e.preventDefault();
-    if (editingReserva ? !canEdit : !canCreate) { setErrorMsg('Tu perfil no está autorizado para guardar reservas.'); return; }
+    if (!allowed('reservas',editingReserva?'editar':'crear')) { setErrorMsg('Tu perfil no está autorizado para guardar reservas.'); return; }
     if (!reservaForm.equipo_id || !reservaForm.obra_destino_custom.trim()) {
       alert('Por favor especifique la obra futura o proyecto en licitación.');
       return;
@@ -605,7 +609,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
   };
 
   const handleDeleteReserva = async (res) => {
-    if (!canDelete) { setErrorMsg('Tu perfil no está autorizado para eliminar reservas.'); return; }
+    if (!allowed('reservas','eliminar')) { setErrorMsg('Tu perfil no está autorizado para eliminar reservas.'); return; }
     if (!window.confirm(`¿Deseas cancelar y eliminar la reserva para ${res.equipo_tipo} (${res.equipo_patente})?`)) return;
 
     try {
@@ -635,6 +639,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
   const handleFallaSubmit = async (e) => {
     e.preventDefault();
+    if (!allowed('fallas','crear')) { setErrorMsg('Tu perfil no está autorizado para registrar fallas.'); return; }
     const equipment = maquinaria.find(m => String(m.id) === String(fallaForm.equipo_id));
     const payload = { ...fallaForm, horas_fuera_servicio: Number(fallaForm.horas_fuera_servicio) || 0, equipo_patente: equipment?.patente || '', equipo_tipo: equipment?.tipo || '', obra_nombre: equipment?.obra_nombre || 'Bodega / Sin asignar', empresa: user.empresa, registrado_por: user?.nombre || user?.usuario || '' };
     const { error } = await supabase.from('maquinaria_fallas').insert([payload]);
@@ -644,6 +649,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
   const handleMantencionSubmit = async (e) => {
     e.preventDefault();
+    if (!allowed('mantenimiento','crear')) { setErrorMsg('Tu perfil no está autorizado para registrar mantenciones.'); return; }
     const equipment = maquinaria.find(m => String(m.id) === String(mantencionForm.equipo_id));
     const payload = { ...mantencionForm, horometro: Number(mantencionForm.horometro) || null, costo: Number(mantencionForm.costo) || 0, equipo_patente: equipment?.patente || '', equipo_tipo: equipment?.tipo || '', obra_nombre: equipment?.obra_nombre || 'Bodega / Sin asignar', empresa: user.empresa, registrado_por: user?.nombre || user?.usuario || '' };
     const { error } = await supabase.from('maquinaria_mantenciones').insert([payload]);
@@ -672,6 +678,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
     }
     setReservaForm(prev => ({ ...prev, fecha_inicio: calendarSelectionStart, fecha_fin: iso }));
     setCalendarSelectionStart(null);
+    if (!allowed('reservas','crear')) return;
     setEditingReserva(null);
     setReservaModalOpen(true);
   };
@@ -679,7 +686,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
   // 5. Handler Arriendos a Terceros
   const handleArriendoSubmit = async (e) => {
     e.preventDefault();
-    if (editingArriendo ? !canEdit : !canCreate) { setErrorMsg('Tu perfil no está autorizado para guardar arriendos.'); return; }
+    if (!allowed('arriendos',editingArriendo?'editar':'crear')) { setErrorMsg('Tu perfil no está autorizado para guardar arriendos.'); return; }
     if (!arriendoForm.equipo_id || !arriendoForm.empresa_arrendataria.trim()) {
       alert('Por favor complete los campos obligatorios del contrato de arriendo.');
       return;
@@ -782,7 +789,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
   // Handler Extender Contrato con Verificación
   const handleExtenderSubmit = async (e) => {
     e.preventDefault();
-    if (!canEdit) { setErrorMsg('Tu perfil no está autorizado para extender arriendos.'); return; }
+    if (!allowed('arriendos','editar')) { setErrorMsg('Tu perfil no está autorizado para extender arriendos.'); return; }
     if (!extenderArriendo || !nuevaFechaFin) return;
 
     const nFin = new Date(nuevaFechaFin);
@@ -978,7 +985,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
             
             {/* Tarjeta 1: Maquinarias y Equipos */}
             <div 
-              onClick={() => setActiveSection('inventario')}
+              onClick={() => allowed('inventario','ver') && setActiveSection('inventario')} aria-disabled={!allowed('inventario','ver')}
               className="group bg-white border border-slate-200 rounded-3xl p-5 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]"
             >
               <div className="flex items-start justify-between">
@@ -1001,7 +1008,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
               </div>
             </div>
 
-            <div onClick={() => setActiveSection('estadisticas')} className="group bg-white border border-slate-200 rounded-3xl p-5 shadow-xs hover:shadow-md hover:border-cyan-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]">
+            <div onClick={() => allowed('estadisticas','ver') && setActiveSection('estadisticas')} aria-disabled={!allowed('estadisticas','ver')} className="group bg-white border border-slate-200 rounded-3xl p-5 shadow-xs hover:shadow-md hover:border-cyan-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]">
               <div className="flex items-start justify-between"><div className="p-3.5 bg-cyan-50 text-cyan-700 rounded-2xl group-hover:bg-cyan-700 group-hover:text-white transition"><BarChart3 className="w-5 h-5" /></div><span className="text-[9px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 uppercase">{fallasList.length} fallas</span></div>
               <div className="space-y-1 mt-3"><h3 className="font-extrabold text-slate-850 text-xs uppercase tracking-wider group-hover:text-cyan-700">Estadísticas y confiabilidad</h3><p className="text-[11px] text-slate-500 leading-snug">Utilización, consumo, mantenciones, fallas, detenciones y desempeño por equipo.</p></div>
               <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] font-extrabold text-cyan-700"><span>Analizar Flota</span><ChevronRight className="w-3.5 h-3.5" /></div>
@@ -1009,7 +1016,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
             {/* Tarjeta 2: Asignación de Equipos */}
             <div 
-              onClick={() => setActiveSection('asignaciones')}
+              onClick={() => allowed('asignaciones','ver') && setActiveSection('asignaciones')} aria-disabled={!allowed('asignaciones','ver')}
               className="group bg-white border border-slate-200 rounded-3xl p-5 shadow-xs hover:shadow-md hover:border-blue-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]"
             >
               <div className="flex items-start justify-between">
@@ -1034,7 +1041,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
             {/* Tarjeta 3: Uso de Equipos */}
             <div 
-              onClick={() => setActiveSection('uso')}
+              onClick={() => allowed('uso','ver') && setActiveSection('uso')} aria-disabled={!allowed('uso','ver')}
               className="group bg-white border border-slate-200 rounded-3xl p-5 shadow-xs hover:shadow-md hover:border-emerald-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]"
             >
               <div className="flex items-start justify-between">
@@ -1059,7 +1066,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
             {/* Tarjeta 4: Reserva y Disponibilidad */}
             <div 
-              onClick={() => setActiveSection('reservas')}
+              onClick={() => allowed('reservas','ver') && setActiveSection('reservas')} aria-disabled={!allowed('reservas','ver')}
               className="group bg-white border border-slate-200 rounded-3xl p-5 shadow-xs hover:shadow-md hover:border-purple-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]"
             >
               <div className="flex items-start justify-between">
@@ -1084,7 +1091,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
             {/* Tarjeta 5: Arriendos a Terceros */}
             <div 
-              onClick={() => setActiveSection('arriendos')}
+              onClick={() => allowed('arriendos','ver') && setActiveSection('arriendos')} aria-disabled={!allowed('arriendos','ver')}
               className="group bg-white border border-slate-200 rounded-3xl p-5 shadow-xs hover:shadow-md hover:border-amber-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]"
             >
               <div className="flex items-start justify-between">
@@ -1119,29 +1126,30 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
       {/* 3. SUBMÓDULO 1: INVENTARIO DE MAQUINARIAS Y EQUIPOS */}
       {bulkImportOpen && canCreate && <EquipmentBulkImport company={user.empresa} categories={categories} onClose={() => setBulkImportOpen(false)} onImported={fetchData} />}
       {categoriesOpen && canConfigure && <EquipmentCategories company={user.empresa} categories={categories} equipment={maquinaria} onClose={()=>setCategoriesOpen(false)} onChanged={async()=>{if(!await fetchData())throw new Error('El cambio se guardó, pero no se pudo recargar el inventario. Actualiza la pantalla.');}}/>}
-{activeSection === 'inventario'&&<div className="flex flex-wrap gap-2" aria-label="Vistas del inventario"><button type="button" aria-pressed={inventoryView==='list'} onClick={()=>setInventoryView('list')} className={`rounded-xl border px-4 py-3 text-xs font-bold ${inventoryView==='list'?'bg-primary text-white':'bg-white'}`}>Listado de equipos</button><button type="button" aria-pressed={inventoryView==='groups'} onClick={()=>setInventoryView('groups')} className={`rounded-xl border px-4 py-3 text-xs font-bold ${inventoryView==='groups'?'bg-primary text-white':'bg-white'}`}>Grupos de equipos</button><button type="button" onClick={()=>setInventoryView('operators')} className="rounded-xl border px-4 py-3 text-xs font-bold">Operadores</button></div>}
+{activeSection === 'inventario' && allowed('inventario','ver')&&<div className="flex flex-wrap gap-2" aria-label="Vistas del inventario"><button type="button" aria-pressed={inventoryView==='list'} onClick={()=>setInventoryView('list')} className={`rounded-xl border px-4 py-3 text-xs font-bold ${inventoryView==='list'?'bg-primary text-white':'bg-white'}`}>Listado de equipos</button><button type="button" aria-pressed={inventoryView==='groups'} onClick={()=>setInventoryView('groups')} className={`rounded-xl border px-4 py-3 text-xs font-bold ${inventoryView==='groups'?'bg-primary text-white':'bg-white'}`}>Grupos de equipos</button><button type="button" onClick={()=>setInventoryView('operators')} className="rounded-xl border px-4 py-3 text-xs font-bold">Operadores</button></div>}
       {activeSection==='inventario'&&inventoryView==='operators'&&<MachineryOperators company={user.empresa}/>}
-      {activeSection === 'inventario'&&inventoryView==='groups'&&<EquipmentGroups key={user.empresa} company={user.empresa} equipment={maquinaria} works={obras} reservations={reservasList} rentals={arriendosList} canEdit={canEdit} onSaved={fetchData} onView={setViewingEquip}/>}
-      {activeSection === 'inventario'&&inventoryView==='list' && <EquipmentInventory equipment={maquinaria} categories={categories} works={obras} bookings={reservasList} rentals={arriendosList} loading={loading}
+      {activeSection === 'inventario' && allowed('inventario','ver')&&inventoryView==='groups'&&<EquipmentGroups key={user.empresa} company={user.empresa} equipment={maquinaria} works={obras} reservations={reservasList} rentals={arriendosList} canEdit={canEdit} onSaved={fetchData} onView={setViewingEquip}/>}
+      {activeSection === 'inventario' && allowed('inventario','ver')&&inventoryView==='list' && <EquipmentInventory equipment={maquinaria} categories={categories} works={obras} bookings={reservasList} rentals={arriendosList} loading={loading}
         canCreate={canCreate} canEdit={canEdit} canDelete={canDelete} canConfigure={canConfigure}
         onCreate={handleOpenAddModal} onImport={()=>setBulkImportOpen(true)} onCategories={()=>setCategoriesOpen(true)}
         onView={setViewingEquip} onEdit={handleOpenEditModal} onDelete={handleDeleteEquip}/>}
 
       {/* 4. SUBMÓDULO 2: ASIGNACIÓN DE EQUIPOS CON FECHA HASTA ESTIMADA */}
-      {activeSection === 'asignaciones' && (
-        <EquipmentAssignments equipment={maquinaria} works={obras} reservations={reservasList} rentals={arriendosList} company={user.empresa} canEdit={canEdit} canDownloadCharge={!permissionsLoading && can(user,permissions,'maquinaria.uso.descargar') && can(user,permissions,'maquinaria.fallas.descargar')} onSaved={fetchData} />
+      {activeSection === 'asignaciones' && allowed('asignaciones','ver') && (
+        <EquipmentAssignments equipment={maquinaria} works={obras} reservations={reservasList} rentals={arriendosList} company={user.empresa} canEdit={allowed('asignaciones','editar')} canDownloadCharge={allowed('uso','descargar') && allowed('fallas','descargar')} onSaved={fetchData} />
       )}
 
       {/* 5. SUBMÓDULO 3: USO DE EQUIPOS */}
-      {activeSection === 'uso' && (
+      {activeSection === 'uso' && allowed('uso','ver') && (
         <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-6">
           <div className="flex justify-between items-center border-b border-slate-100 pb-3">
             <div>
               <h3 className="text-sm font-extrabold text-slate-850 uppercase tracking-wider">Registro Operacional de Horómetros y Combustible</h3>
               <p className="text-xs text-slate-500">Bitácora diaria de horas trabajadas y consumo por equipo.</p>
             </div>
-            <button
+            <button disabled={!allowed('uso','crear')}
               onClick={() => {
+                if (!allowed('uso','crear')) return;
                 setUsoForm({
                   equipo_id: maquinaria[0] ? maquinaria[0].id.toString() : '',
                   equipo_patente: maquinaria[0] ? maquinaria[0].patente : '',
@@ -1204,15 +1212,15 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
         </div>
       )}
 
-      {activeSection === 'estadisticas' && (
+      {activeSection === 'estadisticas' && allowed('estadisticas','ver') && (
         <div className="space-y-5 animate-in fade-in duration-200">
           <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div><h3 className="text-sm font-extrabold text-slate-900 uppercase tracking-wider">Estadísticas y confiabilidad de flota</h3><p className="text-xs text-slate-500">Indicadores de uso, consumo, mantenibilidad y disponibilidad operacional.</p></div>
               <div className="flex flex-wrap gap-2">
                 <select value={statsEquipmentFilter} onChange={e => setStatsEquipmentFilter(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold"><option value="">Toda la flota</option>{maquinaria.map(m => <option key={m.id} value={m.id}>{m.tipo} · {m.patente}</option>)}</select>
-                <button onClick={() => { setFallaForm({ equipo_id: statsEquipmentFilter || (maquinaria[0]?.id ?? ''), fecha: dateToISO(new Date()), severidad: 'Media', detuvo_equipo: true, horas_fuera_servicio: '', descripcion: '', causa: '', solucion: '', responsable: user?.nombre || '' }); setFallaModalOpen(true); }} className="rounded-xl bg-rose-700 px-4 py-2 text-xs font-black text-white flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> Reportar falla</button>
-                <button onClick={() => { setMantencionForm({ equipo_id: statsEquipmentFilter || (maquinaria[0]?.id ?? ''), fecha: dateToISO(new Date()), tipo: 'Preventiva', horometro: '', descripcion: '', costo: '', proveedor: '', responsable: user?.nombre || '' }); setMantencionModalOpen(true); }} className="rounded-xl bg-indigo-700 px-4 py-2 text-xs font-black text-white flex items-center gap-1.5"><Wrench className="w-4 h-4" /> Registrar mantención</button>
+                <button disabled={!allowed('fallas','crear')} onClick={() => { setFallaForm({ equipo_id: statsEquipmentFilter || (maquinaria[0]?.id ?? ''), fecha: dateToISO(new Date()), severidad: 'Media', detuvo_equipo: true, horas_fuera_servicio: '', descripcion: '', causa: '', solucion: '', responsable: user?.nombre || '' }); setFallaModalOpen(true); }} className="rounded-xl bg-rose-700 px-4 py-2 text-xs font-black text-white flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> Reportar falla</button>
+                <button disabled={!allowed('mantenimiento','crear')} onClick={() => { setMantencionForm({ equipo_id: statsEquipmentFilter || (maquinaria[0]?.id ?? ''), fecha: dateToISO(new Date()), tipo: 'Preventiva', horometro: '', descripcion: '', costo: '', proveedor: '', responsable: user?.nombre || '' }); setMantencionModalOpen(true); }} className="rounded-xl bg-indigo-700 px-4 py-2 text-xs font-black text-white flex items-center gap-1.5"><Wrench className="w-4 h-4" /> Registrar mantención</button>
               </div>
             </div>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
@@ -1241,7 +1249,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
       )}
 
       {/* 6. SUBMÓDULO 4: RESERVA Y DISPONIBILIDAD (TABLA Y MATRIZ ESCALABLE PARA GRANDES VOLÚMENES) */}
-      {activeSection === 'reservas' && (
+      {activeSection === 'reservas' && allowed('reservas','ver') && (
         <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-6">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-3">
             <div>
@@ -1274,8 +1282,9 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                 </button>
               </div>
 
-              <button
+              <button disabled={!allowed('reservas','crear')}
                 onClick={() => {
+    if (!allowed('reservas','crear')) return;
                   setEditingReserva(null);
                   setReservaForm({
                     equipo_id: maquinaria[0] ? maquinaria[0].id.toString() : '',
@@ -1345,7 +1354,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                     {maquinaria.map((equipment, index) => {
                       const color = colorForEquipment(equipment, index);
                       return <div key={equipment.id} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-2">
-                        <input type="color" value={color} onChange={e => handleEquipmentColorChange(equipment, e.target.value.toUpperCase())} className="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent p-0" title="Elegir color" />
+                        <input type="color" disabled={!canEdit} value={color} onChange={e => handleEquipmentColorChange(equipment, e.target.value.toUpperCase())} className="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent p-0" title="Elegir color" />
                         <div className="min-w-0"><p className="text-[10px] font-black text-slate-900 truncate">{equipment.tipo}</p><p className="text-[9px] font-semibold text-slate-500 truncate">{equipment.patente} · {equipment.marca || 'Sin modelo'}</p></div>
                       </div>;
                     })}
@@ -1446,8 +1455,9 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                           <td className="p-3 text-right space-x-1">
                             {res && (
                               <>
-                                <button
+                                <button disabled={!allowed('reservas','editar')}
                                   onClick={() => {
+                                    if (!allowed('reservas','editar')) return;
                                     setEditingReserva(res);
                                     setReservaForm({
                                       equipo_id: res.equipo_id,
@@ -1464,7 +1474,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                                 >
                                   ✏️ Editar
                                 </button>
-                                <button
+                                <button disabled={!allowed('reservas','eliminar')}
                                   onClick={() => handleDeleteReserva(res)}
                                   className="px-2 py-1 rounded bg-red-100 hover:bg-red-200 font-bold text-[10px] text-red-700 transition"
                                   title="Cancelar Reserva"
@@ -1531,7 +1541,8 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                       <div className="flex justify-between items-center">
                         <span className="font-extrabold text-xs text-slate-850 uppercase">{res.equipo_tipo} ({res.equipo_patente})</span>
                         <div className="space-x-1">
-                          <button onClick={() => {
+                          <button disabled={!allowed('reservas','editar')} onClick={() => {
+                            if (!allowed('reservas','editar')) return;
                             setEditingReserva(res);
                             setReservaForm({
                               equipo_id: res.equipo_id,
@@ -1543,7 +1554,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                             });
                             setReservaModalOpen(true);
                           }} className="text-[10px]">✏️</button>
-                          <button onClick={() => handleDeleteReserva(res)} className="text-[10px]">🗑️</button>
+                          <button disabled={!allowed('reservas','eliminar')} onClick={() => handleDeleteReserva(res)} className="text-[10px]">🗑️</button>
                         </div>
                       </div>
                       <p className="text-[11px] text-blue-950 font-bold">Obra Futura: {res.obra_destino}</p>
@@ -1586,14 +1597,14 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
       )}
 
       {/* 7. SUBMÓDULO 5: ARRIENDOS A TERCEROS */}
-      {activeSection === 'arriendos' && (
+      {activeSection === 'arriendos' && allowed('arriendos','ver') && (
         <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-6">
           <div className="flex justify-between items-center border-b border-slate-100 pb-3">
             <div>
               <h3 className="text-sm font-extrabold text-slate-850 uppercase tracking-wider">Gestión de Arriendos a Terceros y Subcontratos</h3>
               <p className="text-xs text-slate-500">Registro de equipos arrendados a empresas externas con cobro de tarifas y plazos.</p>
             </div>
-            <button
+            <button disabled={!allowed('arriendos','crear')}
               onClick={() => {
                 setArriendoForm({
                   equipo_id: maquinaria[0] ? maquinaria[0].id.toString() : '',
@@ -1614,6 +1625,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                   fecha_fin: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
                   observaciones: ''
                 });
+                if (!allowed('arriendos','crear')) return;
                 setArriendoModalOpen(true);
               }}
               className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm"
@@ -1664,7 +1676,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
                   {/* Acciones del Contrato */}
                   <div className="pt-3 border-t border-amber-200/80 flex flex-wrap gap-2 justify-end text-xs">
-                    <button
+                    <button disabled={!allowed('arriendos','descargar')}
                       onClick={() => setQrModalArriendo(arr)}
                       className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold border border-blue-200 transition cursor-pointer flex items-center gap-1"
                       title="Generar e imprimir Código QR para cabina del equipo"
@@ -1673,15 +1685,16 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                       <span>📱 QR Terreno</span>
                     </button>
 
-                    <button
+                    <button disabled={!allowed('uso','ver')}
                       onClick={() => setViewingBitacoraArriendo(arr)}
                       className="px-3 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-900 font-bold border border-purple-200 transition cursor-pointer flex items-center gap-1"
                     >
                       <span>📋 Bitácora Uso</span>
                     </button>
 
-                    <button
+                    <button disabled={!allowed('arriendos','editar')}
                       onClick={() => {
+                        if (!allowed('arriendos','editar')) return;
                         setEditingArriendo(arr);
                         setArriendoForm({
                           equipo_id: arr.equipo_id,
@@ -1709,10 +1722,11 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                       <span>✏️ Editar Info</span>
                     </button>
 
-                    <button
+                    <button disabled={!allowed('arriendos','editar')}
                       onClick={() => {
                         setExtenderArriendo(arr);
                         setNuevaFechaFin(arr.fecha_fin || '');
+                        if (!allowed('arriendos','editar')) return;
                         setExtenderModalOpen(true);
                       }}
                       className="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold border border-amber-300 transition cursor-pointer flex items-center gap-1"
@@ -1870,7 +1884,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
                   <button
                     type="button"
-                    onClick={() => window.print()}
+                    disabled={!allowed('arriendos','descargar')} onClick={() => allowed('arriendos','descargar') && window.print()}
                     className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black text-xs transition cursor-pointer shadow-sm flex items-center gap-1.5 uppercase tracking-wider"
                   >
                     🖨️ Imprimir / PDF
@@ -2225,7 +2239,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  disabled={!allowed('arriendos','descargar')} onClick={() => allowed('arriendos','descargar') && window.print()}
                   className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black transition shadow-sm uppercase tracking-wider cursor-pointer"
                 >
                   🖨️ Imprimir Cartel / Adhesivo QR
@@ -2725,7 +2739,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
                 <div>
                   <label className="block text-[10px] font-bold uppercase text-slate-600 mb-1">Obra Asignada</label>
-                  <select
+                  <select disabled={!allowed('asignaciones','editar')}
                     value={formData.obra_nombre}
                     onChange={(e) => setFormData(prev => ({ ...prev, obra_nombre: e.target.value }))}
                     className="w-full border border-slate-200 rounded-xl p-2.5 font-bold text-slate-800"
@@ -2733,7 +2747,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                     <option value="">Bodega / sin asignar</option>
                     {obras.map(o => <option key={o.nombre} value={o.nombre}>{o.nombre}</option>)}
                   </select>
-                  {formData.obra_nombre && <label className="mt-3 block"><span className="mb-1 block text-[10px] font-bold uppercase text-slate-600">Asignado desde *</span><input required={!editingEquip || editingEquip.obra_nombre !== formData.obra_nombre || Boolean(editingEquip.fecha_asig)} type="date" value={formData.fecha_asig || ''} onChange={e => setFormData(prev => ({ ...prev, fecha_asig: e.target.value }))} className="w-full rounded-xl border border-slate-200 p-2.5 font-bold text-slate-800"/></label>}
+                  {formData.obra_nombre && <label className="mt-3 block"><span className="mb-1 block text-[10px] font-bold uppercase text-slate-600">Asignado desde *</span><input disabled={!allowed('asignaciones','editar')} required={allowed('asignaciones','editar') && (!editingEquip || editingEquip.obra_nombre !== formData.obra_nombre || Boolean(editingEquip.fecha_asig))} type="date" value={formData.fecha_asig || ''} onChange={e => setFormData(prev => ({ ...prev, fecha_asig: e.target.value }))} className="w-full rounded-xl border border-slate-200 p-2.5 font-bold text-slate-800"/></label>}
                 </div>
               </div>
 
@@ -2834,7 +2848,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
         </div>
       )}
 
-      {viewingEquip && <MachineryEquipmentDetailModal user={user} canEditForms={!permissionsLoading && can(user,permissions,'formularios.formularios.editar')} onChanged={fetchData}
+      {viewingEquip && <MachineryEquipmentDetailModal user={user} canEditForms={!user?._rolePreview && !permissionsLoading && can(user,permissions,'formularios.formularios.editar')} onChanged={fetchData}
         canConfigureMeter={!permissionsLoading && canEdit}
         onMeterSaved={reading=>{setViewingEquip(current=>current&&String(current.id)===String(viewingEquip.id)?{...current,horometro_inicial:reading}:current);setMaquinaria(current=>current.map(item=>String(item.id)===String(viewingEquip.id)?{...item,horometro_inicial:reading}:item));}}
         canConfigureDocuments={!permissionsLoading && canConfigure}
@@ -2848,9 +2862,9 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
         failures={fallasList}
         maintenance={mantencionesList}
         onClose={() => setViewingEquip(null)}
-        onUsage={() => { setUsoForm({ equipo_id: String(viewingEquip.id), equipo_patente: viewingEquip.patente || '', obra_nombre: viewingEquip.obra_nombre || 'Bodega / Sin asignar', fecha: dateToISO(new Date()), horometro_inicial: String(viewingEquip.horometro_inicial || 0), horometro_final: '', combustible_cargado: '0', operador: '', operador_id: '', observaciones: '' }); setViewingEquip(null); setUsoModalOpen(true); }}
-        onFailure={() => { setFallaForm({ equipo_id: String(viewingEquip.id), fecha: dateToISO(new Date()), severidad: 'Media', detuvo_equipo: true, horas_fuera_servicio: '', descripcion: '', causa: '', solucion: '', responsable: user?.nombre || user?.usuario || '' }); setViewingEquip(null); setFallaModalOpen(true); }}
-        onMaintenance={() => { setMantencionForm({ equipo_id: String(viewingEquip.id), fecha: dateToISO(new Date()), tipo: 'Preventiva', horometro: '', descripcion: '', costo: '', proveedor: '', responsable: user?.nombre || user?.usuario || '' }); setViewingEquip(null); setMantencionModalOpen(true); }}
+        onUsage={allowed('uso','crear') ? () => { setUsoForm({ equipo_id: String(viewingEquip.id), equipo_patente: viewingEquip.patente || '', obra_nombre: viewingEquip.obra_nombre || 'Bodega / Sin asignar', fecha: dateToISO(new Date()), horometro_inicial: String(viewingEquip.horometro_inicial || 0), horometro_final: '', combustible_cargado: '0', operador: '', operador_id: '', observaciones: '' }); setViewingEquip(null); setUsoModalOpen(true); } : undefined}
+        onFailure={allowed('fallas','crear') ? () => { setFallaForm({ equipo_id: String(viewingEquip.id), fecha: dateToISO(new Date()), severidad: 'Media', detuvo_equipo: true, horas_fuera_servicio: '', descripcion: '', causa: '', solucion: '', responsable: user?.nombre || user?.usuario || '' }); setViewingEquip(null); setFallaModalOpen(true); } : undefined}
+        onMaintenance={allowed('mantenimiento','crear') ? () => { setMantencionForm({ equipo_id: String(viewingEquip.id), fecha: dateToISO(new Date()), tipo: 'Preventiva', horometro: '', descripcion: '', costo: '', proveedor: '', responsable: user?.nombre || user?.usuario || '' }); setViewingEquip(null); setMantencionModalOpen(true); } : undefined}
       />}
 
     </div>

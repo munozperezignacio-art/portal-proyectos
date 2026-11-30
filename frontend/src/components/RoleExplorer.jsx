@@ -21,5 +21,6 @@ export default function RoleExplorer({user,name,onChange}){
  <label className="block text-xs font-bold text-slate-600">Ver como rol<select className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs" value={name} onChange={e=>{const role=roles.find(r=>r.nombre===e.target.value);onChange(role?{role,nav:deriveRoleNavigation(role,company)}:null);}}><option value="">Mi rol · Administrador de Empresa</option>{roles.map(r=><option key={r.nombre}>{r.nombre}</option>)}</select></label>
  {status.startsWith('No se pudieron')&&<button type="button" onClick={()=>setRetry(v=>v+1)}>Reintentar</button>}
  {status&&<p role="status">{status}</p>}
+ {name&&<div role="status" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"><strong>Vista de rol · Solo lectura</strong><p className="mt-1">Estás consultando la vista de {name}. No puedes crear, editar, eliminar ni enviar registros desde esta vista. Para trabajar, vuelve a tu rol.</p><button type="button" onClick={()=>onChange(null)} className="mt-2 rounded-lg border border-amber-300 bg-white px-3 py-2 font-bold">Volver a mi rol</button></div>}
  </div>;
 }
