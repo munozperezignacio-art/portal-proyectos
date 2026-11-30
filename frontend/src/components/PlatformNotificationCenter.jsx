@@ -54,7 +54,7 @@ export default function PlatformNotificationCenter({ user, onNavigate, compact =
   useEffect(() => {
     if (!document.hidden) load();
     const refresh = () => { if (!document.hidden) load(true); };
-    const timer = window.setInterval(refresh, 60000);
+    const timer = window.setInterval(refresh, 120000);
     window.addEventListener('obraxis:notifications', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => {

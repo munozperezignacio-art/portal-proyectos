@@ -54,7 +54,7 @@ test('OX loads on demand, retains a draft and waits again after changing modules
   await expect.poll(()=>count(page,'ox_consultas_modulo')).toBe(2);
 });
 
-test('notification polling pauses while the tab is hidden and resumes on return',async({page})=>{
+test('notification polling runs every two minutes, pauses while hidden and refreshes on demand',async({page})=>{
   await expect.poll(()=>count(page,'notificaciones-moviles')).toBe(1);
   await page.evaluate(()=>{
     Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});
@@ -68,5 +68,9 @@ test('notification polling pauses while the tab is hidden and resumes on return'
   });
   await expect.poll(()=>count(page,'notificaciones-moviles')).toBe(2);
   await page.clock.fastForward(60000);
+  expect(await count(page,'notificaciones-moviles')).toBe(2);
+  await page.clock.fastForward(60000);
   await expect.poll(()=>count(page,'notificaciones-moviles')).toBe(3);
+  await page.getByTitle('Centro de notificaciones').click();
+  await expect.poll(()=>count(page,'notificaciones-moviles')).toBe(4);
 });
