@@ -50,6 +50,73 @@ export type Database = {
         }
         Relationships: []
       }
+      acreditaciones_internas: {
+        Row: {
+          asunto: string
+          creado_por: string | null
+          created_at: string
+          destinatario_email: string
+          empresa: string
+          estado: string
+          id: number
+          obra_id: number | null
+          obra_nombre: string
+          observaciones: string | null
+          trabajadores_json: Json
+          updated_at: string
+        }
+        Insert: {
+          asunto: string
+          creado_por?: string | null
+          created_at?: string
+          destinatario_email: string
+          empresa: string
+          estado?: string
+          id?: number
+          obra_id?: number | null
+          obra_nombre: string
+          observaciones?: string | null
+          trabajadores_json?: Json
+          updated_at?: string
+        }
+        Update: {
+          asunto?: string
+          creado_por?: string | null
+          created_at?: string
+          destinatario_email?: string
+          empresa?: string
+          estado?: string
+          id?: number
+          obra_id?: number | null
+          obra_nombre?: string
+          observaciones?: string | null
+          trabajadores_json?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "acreditaciones_internas_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "acreditaciones_internas_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "acreditaciones_internas_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+        ]
+      }
       acreditaciones_proveedores: {
         Row: {
           companyDocs: Json
@@ -310,24 +377,125 @@ export type Database = {
         }
         Relationships: []
       }
+      arriendos_maquinaria: {
+        Row: {
+          cambio_costo_clp: number | null
+          cantidad_minima: number
+          costo: number
+          costo_original: number | null
+          created_at: string
+          empresa: string
+          equipo: string
+          fecha_inicio: string | null
+          fecha_termino: string | null
+          id: number
+          modalidad_dias: string
+          moneda_costo: string
+          obra_id: number | null
+          obra_nombre: string
+          observaciones: string | null
+          patente: string | null
+          proveedor: string
+          tipo_condicion_minima: string
+          unidad_costo: string
+          updated_at: string
+        }
+        Insert: {
+          cambio_costo_clp?: number | null
+          cantidad_minima?: number
+          costo?: number
+          costo_original?: number | null
+          created_at?: string
+          empresa: string
+          equipo: string
+          fecha_inicio?: string | null
+          fecha_termino?: string | null
+          id?: number
+          modalidad_dias?: string
+          moneda_costo?: string
+          obra_id?: number | null
+          obra_nombre: string
+          observaciones?: string | null
+          patente?: string | null
+          proveedor: string
+          tipo_condicion_minima?: string
+          unidad_costo?: string
+          updated_at?: string
+        }
+        Update: {
+          cambio_costo_clp?: number | null
+          cantidad_minima?: number
+          costo?: number
+          costo_original?: number | null
+          created_at?: string
+          empresa?: string
+          equipo?: string
+          fecha_inicio?: string | null
+          fecha_termino?: string | null
+          id?: number
+          modalidad_dias?: string
+          moneda_costo?: string
+          obra_id?: number | null
+          obra_nombre?: string
+          observaciones?: string | null
+          patente?: string | null
+          proveedor?: string
+          tipo_condicion_minima?: string
+          unidad_costo?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "arriendos_maquinaria_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "arriendos_maquinaria_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "arriendos_maquinaria_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+        ]
+      }
       asistencia_personal: {
         Row: {
           asistencia: string | null
           colacion: string | null
           created_at: string | null
           distancia_obra_m: number | null
+          distancia_salida_obra_m: number | null
           empresa: string
           fecha_marcacion: string
           firma_base64: string | null
+          firma_salida_base64: string | null
           horas_extras_auto: number | null
           horas_extras_manual: number | null
           horas_ordinarias: number | null
           id: number
           ingreso: string | null
+          jornada_aplicada: Json | null
+          jornada_ordinaria_horas: number | null
+          jornada_version_id: number | null
           latitud: number | null
+          latitud_salida: number | null
           longitud: number | null
+          longitud_salida: number | null
           obra_id: number
           obra_nombre: string | null
+          otras_horas: number
+          precision_gps_ingreso_m: number | null
+          precision_gps_salida_m: number | null
           rut: string | null
           rut_normalizado: string | null
           salida: string | null
@@ -340,18 +508,28 @@ export type Database = {
           colacion?: string | null
           created_at?: string | null
           distancia_obra_m?: number | null
+          distancia_salida_obra_m?: number | null
           empresa: string
           fecha_marcacion?: string
           firma_base64?: string | null
+          firma_salida_base64?: string | null
           horas_extras_auto?: number | null
           horas_extras_manual?: number | null
           horas_ordinarias?: number | null
           id?: number
           ingreso?: string | null
+          jornada_aplicada?: Json | null
+          jornada_ordinaria_horas?: number | null
+          jornada_version_id?: number | null
           latitud?: number | null
+          latitud_salida?: number | null
           longitud?: number | null
+          longitud_salida?: number | null
           obra_id: number
           obra_nombre?: string | null
+          otras_horas?: number
+          precision_gps_ingreso_m?: number | null
+          precision_gps_salida_m?: number | null
           rut?: string | null
           rut_normalizado?: string | null
           salida?: string | null
@@ -364,18 +542,28 @@ export type Database = {
           colacion?: string | null
           created_at?: string | null
           distancia_obra_m?: number | null
+          distancia_salida_obra_m?: number | null
           empresa?: string
           fecha_marcacion?: string
           firma_base64?: string | null
+          firma_salida_base64?: string | null
           horas_extras_auto?: number | null
           horas_extras_manual?: number | null
           horas_ordinarias?: number | null
           id?: number
           ingreso?: string | null
+          jornada_aplicada?: Json | null
+          jornada_ordinaria_horas?: number | null
+          jornada_version_id?: number | null
           latitud?: number | null
+          latitud_salida?: number | null
           longitud?: number | null
+          longitud_salida?: number | null
           obra_id?: number
           obra_nombre?: string | null
+          otras_horas?: number
+          precision_gps_ingreso_m?: number | null
+          precision_gps_salida_m?: number | null
           rut?: string | null
           rut_normalizado?: string | null
           salida?: string | null
@@ -385,6 +573,20 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "asistencia_personal_empresa_obra_nombre_fkey"
+            columns: ["empresa", "obra_nombre"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["empresa", "nombre"]
+          },
+          {
+            foreignKeyName: "asistencia_personal_jornada_version_id_fkey"
+            columns: ["jornada_version_id"]
+            isOneToOne: false
+            referencedRelation: "obra_jornadas_historial"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "asistencia_personal_obra_id_fkey"
             columns: ["obra_id"]
             isOneToOne: false
@@ -392,11 +594,18 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "asistencia_personal_obra_nombre_fkey"
-            columns: ["obra_nombre"]
+            foreignKeyName: "asistencia_personal_obra_id_fkey"
+            columns: ["obra_id"]
             isOneToOne: false
-            referencedRelation: "obras"
-            referencedColumns: ["nombre"]
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "asistencia_personal_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
           },
         ]
       }
@@ -497,83 +706,74 @@ export type Database = {
         Row: {
           cantidad: number | null
           created_at: string | null
+          cuadrilla_id: number | null
+          cuadrilla_miembros: Json
+          cuadrilla_nombre: string | null
           empresa: string
           frente: string | null
           horas_cuadrilla: number | null
           id: number
-          presupuesto_item_id: number | null
-          tipo_item: string
-          nivel: number
-          parent_codigo: string | null
           obra_id: number
           obra_nombre: string | null
           observaciones: string | null
           partida: string | null
           partida_id: number | null
-          cuadrilla_id: number | null
-          cuadrilla_miembros: Json
-          cuadrilla_nombre: string | null
+          specialty_session_id: string | null
           supervisor: string | null
           unidad: string | null
         }
         Insert: {
           cantidad?: number | null
           created_at?: string | null
+          cuadrilla_id?: number | null
+          cuadrilla_miembros?: Json
+          cuadrilla_nombre?: string | null
           empresa: string
           frente?: string | null
           horas_cuadrilla?: number | null
           id?: number
-          presupuesto_item_id?: number | null
-          tipo_item?: string
-          nivel?: number
-          parent_codigo?: string | null
           obra_id: number
           obra_nombre?: string | null
           observaciones?: string | null
           partida?: string | null
           partida_id?: number | null
-          cuadrilla_id?: number | null
-          cuadrilla_miembros?: Json
-          cuadrilla_nombre?: string | null
+          specialty_session_id?: string | null
           supervisor?: string | null
           unidad?: string | null
         }
         Update: {
           cantidad?: number | null
           created_at?: string | null
+          cuadrilla_id?: number | null
+          cuadrilla_miembros?: Json
+          cuadrilla_nombre?: string | null
           empresa?: string
           frente?: string | null
           horas_cuadrilla?: number | null
           id?: number
-          presupuesto_item_id?: number | null
-          tipo_item?: string
-          nivel?: number
-          parent_codigo?: string | null
           obra_id?: number
           obra_nombre?: string | null
           observaciones?: string | null
           partida?: string | null
           partida_id?: number | null
-          cuadrilla_id?: number | null
-          cuadrilla_miembros?: Json
-          cuadrilla_nombre?: string | null
+          specialty_session_id?: string | null
           supervisor?: string | null
           unidad?: string | null
         }
         Relationships: [
-          {
-            foreignKeyName: "partidas_obra_presupuesto_item_id_fkey"
-            columns: ["presupuesto_item_id"]
-            isOneToOne: false
-            referencedRelation: "presupuestos_items"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "avances_produccion_partidas_cuadrilla_id_fkey"
             columns: ["cuadrilla_id"]
             isOneToOne: false
             referencedRelation: "obra_cuadrillas"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "avances_produccion_partidas_empresa_obra_nombre_fkey"
+            columns: ["empresa", "obra_nombre"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["empresa", "nombre"]
           },
           {
             foreignKeyName: "avances_produccion_partidas_obra_id_fkey"
@@ -583,18 +783,25 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "avances_produccion_partidas_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "avances_produccion_partidas_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+          {
             foreignKeyName: "avances_produccion_partidas_partida_id_fkey"
             columns: ["partida_id"]
             isOneToOne: false
             referencedRelation: "partidas_obra"
             referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "avances_produccion_partidas_obra_nombre_fkey"
-            columns: ["obra_nombre"]
-            isOneToOne: false
-            referencedRelation: "obras"
-            referencedColumns: ["nombre"]
           },
         ]
       }
@@ -975,6 +1182,7 @@ export type Database = {
       }
       calidad_rdi: {
         Row: {
+          adjuntos: Json
           cantidad: number | null
           codigo: string
           created_at: string | null
@@ -996,6 +1204,7 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          adjuntos?: Json
           cantidad?: number | null
           codigo: string
           created_at?: string | null
@@ -1017,6 +1226,7 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          adjuntos?: Json
           cantidad?: number | null
           codigo?: string
           created_at?: string | null
@@ -1109,6 +1319,7 @@ export type Database = {
       }
       calidad_recepciones_partidas: {
         Row: {
+          adjuntos: Json
           cantidad: number | null
           codigo: string
           created_at: string | null
@@ -1129,6 +1340,7 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          adjuntos?: Json
           cantidad?: number | null
           codigo: string
           created_at?: string | null
@@ -1149,6 +1361,7 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          adjuntos?: Json
           cantidad?: number | null
           codigo?: string
           created_at?: string | null
@@ -1880,11 +2093,39 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "contratos_colaborativos_obra_colaboradora_id_fkey"
+            columns: ["obra_colaboradora_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "contratos_colaborativos_obra_colaboradora_id_fkey"
+            columns: ["obra_colaboradora_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+          {
             foreignKeyName: "contratos_colaborativos_obra_contratista_id_fkey"
             columns: ["obra_contratista_id"]
             isOneToOne: false
             referencedRelation: "obras"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contratos_colaborativos_obra_contratista_id_fkey"
+            columns: ["obra_contratista_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "contratos_colaborativos_obra_contratista_id_fkey"
+            columns: ["obra_contratista_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
           },
         ]
       }
@@ -2059,6 +2300,148 @@ export type Database = {
         }
         Relationships: []
       }
+      correo_conversaciones: {
+        Row: {
+          asunto: string
+          buzon: string
+          contacto_id: number | null
+          created_at: string
+          empresa: string
+          estado: string
+          id: string
+          no_leidos: number
+          notas_internas: string | null
+          participante_correo: string
+          participante_nombre: string | null
+          responsable_auth_user_id: string | null
+          responsable_nombre: string | null
+          ultimo_mensaje_at: string
+          updated_at: string
+        }
+        Insert: {
+          asunto?: string
+          buzon?: string
+          contacto_id?: number | null
+          created_at?: string
+          empresa?: string
+          estado?: string
+          id?: string
+          no_leidos?: number
+          notas_internas?: string | null
+          participante_correo: string
+          participante_nombre?: string | null
+          responsable_auth_user_id?: string | null
+          responsable_nombre?: string | null
+          ultimo_mensaje_at?: string
+          updated_at?: string
+        }
+        Update: {
+          asunto?: string
+          buzon?: string
+          contacto_id?: number | null
+          created_at?: string
+          empresa?: string
+          estado?: string
+          id?: string
+          no_leidos?: number
+          notas_internas?: string | null
+          participante_correo?: string
+          participante_nombre?: string | null
+          responsable_auth_user_id?: string | null
+          responsable_nombre?: string | null
+          ultimo_mensaje_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "correo_conversaciones_contacto_id_fkey"
+            columns: ["contacto_id"]
+            isOneToOne: false
+            referencedRelation: "contactos_publicos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      correo_mensajes: {
+        Row: {
+          actor_auth_user_id: string | null
+          actor_nombre: string | null
+          adjuntos: Json
+          asunto: string
+          cc: Json
+          conversacion_id: string
+          created_at: string
+          cuerpo_html: string | null
+          cuerpo_texto: string | null
+          destinatarios: Json
+          direccion: string
+          enviado_at: string | null
+          error_detalle: string | null
+          estado: string
+          id: string
+          in_reply_to: string | null
+          message_id: string | null
+          recibido_at: string | null
+          remitente_correo: string
+          remitente_nombre: string | null
+          resend_email_id: string | null
+        }
+        Insert: {
+          actor_auth_user_id?: string | null
+          actor_nombre?: string | null
+          adjuntos?: Json
+          asunto?: string
+          cc?: Json
+          conversacion_id: string
+          created_at?: string
+          cuerpo_html?: string | null
+          cuerpo_texto?: string | null
+          destinatarios?: Json
+          direccion: string
+          enviado_at?: string | null
+          error_detalle?: string | null
+          estado?: string
+          id?: string
+          in_reply_to?: string | null
+          message_id?: string | null
+          recibido_at?: string | null
+          remitente_correo: string
+          remitente_nombre?: string | null
+          resend_email_id?: string | null
+        }
+        Update: {
+          actor_auth_user_id?: string | null
+          actor_nombre?: string | null
+          adjuntos?: Json
+          asunto?: string
+          cc?: Json
+          conversacion_id?: string
+          created_at?: string
+          cuerpo_html?: string | null
+          cuerpo_texto?: string | null
+          destinatarios?: Json
+          direccion?: string
+          enviado_at?: string | null
+          error_detalle?: string | null
+          estado?: string
+          id?: string
+          in_reply_to?: string | null
+          message_id?: string | null
+          recibido_at?: string | null
+          remitente_correo?: string
+          remitente_nombre?: string | null
+          resend_email_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "correo_mensajes_conversacion_id_fkey"
+            columns: ["conversacion_id"]
+            isOneToOne: false
+            referencedRelation: "correo_conversaciones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       correo_sistema_intentos: {
         Row: {
           actor_id: string | null
@@ -2086,47 +2469,104 @@ export type Database = {
         }
         Relationships: []
       }
+      costos_control_historial: {
+        Row: {
+          anterior: Json | null
+          empresa: string
+          fecha: string
+          id: number
+          nuevo: Json | null
+          tabla: string
+          usuario: string | null
+        }
+        Insert: {
+          anterior?: Json | null
+          empresa: string
+          fecha?: string
+          id?: never
+          nuevo?: Json | null
+          tabla: string
+          usuario?: string | null
+        }
+        Update: {
+          anterior?: Json | null
+          empresa?: string
+          fecha?: string
+          id?: never
+          nuevo?: Json | null
+          tabla?: string
+          usuario?: string | null
+        }
+        Relationships: []
+      }
       costos_reales_obra: {
         Row: {
           asociar_factura: boolean | null
           created_at: string | null
           empresa: string | null
+          estado_costo: string
+          fecha_costo: string | null
           id: number
+          importacion_clave: string | null
+          importacion_datos: Json | null
           imputaciones: Json | null
           monto: number
+          monto_iva: number | null
+          monto_total: number | null
           nombre: string
           num_factura: string | null
+          num_oc: string | null
           obra_nombre: string
           origen: string | null
           origen_id: number | null
+          proveedor_nombre: string | null
+          proveedor_rut: string | null
           tipo_costo: string | null
         }
         Insert: {
           asociar_factura?: boolean | null
           created_at?: string | null
           empresa?: string | null
+          estado_costo?: string
+          fecha_costo?: string | null
           id?: number
+          importacion_clave?: string | null
+          importacion_datos?: Json | null
           imputaciones?: Json | null
           monto?: number
+          monto_iva?: number | null
+          monto_total?: number | null
           nombre: string
           num_factura?: string | null
+          num_oc?: string | null
           obra_nombre: string
           origen?: string | null
           origen_id?: number | null
+          proveedor_nombre?: string | null
+          proveedor_rut?: string | null
           tipo_costo?: string | null
         }
         Update: {
           asociar_factura?: boolean | null
           created_at?: string | null
           empresa?: string | null
+          estado_costo?: string
+          fecha_costo?: string | null
           id?: number
+          importacion_clave?: string | null
+          importacion_datos?: Json | null
           imputaciones?: Json | null
           monto?: number
+          monto_iva?: number | null
+          monto_total?: number | null
           nombre?: string
           num_factura?: string | null
+          num_oc?: string | null
           obra_nombre?: string
           origen?: string | null
           origen_id?: number | null
+          proveedor_nombre?: string | null
+          proveedor_rut?: string | null
           tipo_costo?: string | null
         }
         Relationships: []
@@ -2509,6 +2949,485 @@ export type Database = {
         }
         Relationships: []
       }
+      enex_assignment_audit: {
+        Row: {
+          actor: string
+          empresa: string
+          happened_at: string
+          id: string
+          movement_id: string
+          new_assignment: Json
+          previous_assignment: Json | null
+        }
+        Insert: {
+          actor?: string
+          empresa: string
+          happened_at?: string
+          id?: string
+          movement_id: string
+          new_assignment: Json
+          previous_assignment?: Json | null
+        }
+        Update: {
+          actor?: string
+          empresa?: string
+          happened_at?: string
+          id?: string
+          movement_id?: string
+          new_assignment?: Json
+          previous_assignment?: Json | null
+        }
+        Relationships: []
+      }
+      enex_assignments: {
+        Row: {
+          actor: string
+          centro_gestion_id: number | null
+          empresa: string
+          movement_id: string
+          note: string
+          obra_id: number | null
+          updated_at: string
+        }
+        Insert: {
+          actor?: string
+          centro_gestion_id?: number | null
+          empresa: string
+          movement_id: string
+          note?: string
+          obra_id?: number | null
+          updated_at?: string
+        }
+        Update: {
+          actor?: string
+          centro_gestion_id?: number | null
+          empresa?: string
+          movement_id?: string
+          note?: string
+          obra_id?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "enex_assignments_centro_gestion_id_fkey"
+            columns: ["centro_gestion_id"]
+            isOneToOne: false
+            referencedRelation: "facturacion_centros_gestion"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "enex_assignments_empresa_movement_id_fkey"
+            columns: ["empresa", "movement_id"]
+            isOneToOne: false
+            referencedRelation: "enex_movements"
+            referencedColumns: ["empresa", "id"]
+          },
+          {
+            foreignKeyName: "enex_assignments_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "enex_assignments_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "enex_assignments_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+        ]
+      }
+      enex_automation_runs: {
+        Row: {
+          completed_at: string | null
+          empresa: string
+          error: string | null
+          evidence: Json
+          id: string
+          new_ids: string[]
+          payload: Json
+          provider_id: string | null
+          repeated: number
+          requested_at: string
+          status: string
+        }
+        Insert: {
+          completed_at?: string | null
+          empresa?: string
+          error?: string | null
+          evidence: Json
+          id: string
+          new_ids?: string[]
+          payload: Json
+          provider_id?: string | null
+          repeated?: number
+          requested_at?: string
+          status: string
+        }
+        Update: {
+          completed_at?: string | null
+          empresa?: string
+          error?: string | null
+          evidence?: Json
+          id?: string
+          new_ids?: string[]
+          payload?: Json
+          provider_id?: string | null
+          repeated?: number
+          requested_at?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      enex_import_receipts: {
+        Row: {
+          actor: string
+          created_at: string
+          empresa: string
+          id: string
+          import_source: string
+          inserted: number
+          received: number
+          repeated: number
+        }
+        Insert: {
+          actor?: string
+          created_at?: string
+          empresa: string
+          id?: string
+          import_source?: string
+          inserted: number
+          received: number
+          repeated: number
+        }
+        Update: {
+          actor?: string
+          created_at?: string
+          empresa?: string
+          id?: string
+          import_source?: string
+          inserted?: number
+          received?: number
+          repeated?: number
+        }
+        Relationships: []
+      }
+      enex_invoice_drafts: {
+        Row: {
+          created_at: string
+          created_by: string
+          document: string
+          emitted_at: string | null
+          empresa: string
+          id: string
+          invoice: Json
+          issuer_rut: string
+          portal: string
+          revision: number
+          source_path: string
+          updated_at: string
+          updated_by: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          document: string
+          emitted_at?: string | null
+          empresa: string
+          id: string
+          invoice: Json
+          issuer_rut: string
+          portal: string
+          revision?: number
+          source_path: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          document?: string
+          emitted_at?: string | null
+          empresa?: string
+          id?: string
+          invoice?: Json
+          issuer_rut?: string
+          portal?: string
+          revision?: number
+          source_path?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: []
+      }
+      enex_invoice_guides: {
+        Row: {
+          document: string
+          empresa: string
+          invoice_id: string
+          portal: string
+        }
+        Insert: {
+          document: string
+          empresa: string
+          invoice_id: string
+          portal: string
+        }
+        Update: {
+          document?: string
+          empresa?: string
+          invoice_id?: string
+          portal?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "enex_invoice_guides_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "enex_invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      enex_invoice_rules: {
+        Row: {
+          actor: string
+          empresa: string
+          machinery_threshold_milli: number
+          revision: number
+          updated_at: string
+        }
+        Insert: {
+          actor?: string
+          empresa: string
+          machinery_threshold_milli?: number
+          revision?: number
+          updated_at?: string
+        }
+        Update: {
+          actor?: string
+          empresa?: string
+          machinery_threshold_milli?: number
+          revision?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      enex_invoice_rules_audit: {
+        Row: {
+          actor: string
+          empresa: string
+          happened_at: string
+          id: string
+          machinery_threshold_milli: number
+          previous_threshold_milli: number | null
+          revision: number
+        }
+        Insert: {
+          actor?: string
+          empresa: string
+          happened_at?: string
+          id?: string
+          machinery_threshold_milli: number
+          previous_threshold_milli?: number | null
+          revision: number
+        }
+        Update: {
+          actor?: string
+          empresa?: string
+          happened_at?: string
+          id?: string
+          machinery_threshold_milli?: number
+          previous_threshold_milli?: number | null
+          revision?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "enex_invoice_rules_audit_empresa_fkey"
+            columns: ["empresa"]
+            isOneToOne: false
+            referencedRelation: "enex_invoice_rules"
+            referencedColumns: ["empresa"]
+          },
+        ]
+      }
+      enex_invoices: {
+        Row: {
+          actor: string
+          document: string
+          empresa: string
+          id: string
+          invoice: Json
+          issued_at: string
+          issuer_rut: string
+          portal: string
+          reconciliation: Json
+          source_path: string
+        }
+        Insert: {
+          actor?: string
+          document: string
+          empresa: string
+          id: string
+          invoice: Json
+          issued_at?: string
+          issuer_rut: string
+          portal: string
+          reconciliation: Json
+          source_path: string
+        }
+        Update: {
+          actor?: string
+          document?: string
+          empresa?: string
+          id?: string
+          invoice?: Json
+          issued_at?: string
+          issuer_rut?: string
+          portal?: string
+          reconciliation?: Json
+          source_path?: string
+        }
+        Relationships: []
+      }
+      enex_movements: {
+        Row: {
+          actor: string
+          amount_signed: number
+          currency: string | null
+          document: string
+          empresa: string
+          id: string
+          import_source: string
+          ingested_at: string
+          kind: string
+          liters_milli: number
+          occurred_local: string
+          portal: string
+          source_timezone: string | null
+          station: string | null
+          station_commune: string | null
+          tax_breakdown: Json | null
+          vehicle: string
+        }
+        Insert: {
+          actor?: string
+          amount_signed: number
+          currency?: string | null
+          document: string
+          empresa: string
+          id?: string
+          import_source?: string
+          ingested_at?: string
+          kind: string
+          liters_milli: number
+          occurred_local: string
+          portal: string
+          source_timezone?: string | null
+          station?: string | null
+          station_commune?: string | null
+          tax_breakdown?: Json | null
+          vehicle: string
+        }
+        Update: {
+          actor?: string
+          amount_signed?: number
+          currency?: string | null
+          document?: string
+          empresa?: string
+          id?: string
+          import_source?: string
+          ingested_at?: string
+          kind?: string
+          liters_milli?: number
+          occurred_local?: string
+          portal?: string
+          source_timezone?: string | null
+          station?: string | null
+          station_commune?: string | null
+          tax_breakdown?: Json | null
+          vehicle?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "enex_movements_empresa_fkey"
+            columns: ["empresa"]
+            isOneToOne: false
+            referencedRelation: "config_empresa"
+            referencedColumns: ["empresa"]
+          },
+        ]
+      }
+      enex_owners: {
+        Row: {
+          empresa: string
+          owner_id: string
+          portal: string
+          vehicle: string
+        }
+        Insert: {
+          empresa: string
+          owner_id: string
+          portal: string
+          vehicle: string
+        }
+        Update: {
+          empresa?: string
+          owner_id?: string
+          portal?: string
+          vehicle?: string
+        }
+        Relationships: []
+      }
+      equipo_documentos_qr: {
+        Row: {
+          created_at: string
+          created_by: string
+          deleted_at: string | null
+          equipo_id: number
+          fecha_vencimiento: string | null
+          id: string
+          nombre: string
+          publico_qr: boolean
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          equipo_id: number
+          fecha_vencimiento?: string | null
+          id?: string
+          nombre: string
+          publico_qr?: boolean
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          equipo_id?: number
+          fecha_vencimiento?: string | null
+          id?: string
+          nombre?: string
+          publico_qr?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "equipo_documentos_qr_equipo_id_fkey"
+            columns: ["equipo_id"]
+            isOneToOne: false
+            referencedRelation: "inventario_maquinaria"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       estados_pago_obra: {
         Row: {
           anticipo_descontado: number
@@ -2531,10 +3450,18 @@ export type Database = {
           factura_numero: string | null
           factura_observaciones: string | null
           fecha_corte: string
+          fecha_tipo_cambio: string | null
+          fuente_tipo_cambio: string | null
           id: number
           items: Json
+          iva_monto: number
+          iva_pct: number
+          moneda_contrato: string
           monto_bruto: number
+          monto_bruto_moneda_origen: number | null
           monto_neto: number
+          monto_neto_moneda_origen: number | null
+          monto_total: number
           numero: number
           obra_nombre: string
           observacion_aprobacion: string | null
@@ -2545,6 +3472,7 @@ export type Database = {
           retencion_pct: number
           revisor_email: string | null
           revisor_nombre: string | null
+          tipo_cambio_clp: number
           token_aprobacion: string | null
           token_revision: string | null
           trazabilidad: Json
@@ -2571,10 +3499,18 @@ export type Database = {
           factura_numero?: string | null
           factura_observaciones?: string | null
           fecha_corte: string
+          fecha_tipo_cambio?: string | null
+          fuente_tipo_cambio?: string | null
           id?: number
           items?: Json
+          iva_monto?: number
+          iva_pct?: number
+          moneda_contrato?: string
           monto_bruto?: number
+          monto_bruto_moneda_origen?: number | null
           monto_neto?: number
+          monto_neto_moneda_origen?: number | null
+          monto_total?: number
           numero: number
           obra_nombre: string
           observacion_aprobacion?: string | null
@@ -2585,6 +3521,7 @@ export type Database = {
           retencion_pct?: number
           revisor_email?: string | null
           revisor_nombre?: string | null
+          tipo_cambio_clp?: number
           token_aprobacion?: string | null
           token_revision?: string | null
           trazabilidad?: Json
@@ -2611,10 +3548,18 @@ export type Database = {
           factura_numero?: string | null
           factura_observaciones?: string | null
           fecha_corte?: string
+          fecha_tipo_cambio?: string | null
+          fuente_tipo_cambio?: string | null
           id?: number
           items?: Json
+          iva_monto?: number
+          iva_pct?: number
+          moneda_contrato?: string
           monto_bruto?: number
+          monto_bruto_moneda_origen?: number | null
           monto_neto?: number
+          monto_neto_moneda_origen?: number | null
+          monto_total?: number
           numero?: number
           obra_nombre?: string
           observacion_aprobacion?: string | null
@@ -2625,6 +3570,7 @@ export type Database = {
           retencion_pct?: number
           revisor_email?: string | null
           revisor_nombre?: string | null
+          tipo_cambio_clp?: number
           token_aprobacion?: string | null
           token_revision?: string | null
           trazabilidad?: Json
@@ -3407,6 +4353,48 @@ export type Database = {
         }
         Relationships: []
       }
+      iconstruye_homologacion_gastos: {
+        Row: {
+          clave: string
+          empresa: string
+          tipo_costo: string
+        }
+        Insert: {
+          clave: string
+          empresa: string
+          tipo_costo: string
+        }
+        Update: {
+          clave?: string
+          empresa?: string
+          tipo_costo?: string
+        }
+        Relationships: []
+      }
+      indicadores_economicos_cache: {
+        Row: {
+          consultado_en: string
+          fecha: string
+          fuente: string
+          moneda: string
+          valor: number
+        }
+        Insert: {
+          consultado_en?: string
+          fecha: string
+          fuente: string
+          moneda: string
+          valor: number
+        }
+        Update: {
+          consultado_en?: string
+          fecha?: string
+          fuente?: string
+          moneda?: string
+          valor?: number
+        }
+        Relationships: []
+      }
       informes_ejecuciones: {
         Row: {
           aprobado_at: string | null
@@ -3568,11 +4556,15 @@ export type Database = {
       inventario_maquinaria: {
         Row: {
           cantidad_minima: number
+          categoria_id: number | null
           color_calendario: string
           costo_interno: number
           created_at: string | null
           empresa: string
           estado_equipo: string | null
+          fecha_asig: string | null
+          fecha_cambio_asignacion: string | null
+          fecha_hasta_estimada: string | null
           foto_derecha: string | null
           foto_frontal: string | null
           foto_izquierda: string | null
@@ -3589,6 +4581,7 @@ export type Database = {
           obra_nombre: string | null
           patente: string | null
           planes_mantencion: Json
+          proveedor_nombre: string | null
           publico_token: string
           tipo: string
           tipo_activo: string | null
@@ -3597,11 +4590,15 @@ export type Database = {
         }
         Insert: {
           cantidad_minima?: number
+          categoria_id?: number | null
           color_calendario?: string
           costo_interno?: number
           created_at?: string | null
           empresa?: string
           estado_equipo?: string | null
+          fecha_asig?: string | null
+          fecha_cambio_asignacion?: string | null
+          fecha_hasta_estimada?: string | null
           foto_derecha?: string | null
           foto_frontal?: string | null
           foto_izquierda?: string | null
@@ -3618,6 +4615,7 @@ export type Database = {
           obra_nombre?: string | null
           patente?: string | null
           planes_mantencion?: Json
+          proveedor_nombre?: string | null
           publico_token?: string
           tipo: string
           tipo_activo?: string | null
@@ -3626,11 +4624,15 @@ export type Database = {
         }
         Update: {
           cantidad_minima?: number
+          categoria_id?: number | null
           color_calendario?: string
           costo_interno?: number
           created_at?: string | null
           empresa?: string
           estado_equipo?: string | null
+          fecha_asig?: string | null
+          fecha_cambio_asignacion?: string | null
+          fecha_hasta_estimada?: string | null
           foto_derecha?: string | null
           foto_frontal?: string | null
           foto_izquierda?: string | null
@@ -3647,6 +4649,7 @@ export type Database = {
           obra_nombre?: string | null
           patente?: string | null
           planes_mantencion?: Json
+          proveedor_nombre?: string | null
           publico_token?: string
           tipo?: string
           tipo_activo?: string | null
@@ -3655,17 +4658,23 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "inventario_maquinaria_obra_nombre_fkey"
-            columns: ["obra_nombre"]
+            foreignKeyName: "inventario_categoria_empresa_fk"
+            columns: ["categoria_id", "empresa"]
+            isOneToOne: false
+            referencedRelation: "maquinaria_categorias"
+            referencedColumns: ["id", "empresa"]
+          },
+          {
+            foreignKeyName: "inventario_maquinaria_empresa_obra_nombre_fkey"
+            columns: ["empresa", "obra_nombre"]
             isOneToOne: false
             referencedRelation: "obras"
-            referencedColumns: ["nombre"]
+            referencedColumns: ["empresa", "nombre"]
           },
         ]
       }
       inventario_materiales: {
         Row: {
-          unidad: string | null
           cantidad: number | null
           created_at: string | null
           empresa: string
@@ -3674,9 +4683,9 @@ export type Database = {
           material: string | null
           obra_nombre: string | null
           tipo_movimiento: string | null
+          unidad: string | null
         }
         Insert: {
-          unidad?: string | null
           cantidad?: number | null
           created_at?: string | null
           empresa: string
@@ -3685,9 +4694,9 @@ export type Database = {
           material?: string | null
           obra_nombre?: string | null
           tipo_movimiento?: string | null
+          unidad?: string | null
         }
         Update: {
-          unidad?: string | null
           cantidad?: number | null
           created_at?: string | null
           empresa?: string
@@ -3696,14 +4705,15 @@ export type Database = {
           material?: string | null
           obra_nombre?: string | null
           tipo_movimiento?: string | null
+          unidad?: string | null
         }
         Relationships: [
           {
-            foreignKeyName: "inventario_materiales_obra_nombre_fkey"
-            columns: ["obra_nombre"]
+            foreignKeyName: "inventario_materiales_empresa_obra_nombre_fkey"
+            columns: ["empresa", "obra_nombre"]
             isOneToOne: false
             referencedRelation: "obras"
-            referencedColumns: ["nombre"]
+            referencedColumns: ["empresa", "nombre"]
           },
         ]
       }
@@ -3857,6 +4867,8 @@ export type Database = {
           area: string | null
           banco: string | null
           cargo: string | null
+          causal_termino_contrato: string | null
+          centro_gestion_defecto_id: number | null
           centro_gestion_id: number | null
           centro_trabajo: string | null
           centro_trabajo_id: number | null
@@ -3864,17 +4876,20 @@ export type Database = {
           created_at: string | null
           email: string | null
           empresa: string | null
+          estado: string | null
           fecha_asig: string | null
           fecha_inicio_contrato: string | null
           fecha_vencimiento_contrato: string | null
           fono: string | null
           gratificacion: string | null
+          horas_semanales: number | null
           id: number
           inicio: string | null
           movilizacion: number | null
           nombre: string
           numero_cuenta: string | null
           obra_nombre: string | null
+          otras_asignaciones: Json
           prevision_salud: string | null
           rut: string | null
           sueldo_base: number | null
@@ -3887,6 +4902,8 @@ export type Database = {
           area?: string | null
           banco?: string | null
           cargo?: string | null
+          causal_termino_contrato?: string | null
+          centro_gestion_defecto_id?: number | null
           centro_gestion_id?: number | null
           centro_trabajo?: string | null
           centro_trabajo_id?: number | null
@@ -3894,17 +4911,20 @@ export type Database = {
           created_at?: string | null
           email?: string | null
           empresa?: string | null
+          estado?: string | null
           fecha_asig?: string | null
           fecha_inicio_contrato?: string | null
           fecha_vencimiento_contrato?: string | null
           fono?: string | null
           gratificacion?: string | null
+          horas_semanales?: number | null
           id?: number
           inicio?: string | null
           movilizacion?: number | null
           nombre: string
           numero_cuenta?: string | null
           obra_nombre?: string | null
+          otras_asignaciones?: Json
           prevision_salud?: string | null
           rut?: string | null
           sueldo_base?: number | null
@@ -3917,6 +4937,8 @@ export type Database = {
           area?: string | null
           banco?: string | null
           cargo?: string | null
+          causal_termino_contrato?: string | null
+          centro_gestion_defecto_id?: number | null
           centro_gestion_id?: number | null
           centro_trabajo?: string | null
           centro_trabajo_id?: number | null
@@ -3924,17 +4946,20 @@ export type Database = {
           created_at?: string | null
           email?: string | null
           empresa?: string | null
+          estado?: string | null
           fecha_asig?: string | null
           fecha_inicio_contrato?: string | null
           fecha_vencimiento_contrato?: string | null
           fono?: string | null
           gratificacion?: string | null
+          horas_semanales?: number | null
           id?: number
           inicio?: string | null
           movilizacion?: number | null
           nombre?: string
           numero_cuenta?: string | null
           obra_nombre?: string | null
+          otras_asignaciones?: Json
           prevision_salud?: string | null
           rut?: string | null
           sueldo_base?: number | null
@@ -3943,6 +4968,13 @@ export type Database = {
           tipo_cuenta?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "maestro_personal_centro_gestion_defecto_id_fkey"
+            columns: ["centro_gestion_defecto_id"]
+            isOneToOne: false
+            referencedRelation: "facturacion_centros_gestion"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "maestro_personal_centro_gestion_id_fkey"
             columns: ["centro_gestion_id"]
@@ -3958,11 +4990,11 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "maestro_personal_obra_nombre_fkey"
-            columns: ["obra_nombre"]
+            foreignKeyName: "maestro_personal_empresa_obra_nombre_fkey"
+            columns: ["empresa", "obra_nombre"]
             isOneToOne: false
             referencedRelation: "obras"
-            referencedColumns: ["nombre"]
+            referencedColumns: ["empresa", "nombre"]
           },
         ]
       }
@@ -4194,10 +5226,89 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "mandante_contratos_obra_contratista_id_fkey"
+            columns: ["obra_contratista_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "mandante_contratos_obra_contratista_id_fkey"
+            columns: ["obra_contratista_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+          {
             foreignKeyName: "mandante_contratos_proyecto_id_fkey"
             columns: ["proyecto_id"]
             isOneToOne: false
             referencedRelation: "mandante_proyectos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mandante_control_partidas: {
+        Row: {
+          activa: boolean
+          cantidad_contratada: number
+          codigo: string | null
+          contrato_id: string
+          created_at: string
+          empresa_mandante: string
+          fecha_inicio: string | null
+          fecha_termino: string | null
+          id: string
+          moneda: string
+          orden: number
+          partida: string
+          ponderacion_pct: number
+          precio_unitario: number
+          unidad: string
+          updated_at: string
+        }
+        Insert: {
+          activa?: boolean
+          cantidad_contratada?: number
+          codigo?: string | null
+          contrato_id: string
+          created_at?: string
+          empresa_mandante: string
+          fecha_inicio?: string | null
+          fecha_termino?: string | null
+          id?: string
+          moneda?: string
+          orden?: number
+          partida: string
+          ponderacion_pct?: number
+          precio_unitario?: number
+          unidad?: string
+          updated_at?: string
+        }
+        Update: {
+          activa?: boolean
+          cantidad_contratada?: number
+          codigo?: string | null
+          contrato_id?: string
+          created_at?: string
+          empresa_mandante?: string
+          fecha_inicio?: string | null
+          fecha_termino?: string | null
+          id?: string
+          moneda?: string
+          orden?: number
+          partida?: string
+          ponderacion_pct?: number
+          precio_unitario?: number
+          unidad?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mandante_control_partidas_contrato_id_fkey"
+            columns: ["contrato_id"]
+            isOneToOne: false
+            referencedRelation: "mandante_contratos"
             referencedColumns: ["id"]
           },
         ]
@@ -4282,8 +5393,10 @@ export type Database = {
           id: string
           monto: number
           observacion_mandante: string | null
+          partida_control_id: string | null
           periodo_desde: string | null
           periodo_hasta: string | null
+          plantilla_id: string | null
           respondido_at: string | null
           respondido_por: string | null
           respuesta_contratista: string | null
@@ -4310,8 +5423,10 @@ export type Database = {
           id?: string
           monto?: number
           observacion_mandante?: string | null
+          partida_control_id?: string | null
           periodo_desde?: string | null
           periodo_hasta?: string | null
+          plantilla_id?: string | null
           respondido_at?: string | null
           respondido_por?: string | null
           respuesta_contratista?: string | null
@@ -4338,8 +5453,10 @@ export type Database = {
           id?: string
           monto?: number
           observacion_mandante?: string | null
+          partida_control_id?: string | null
           periodo_desde?: string | null
           periodo_hasta?: string | null
+          plantilla_id?: string | null
           respondido_at?: string | null
           respondido_por?: string | null
           respuesta_contratista?: string | null
@@ -4370,6 +5487,20 @@ export type Database = {
             columns: ["entrega_raiz_id"]
             isOneToOne: false
             referencedRelation: "mandante_entregas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mandante_entregas_partida_control_id_fkey"
+            columns: ["partida_control_id"]
+            isOneToOne: false
+            referencedRelation: "mandante_control_partidas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mandante_entregas_plantilla_id_fkey"
+            columns: ["plantilla_id"]
+            isOneToOne: false
+            referencedRelation: "mandante_plantillas_entrega"
             referencedColumns: ["id"]
           },
         ]
@@ -4694,6 +5825,65 @@ export type Database = {
           },
         ]
       }
+      mandante_plantillas_entrega: {
+        Row: {
+          activa: boolean
+          apartado: string
+          campos: Json
+          contrato_id: string
+          created_at: string
+          documento_obligatorio: boolean
+          empresa_mandante: string
+          formatos_permitidos: string[]
+          id: string
+          instrucciones: string | null
+          max_archivos: number
+          nombre: string
+          orden: number
+          updated_at: string
+        }
+        Insert: {
+          activa?: boolean
+          apartado: string
+          campos?: Json
+          contrato_id: string
+          created_at?: string
+          documento_obligatorio?: boolean
+          empresa_mandante: string
+          formatos_permitidos?: string[]
+          id?: string
+          instrucciones?: string | null
+          max_archivos?: number
+          nombre: string
+          orden?: number
+          updated_at?: string
+        }
+        Update: {
+          activa?: boolean
+          apartado?: string
+          campos?: Json
+          contrato_id?: string
+          created_at?: string
+          documento_obligatorio?: boolean
+          empresa_mandante?: string
+          formatos_permitidos?: string[]
+          id?: string
+          instrucciones?: string | null
+          max_archivos?: number
+          nombre?: string
+          orden?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mandante_plantillas_entrega_contrato_id_fkey"
+            columns: ["contrato_id"]
+            isOneToOne: false
+            referencedRelation: "mandante_contratos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       mandante_proyectos: {
         Row: {
           administrador_contrato: string | null
@@ -4748,6 +5938,239 @@ export type Database = {
         }
         Relationships: []
       }
+      maquinaria_arriendos: {
+        Row: {
+          aplica_tarifa_minima: boolean
+          contacto_email: string | null
+          contacto_nombre: string | null
+          contacto_telefono: string | null
+          created_at: string
+          direccion_obra: string | null
+          empresa: string
+          empresa_arrendataria: string
+          equipo_id: number
+          equipo_patente: string | null
+          equipo_tipo: string
+          estado: string
+          fecha_fin: string
+          fecha_inicio: string
+          id: number
+          monto_tarifa_minima: number
+          obra_cliente: string | null
+          observaciones: string | null
+          rut_empresa: string | null
+          tarifa_diaria: number
+          tarifa_monto: number
+          unidad_tarifa: string
+          unidad_tarifa_minima: string
+          updated_at: string
+        }
+        Insert: {
+          aplica_tarifa_minima?: boolean
+          contacto_email?: string | null
+          contacto_nombre?: string | null
+          contacto_telefono?: string | null
+          created_at?: string
+          direccion_obra?: string | null
+          empresa: string
+          empresa_arrendataria: string
+          equipo_id: number
+          equipo_patente?: string | null
+          equipo_tipo: string
+          estado?: string
+          fecha_fin: string
+          fecha_inicio: string
+          id?: number
+          monto_tarifa_minima?: number
+          obra_cliente?: string | null
+          observaciones?: string | null
+          rut_empresa?: string | null
+          tarifa_diaria?: number
+          tarifa_monto?: number
+          unidad_tarifa?: string
+          unidad_tarifa_minima?: string
+          updated_at?: string
+        }
+        Update: {
+          aplica_tarifa_minima?: boolean
+          contacto_email?: string | null
+          contacto_nombre?: string | null
+          contacto_telefono?: string | null
+          created_at?: string
+          direccion_obra?: string | null
+          empresa?: string
+          empresa_arrendataria?: string
+          equipo_id?: number
+          equipo_patente?: string | null
+          equipo_tipo?: string
+          estado?: string
+          fecha_fin?: string
+          fecha_inicio?: string
+          id?: number
+          monto_tarifa_minima?: number
+          obra_cliente?: string | null
+          observaciones?: string | null
+          rut_empresa?: string | null
+          tarifa_diaria?: number
+          tarifa_monto?: number
+          unidad_tarifa?: string
+          unidad_tarifa_minima?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maquinaria_arriendos_equipo_id_fkey"
+            columns: ["equipo_id"]
+            isOneToOne: false
+            referencedRelation: "inventario_maquinaria"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      maquinaria_categorias: {
+        Row: {
+          creado_en: string
+          empresa: string
+          id: number
+          nombre: string
+        }
+        Insert: {
+          creado_en?: string
+          empresa: string
+          id?: never
+          nombre: string
+        }
+        Update: {
+          creado_en?: string
+          empresa?: string
+          id?: never
+          nombre?: string
+        }
+        Relationships: []
+      }
+      maquinaria_cierre_obra_respuestas: {
+        Row: {
+          accion: string
+          empresa: string
+          equipos: number[]
+          fecha_termino: string
+          obra_id: number
+          respondido_at: string
+          usuario: string
+        }
+        Insert: {
+          accion: string
+          empresa: string
+          equipos: number[]
+          fecha_termino: string
+          obra_id: number
+          respondido_at?: string
+          usuario: string
+        }
+        Update: {
+          accion?: string
+          empresa?: string
+          equipos?: number[]
+          fecha_termino?: string
+          obra_id?: number
+          respondido_at?: string
+          usuario?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maquinaria_cierre_obra_respuestas_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maquinaria_cierre_obra_respuestas_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "maquinaria_cierre_obra_respuestas_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+        ]
+      }
+      maquinaria_decisiones_costo: {
+        Row: {
+          actualizado_at: string
+          actualizado_por: string | null
+          empresa: string
+          equipo_id: number
+          fecha: string
+          monto: number | null
+          motivo: string
+          obra_id: number
+          periodo_id: number | null
+          tarifa_uf: Json | null
+          tipo: string
+        }
+        Insert: {
+          actualizado_at?: string
+          actualizado_por?: string | null
+          empresa: string
+          equipo_id: number
+          fecha: string
+          monto?: number | null
+          motivo: string
+          obra_id: number
+          periodo_id?: number | null
+          tarifa_uf?: Json | null
+          tipo: string
+        }
+        Update: {
+          actualizado_at?: string
+          actualizado_por?: string | null
+          empresa?: string
+          equipo_id?: number
+          fecha?: string
+          monto?: number | null
+          motivo?: string
+          obra_id?: number
+          periodo_id?: number | null
+          tarifa_uf?: Json | null
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maquinaria_decisiones_costo_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maquinaria_decisiones_costo_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "maquinaria_decisiones_costo_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "maquinaria_decisiones_costo_periodo_id_fkey"
+            columns: ["periodo_id"]
+            isOneToOne: false
+            referencedRelation: "maquinaria_periodos_costo"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       maquinaria_fallas: {
         Row: {
           causa: string | null
@@ -4766,6 +6189,7 @@ export type Database = {
           responsable: string | null
           severidad: string
           solucion: string | null
+          uso_diario_id: number | null
         }
         Insert: {
           causa?: string | null
@@ -4784,6 +6208,7 @@ export type Database = {
           responsable?: string | null
           severidad?: string
           solucion?: string | null
+          uso_diario_id?: number | null
         }
         Update: {
           causa?: string | null
@@ -4802,6 +6227,7 @@ export type Database = {
           responsable?: string | null
           severidad?: string
           solucion?: string | null
+          uso_diario_id?: number | null
         }
         Relationships: [
           {
@@ -4810,6 +6236,83 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "inventario_maquinaria"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maquinaria_fallas_uso_diario_id_fkey"
+            columns: ["uso_diario_id"]
+            isOneToOne: false
+            referencedRelation: "maquinaria_cargos_diarios"
+            referencedColumns: ["reporte_id"]
+          },
+          {
+            foreignKeyName: "maquinaria_fallas_uso_diario_id_fkey"
+            columns: ["uso_diario_id"]
+            isOneToOne: false
+            referencedRelation: "maquinaria_uso_diario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      maquinaria_grupos: {
+        Row: {
+          actualizado_en: string
+          actualizado_por: string
+          descripcion: string
+          empresa: string
+          historial: Json
+          id: number
+          nombre: string
+        }
+        Insert: {
+          actualizado_en?: string
+          actualizado_por: string
+          descripcion?: string
+          empresa: string
+          historial?: Json
+          id?: never
+          nombre: string
+        }
+        Update: {
+          actualizado_en?: string
+          actualizado_por?: string
+          descripcion?: string
+          empresa?: string
+          historial?: Json
+          id?: never
+          nombre?: string
+        }
+        Relationships: []
+      }
+      maquinaria_grupos_equipos: {
+        Row: {
+          empresa: string
+          equipo_id: number
+          grupo_id: number
+        }
+        Insert: {
+          empresa: string
+          equipo_id: number
+          grupo_id: number
+        }
+        Update: {
+          empresa?: string
+          equipo_id?: number
+          grupo_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maquinaria_grupos_equipos_equipo_id_empresa_fkey"
+            columns: ["equipo_id", "empresa"]
+            isOneToOne: false
+            referencedRelation: "inventario_maquinaria"
+            referencedColumns: ["id", "empresa"]
+          },
+          {
+            foreignKeyName: "maquinaria_grupos_equipos_grupo_id_empresa_fkey"
+            columns: ["grupo_id", "empresa"]
+            isOneToOne: false
+            referencedRelation: "maquinaria_grupos"
+            referencedColumns: ["id", "empresa"]
           },
         ]
       }
@@ -4827,6 +6330,8 @@ export type Database = {
           id: number
           obra_nombre: string | null
           proveedor: string | null
+          qr_datos: Json | null
+          qr_solicitud: string | null
           registrado_por: string | null
           responsable: string | null
           tipo: string
@@ -4844,6 +6349,8 @@ export type Database = {
           id?: number
           obra_nombre?: string | null
           proveedor?: string | null
+          qr_datos?: Json | null
+          qr_solicitud?: string | null
           registrado_por?: string | null
           responsable?: string | null
           tipo?: string
@@ -4861,6 +6368,8 @@ export type Database = {
           id?: number
           obra_nombre?: string | null
           proveedor?: string | null
+          qr_datos?: Json | null
+          qr_solicitud?: string | null
           registrado_por?: string | null
           responsable?: string | null
           tipo?: string
@@ -4870,6 +6379,254 @@ export type Database = {
             foreignKeyName: "maquinaria_mantenciones_equipo_id_fkey"
             columns: ["equipo_id"]
             isOneToOne: false
+            referencedRelation: "inventario_maquinaria"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      maquinaria_operadores: {
+        Row: {
+          activo: boolean
+          cargo_externo: string | null
+          created_at: string
+          empresa: string
+          equipos_autorizados: number[]
+          externo: boolean
+          id: string
+          nombre: string
+          proveedor: string | null
+          rut_externo: string | null
+          trabajador_id: number | null
+          vigente_desde: string | null
+          vigente_hasta: string | null
+        }
+        Insert: {
+          activo?: boolean
+          cargo_externo?: string | null
+          created_at?: string
+          empresa: string
+          equipos_autorizados?: number[]
+          externo?: boolean
+          id?: string
+          nombre: string
+          proveedor?: string | null
+          rut_externo?: string | null
+          trabajador_id?: number | null
+          vigente_desde?: string | null
+          vigente_hasta?: string | null
+        }
+        Update: {
+          activo?: boolean
+          cargo_externo?: string | null
+          created_at?: string
+          empresa?: string
+          equipos_autorizados?: number[]
+          externo?: boolean
+          id?: string
+          nombre?: string
+          proveedor?: string | null
+          rut_externo?: string | null
+          trabajador_id?: number | null
+          vigente_desde?: string | null
+          vigente_hasta?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maquinaria_operadores_trabajador_id_fkey"
+            columns: ["trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "maestro_personal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      maquinaria_partidas_decisiones: {
+        Row: {
+          actualizado_en: string
+          actualizado_por: string
+          distribucion: Json
+          empresa: string
+          equipo_id: number
+          fecha: string
+          historial: Json
+          motivo: string
+          obra_id: number
+          version: number
+        }
+        Insert: {
+          actualizado_en?: string
+          actualizado_por: string
+          distribucion: Json
+          empresa: string
+          equipo_id: number
+          fecha: string
+          historial?: Json
+          motivo: string
+          obra_id: number
+          version?: number
+        }
+        Update: {
+          actualizado_en?: string
+          actualizado_por?: string
+          distribucion?: Json
+          empresa?: string
+          equipo_id?: number
+          fecha?: string
+          historial?: Json
+          motivo?: string
+          obra_id?: number
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maquinaria_partidas_decisiones_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maquinaria_partidas_decisiones_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "maquinaria_partidas_decisiones_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+        ]
+      }
+      maquinaria_periodos_costo: {
+        Row: {
+          asignacion_id: number | null
+          created_at: string
+          desde: string
+          empresa: string
+          equipo_id: number
+          equipo_patente: string | null
+          equipo_tipo: string | null
+          hasta: string | null
+          id: number
+          obra_id: number
+          tarifa: number | null
+          tarifa_uf: Json | null
+        }
+        Insert: {
+          asignacion_id?: number | null
+          created_at?: string
+          desde: string
+          empresa: string
+          equipo_id: number
+          equipo_patente?: string | null
+          equipo_tipo?: string | null
+          hasta?: string | null
+          id?: never
+          obra_id: number
+          tarifa?: number | null
+          tarifa_uf?: Json | null
+        }
+        Update: {
+          asignacion_id?: number | null
+          created_at?: string
+          desde?: string
+          empresa?: string
+          equipo_id?: number
+          equipo_patente?: string | null
+          equipo_tipo?: string | null
+          hasta?: string | null
+          id?: never
+          obra_id?: number
+          tarifa?: number | null
+          tarifa_uf?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maquinaria_periodos_costo_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maquinaria_periodos_costo_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "maquinaria_periodos_costo_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+        ]
+      }
+      maquinaria_reporte_config: {
+        Row: {
+          actualizado_en: string
+          codigo: string
+          empresa: string
+          responsable_id: number | null
+          revision: string
+        }
+        Insert: {
+          actualizado_en?: string
+          codigo?: string
+          empresa: string
+          responsable_id?: number | null
+          revision?: string
+        }
+        Update: {
+          actualizado_en?: string
+          codigo?: string
+          empresa?: string
+          responsable_id?: number | null
+          revision?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maquinaria_reporte_config_responsable_id_fkey"
+            columns: ["responsable_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      maquinaria_reporte_equipo: {
+        Row: {
+          actualizado_en: string
+          empresa: string
+          equipo_id: number
+          qr_activo: boolean
+          unidad: string
+        }
+        Insert: {
+          actualizado_en?: string
+          empresa: string
+          equipo_id: number
+          qr_activo?: boolean
+          unidad?: string
+        }
+        Update: {
+          actualizado_en?: string
+          empresa?: string
+          equipo_id?: number
+          qr_activo?: boolean
+          unidad?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maquinaria_reporte_equipo_equipo_id_fkey"
+            columns: ["equipo_id"]
+            isOneToOne: true
             referencedRelation: "inventario_maquinaria"
             referencedColumns: ["id"]
           },
@@ -4920,8 +6677,31 @@ export type Database = {
         }
         Relationships: []
       }
+      maquinaria_uf_valores: {
+        Row: {
+          fecha: string
+          fuente: string
+          registrado_at: string
+          valor: number
+        }
+        Insert: {
+          fecha: string
+          fuente: string
+          registrado_at?: string
+          valor: number
+        }
+        Update: {
+          fecha?: string
+          fuente?: string
+          registrado_at?: string
+          valor?: number
+        }
+        Relationships: []
+      }
       maquinaria_uso_diario: {
         Row: {
+          cargo_decidido_at: string | null
+          cargo_obra_id: number | null
           combustible_cargado: number | null
           created_at: string | null
           empresa: string
@@ -4933,11 +6713,20 @@ export type Database = {
           horometro_final: number | null
           horometro_inicial: number | null
           id: number
+          obra_cargo_diario: string | null
           obra_nombre: string | null
           observaciones: string | null
           operador: string | null
+          operador_id: string | null
+          registrado_por: string | null
+          reporte_datos: Json | null
+          solicitud_id: string | null
+          tarifa_diaria_aplicada: number | null
+          tarifa_uf: Json | null
         }
         Insert: {
+          cargo_decidido_at?: string | null
+          cargo_obra_id?: number | null
           combustible_cargado?: number | null
           created_at?: string | null
           empresa: string
@@ -4949,11 +6738,20 @@ export type Database = {
           horometro_final?: number | null
           horometro_inicial?: number | null
           id?: number
+          obra_cargo_diario?: string | null
           obra_nombre?: string | null
           observaciones?: string | null
           operador?: string | null
+          operador_id?: string | null
+          registrado_por?: string | null
+          reporte_datos?: Json | null
+          solicitud_id?: string | null
+          tarifa_diaria_aplicada?: number | null
+          tarifa_uf?: Json | null
         }
         Update: {
+          cargo_decidido_at?: string | null
+          cargo_obra_id?: number | null
           combustible_cargado?: number | null
           created_at?: string | null
           empresa?: string
@@ -4965,14 +6763,75 @@ export type Database = {
           horometro_final?: number | null
           horometro_inicial?: number | null
           id?: number
+          obra_cargo_diario?: string | null
           obra_nombre?: string | null
           observaciones?: string | null
           operador?: string | null
+          operador_id?: string | null
+          registrado_por?: string | null
+          reporte_datos?: Json | null
+          solicitud_id?: string | null
+          tarifa_diaria_aplicada?: number | null
+          tarifa_uf?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maquinaria_uso_diario_operador_id_fkey"
+            columns: ["operador_id"]
+            isOneToOne: false
+            referencedRelation: "maquinaria_operadores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notificaciones_dispositivos: {
+        Row: {
+          activo: boolean
+          app_version: string | null
+          auth_user_id: string
+          created_at: string
+          dispositivo_id: string
+          empresa: string
+          expo_push_token: string
+          id: string
+          perfil_id: string
+          plataforma: string
+          ultimo_acceso_at: string
+          updated_at: string
+        }
+        Insert: {
+          activo?: boolean
+          app_version?: string | null
+          auth_user_id: string
+          created_at?: string
+          dispositivo_id: string
+          empresa: string
+          expo_push_token: string
+          id?: string
+          perfil_id: string
+          plataforma: string
+          ultimo_acceso_at?: string
+          updated_at?: string
+        }
+        Update: {
+          activo?: boolean
+          app_version?: string | null
+          auth_user_id?: string
+          created_at?: string
+          dispositivo_id?: string
+          empresa?: string
+          expo_push_token?: string
+          id?: string
+          perfil_id?: string
+          plataforma?: string
+          ultimo_acceso_at?: string
+          updated_at?: string
         }
         Relationships: []
       }
       notificaciones_entregas: {
         Row: {
+          allocation_notice_key: string | null
           asunto: string | null
           canal: string
           created_at: string
@@ -4988,8 +6847,10 @@ export type Database = {
           payload: Json
           programada_para: string | null
           regla_id: string | null
+          role_route_key: string | null
         }
         Insert: {
+          allocation_notice_key?: string | null
           asunto?: string | null
           canal: string
           created_at?: string
@@ -5005,8 +6866,10 @@ export type Database = {
           payload?: Json
           programada_para?: string | null
           regla_id?: string | null
+          role_route_key?: string | null
         }
         Update: {
+          allocation_notice_key?: string | null
           asunto?: string | null
           canal?: string
           created_at?: string
@@ -5022,6 +6885,7 @@ export type Database = {
           payload?: Json
           programada_para?: string | null
           regla_id?: string | null
+          role_route_key?: string | null
         }
         Relationships: [
           {
@@ -5033,11 +6897,86 @@ export type Database = {
           },
         ]
       }
+      notificaciones_lecturas: {
+        Row: {
+          auth_user_id: string
+          entrega_id: number
+          leida_at: string
+        }
+        Insert: {
+          auth_user_id: string
+          entrega_id: number
+          leida_at?: string
+        }
+        Update: {
+          auth_user_id?: string
+          entrega_id?: number
+          leida_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notificaciones_lecturas_entrega_id_fkey"
+            columns: ["entrega_id"]
+            isOneToOne: false
+            referencedRelation: "notificaciones_entregas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notificaciones_push_entregas: {
+        Row: {
+          created_at: string
+          dispositivo_id: string
+          entrega_id: number
+          enviada_at: string | null
+          error_detalle: string | null
+          estado: string
+          expo_ticket_id: string | null
+          id: number
+        }
+        Insert: {
+          created_at?: string
+          dispositivo_id: string
+          entrega_id: number
+          enviada_at?: string | null
+          error_detalle?: string | null
+          estado?: string
+          expo_ticket_id?: string | null
+          id?: number
+        }
+        Update: {
+          created_at?: string
+          dispositivo_id?: string
+          entrega_id?: number
+          enviada_at?: string | null
+          error_detalle?: string | null
+          estado?: string
+          expo_ticket_id?: string | null
+          id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notificaciones_push_entregas_dispositivo_id_fkey"
+            columns: ["dispositivo_id"]
+            isOneToOne: false
+            referencedRelation: "notificaciones_dispositivos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notificaciones_push_entregas_entrega_id_fkey"
+            columns: ["entrega_id"]
+            isOneToOne: false
+            referencedRelation: "notificaciones_entregas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notificaciones_reglas: {
         Row: {
           activa: boolean
           canal_email: boolean
           canal_plataforma: boolean
+          canal_push: boolean
           condiciones: Json
           correos_adicionales: Json
           creado_por: string | null
@@ -5060,6 +6999,7 @@ export type Database = {
           activa?: boolean
           canal_email?: boolean
           canal_plataforma?: boolean
+          canal_push?: boolean
           condiciones?: Json
           correos_adicionales?: Json
           creado_por?: string | null
@@ -5082,6 +7022,7 @@ export type Database = {
           activa?: boolean
           canal_email?: boolean
           canal_plataforma?: boolean
+          canal_push?: boolean
           condiciones?: Json
           correos_adicionales?: Json
           creado_por?: string | null
@@ -5102,6 +7043,144 @@ export type Database = {
         }
         Relationships: []
       }
+      obra_costos_proyectados: {
+        Row: {
+          created_at: string
+          empresa: string
+          id: string
+          nombre_item: string
+          obra_id: number
+          partida: string
+          partida_id: number | null
+          periodicidad: string
+          precio_unitario_insumo: number
+          tarifa_tiempo_dia: number
+          tasa_rendimiento_insumo: number
+          tipo_proyeccion: string
+          unidad_insumo: string | null
+        }
+        Insert: {
+          created_at?: string
+          empresa: string
+          id?: string
+          nombre_item: string
+          obra_id: number
+          partida: string
+          partida_id?: number | null
+          periodicidad?: string
+          precio_unitario_insumo?: number
+          tarifa_tiempo_dia?: number
+          tasa_rendimiento_insumo?: number
+          tipo_proyeccion: string
+          unidad_insumo?: string | null
+        }
+        Update: {
+          created_at?: string
+          empresa?: string
+          id?: string
+          nombre_item?: string
+          obra_id?: number
+          partida?: string
+          partida_id?: number | null
+          periodicidad?: string
+          precio_unitario_insumo?: number
+          tarifa_tiempo_dia?: number
+          tasa_rendimiento_insumo?: number
+          tipo_proyeccion?: string
+          unidad_insumo?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "obra_costos_proyectados_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obra_costos_proyectados_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "obra_costos_proyectados_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+        ]
+      }
+      obra_cuadrilla_vigencias: {
+        Row: {
+          anterior: Json
+          cuadrilla_id: number
+          desde: string
+          empresa: string
+          miembros: Json
+          motivo: string
+          obra_id: number
+          registrado_en: string
+          registrado_por: string
+          version: number
+        }
+        Insert: {
+          anterior: Json
+          cuadrilla_id: number
+          desde: string
+          empresa: string
+          miembros: Json
+          motivo: string
+          obra_id: number
+          registrado_en?: string
+          registrado_por: string
+          version: number
+        }
+        Update: {
+          anterior?: Json
+          cuadrilla_id?: number
+          desde?: string
+          empresa?: string
+          miembros?: Json
+          motivo?: string
+          obra_id?: number
+          registrado_en?: string
+          registrado_por?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "obra_cuadrilla_vigencias_cuadrilla_id_fkey"
+            columns: ["cuadrilla_id"]
+            isOneToOne: false
+            referencedRelation: "obra_cuadrillas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obra_cuadrilla_vigencias_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obra_cuadrilla_vigencias_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "obra_cuadrilla_vigencias_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+        ]
+      }
       obra_cuadrillas: {
         Row: {
           created_at: string
@@ -5114,6 +7193,7 @@ export type Database = {
           obra_id: number | null
           obra_nombre: string
           updated_at: string
+          version_integrantes: number
         }
         Insert: {
           created_at?: string
@@ -5126,6 +7206,7 @@ export type Database = {
           obra_id?: number | null
           obra_nombre: string
           updated_at?: string
+          version_integrantes?: number
         }
         Update: {
           created_at?: string
@@ -5138,6 +7219,7 @@ export type Database = {
           obra_id?: number | null
           obra_nombre?: string
           updated_at?: string
+          version_integrantes?: number
         }
         Relationships: [
           {
@@ -5147,17 +7229,121 @@ export type Database = {
             referencedRelation: "obras"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "obra_cuadrillas_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "obra_cuadrillas_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+        ]
+      }
+      obra_jornada_recalculos: {
+        Row: {
+          anterior: Json
+          marcaje_id: number
+          posterior: Json
+          version_id: number
+        }
+        Insert: {
+          anterior: Json
+          marcaje_id: number
+          posterior: Json
+          version_id: number
+        }
+        Update: {
+          anterior?: Json
+          marcaje_id?: number
+          posterior?: Json
+          version_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "obra_jornada_recalculos_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "obra_jornadas_historial"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      obra_jornadas_historial: {
+        Row: {
+          actor: string | null
+          autor: string
+          desde: string
+          empresa: string
+          id: number
+          jornada: Json
+          motivo: string
+          obra_id: number
+          recalculados: number
+          registrado_at: string
+        }
+        Insert: {
+          actor?: string | null
+          autor: string
+          desde: string
+          empresa: string
+          id?: never
+          jornada: Json
+          motivo: string
+          obra_id: number
+          recalculados?: number
+          registrado_at?: string
+        }
+        Update: {
+          actor?: string | null
+          autor?: string
+          desde?: string
+          empresa?: string
+          id?: never
+          jornada?: Json
+          motivo?: string
+          obra_id?: number
+          recalculados?: number
+          registrado_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "obra_jornadas_historial_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obra_jornadas_historial_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "obra_jornadas_historial_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
         ]
       }
       obra_liquidaciones: {
         Row: {
-          criterio_imputacion: string | null
           created_at: string
+          criterio_imputacion: string | null
           dias_imputados: number
           empresa: string
           id: number
-          monto_real: number
           monto_liquidacion_total: number
+          monto_real: number
           nomina_id: number | null
           nomina_item_id: number | null
           num_folio: string | null
@@ -5165,18 +7351,18 @@ export type Database = {
           obra_nombre: string
           partida: string | null
           periodo: string
+          porcentaje_imputacion: number
           trabajador: string
           trabajador_id: number | null
-          porcentaje_imputacion: number
         }
         Insert: {
-          criterio_imputacion?: string | null
           created_at?: string
+          criterio_imputacion?: string | null
           dias_imputados?: number
           empresa: string
           id?: number
-          monto_real?: number
           monto_liquidacion_total?: number
+          monto_real?: number
           nomina_id?: number | null
           nomina_item_id?: number | null
           num_folio?: string | null
@@ -5184,18 +7370,18 @@ export type Database = {
           obra_nombre: string
           partida?: string | null
           periodo: string
+          porcentaje_imputacion?: number
           trabajador: string
           trabajador_id?: number | null
-          porcentaje_imputacion?: number
         }
         Update: {
-          criterio_imputacion?: string | null
           created_at?: string
+          criterio_imputacion?: string | null
           dias_imputados?: number
           empresa?: string
           id?: number
-          monto_real?: number
           monto_liquidacion_total?: number
+          monto_real?: number
           nomina_id?: number | null
           nomina_item_id?: number | null
           num_folio?: string | null
@@ -5203,9 +7389,9 @@ export type Database = {
           obra_nombre?: string
           partida?: string | null
           periodo?: string
+          porcentaje_imputacion?: number
           trabajador?: string
           trabajador_id?: number | null
-          porcentaje_imputacion?: number
         }
         Relationships: [
           {
@@ -5228,6 +7414,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "obras"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obra_liquidaciones_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "obra_liquidaciones_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
           },
           {
             foreignKeyName: "obra_liquidaciones_trabajador_id_fkey"
@@ -5330,6 +7530,20 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "obra_liquidaciones_partidas_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "obra_liquidaciones_partidas_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+          {
             foreignKeyName: "obra_liquidaciones_partidas_partida_id_fkey"
             columns: ["partida_id"]
             isOneToOne: false
@@ -5342,6 +7556,61 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "maestro_personal"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      obra_periodo_cargos: {
+        Row: {
+          actualizado_en: string
+          actualizado_por: string
+          desde: string | null
+          empresa: string
+          hasta: string | null
+          historial: Json
+          obra_id: number
+          version: number
+        }
+        Insert: {
+          actualizado_en?: string
+          actualizado_por: string
+          desde?: string | null
+          empresa: string
+          hasta?: string | null
+          historial?: Json
+          obra_id: number
+          version?: number
+        }
+        Update: {
+          actualizado_en?: string
+          actualizado_por?: string
+          desde?: string | null
+          empresa?: string
+          hasta?: string | null
+          historial?: Json
+          obra_id?: number
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "obra_periodo_cargos_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obra_periodo_cargos_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "obra_periodo_cargos_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
           },
         ]
       }
@@ -5372,6 +7641,125 @@ export type Database = {
         }
         Relationships: []
       }
+      obra_termino_trabajos: {
+        Row: {
+          actualizado_en: string
+          alcance: Json
+          empresa: string
+          estado: string
+          fecha_calculada: string | null
+          fecha_termino: string | null
+          obra_id: number
+          partidas_completas: number
+          partidas_total: number
+        }
+        Insert: {
+          actualizado_en?: string
+          alcance?: Json
+          empresa: string
+          estado: string
+          fecha_calculada?: string | null
+          fecha_termino?: string | null
+          obra_id: number
+          partidas_completas?: number
+          partidas_total?: number
+        }
+        Update: {
+          actualizado_en?: string
+          alcance?: Json
+          empresa?: string
+          estado?: string
+          fecha_calculada?: string | null
+          fecha_termino?: string | null
+          obra_id?: number
+          partidas_completas?: number
+          partidas_total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "obra_termino_trabajos_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obra_termino_trabajos_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "obra_termino_trabajos_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+        ]
+      }
+      obra_trello_vinculos: {
+        Row: {
+          activa: boolean
+          empresa: string
+          estado: string
+          obra_id: number
+          tablero_id: string
+          tarjeta_id: string
+          tarjeta_url: string
+          ultima_sincronizacion: string | null
+          ultimo_error: string | null
+          updated_at: string
+        }
+        Insert: {
+          activa?: boolean
+          empresa: string
+          estado?: string
+          obra_id: number
+          tablero_id: string
+          tarjeta_id: string
+          tarjeta_url: string
+          ultima_sincronizacion?: string | null
+          ultimo_error?: string | null
+          updated_at?: string
+        }
+        Update: {
+          activa?: boolean
+          empresa?: string
+          estado?: string
+          obra_id?: number
+          tablero_id?: string
+          tarjeta_id?: string
+          tarjeta_url?: string
+          ultima_sincronizacion?: string | null
+          ultimo_error?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "obra_trello_vinculos_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: true
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obra_trello_vinculos_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: true
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "obra_trello_vinculos_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: true
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+        ]
+      }
       obras: {
         Row: {
           admin_contrato: string | null
@@ -5391,12 +7779,17 @@ export type Database = {
           fecha_termino_real: string | null
           id: number
           imagen_base64: string | null
+          jornada_ordinaria_horas: number
+          jornada_semanal: Json | null
+          jornadas_historial: Json
           latitud: number | null
           link: string | null
           longitud: number | null
+          margen_presupuestado_pct: number | null
           motivo_cierre: string | null
           nombre: string
           oficina_tecnica: string | null
+          presupuesto_costo_control: number | null
           prevencionista: string | null
           radio_cobertura_m: number | null
           tipo: string | null
@@ -5420,12 +7813,17 @@ export type Database = {
           fecha_termino_real?: string | null
           id?: number
           imagen_base64?: string | null
+          jornada_ordinaria_horas?: number
+          jornada_semanal?: Json | null
+          jornadas_historial?: Json
           latitud?: number | null
           link?: string | null
           longitud?: number | null
+          margen_presupuestado_pct?: number | null
           motivo_cierre?: string | null
           nombre: string
           oficina_tecnica?: string | null
+          presupuesto_costo_control?: number | null
           prevencionista?: string | null
           radio_cobertura_m?: number | null
           tipo?: string | null
@@ -5449,12 +7847,17 @@ export type Database = {
           fecha_termino_real?: string | null
           id?: number
           imagen_base64?: string | null
+          jornada_ordinaria_horas?: number
+          jornada_semanal?: Json | null
+          jornadas_historial?: Json
           latitud?: number | null
           link?: string | null
           longitud?: number | null
+          margen_presupuestado_pct?: number | null
           motivo_cierre?: string | null
           nombre?: string
           oficina_tecnica?: string | null
+          presupuesto_costo_control?: number | null
           prevencionista?: string | null
           radio_cobertura_m?: number | null
           tipo?: string | null
@@ -5515,6 +7918,9 @@ export type Database = {
       }
       partidas_obra: {
         Row: {
+          avance_depende_de: number | null
+          avance_referencia_propia: boolean
+          cambio_pu_clp: number | null
           cantidad_presupuestada: number | null
           codigo: string | null
           costo_por_dia: number | null
@@ -5525,16 +7931,25 @@ export type Database = {
           fecha_inicio: string | null
           fecha_termino: string | null
           id: number
+          moneda_pu: string
+          nivel: number
           obra_id: number
           obra_nombre: string | null
           orden: number
+          parent_codigo: string | null
           partida: string
           predecesora: string | null
+          presupuesto_item_id: number | null
+          pu_original: number | null
           rendimiento_meta: number | null
+          tipo_item: string
           tipo_relacion: string
           unidad: string | null
         }
         Insert: {
+          avance_depende_de?: number | null
+          avance_referencia_propia?: boolean
+          cambio_pu_clp?: number | null
           cantidad_presupuestada?: number | null
           codigo?: string | null
           costo_por_dia?: number | null
@@ -5545,16 +7960,25 @@ export type Database = {
           fecha_inicio?: string | null
           fecha_termino?: string | null
           id?: number
+          moneda_pu?: string
+          nivel?: number
           obra_id: number
           obra_nombre?: string | null
           orden?: number
+          parent_codigo?: string | null
           partida: string
           predecesora?: string | null
+          presupuesto_item_id?: number | null
+          pu_original?: number | null
           rendimiento_meta?: number | null
+          tipo_item?: string
           tipo_relacion?: string
           unidad?: string | null
         }
         Update: {
+          avance_depende_de?: number | null
+          avance_referencia_propia?: boolean
+          cambio_pu_clp?: number | null
           cantidad_presupuestada?: number | null
           codigo?: string | null
           costo_por_dia?: number | null
@@ -5565,16 +7989,36 @@ export type Database = {
           fecha_inicio?: string | null
           fecha_termino?: string | null
           id?: number
+          moneda_pu?: string
+          nivel?: number
           obra_id?: number
           obra_nombre?: string | null
           orden?: number
+          parent_codigo?: string | null
           partida?: string
           predecesora?: string | null
+          presupuesto_item_id?: number | null
+          pu_original?: number | null
           rendimiento_meta?: number | null
+          tipo_item?: string
           tipo_relacion?: string
           unidad?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "partidas_obra_avance_depende_de_fkey"
+            columns: ["avance_depende_de"]
+            isOneToOne: false
+            referencedRelation: "partidas_obra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "partidas_obra_empresa_obra_nombre_fkey"
+            columns: ["empresa", "obra_nombre"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["empresa", "nombre"]
+          },
           {
             foreignKeyName: "partidas_obra_obra_id_fkey"
             columns: ["obra_id"]
@@ -5583,11 +8027,25 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "partidas_obra_obra_nombre_fkey"
-            columns: ["obra_nombre"]
+            foreignKeyName: "partidas_obra_obra_id_fkey"
+            columns: ["obra_id"]
             isOneToOne: false
-            referencedRelation: "obras"
-            referencedColumns: ["nombre"]
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "partidas_obra_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "partidas_obra_presupuesto_item_id_fkey"
+            columns: ["presupuesto_item_id"]
+            isOneToOne: false
+            referencedRelation: "presupuestos_items"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -5602,8 +8060,8 @@ export type Database = {
           id: number
           porcentaje_avance: number | null
           predecesora: string | null
-          presupuesto_item_id: number | null
           presupuesto_id: number | null
+          presupuesto_item_id: number | null
           responsable: string | null
           tarea: string
         }
@@ -5617,8 +8075,8 @@ export type Database = {
           id?: number
           porcentaje_avance?: number | null
           predecesora?: string | null
-          presupuesto_item_id?: number | null
           presupuesto_id?: number | null
+          presupuesto_item_id?: number | null
           responsable?: string | null
           tarea: string
         }
@@ -5632,24 +8090,24 @@ export type Database = {
           id?: number
           porcentaje_avance?: number | null
           predecesora?: string | null
-          presupuesto_item_id?: number | null
           presupuesto_id?: number | null
+          presupuesto_item_id?: number | null
           responsable?: string | null
           tarea?: string
         }
         Relationships: [
           {
-            foreignKeyName: "planificacion_cronogramas_presupuesto_item_id_fkey"
-            columns: ["presupuesto_item_id"]
-            isOneToOne: false
-            referencedRelation: "presupuestos_items"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "planificacion_cronogramas_presupuesto_id_fkey"
             columns: ["presupuesto_id"]
             isOneToOne: false
             referencedRelation: "presupuestos_proyectos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "planificacion_cronogramas_presupuesto_item_id_fkey"
+            columns: ["presupuesto_item_id"]
+            isOneToOne: false
+            referencedRelation: "presupuestos_items"
             referencedColumns: ["id"]
           },
         ]
@@ -5702,11 +8160,11 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "planificacion_tareas_obra_nombre_fkey"
-            columns: ["obra_nombre"]
+            foreignKeyName: "planificacion_tareas_empresa_obra_nombre_fkey"
+            columns: ["empresa", "obra_nombre"]
             isOneToOne: false
             referencedRelation: "obras"
-            referencedColumns: ["nombre"]
+            referencedColumns: ["empresa", "nombre"]
           },
         ]
       }
@@ -5785,6 +8243,20 @@ export type Database = {
             referencedRelation: "obras"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "predicciones_obra_historial_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "predicciones_obra_historial_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
         ]
       }
       presupuestos_costos_indirectos: {
@@ -5830,8 +8302,10 @@ export type Database = {
       }
       presupuestos_items: {
         Row: {
+          avance_depende_de: number | null
           cantidad: number | null
           codigo: string | null
+          codigo_origen: string | null
           costo_herramientas: number | null
           costo_mano_obra: number | null
           costo_maquinaria: number | null
@@ -5842,29 +8316,30 @@ export type Database = {
           dias_habiles_mes: number | null
           divisor_cantidad: number | null
           divisor_unidad: string | null
+          es_titulo: boolean
           herramientas_menores_pct: number | null
           horas_jornada: number | null
           id: number
           imponderables_pct: number | null
           leyes_sociales_pct: number | null
-          tipo_item: string
-          parent_id: number | null
           nivel: number
-          es_titulo: boolean
-          codigo_origen: string | null
-          origen_importacion: string
           orden: number | null
+          origen_importacion: string
+          parent_id: number | null
           partida: string
           precio_combustible: number | null
           presupuesto_id: number | null
           rendimiento_meta: number | null
           tiempo_estimado: number | null
+          tipo_item: string
           tipo_metodologia: string | null
           unidad: string | null
         }
         Insert: {
+          avance_depende_de?: number | null
           cantidad?: number | null
           codigo?: string | null
+          codigo_origen?: string | null
           costo_herramientas?: number | null
           costo_mano_obra?: number | null
           costo_maquinaria?: number | null
@@ -5875,29 +8350,30 @@ export type Database = {
           dias_habiles_mes?: number | null
           divisor_cantidad?: number | null
           divisor_unidad?: string | null
+          es_titulo?: boolean
           herramientas_menores_pct?: number | null
           horas_jornada?: number | null
           id?: number
           imponderables_pct?: number | null
           leyes_sociales_pct?: number | null
-          tipo_item?: string
-          parent_id?: number | null
           nivel?: number
-          es_titulo?: boolean
-          codigo_origen?: string | null
-          origen_importacion?: string
           orden?: number | null
+          origen_importacion?: string
+          parent_id?: number | null
           partida: string
           precio_combustible?: number | null
           presupuesto_id?: number | null
           rendimiento_meta?: number | null
           tiempo_estimado?: number | null
+          tipo_item?: string
           tipo_metodologia?: string | null
           unidad?: string | null
         }
         Update: {
+          avance_depende_de?: number | null
           cantidad?: number | null
           codigo?: string | null
+          codigo_origen?: string | null
           costo_herramientas?: number | null
           costo_mano_obra?: number | null
           costo_maquinaria?: number | null
@@ -5908,27 +8384,33 @@ export type Database = {
           dias_habiles_mes?: number | null
           divisor_cantidad?: number | null
           divisor_unidad?: string | null
+          es_titulo?: boolean
           herramientas_menores_pct?: number | null
           horas_jornada?: number | null
           id?: number
           imponderables_pct?: number | null
           leyes_sociales_pct?: number | null
-          tipo_item?: string
-          parent_id?: number | null
           nivel?: number
-          es_titulo?: boolean
-          codigo_origen?: string | null
-          origen_importacion?: string
           orden?: number | null
+          origen_importacion?: string
+          parent_id?: number | null
           partida?: string
           precio_combustible?: number | null
           presupuesto_id?: number | null
           rendimiento_meta?: number | null
           tiempo_estimado?: number | null
+          tipo_item?: string
           tipo_metodologia?: string | null
           unidad?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "presupuestos_items_avance_depende_de_fkey"
+            columns: ["avance_depende_de"]
+            isOneToOne: false
+            referencedRelation: "presupuestos_items"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "presupuestos_items_parent_id_fkey"
             columns: ["parent_id"]
@@ -5951,9 +8433,9 @@ export type Database = {
           cantidad_unidad: number | null
           consumo_combustible_lh: number | null
           created_at: string | null
+          factor_descomposicion: number | null
           id: number
           item_id: number | null
-          factor_descomposicion: number | null
           recurso_id: number | null
           rendimiento: number | null
         }
@@ -5962,9 +8444,9 @@ export type Database = {
           cantidad_unidad?: number | null
           consumo_combustible_lh?: number | null
           created_at?: string | null
+          factor_descomposicion?: number | null
           id?: number
           item_id?: number | null
-          factor_descomposicion?: number | null
           recurso_id?: number | null
           rendimiento?: number | null
         }
@@ -5973,9 +8455,9 @@ export type Database = {
           cantidad_unidad?: number | null
           consumo_combustible_lh?: number | null
           created_at?: string | null
+          factor_descomposicion?: number | null
           id?: number
           item_id?: number | null
-          factor_descomposicion?: number | null
           recurso_id?: number | null
           rendimiento?: number | null
         }
@@ -6354,6 +8836,20 @@ export type Database = {
             referencedRelation: "obras"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "prevencion_matrices_riesgo_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "prevencion_matrices_riesgo_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
         ]
       }
       prevencion_matriz_riesgo_filas: {
@@ -6501,6 +8997,20 @@ export type Database = {
             referencedRelation: "obras"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "prevencion_respuestas_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "prevencion_respuestas_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
         ]
       }
       recursos_presupuesto: {
@@ -6613,11 +9123,40 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "reporte_maquinaria_obra_nombre_fkey"
-            columns: ["obra_nombre"]
+            foreignKeyName: "reporte_maquinaria_empresa_obra_nombre_fkey"
+            columns: ["empresa", "obra_nombre"]
             isOneToOne: false
             referencedRelation: "obras"
-            referencedColumns: ["nombre"]
+            referencedColumns: ["empresa", "nombre"]
+          },
+        ]
+      }
+      role_notifications: {
+        Row: {
+          empresa: string
+          role_id: number
+          settings: Json
+          updated_at: string
+        }
+        Insert: {
+          empresa: string
+          role_id: number
+          settings?: Json
+          updated_at?: string
+        }
+        Update: {
+          empresa?: string
+          role_id?: number
+          settings?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "role_notifications_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -6777,6 +9316,135 @@ export type Database = {
             referencedRelation: "obras"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "rrhh_centros_trabajo_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: true
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "rrhh_centros_trabajo_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: true
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+        ]
+      }
+      rrhh_costeo_automatico_empresas: {
+        Row: {
+          activado_en: string
+          empresa: string
+        }
+        Insert: {
+          activado_en?: string
+          empresa: string
+        }
+        Update: {
+          activado_en?: string
+          empresa?: string
+        }
+        Relationships: []
+      }
+      rrhh_costeo_parametros: {
+        Row: {
+          actualizado_en: string
+          actualizado_por: string
+          cargas_empleador_pct: number
+          empresa: string
+          factor_hora_extra: number
+          heredado_de: string | null
+          horas_semanales: number
+          origen: string
+          periodo: string
+          reglas: Json
+          tope_gratificacion_mensual: number
+        }
+        Insert: {
+          actualizado_en?: string
+          actualizado_por?: string
+          cargas_empleador_pct: number
+          empresa: string
+          factor_hora_extra?: number
+          heredado_de?: string | null
+          horas_semanales: number
+          origen?: string
+          periodo: string
+          reglas?: Json
+          tope_gratificacion_mensual: number
+        }
+        Update: {
+          actualizado_en?: string
+          actualizado_por?: string
+          cargas_empleador_pct?: number
+          empresa?: string
+          factor_hora_extra?: number
+          heredado_de?: string | null
+          horas_semanales?: number
+          origen?: string
+          periodo?: string
+          reglas?: Json
+          tope_gratificacion_mensual?: number
+        }
+        Relationships: []
+      }
+      rrhh_costos_centros_aprobados: {
+        Row: {
+          centro_gestion_id: number
+          dias: number
+          dias_detalle: Json | null
+          distribuido_en: string
+          distribuido_por: string
+          empresa: string
+          monto: number
+          nomina_id: number
+          nomina_item_id: number
+        }
+        Insert: {
+          centro_gestion_id: number
+          dias: number
+          dias_detalle?: Json | null
+          distribuido_en?: string
+          distribuido_por: string
+          empresa: string
+          monto: number
+          nomina_id: number
+          nomina_item_id: number
+        }
+        Update: {
+          centro_gestion_id?: number
+          dias?: number
+          dias_detalle?: Json | null
+          distribuido_en?: string
+          distribuido_por?: string
+          empresa?: string
+          monto?: number
+          nomina_id?: number
+          nomina_item_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rrhh_costos_centros_aprobados_centro_gestion_id_fkey"
+            columns: ["centro_gestion_id"]
+            isOneToOne: false
+            referencedRelation: "facturacion_centros_gestion"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rrhh_costos_centros_aprobados_nomina_id_fkey"
+            columns: ["nomina_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_nominas_mensuales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rrhh_costos_centros_aprobados_nomina_item_id_fkey"
+            columns: ["nomina_item_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_nomina_items"
+            referencedColumns: ["id"]
+          },
         ]
       }
       rrhh_documentos_trabajadores: {
@@ -6890,6 +9558,165 @@ export type Database = {
         }
         Relationships: []
       }
+      rrhh_haberes_obra: {
+        Row: {
+          clave: string
+          concepto: string
+          empresa: string
+          monto: number
+          obra_id: number
+          periodo: string
+          proporcional: boolean
+          referencia: string
+          tipo: string
+          trabajador_id: number
+        }
+        Insert: {
+          clave?: string
+          concepto: string
+          empresa: string
+          monto: number
+          obra_id: number
+          periodo: string
+          proporcional?: boolean
+          referencia: string
+          tipo: string
+          trabajador_id: number
+        }
+        Update: {
+          clave?: string
+          concepto?: string
+          empresa?: string
+          monto?: number
+          obra_id?: number
+          periodo?: string
+          proporcional?: boolean
+          referencia?: string
+          tipo?: string
+          trabajador_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rrhh_haberes_obra_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rrhh_haberes_obra_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "rrhh_haberes_obra_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "rrhh_haberes_obra_trabajador_id_fkey"
+            columns: ["trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "maestro_personal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rrhh_imputaciones_diarias: {
+        Row: {
+          aprobado_en: string | null
+          aprobado_por: string | null
+          asignacion_automatica: boolean
+          centro_aprobado_id: number | null
+          centro_propuesto_id: number | null
+          comentario: string | null
+          costo_detalle: Json | null
+          costo_evidencia: Json | null
+          costo_total: number | null
+          empresa: string
+          estado: string
+          evidencia: Json
+          fecha: string
+          haber_imponible: number
+          haber_no_imponible: number
+          historial: Json
+          horas_extra_aprobadas: number | null
+          id: number
+          origen: string
+          trabajador_id: number
+        }
+        Insert: {
+          aprobado_en?: string | null
+          aprobado_por?: string | null
+          asignacion_automatica?: boolean
+          centro_aprobado_id?: number | null
+          centro_propuesto_id?: number | null
+          comentario?: string | null
+          costo_detalle?: Json | null
+          costo_evidencia?: Json | null
+          costo_total?: number | null
+          empresa: string
+          estado?: string
+          evidencia: Json
+          fecha: string
+          haber_imponible?: number
+          haber_no_imponible?: number
+          historial?: Json
+          horas_extra_aprobadas?: number | null
+          id?: never
+          origen: string
+          trabajador_id: number
+        }
+        Update: {
+          aprobado_en?: string | null
+          aprobado_por?: string | null
+          asignacion_automatica?: boolean
+          centro_aprobado_id?: number | null
+          centro_propuesto_id?: number | null
+          comentario?: string | null
+          costo_detalle?: Json | null
+          costo_evidencia?: Json | null
+          costo_total?: number | null
+          empresa?: string
+          estado?: string
+          evidencia?: Json
+          fecha?: string
+          haber_imponible?: number
+          haber_no_imponible?: number
+          historial?: Json
+          horas_extra_aprobadas?: number | null
+          id?: never
+          origen?: string
+          trabajador_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rrhh_imputaciones_diarias_centro_aprobado_id_fkey"
+            columns: ["centro_aprobado_id"]
+            isOneToOne: false
+            referencedRelation: "facturacion_centros_gestion"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rrhh_imputaciones_diarias_centro_propuesto_id_fkey"
+            columns: ["centro_propuesto_id"]
+            isOneToOne: false
+            referencedRelation: "facturacion_centros_gestion"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rrhh_imputaciones_diarias_trabajador_id_fkey"
+            columns: ["trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "maestro_personal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rrhh_nomina_items: {
         Row: {
           calculo: Json
@@ -6999,6 +9826,128 @@ export type Database = {
         }
         Relationships: []
       }
+      rrhh_partidas_decisiones: {
+        Row: {
+          actualizado_en: string
+          actualizado_por: string
+          distribucion: Json
+          empresa: string
+          fecha: string
+          historial: Json
+          motivo: string
+          obra_id: number
+          trabajador_id: number
+          version: number
+        }
+        Insert: {
+          actualizado_en?: string
+          actualizado_por: string
+          distribucion: Json
+          empresa: string
+          fecha: string
+          historial?: Json
+          motivo: string
+          obra_id: number
+          trabajador_id: number
+          version?: number
+        }
+        Update: {
+          actualizado_en?: string
+          actualizado_por?: string
+          distribucion?: Json
+          empresa?: string
+          fecha?: string
+          historial?: Json
+          motivo?: string
+          obra_id?: number
+          trabajador_id?: number
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rrhh_partidas_decisiones_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rrhh_partidas_decisiones_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "rrhh_partidas_decisiones_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "rrhh_partidas_decisiones_trabajador_id_fkey"
+            columns: ["trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "maestro_personal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rrhh_personal_centros: {
+        Row: {
+          actualizado_en: string | null
+          actualizado_por: string | null
+          centro_gestion_id: number
+          creado_en: string
+          creado_por: string
+          empresa: string
+          fecha_inicio: string
+          fecha_termino: string | null
+          id: number
+          trabajador_id: number
+        }
+        Insert: {
+          actualizado_en?: string | null
+          actualizado_por?: string | null
+          centro_gestion_id: number
+          creado_en?: string
+          creado_por: string
+          empresa: string
+          fecha_inicio: string
+          fecha_termino?: string | null
+          id?: never
+          trabajador_id: number
+        }
+        Update: {
+          actualizado_en?: string | null
+          actualizado_por?: string | null
+          centro_gestion_id?: number
+          creado_en?: string
+          creado_por?: string
+          empresa?: string
+          fecha_inicio?: string
+          fecha_termino?: string | null
+          id?: never
+          trabajador_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rrhh_personal_centros_empresa_centro_gestion_id_fkey"
+            columns: ["empresa", "centro_gestion_id"]
+            isOneToOne: false
+            referencedRelation: "facturacion_centros_gestion"
+            referencedColumns: ["empresa", "id"]
+          },
+          {
+            foreignKeyName: "rrhh_personal_centros_empresa_trabajador_id_fkey"
+            columns: ["empresa", "trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "maestro_personal"
+            referencedColumns: ["empresa", "id"]
+          },
+        ]
+      }
       rrhh_proyecciones_dotacion: {
         Row: {
           cantidad_requerida: number
@@ -7050,10 +9999,254 @@ export type Database = {
         }
         Relationships: []
       }
+      rrhh_reglas_sin_asistencia: {
+        Row: {
+          activa: boolean
+          actualizado_en: string
+          autorizado_por: string
+          centro_gestion_id: number
+          dias_semana: number[]
+          empresa: string
+          fecha_desde: string
+          fecha_hasta: string | null
+          historial: Json
+          hora_cierre: string
+          horas_extra_diarias: number
+          id: number
+          trabajador_id: number
+        }
+        Insert: {
+          activa?: boolean
+          actualizado_en?: string
+          autorizado_por: string
+          centro_gestion_id: number
+          dias_semana?: number[]
+          empresa: string
+          fecha_desde: string
+          fecha_hasta?: string | null
+          historial?: Json
+          hora_cierre?: string
+          horas_extra_diarias?: number
+          id?: never
+          trabajador_id: number
+        }
+        Update: {
+          activa?: boolean
+          actualizado_en?: string
+          autorizado_por?: string
+          centro_gestion_id?: number
+          dias_semana?: number[]
+          empresa?: string
+          fecha_desde?: string
+          fecha_hasta?: string | null
+          historial?: Json
+          hora_cierre?: string
+          horas_extra_diarias?: number
+          id?: never
+          trabajador_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rrhh_reglas_sin_asistencia_centro_gestion_id_fkey"
+            columns: ["centro_gestion_id"]
+            isOneToOne: false
+            referencedRelation: "facturacion_centros_gestion"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rrhh_reglas_sin_asistencia_trabajador_id_fkey"
+            columns: ["trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "maestro_personal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      solicitudes: {
+        Row: {
+          categoria: string
+          created_at: string
+          departamento_id: string | null
+          departamento_nombre: string | null
+          descripcion: string
+          destinatario_id: number
+          empresa: string
+          estado: string
+          fecha_requerida: string | null
+          id: string
+          obra_id: number | null
+          obra_nombre: string | null
+          referencia: string | null
+          solicitante_id: number
+          titulo: string
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          categoria: string
+          created_at?: string
+          departamento_id?: string | null
+          departamento_nombre?: string | null
+          descripcion: string
+          destinatario_id: number
+          empresa: string
+          estado?: string
+          fecha_requerida?: string | null
+          id?: string
+          obra_id?: number | null
+          obra_nombre?: string | null
+          referencia?: string | null
+          solicitante_id: number
+          titulo: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          categoria?: string
+          created_at?: string
+          departamento_id?: string | null
+          departamento_nombre?: string | null
+          descripcion?: string
+          destinatario_id?: number
+          empresa?: string
+          estado?: string
+          fecha_requerida?: string | null
+          id?: string
+          obra_id?: number | null
+          obra_nombre?: string | null
+          referencia?: string | null
+          solicitante_id?: number
+          titulo?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "solicitudes_departamento_id_fkey"
+            columns: ["departamento_id"]
+            isOneToOne: false
+            referencedRelation: "solicitudes_departamentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solicitudes_destinatario_id_fkey"
+            columns: ["destinatario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solicitudes_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solicitudes_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "solicitudes_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "solicitudes_solicitante_id_fkey"
+            columns: ["solicitante_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      solicitudes_departamentos: {
+        Row: {
+          activo: boolean
+          empresa: string
+          id: string
+          nombre: string
+          responsable_id: number
+        }
+        Insert: {
+          activo?: boolean
+          empresa: string
+          id?: string
+          nombre: string
+          responsable_id: number
+        }
+        Update: {
+          activo?: boolean
+          empresa?: string
+          id?: string
+          nombre?: string
+          responsable_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "solicitudes_departamentos_responsable_id_fkey"
+            columns: ["responsable_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      solicitudes_eventos: {
+        Row: {
+          actor_id: number
+          actor_nombre: string
+          created_at: string
+          estado: string
+          id: string
+          mensaje: string
+          solicitud_id: string
+        }
+        Insert: {
+          actor_id: number
+          actor_nombre: string
+          created_at?: string
+          estado: string
+          id?: string
+          mensaje: string
+          solicitud_id: string
+        }
+        Update: {
+          actor_id?: number
+          actor_nombre?: string
+          created_at?: string
+          estado?: string
+          id?: string
+          mensaje?: string
+          solicitud_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "solicitudes_eventos_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solicitudes_eventos_solicitud_id_fkey"
+            columns: ["solicitud_id"]
+            isOneToOne: false
+            referencedRelation: "solicitudes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subcontrato_asistencia: {
         Row: {
           ausentes: number | null
           contrato_colaborativo_id: string | null
+          contrato_operativo_id: number | null
           created_at: string | null
           empresa: string
           empresa_origen: string | null
@@ -7071,6 +10264,7 @@ export type Database = {
         Insert: {
           ausentes?: number | null
           contrato_colaborativo_id?: string | null
+          contrato_operativo_id?: number | null
           created_at?: string | null
           empresa: string
           empresa_origen?: string | null
@@ -7088,6 +10282,7 @@ export type Database = {
         Update: {
           ausentes?: number | null
           contrato_colaborativo_id?: string | null
+          contrato_operativo_id?: number | null
           created_at?: string | null
           empresa?: string
           empresa_origen?: string | null
@@ -7111,11 +10306,32 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "subcontrato_asistencia_contrato_operativo_id_fkey"
+            columns: ["contrato_operativo_id"]
+            isOneToOne: false
+            referencedRelation: "subcontrato_contratos"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "subcontrato_asistencia_obra_origen_id_fkey"
             columns: ["obra_origen_id"]
             isOneToOne: false
             referencedRelation: "obras"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontrato_asistencia_obra_origen_id_fkey"
+            columns: ["obra_origen_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "subcontrato_asistencia_obra_origen_id_fkey"
+            columns: ["obra_origen_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
           },
         ]
       }
@@ -7124,6 +10340,8 @@ export type Database = {
           cantidad: number
           comentario: string | null
           contrato_colaborativo_id: string | null
+          contrato_item_id: number | null
+          contrato_operativo_id: number | null
           created_at: string | null
           empresa: string
           empresa_origen: string | null
@@ -7145,6 +10363,8 @@ export type Database = {
           cantidad: number
           comentario?: string | null
           contrato_colaborativo_id?: string | null
+          contrato_item_id?: number | null
+          contrato_operativo_id?: number | null
           created_at?: string | null
           empresa: string
           empresa_origen?: string | null
@@ -7166,6 +10386,8 @@ export type Database = {
           cantidad?: number
           comentario?: string | null
           contrato_colaborativo_id?: string | null
+          contrato_item_id?: number | null
+          contrato_operativo_id?: number | null
           created_at?: string | null
           empresa?: string
           empresa_origen?: string | null
@@ -7192,6 +10414,20 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "subcontrato_avances_contrato_item_id_fkey"
+            columns: ["contrato_item_id"]
+            isOneToOne: false
+            referencedRelation: "subcontrato_contrato_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontrato_avances_contrato_operativo_id_fkey"
+            columns: ["contrato_operativo_id"]
+            isOneToOne: false
+            referencedRelation: "subcontrato_contratos"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "subcontrato_avances_enlace_partida_id_fkey"
             columns: ["enlace_partida_id"]
             isOneToOne: false
@@ -7203,6 +10439,193 @@ export type Database = {
             columns: ["obra_origen_id"]
             isOneToOne: false
             referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontrato_avances_obra_origen_id_fkey"
+            columns: ["obra_origen_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "subcontrato_avances_obra_origen_id_fkey"
+            columns: ["obra_origen_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+        ]
+      }
+      subcontrato_contrato_items: {
+        Row: {
+          cantidad: number
+          codigo: string | null
+          contrato_id: number
+          created_at: string
+          descripcion: string
+          empresa: string
+          id: number
+          orden: number
+          partida_id: number | null
+          precio_unitario: number
+          reporta_avance: boolean
+          tipo_item: string
+          unidad: string | null
+          updated_at: string
+        }
+        Insert: {
+          cantidad?: number
+          codigo?: string | null
+          contrato_id: number
+          created_at?: string
+          descripcion: string
+          empresa: string
+          id?: number
+          orden?: number
+          partida_id?: number | null
+          precio_unitario?: number
+          reporta_avance?: boolean
+          tipo_item?: string
+          unidad?: string | null
+          updated_at?: string
+        }
+        Update: {
+          cantidad?: number
+          codigo?: string | null
+          contrato_id?: number
+          created_at?: string
+          descripcion?: string
+          empresa?: string
+          id?: number
+          orden?: number
+          partida_id?: number | null
+          precio_unitario?: number
+          reporta_avance?: boolean
+          tipo_item?: string
+          unidad?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subcontrato_contrato_items_contrato_id_fkey"
+            columns: ["contrato_id"]
+            isOneToOne: false
+            referencedRelation: "subcontrato_contratos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontrato_contrato_items_partida_id_fkey"
+            columns: ["partida_id"]
+            isOneToOne: false
+            referencedRelation: "partidas_obra"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subcontrato_contratos: {
+        Row: {
+          codigo: string
+          creado_por: string | null
+          created_at: string
+          descripcion: string | null
+          empresa: string
+          estado: string
+          fecha_inicio: string | null
+          fecha_termino: string | null
+          id: number
+          moneda: string
+          monto_contrato: number
+          nombre: string
+          obra_id: number
+          obra_nombre: string
+          observaciones: string | null
+          reporta_asistencia: boolean
+          reporta_avances: boolean
+          reporta_estados_pago: boolean
+          responsable_operacion_email: string | null
+          responsable_operacion_nombre: string | null
+          subcontratista_id: number
+          tipo_vinculo: string
+          updated_at: string
+        }
+        Insert: {
+          codigo: string
+          creado_por?: string | null
+          created_at?: string
+          descripcion?: string | null
+          empresa: string
+          estado?: string
+          fecha_inicio?: string | null
+          fecha_termino?: string | null
+          id?: number
+          moneda?: string
+          monto_contrato?: number
+          nombre: string
+          obra_id: number
+          obra_nombre: string
+          observaciones?: string | null
+          reporta_asistencia?: boolean
+          reporta_avances?: boolean
+          reporta_estados_pago?: boolean
+          responsable_operacion_email?: string | null
+          responsable_operacion_nombre?: string | null
+          subcontratista_id: number
+          tipo_vinculo?: string
+          updated_at?: string
+        }
+        Update: {
+          codigo?: string
+          creado_por?: string | null
+          created_at?: string
+          descripcion?: string | null
+          empresa?: string
+          estado?: string
+          fecha_inicio?: string | null
+          fecha_termino?: string | null
+          id?: number
+          moneda?: string
+          monto_contrato?: number
+          nombre?: string
+          obra_id?: number
+          obra_nombre?: string
+          observaciones?: string | null
+          reporta_asistencia?: boolean
+          reporta_avances?: boolean
+          reporta_estados_pago?: boolean
+          responsable_operacion_email?: string | null
+          responsable_operacion_nombre?: string | null
+          subcontratista_id?: number
+          tipo_vinculo?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subcontrato_contratos_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontrato_contratos_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "subcontrato_contratos_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "subcontrato_contratos_subcontratista_id_fkey"
+            columns: ["subcontratista_id"]
+            isOneToOne: false
+            referencedRelation: "acreditaciones_subcontratos"
             referencedColumns: ["id"]
           },
         ]
@@ -7395,6 +10818,7 @@ export type Database = {
           aprobado_at: string | null
           aprobado_por: string | null
           contrato_colaborativo_id: string | null
+          contrato_operativo_id: number | null
           costo_real_id: number | null
           created_at: string | null
           empresa: string
@@ -7419,6 +10843,7 @@ export type Database = {
           aprobado_at?: string | null
           aprobado_por?: string | null
           contrato_colaborativo_id?: string | null
+          contrato_operativo_id?: number | null
           costo_real_id?: number | null
           created_at?: string | null
           empresa: string
@@ -7443,6 +10868,7 @@ export type Database = {
           aprobado_at?: string | null
           aprobado_por?: string | null
           contrato_colaborativo_id?: string | null
+          contrato_operativo_id?: number | null
           costo_real_id?: number | null
           created_at?: string | null
           empresa?: string
@@ -7472,10 +10898,105 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "subcontrato_estados_pago_contrato_operativo_id_fkey"
+            columns: ["contrato_operativo_id"]
+            isOneToOne: false
+            referencedRelation: "subcontrato_contratos"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "subcontrato_estados_pago_obra_origen_id_fkey"
             columns: ["obra_origen_id"]
             isOneToOne: false
             referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontrato_estados_pago_obra_origen_id_fkey"
+            columns: ["obra_origen_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "subcontrato_estados_pago_obra_origen_id_fkey"
+            columns: ["obra_origen_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+        ]
+      }
+      subcontrato_operacion_perfiles: {
+        Row: {
+          activo: boolean
+          clave_hash: string
+          contacto_email: string | null
+          contacto_nombre: string
+          creado_por: string | null
+          created_at: string
+          empresa: string
+          id: number
+          obra_id: number
+          subcontratista_id: number
+          token_acceso: string
+          updated_at: string
+        }
+        Insert: {
+          activo?: boolean
+          clave_hash: string
+          contacto_email?: string | null
+          contacto_nombre: string
+          creado_por?: string | null
+          created_at?: string
+          empresa: string
+          id?: number
+          obra_id: number
+          subcontratista_id: number
+          token_acceso: string
+          updated_at?: string
+        }
+        Update: {
+          activo?: boolean
+          clave_hash?: string
+          contacto_email?: string | null
+          contacto_nombre?: string
+          creado_por?: string | null
+          created_at?: string
+          empresa?: string
+          id?: number
+          obra_id?: number
+          subcontratista_id?: number
+          token_acceso?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subcontrato_operacion_perfiles_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontrato_operacion_perfiles_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_automaticos"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "subcontrato_operacion_perfiles_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "rrhh_costos_personal_vigentes"
+            referencedColumns: ["obra_id"]
+          },
+          {
+            foreignKeyName: "subcontrato_operacion_perfiles_subcontratista_id_fkey"
+            columns: ["subcontratista_id"]
+            isOneToOne: false
+            referencedRelation: "acreditaciones_subcontratos"
             referencedColumns: ["id"]
           },
         ]
@@ -7495,6 +11016,105 @@ export type Database = {
           created_at?: string
           id?: number
           token_hash?: string
+        }
+        Relationships: []
+      }
+      trello_registros_config: {
+        Row: {
+          activo: boolean
+          actualizado_at: string | null
+          desde: string
+          empresa: string
+          lock_owner: string | null
+          lock_until: string | null
+          tablero_id: string
+          ultimo_error: string | null
+        }
+        Insert: {
+          activo?: boolean
+          actualizado_at?: string | null
+          desde?: string
+          empresa: string
+          lock_owner?: string | null
+          lock_until?: string | null
+          tablero_id: string
+          ultimo_error?: string | null
+        }
+        Update: {
+          activo?: boolean
+          actualizado_at?: string | null
+          desde?: string
+          empresa?: string
+          lock_owner?: string | null
+          lock_until?: string | null
+          tablero_id?: string
+          ultimo_error?: string | null
+        }
+        Relationships: []
+      }
+      trello_registros_envios: {
+        Row: {
+          adjunto_id: string | null
+          creado_at: string
+          estado: string
+          formulario: Json
+          formulario_id: number
+          fuente: string
+          intentos: number
+          respuesta_id: number
+          siguiente_intento: string
+          sincronizado_at: string | null
+          tarjeta_id: string | null
+          tarjeta_url: string | null
+          ultimo_error: string | null
+        }
+        Insert: {
+          adjunto_id?: string | null
+          creado_at?: string
+          estado?: string
+          formulario: Json
+          formulario_id: number
+          fuente?: string
+          intentos?: number
+          respuesta_id: number
+          siguiente_intento?: string
+          sincronizado_at?: string | null
+          tarjeta_id?: string | null
+          tarjeta_url?: string | null
+          ultimo_error?: string | null
+        }
+        Update: {
+          adjunto_id?: string | null
+          creado_at?: string
+          estado?: string
+          formulario?: Json
+          formulario_id?: number
+          fuente?: string
+          intentos?: number
+          respuesta_id?: number
+          siguiente_intento?: string
+          sincronizado_at?: string | null
+          tarjeta_id?: string | null
+          tarjeta_url?: string | null
+          ultimo_error?: string | null
+        }
+        Relationships: []
+      }
+      trello_registros_listas: {
+        Row: {
+          formulario_id: number
+          lista_id: string
+          nombre: string
+        }
+        Insert: {
+          formulario_id: number
+          lista_id: string
+          nombre: string
+        }
+        Update: {
+          formulario_id?: number
+          lista_id?: string
+          nombre?: string
         }
         Relationships: []
       }
@@ -7563,31 +11183,427 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      maquinaria_cargos_diarios: {
+        Row: {
+          empresa: string | null
+          equipo_id: string | null
+          equipo_patente: string | null
+          equipo_tipo: string | null
+          fecha: string | null
+          monto: number | null
+          obra_nombre: string | null
+          reporte_id: number | null
+        }
+        Relationships: []
+      }
+      rrhh_costos_personal_automaticos: {
+        Row: {
+          centro_gestion_id: number | null
+          desglose: Json | null
+          empresa: string | null
+          estado_imputacion_partidas: string | null
+          fecha: string | null
+          fuente: string | null
+          id: string | null
+          monto_real: number | null
+          nomina_id: number | null
+          nomina_item_id: number | null
+          obra_id: number | null
+          obra_liquidaciones_partidas: Json | null
+          obra_nombre: string | null
+          periodo: string | null
+          trabajador: string | null
+          trabajador_id: number | null
+        }
+        Relationships: []
+      }
+      rrhh_costos_personal_vigentes: {
+        Row: {
+          centro_gestion_id: number | null
+          desglose: Json | null
+          empresa: string | null
+          estado_imputacion_partidas: string | null
+          fecha: string | null
+          fuente: string | null
+          historial_imputacion: Json | null
+          id: string | null
+          monto_real: number | null
+          nomina_id: number | null
+          nomina_item_id: number | null
+          obra_id: number | null
+          obra_liquidaciones_partidas: Json | null
+          obra_nombre: string | null
+          periodo: string | null
+          trabajador: string | null
+          trabajador_id: number | null
+          version_imputacion: number | null
+        }
+        Relationships: []
+      }
+      rrhh_personal_centros_detalle: {
+        Row: {
+          actualizado_en: string | null
+          actualizado_por: string | null
+          centro_activo: boolean | null
+          centro_codigo: string | null
+          centro_gestion_id: number | null
+          centro_nombre: string | null
+          creado_en: string | null
+          creado_por: string | null
+          empresa: string | null
+          fecha_inicio: string | null
+          fecha_termino: string | null
+          id: number | null
+          trabajador_id: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rrhh_personal_centros_empresa_centro_gestion_id_fkey"
+            columns: ["empresa", "centro_gestion_id"]
+            isOneToOne: false
+            referencedRelation: "facturacion_centros_gestion"
+            referencedColumns: ["empresa", "id"]
+          },
+          {
+            foreignKeyName: "rrhh_personal_centros_empresa_trabajador_id_fkey"
+            columns: ["empresa", "trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "maestro_personal"
+            referencedColumns: ["empresa", "id"]
+          },
+        ]
+      }
     }
     Functions: {
+      actualizar_ficha_obra: {
+        Args: {
+          p_datos: Json
+          p_empresa: string
+          p_nombre_anterior: string
+          p_obra: number
+        }
+        Returns: Json
+      }
       aprobar_ep_subcontrato_y_cargar_costo: {
         Args: { p_aprobado_por: string; p_estado_pago_id: number }
         Returns: number
       }
+      aprobar_imputaciones_personal: {
+        Args: { p_decisiones: Json; p_empresa: string }
+        Returns: number
+      }
+      asignar_equipos_historicos: {
+        Args: {
+          p_empresa: string
+          p_equipos: number[]
+          p_inicio: string
+          p_obra: number
+          p_termino: string
+        }
+        Returns: number
+      }
       asignar_folio_dte: { Args: { p_documento: string }; Returns: number }
-       distribuir_nomina_a_obras: {
-          Args: { p_nomina_id: number }
-          Returns: Json
+      asignar_grupo_equipos: {
+        Args: {
+          p_confirmar_traslado?: boolean
+          p_desde: string
+          p_destino: string
+          p_empresa: string
+          p_equipo_ids: number[]
+          p_grupo_id: number
+          p_hasta?: string
+          p_version: string
         }
-        distribuir_nomina_a_obras_base: {
-          Args: { p_nomina_id: number }
-          Returns: Json
+        Returns: Json
+      }
+      asignar_personal_obra_lote: {
+        Args: {
+          p_empresa: string
+          p_fecha: string
+          p_obra: number
+          p_trabajadores: number[]
         }
-        distribuir_nomina_partidas_por_asistencia: {
-          Args: { p_nomina_id: number }
-          Returns: Json
+        Returns: Json
+      }
+      baja_equipo_obra: {
+        Args: {
+          p_empresa: string
+          p_fecha: string
+          p_obra: number
+          p_periodo: number
         }
+        Returns: undefined
+      }
+      configurar_reporte_maquinaria: {
+        Args: { p_accion: string; p_datos?: Json; p_empresa: string }
+        Returns: Json
+      }
+      costos_laborales_obra_agrupados: {
+        Args: { p_empresa: string; p_obra: number }
+        Returns: {
+          fecha: string
+          monto_real: number
+          obra_liquidaciones_partidas: Json
+        }[]
+      }
+      cuadrilla_integrantes_vigentes: {
+        Args: {
+          p_cuadrilla: number
+          p_empresa: string
+          p_fecha: string
+          p_obra: number
+          p_original: Json
+        }
+        Returns: Json
+      }
+      distribuir_nomina_a_obras: {
+        Args: { p_nomina_id: number }
+        Returns: Json
+      }
+      distribuir_nomina_a_obras_base: {
+        Args: { p_nomina_id: number }
+        Returns: Json
+      }
+      distribuir_nomina_partidas_por_asistencia: {
+        Args: { p_nomina_id: number }
+        Returns: Json
+      }
+      eliminar_avance_conciliado: {
+        Args: {
+          p_part: number
+          p_report: number
+          p_revision: number
+          p_session: string
+          p_work: number
+        }
+        Returns: number
+      }
+      eliminar_partida_presupuesto_obra: {
+        Args: { p_incluir_descendientes?: boolean; p_partida_obra_id: number }
+        Returns: Json
+      }
+      enex_charge_center: {
+        Args: { p_center: number; p_company: string; p_id: string }
+        Returns: undefined
+      }
+      enex_claim_pending_email: { Args: { p_delivery: number }; Returns: Json }
+      enex_import_server: {
+        Args: { p_evidence: Json; p_rows: Json; p_run: string }
+        Returns: Json
+      }
+      enex_my_pending: { Args: { p_company: string }; Returns: Json }
+      equipment_start_meter: {
+        Args: { p_anterior?: number; p_equipo: number; p_lectura?: number }
+        Returns: Json
+      }
+      equipo_copiar_checklist: {
+        Args: { p_equipo: number; p_formulario: number }
+        Returns: Json
+      }
+      equipo_obra_registro: {
+        Args: { p_equipo: number; p_fecha: string; p_obra: number }
+        Returns: Json
+      }
+      equipo_obras_fecha: {
+        Args: { p_equipo: number; p_fecha: string }
+        Returns: Json
+      }
+      equipo_qr_actor: {
+        Args: {
+          p_empresa: string
+          p_equipo: number
+          p_fecha: string
+          p_rut: string
+        }
+        Returns: Json
+      }
+      equipo_qr_mantencion: {
+        Args: { p_datos: Json; p_equipo: number; p_solicitud: string }
+        Returns: Json
+      }
+      equipo_qr_persona: {
+        Args: { p_empresa: string; p_rut: string }
+        Returns: Json
+      }
+      especialidad_responsabilidades_rol: {
+        Args: {
+          p_codigos?: string[]
+          p_empresa: string
+          p_esperados?: string[]
+          p_rol: number
+        }
+        Returns: string[]
+      }
+      estadisticas_jornadas_flota: {
+        Args: { p_corte: string; p_feriados?: string[]; p_obra: number }
+        Returns: Json
+      }
+      excluir_cargo_maquinaria_obra: {
+        Args: {
+          p_cargo: string
+          p_empresa: string
+          p_monto: number
+          p_motivo: string
+          p_obra: number
+          p_version: number
+        }
+        Returns: Json
+      }
+      filter_legacy_notification_emails: {
+        Args: { p_code: string; p_company: string; p_emails: string[] }
+        Returns: string[]
+      }
       formulario_catalogo_vinculado: {
         Args: { p_campo_id: string; p_token: string }
         Returns: Json
       }
       formulario_centros_gestion: { Args: { p_token: string }; Returns: Json }
+      gestionar_categoria_equipo: {
+        Args: {
+          p_accion: string
+          p_empresa: string
+          p_id?: number
+          p_nombre?: string
+          p_reemplazo?: number
+        }
+        Returns: number
+      }
+      gestionar_grupo_equipos: {
+        Args: {
+          p_accion: string
+          p_descripcion?: string
+          p_empresa: string
+          p_equipo_ids?: number[]
+          p_id?: number
+          p_nombre?: string
+          p_version?: string
+        }
+        Returns: Json
+      }
+      gestionar_operadores_maquinaria: {
+        Args: { p_accion: string; p_datos?: Json; p_empresa: string }
+        Returns: Json
+      }
+      gestionar_personal_centros: {
+        Args: {
+          p_accion?: string
+          p_centros: number[]
+          p_empresa: string
+          p_inicio: string
+          p_termino?: string
+          p_trabajadores: number[]
+        }
+        Returns: Json
+      }
+      guardar_correos_obra: {
+        Args: {
+          p_contextos: Json
+          p_empresa: string
+          p_obra: number
+          p_version: string
+        }
+        Returns: string
+      }
+      guardar_cuadrilla_vigencia: {
+        Args: {
+          p_desde: string
+          p_empresa: string
+          p_especialidad: string
+          p_id: number
+          p_lider: string
+          p_miembros: Json
+          p_motivo: string
+          p_nombre: string
+          p_obra: number
+          p_version: number
+        }
+        Returns: Json
+      }
+      guardar_imputacion_maquinaria_partidas: {
+        Args: {
+          p_cargo: string
+          p_distribucion: Json
+          p_empresa: string
+          p_monto: number
+          p_motivo: string
+          p_obra: number
+          p_version: number
+        }
+        Returns: Json
+      }
+      guardar_imputacion_personal_partidas: {
+        Args: {
+          p_cargo: string
+          p_distribucion: Json
+          p_empresa: string
+          p_monto: number
+          p_motivo: string
+          p_obra: number
+          p_version: number
+        }
+        Returns: Json
+      }
+      guardar_jornada_obra: {
+        Args: {
+          p_desde: string
+          p_jornada: Json
+          p_motivo: string
+          p_obra: number
+          p_revision?: number
+        }
+        Returns: Json
+      }
+      guardar_operador_externo: {
+        Args: { p_datos: Json; p_empresa: string }
+        Returns: Json
+      }
+      guardar_periodo_cargos_obra: {
+        Args: {
+          p_desde: string
+          p_empresa: string
+          p_hasta: string
+          p_motivo: string
+          p_obra: number
+          p_version: number
+        }
+        Returns: Json
+      }
+      guardar_regla_sin_asistencia: {
+        Args: {
+          p_activa: boolean
+          p_centro: number
+          p_desde: string
+          p_dias: number[]
+          p_empresa: string
+          p_hasta: string
+          p_hora: string
+          p_trabajador: number
+        }
+        Returns: number
+      }
+      guardar_reglas_sin_asistencia_lote: {
+        Args: {
+          p_activa?: boolean
+          p_centro: number
+          p_desde: string
+          p_dias: number[]
+          p_empresa: string
+          p_hasta: string
+          p_horas_extra?: number
+          p_reemplazar?: boolean
+          p_trabajadores: number[]
+        }
+        Returns: Json
+      }
+      guardar_responsabilidades_rol: {
+        Args: {
+          p_codigos: string[]
+          p_empresa: string
+          p_esperados: string[]
+          p_rol: number
+        }
+        Returns: undefined
+      }
       ia_finalizar_consumo: {
         Args: {
           p_confianza: number
@@ -7614,6 +11630,35 @@ export type Database = {
         }
         Returns: string
       }
+      import_enex_movements: {
+        Args: { p_company: string; p_rows: Json }
+        Returns: Json
+      }
+      importar_personal_solo_nuevos: {
+        Args: { p_empresa: string; p_filas: Json }
+        Returns: Json
+      }
+      importar_presupuesto_bc3_completo: {
+        Args: {
+          p_globales?: Json
+          p_items: Json
+          p_moneda_base?: string
+          p_origen?: string
+          p_presupuesto_id: number
+          p_recursos: Json
+        }
+        Returns: Json
+      }
+      importar_presupuesto_bc3_detallado: {
+        Args: {
+          p_items: Json
+          p_moneda_base?: string
+          p_origen?: string
+          p_presupuesto_id: number
+          p_recursos: Json
+        }
+        Returns: Json
+      }
       importar_presupuesto_excel: {
         Args: {
           p_moneda_base?: string
@@ -7632,9 +11677,118 @@ export type Database = {
         }
         Returns: Json
       }
+      importar_presupuesto_jerarquico: {
+        Args: {
+          p_items: Json
+          p_moneda_base?: string
+          p_origen?: string
+          p_presupuesto_id: number
+          p_recursos: Json
+        }
+        Returns: Json
+      }
+      imputar_gastos_importados: {
+        Args: {
+          p_costos: Json
+          p_empresa: string
+          p_obra: number
+          p_partidas: Json
+        }
+        Returns: Json
+      }
+      issue_enex_invoice: {
+        Args: { p_expected: Json; p_id: string; p_invoice: Json }
+        Returns: {
+          actor: string
+          document: string
+          empresa: string
+          id: string
+          invoice: Json
+          issued_at: string
+          issuer_rut: string
+          portal: string
+          reconciliation: Json
+          source_path: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "enex_invoices"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      permisos_imputaciones_personal_obra: {
+        Args: { p_empresa: string; p_obra: number }
+        Returns: Json
+      }
+      preparar_imputaciones_personal: {
+        Args: { p_empresa: string; p_periodo: string }
+        Returns: number
+      }
+      preview_enex_invoice: { Args: { p_invoice: Json }; Returns: Json }
+      progress_activities: {
+        Args: {
+          p_date: string
+          p_entries?: Json
+          p_revision?: number
+          p_work: number
+        }
+        Returns: Json
+      }
+      protocol_review_api: {
+        Args: {
+          p_id: string
+          p_kind: string
+          p_revision: number
+          p_work: number
+        }
+        Returns: Json
+      }
+      puede_configurar_trello: { Args: { p_obra: number }; Returns: boolean }
+      quality_specialties_api: {
+        Args: { p_action: string; p_data?: Json; p_work: number }
+        Returns: Json
+      }
+      reemplazar_presupuesto_bc3_completo: {
+        Args: {
+          p_globales?: Json
+          p_items: Json
+          p_moneda_base?: string
+          p_origen?: string
+          p_presupuesto_id: number
+          p_recursos: Json
+        }
+        Returns: Json
+      }
       registrar_error_cliente: {
         Args: { p_contexto?: Json; p_mensaje: string; p_stack?: string }
         Returns: number
+      }
+      registrar_reporte_maquinaria: {
+        Args: { p_datos: Json; p_equipo_id: number; p_solicitud: string }
+        Returns: Json
+      }
+      report_progress_activities: {
+        Args: { p_entries?: Json; p_report: number; p_revision?: number }
+        Returns: Json
+      }
+      resolver_dia_sin_cargo: {
+        Args: { p_empresa: string; p_id: number; p_motivo: string }
+        Returns: undefined
+      }
+      resolver_pendientes_sin_cargo: {
+        Args: { p_empresa: string; p_motivo: string; p_trabajador: number }
+        Returns: number
+      }
+      responder_cierre_maquinaria: {
+        Args: {
+          p_accion: string
+          p_empresa: string
+          p_equipos: number[]
+          p_fecha: string
+          p_obra: number
+        }
+        Returns: undefined
       }
       revisar_documento_ep_subcontrato: {
         Args: {
@@ -7644,10 +11798,87 @@ export type Database = {
         }
         Returns: string
       }
+      save_enex_invoice_draft: {
+        Args: { p_id: string; p_invoice: Json; p_revision: number }
+        Returns: {
+          created_at: string
+          created_by: string
+          document: string
+          emitted_at: string | null
+          empresa: string
+          id: string
+          invoice: Json
+          issuer_rut: string
+          portal: string
+          revision: number
+          source_path: string
+          updated_at: string
+          updated_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "enex_invoice_drafts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      save_role_notifications: {
+        Args: {
+          p_company: string
+          p_expected: Json
+          p_role: number
+          p_settings: Json
+        }
+        Returns: undefined
+      }
+      solicitudes_api: {
+        Args: { p_accion: string; p_datos?: Json; p_perfil: number }
+        Returns: Json
+      }
+      specialty_api: {
+        Args: { p_action: string; p_data?: Json; p_work: number }
+        Returns: Json
+      }
+      specialty_catalog_api: {
+        Args: { p_action: string; p_data?: Json; p_work: number }
+        Returns: Json
+      }
+      specialty_collect_notifications: { Args: never; Returns: Json }
+      specialty_email_result: {
+        Args: {
+          p_error?: string
+          p_id: string
+          p_provider?: string
+          p_status: string
+        }
+        Returns: undefined
+      }
+      specialty_progress_state: { Args: { p_work: number }; Returns: Json }
+      specialty_registration_api: {
+        Args: { p_action: string; p_data?: Json; p_work: number }
+        Returns: Json
+      }
+      sync_work_alerts: {
+        Args: {
+          p_alerts: Json
+          p_company: string
+          p_cutoff: string
+          p_work: number
+        }
+        Returns: undefined
+      }
+      trello_registros_lock: {
+        Args: { p_owner: string; p_release?: boolean }
+        Returns: boolean
+      }
       validar_cron_mandante: { Args: { p_secret: string }; Returns: boolean }
       verify_internal_cron_secret: {
         Args: { p_secret: string }
         Returns: boolean
+      }
+      work_fronts_api: {
+        Args: { p_action: string; p_data?: Json; p_work: number }
+        Returns: Json
       }
     }
     Enums: {
@@ -7667,12 +11898,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -7696,11 +11927,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -7721,11 +11952,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -7746,11 +11977,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -7763,11 +11994,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
