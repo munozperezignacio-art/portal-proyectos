@@ -1,0 +1,14 @@
+<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module">
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import EquipmentWorkCharge from '../../src/components/EquipmentWorkCharge.jsx';
+import {supabase} from '../../src/supabaseClient.js';
+import '../../src/index.css';
+const work={id:999,nombre:'PRUEBA — CAM COQUIMBO',centro_costo:'CC820',tipo_obra:'IP',empresa:'EMINSG'};
+const equipment=[{id:1,empresa:'EMINSG',patente:'CZM-01',tipo:'Perforadora CZM',costo_interno:535867,unidad_costo_interno:'$/día'}];
+const usage=[0,2,8].map((hours,i)=>({id:i+1,equipo_id:1,equipo_patente:'CZM-01',equipo_tipo:'Perforadora CZM',empresa:'EMINSG',obra_nombre:work.nombre,fecha:`2026-11-${String(i+1).padStart(2,'0')}`,horas_trabajadas:hours,tarifa_diaria_aplicada:535867,horometro_inicial:100+i*10,horometro_final:100+i*10+hours}));
+const failures=[{...usage[1],id:9,descripcion:'Falla hidráulica. Revisar descuento con obra.',horas_fuera_servicio:4}];
+supabase.from=table=>{const filters=[];const q={select(){return q},eq(k,v){filters.push(r=>String(r[k])===String(v));return q},gte(k,v){filters.push(r=>r[k]>=v);return q},lte(k,v){filters.push(r=>r[k]<=v);return q},order(){return q},async single(){return {data:work}},async range(a,b){return {data:(table==='maquinaria_uso_diario'?usage:failures).filter(r=>filters.every(f=>f(r))).slice(a,b+1)}}};return q;};
+const root=createRoot(document.getElementById('root'));
+root.render(React.createElement(EquipmentWorkCharge,{company:'EMINSG',works:[work],equipment,onClose:()=>root.unmount()}));
+</script></body></html>

@@ -1,0 +1,13 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {buildWorkCharge,reviewWorkCharge} from '../src/utils/equipmentWorkCharge.js';
+import {workChargeExcelBytes} from '../src/utils/equipmentWorkChargeExcel.js';
+const company='EMINSG',work={nombre:'CAM - COQUIMBO (PRUEBA)',centro_costo:'CC820',tipo_obra:'IP'};
+const equipment=[{id:1,empresa:company,patente:'CZM-01',tipo:'Perforadora CZM',costo_interno:535867,unidad_costo_interno:'$/día'},{id:2,empresa:company,patente:'EXC-02',tipo:'Excavadora Link Belt 460x2',costo_interno:510747,unidad_costo_interno:'$/día'}];
+const usage=equipment.flatMap(eq=>[0,2,8].map((hours,i)=>({id:eq.id*10+i,equipo_id:eq.id,empresa:company,obra_nombre:work.nombre,fecha:`2026-11-0${i+1}`,horas_trabajadas:hours,horometro_inicial:100+i*10,horometro_final:100+i*10+hours,tarifa_diaria_aplicada:eq.costo_interno})));
+const failures=[{...usage[1],id:100,descripcion:'Falla hidráulica. Descuento revisado y confirmado con obra.',horas_fuera_servicio:4}];
+const reviewed=reviewWorkCharge(buildWorkCharge({company,work,from:'2026-11-01',through:'2026-11-30',equipment,usage,failures}),{'1:2026-11-02':{confirmed:true,discount:25}});
+const bytes=await workChargeExcelBytes(reviewed,await fs.readFile(new URL('../src/assets/tarifario/emin.jpeg',import.meta.url)));
+await fs.writeFile(process.argv[2] || path.join(os.tmpdir(),'cargo-obra-verificacion.xlsx'),new Uint8Array(bytes));
+console.log(JSON.stringify({total:reviewed.total,hours:reviewed.hours,days:reviewed.equivalentDays}));

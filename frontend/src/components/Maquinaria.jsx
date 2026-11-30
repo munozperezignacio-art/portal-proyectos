@@ -1129,7 +1129,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
       {/* 4. SUBMÓDULO 2: ASIGNACIÓN DE EQUIPOS CON FECHA HASTA ESTIMADA */}
       {activeSection === 'asignaciones' && (
-        <EquipmentAssignments equipment={maquinaria} works={obras} reservations={reservasList} rentals={arriendosList} company={user.empresa} canEdit={canEdit} onSaved={fetchData} />
+        <EquipmentAssignments equipment={maquinaria} works={obras} reservations={reservasList} rentals={arriendosList} company={user.empresa} canEdit={canEdit} canDownloadCharge={!permissionsLoading && can(user,permissions,'maquinaria.uso.descargar') && can(user,permissions,'maquinaria.fallas.descargar')} onSaved={fetchData} />
       )}
 
       {/* 5. SUBMÓDULO 3: USO DE EQUIPOS */}

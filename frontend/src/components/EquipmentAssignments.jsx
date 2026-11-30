@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { assignmentConflicts, filterAssignments, hasAssignedWork, operationalStatus } from '../utils/equipmentAssignments';
+import EquipmentWorkCharge from './EquipmentWorkCharge';
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
 const dateLabel = value => value ? value.slice(0,10).split('-').reverse().join('/') : '—';
 const fieldClass = 'border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-white min-w-0';
-export default function EquipmentAssignments({ equipment, works, reservations, rentals, company, canEdit, onSaved }) {
+export default function EquipmentAssignments({ equipment, works, reservations, rentals, company, canEdit, canDownloadCharge=false, onSaved }) {
+  const [chargeOpen,setChargeOpen]=useState(false);
   const [filters, setFilters] = useState({ search: '', work: '', availability: '', operational: '' });
   const [selected, setSelected] = useState([]);
   const [targets, setTargets] = useState([]);
@@ -53,7 +55,8 @@ export default function EquipmentAssignments({ equipment, works, reservations, r
   const badge = e => <span className={`inline-block rounded-full px-2.5 py-1 text-[11px] font-bold ${rentedIds.includes(String(e.id)) ? 'bg-violet-100 text-violet-800' : hasAssignedWork(e.obra_nombre) ? 'bg-blue-100 text-blue-900' : operationalStatus(e)!=='Operativo' ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'}`}>{rentedIds.includes(String(e.id)) ? 'Arrendado a tercero' : hasAssignedWork(e.obra_nombre) ? 'Asignado' : operationalStatus(e)==='Operativo' ? 'Disponible' : 'En bodega'}</span>;
   const action = e => canEdit && <button onClick={()=>open([e])} className="rounded-lg border border-blue-200 px-3 py-2 text-xs font-bold text-blue-900 hover:bg-blue-50">{hasAssignedWork(e.obra_nombre) ? 'Cambiar' : 'Asignar'}</button>;
   return <section className="space-y-4">
-    <header><h3 className="text-lg font-black text-slate-900">Asignación de equipos</h3><p className="text-sm text-slate-500">Ubicación actual, disponibilidad y fechas de asignación. Las fechas estimadas no liberan equipos automáticamente.</p></header>
+    <header className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-lg font-black text-slate-900">Asignación de equipos</h3><p className="text-sm text-slate-500">Ubicación actual, disponibilidad y fechas de asignación. Las fechas estimadas no liberan equipos automáticamente.</p></div>{canDownloadCharge&&<button type="button" onClick={()=>setChargeOpen(true)} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-primary">Cargo a obra · Excel</button>}</header>
+    {chargeOpen&&canDownloadCharge&&<EquipmentWorkCharge company={company} works={works} equipment={equipment} onClose={()=>setChargeOpen(false)}/>}
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{[['Disponibles',totalAvailable,'text-emerald-700'],['Asignados a obra',equipment.filter(e=>hasAssignedWork(e.obra_nombre)).length,'text-blue-800'],['En mantención',equipment.filter(e=>operationalStatus(e)==='Mantención').length,'text-amber-700'],['Paralizados',equipment.filter(e=>operationalStatus(e)==='Paralizado').length,'text-rose-700']].map(([label,value,color])=><div key={label} className="bg-white rounded-2xl border border-slate-200 p-4"><p className="text-xs text-slate-500">{label}</p><p className={`text-2xl font-black mt-1 ${color}`}>{value}</p></div>)}</div>
     <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-3">
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
