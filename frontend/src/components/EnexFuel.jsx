@@ -6,6 +6,7 @@ import EnexOwners from './EnexOwners';
 import EnexInvoiceRules from './EnexInvoiceRules';
 import EnexInvoices from './EnexInvoices';
 import {groupFuelByVehicle} from '../utils/enexStatistics';
+import {filterFuelMovements} from '../utils/enexMovementFilters';
 import {supabase} from '../supabaseClient';
 import useUserPermissions from '../utils/useUserPermissions';
 import {parseEnexCsv,planImport,summarize,createOperationGate} from '../utils/enex.js';
@@ -20,9 +21,9 @@ export default function EnexFuel({user}) {
  const [rows,setRows]=useState([]),[works,setWorks]=useState([]),[centers,setCenters]=useState([]);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [preview,setPreview]=useState(null),[confirmed,setConfirmed]=useState(false),[updated,setUpdated]=useState('');
- const [portal,setPortal]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[work,setWork]=useState(''),[center,setCenter]=useState(''),[pending,setPending]=useState(false);
+ const [portal,setPortal]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[work,setWork]=useState(''),[center,setCenter]=useState(''),[status,setStatus]=useState(''),[search,setSearch]=useState('');
  const [editing,setEditing]=useState(null),[assignWork,setAssignWork]=useState(''),[assignCenter,setAssignCenter]=useState(''),[note,setNote]=useState('');
- useEffect(()=>{setMailConfirm(false);},[portal,from,to,work,center,pending,rows]);
+ useEffect(()=>{setMailConfirm(false);},[portal,from,to,work,center,status,search,rows]);
  useEffect(()=>{let active=true;
   if(permissionsLoading||!allowed('ver'))return ()=>{active=false;};
   setBusy(true);
@@ -33,7 +34,7 @@ export default function EnexFuel({user}) {
  },[user.empresa,permissionsLoading,permissions]);
  if(permissionsLoading)return <p>Cargando permisos…</p>;
  if(!allowed('ver'))return <p>Sin permiso para consultar combustible.</p>;
- const filtered=rows.filter(r=>(!portal||r.portal===portal)&&(!from||r.occurred_local.slice(0,10)>=from)&&(!to||r.occurred_local.slice(0,10)<=to)&&(!pending||!r.assignment)&&(!work||String(r.assignment?.obra_id)===work)&&(!center||String(r.assignment?.centro_gestion_id)===center));
+ const filtered=filterFuelMovements(rows,{portal,from,to,work,center,status,search});
  const total=summarize(filtered);
  async function chooseFile(event) {
   setError('');setPreview(null);setConfirmed(false);
@@ -64,12 +65,16 @@ export default function EnexFuel({user}) {
   <p className="enex-info">Movimientos originales: no generan costos contables ni alteran registros de uso. Importes del portal, con moneda e impuestos pendientes de confirmar.</p>
   {error&&<p role="alert" className="text-red-700">{error}</p>}{notice&&<p role="status">{notice}</p>}
   <fieldset disabled={busy} className="enex-filters"><legend>Filtrar movimientos</legend>
+   <label>Buscar vehículo, boleta o estación <input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Patente, GD/boleta, estación o comuna"/></label>
    <label>Portal <select value={portal} onChange={e=>setPortal(e.target.value)}><option value="">Ambos</option><option value="transporte">Transporte</option><option value="empresa">Empresa</option></select></label>
    <label>Desde <input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>Hasta <input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label>
    <label>Obra <select value={work} onChange={e=>setWork(e.target.value)}><option value="">Todas</option>{works.map(w=><option key={w.id} value={w.id}>{w.nombre}</option>)}</select></label>
    <label>Centro <select value={center} onChange={e=>setCenter(e.target.value)}><option value="">Todos</option>{centers.map(c=><option key={c.id} value={c.id}>{c.codigo} — {c.nombre}</option>)}</select></label>
-   <label><input type="checkbox" checked={pending} onChange={e=>setPending(e.target.checked)}/> Solo pendientes</label>
+   <label>Estado de asignación <select value={status} onChange={e=>setStatus(e.target.value)}><option value="">Todos</option><option value="pending">Pendientes</option><option value="assigned">Asignados</option></select></label>
+   <button type="button" onClick={()=>{setPortal('');setFrom('');setTo('');setWork('');setCenter('');setStatus('');setSearch('');}}>Limpiar filtros</button>
   </fieldset>
+  {from&&to&&from>to&&<p role="alert" className="text-red-700">La fecha Desde no puede ser posterior a Hasta.</p>}
+  <p className="enex-info">{filtered.length} de {rows.length} movimientos · Más recientes primero, según fecha y hora de la carga.</p>
   {tab==='Estadísticas'?<div className="enex-table-wrap"><table><caption>Consumo por vehículo en el período seleccionado</caption><thead><tr>{['Vehículo','Portal','Cargas','Litros','Consumo ($)','Pendientes'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{groupFuelByVehicle(filtered).map(v=><tr key={v.portal+v.vehicle}>{[v.vehicle,v.portal,v.count,(v.litersMilli/1000).toLocaleString('es-CL'),v.debit.toLocaleString('es-CL'),v.pending].map((cell,i)=><td key={i}>{cell}</td>)}</tr>)}</tbody></table></div>:<>
   <section className="enex-info" aria-label="Movimientos sospechosos"><h3 className="font-bold">Movimientos sospechosos · revisión parcial</h3><p>{filtered.filter(r=>r.liters_milli>250000).length} cargas de más de 250 litros en los movimientos visibles.</p><p>Reglas por tarjeta: dos cargas consecutivas en menos de 30 minutos o más de tres cargas en un día. No evaluables todavía: la importación actual no contiene el identificador de tarjeta.</p><p>Una alerta indica que hay que revisar la carga; no confirma un uso indebido.</p></section>
   {allowed('importar')&&<fieldset disabled={busy}><legend>Importar lectura verificada</legend><input aria-label="CSV Enex" type="file" accept=".csv,text/csv" onChange={chooseFile}/>
