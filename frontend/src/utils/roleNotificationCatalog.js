@@ -11,7 +11,7 @@ export const NOTIFICATION_EVENTS = [
  ['obra_alerta_sobrecosto','Obras','Alerta de sobrecosto','obra'],
  ['obra_alerta_sin_avance','Obras','Alerta de falta de avance','obra'],
  ['avance_reporte_pendiente','Obras','Reporte de avance diario pendiente','obra'],
- ['maquinaria_reporte_pendiente','Maquinaria','Reporte diario de maquinaria pendiente','obra'],
+ ['maquinaria_reporte_pendiente','Maquinaria','Reportes y checklist pendientes de equipos','equipo'],
  ['reportes_diarios_pendientes','Obras','Resumen de informes pendientes','obra'],
  ['especialidad_jornada_abierta','Obras','Jornada de especialidad sin cerrar','obra'],
  ['maquinaria_termino_obra','Maquinaria','Obra terminada: revisar equipos','obra'],

@@ -1,0 +1,21 @@
+import {test,expect} from '@playwright/test';
+test('otros roles guardan canales, obras y equipos del resumen de pendientes',async({page})=>{
+ await page.goto('/e2e/fixtures/equipment-role-notifications.html');
+ const title='Reportes y checklist pendientes de equipos';
+ await expect(page.getByLabel(title+' · Correo')).not.toBeChecked();
+ await page.getByLabel(title+' · Correo').check();
+ await page.getByLabel(title+' · Obras').selectOption('all');
+ await page.getByLabel(title+' · Selección').selectOption('selected');
+ await page.getByLabel('Excavadora · EXC-04',{exact:true}).check();
+ await page.getByLabel(title+' · Aplicación móvil').check();
+ await expect(page.getByLabel(title+' · Campana web')).not.toBeChecked();
+ const row=page.locator('div.space-y-3').filter({has:page.getByLabel(title+' · Correo')});
+ await row.screenshot({path:`C:/Users/ignac/AppData/Local/Temp/obraxis-role-equipment-${test.info().project.name}.png`});
+ await page.getByRole('button',{name:'Guardar notificaciones',exact:true}).click();
+ await expect(page.getByRole('status')).toContainText('Notificaciones guardadas');
+ expect((await page.evaluate(()=>window.saved)).p_settings.maquinaria_reporte_pendiente).toEqual({email:true,mobile:true,web:false,works:'all',forms:'all',form_ids:[],equipment:'selected',equipment_ids:['1']});
+ await page.getByLabel(title+' · Correo').uncheck();
+ await page.getByLabel(title+' · Aplicación móvil').uncheck();
+ await page.getByRole('button',{name:'Guardar notificaciones',exact:true}).click();
+ expect((await page.evaluate(()=>window.saved)).p_settings.maquinaria_reporte_pendiente.email).toBe(false);
+});

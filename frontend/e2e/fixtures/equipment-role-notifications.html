@@ -1,0 +1,11 @@
+<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module">
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import RoleNotifications from '../../src/components/RoleNotifications.jsx';
+import {supabase} from '../../src/supabaseClient.js';
+import '../../src/index.css';
+window.saved=null;
+supabase.rpc=async(name,args)=>{window.saved=args;return {error:null};};
+supabase.from=table=>{const q={select(){return q},eq(){return q},order(){return q},maybeSingle(){return q},then(resolve){return Promise.resolve({data:table==='role_notifications'?{settings:window.saved?.p_settings||{}}:table==='inventario_maquinaria'?[{id:1,tipo:'Excavadora',patente:'EXC-04'},{id:2,tipo:'Perforadora',patente:'CZM-01'}]:[],error:null}).then(resolve)}};return q;};
+createRoot(document.getElementById('root')).render(React.createElement('main',{className:'max-w-5xl mx-auto p-4'},React.createElement(RoleNotifications,{company:'EMINSG',role:{id:2,nombre:'Administrador de Empresa'},companyConfig:{empresa:'EMINSG',modulos_activos:['obras','maquinaria']}})));
+</script></body></html>

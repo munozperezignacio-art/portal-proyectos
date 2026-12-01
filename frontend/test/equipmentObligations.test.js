@@ -36,6 +36,14 @@ test('SQL: obligaciones explícitas, fechas, asignaciones, supervisor, seguridad
   await db.exec(await readFile(new URL('../../supabase/migrations/20261201014345_equipment_obligations_supervisor.sql',import.meta.url),'utf8'));
   await db.exec("alter table prevencion_formularios add column titulo text;update prevencion_formularios set titulo='Lista de verificación excavadora' where id=1");
   await db.exec(await readFile(new URL('../../supabase/migrations/20261201025330_equipment_checklist_existing_binding.sql',import.meta.url),'utf8'));
+  await db.exec(`create table role_notifications(empresa text,role_id integer,settings jsonb,updated_at timestamptz,primary key(empresa,role_id));
+   create table notificaciones_reglas(id uuid,condiciones jsonb);
+   create table notificaciones_entregas(regla_id uuid,empresa text,evento_codigo text,obra_nombre text,canal text,destinatario text,asunto text,estado text,payload jsonb,enviada_at timestamptz,role_route_key text);
+   create unique index notification_role_route_key on notificaciones_entregas(role_route_key) where role_route_key is not null;`);
+  // Use the real router guard: nested server deliveries must not fan out again or create duplicate mail.
+  const router=await readFile(new URL('../../supabase/schema/role-notifications.sql',import.meta.url),'utf8');
+  await db.exec(router.slice(router.indexOf('create or replace function private.route_existing_notification()'),router.indexOf('-- A received form')));
+  await db.exec(await readFile(new URL('../../supabase/migrations/20261201135629_equipment_pending_role_settings.sql',import.meta.url),'utf8'));
   await t.test('resolución idéntica al QR: vínculo exclusivo, compartido, empresa y sin configuración',async()=>{
    await db.exec('begin');
    const fixtures=[
@@ -114,7 +122,8 @@ test('SQL: obligaciones explícitas, fechas, asignaciones, supervisor, seguridad
     insert into roles(id,empresa,nombre,rol_base) values(4,'A','Supervisor terreno','Supervisor');
     insert into usuarios(id,empresa,usuario,nombre,correo,rol,auth_user_id,obras) values
     (4,'A','sup2','Supervisor 2','sup2@example.test','Supervisor terreno','00000000-0000-0000-0000-000000000004','Asturias'),
-    (5,'A','sin','Sin obras','sin@example.test','Supervisor','00000000-0000-0000-0000-000000000005','');`);
+    (5,'A','sin','Sin obras','sin@example.test','Supervisor','00000000-0000-0000-0000-000000000005','');
+    insert into role_notifications select 'A',4,settings,now() from role_notifications where empresa='A' and role_id=2;`);
    const collect=async()=>(await db.query("select private.collect_equipment_pending_mail('2026-11-30T14:00:00Z') jobs")).rows[0].jobs;
    let jobs=await collect();assert.equal(jobs.length,3);
    assert.deepEqual([...new Set(jobs.find(j=>j.recipient==='sup@example.test').payload.items.map(i=>i.obra))].sort(),['Asturias','Mercado']);
@@ -127,6 +136,29 @@ test('SQL: obligaciones explícitas, fechas, asignaciones, supervisor, seguridad
    assert.ok((await collect()).every(j=>j.payload.items.every(i=>i.obra==='Mercado')));
    await db.exec("update usuarios set obras='' where id=2;delete from private.equipment_pending_mail");
    jobs=await collect();assert.equal(jobs.length,1);assert.equal(jobs[0].recipient,'maq@example.test');
+   await db.exec('rollback');
+  });
+  await t.test('cualquier rol, canales independientes, alcance y equipos seleccionados; sin opt-in no envía',async()=>{
+   await db.exec(`begin;delete from private.equipment_pending_mail;
+    insert into auth.users(id) values('00000000-0000-0000-0000-000000000006');
+    insert into roles(id,empresa,nombre) values(6,'A','Administrador de Empresa');
+    insert into usuarios(id,empresa,usuario,nombre,correo,rol,auth_user_id,obras) values(6,'A','admin','Admin','admin@example.test','Administrador de Empresa','00000000-0000-0000-0000-000000000006','Asturias');`);
+   const collect=async()=>(await db.query("select private.collect_equipment_pending_mail('2026-11-30T14:00:00Z') jobs")).rows[0].jobs;
+   assert.ok(!(await collect()).some(j=>j.recipient==='admin@example.test'));
+   await db.exec(`insert into role_notifications values('A',6,'{"maquinaria_reporte_pendiente":{"email":true,"web":true,"mobile":false,"works":"assigned","equipment":"all"}}',now());delete from private.equipment_pending_mail;`);
+   let jobs=await collect();assert.deepEqual(jobs.find(j=>j.recipient==='admin@example.test').payload.items.map(i=>i.obra),['Asturias']);
+   let notices=(await db.query("select * from notificaciones_entregas where destinatario='6'")).rows;
+   assert.equal(notices.length,1);assert.equal(notices[0].payload.channels.web,true);assert.equal(notices[0].payload.push_enabled,false);
+   await collect();assert.equal((await db.query("select * from notificaciones_entregas where destinatario='6'")).rows.length,1);
+   await db.exec(`delete from private.equipment_pending_mail;delete from private.equipment_pending_platform;delete from notificaciones_entregas;
+    update role_notifications set settings='{"maquinaria_reporte_pendiente":{"email":false,"web":false,"mobile":true,"works":"all","equipment":"selected","equipment_ids":["3"]}}' where role_id=6;`);
+   jobs=await collect();assert.ok(!jobs.some(j=>j.recipient==='admin@example.test'));
+   notices=(await db.query("select * from notificaciones_entregas where destinatario='6'")).rows;
+   assert.equal(notices.length,1);assert.equal(notices[0].obra_nombre,'Mercado');assert.equal(notices[0].payload.push_enabled,true);assert.equal(notices[0].payload.channels.web,false);
+   await db.exec(`delete from private.equipment_pending_mail;update role_notifications set settings=jsonb_set(settings,'{maquinaria_reporte_pendiente,email}','false') where role_id=1;`);
+   assert.ok(!(await collect()).some(j=>j.recipient==='maq@example.test'));
+   await db.exec(`delete from private.equipment_pending_mail;update roles set archivado=true where id=2;`);
+   assert.equal((await collect()).length,0);
    await db.exec('rollback');
   });
   await t.test('sin obligaciones no hay correo; cambio de horario invierno sigue 11 Chile',async()=>{
