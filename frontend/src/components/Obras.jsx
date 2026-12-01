@@ -52,6 +52,7 @@ import {filterLegacyRoleEmails} from '../utils/roleNotificationEmails';
 import { calendarTimeline } from '../utils/sCurveTimeline';
 import DailySCurve from './DailySCurve';
 import ProjectProfileModal from './ProjectProfileModal';
+import {ProjectResponsibleFields} from './ProjectSupervisorField';
 import PartidaCurrencyField from './PartidaCurrencyField';
 import {budgetPriceView,budgetViewTotals,formatBudgetViewAmount} from '../utils/workBudgetCurrencyView';
 import {economicIndicators,loadEconomicIndicator} from '../utils/economicIndicatorsCache';
@@ -10042,76 +10043,10 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 </div>
               </div>
 
-              {/* 2. Equipo de Obra (Personal de Recursos Humanos - Opcional) */}
+              {/* 2. Equipo responsable */}
               <div className="space-y-3 pt-2">
-                <h4 className="font-bold text-blue-950 uppercase text-[10px] tracking-wider border-b pb-1">2. Equipo Responsable (Cargados desde Recursos Humanos - Opcionales)</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {/* Admin. Contrato */}
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Admin. Contrato</label>
-                    <select
-                      value={newObraForm.admin_contrato}
-                      onChange={(e) => setNewObraForm({ ...newObraForm, admin_contrato: e.target.value })}
-                      className="w-full border border-slate-200 rounded-lg p-2 text-xs text-slate-800 bg-white font-medium mb-1"
-                    >
-                      <option value="">-- Seleccionar de RRHH --</option>
-                      {allStaffList.map((s, idx) => (
-                        <option key={idx} value={s.nombre}>{s.nombre} ({s.cargo || 'Personal'})</option>
-                      ))}
-                    </select>
-                    <input
-                      type="text"
-                      value={newObraForm.admin_contrato}
-                      onChange={(e) => setNewObraForm({ ...newObraForm, admin_contrato: e.target.value })}
-                      placeholder="O escribe nombre..."
-                      className="w-full border border-slate-200 rounded-lg p-2 text-xs text-slate-800"
-                    />
-                  </div>
-
-                  {/* Oficina Técnica */}
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Oficina Técnica</label>
-                    <select
-                      value={newObraForm.oficina_tecnica}
-                      onChange={(e) => setNewObraForm({ ...newObraForm, oficina_tecnica: e.target.value })}
-                      className="w-full border border-slate-200 rounded-lg p-2 text-xs text-slate-800 bg-white font-medium mb-1"
-                    >
-                      <option value="">-- Seleccionar de RRHH --</option>
-                      {allStaffList.map((s, idx) => (
-                        <option key={idx} value={s.nombre}>{s.nombre} ({s.cargo || 'Personal'})</option>
-                      ))}
-                    </select>
-                    <input
-                      type="text"
-                      value={newObraForm.oficina_tecnica}
-                      onChange={(e) => setNewObraForm({ ...newObraForm, oficina_tecnica: e.target.value })}
-                      placeholder="O escribe nombre..."
-                      className="w-full border border-slate-200 rounded-lg p-2 text-xs text-slate-800"
-                    />
-                  </div>
-
-                  {/* Prevencionista */}
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Prevencionista (APR)</label>
-                    <select
-                      value={newObraForm.prevencionista}
-                      onChange={(e) => setNewObraForm({ ...newObraForm, prevencionista: e.target.value })}
-                      className="w-full border border-slate-200 rounded-lg p-2 text-xs text-slate-800 bg-white font-medium mb-1"
-                    >
-                      <option value="">-- Seleccionar de RRHH --</option>
-                      {allStaffList.map((s, idx) => (
-                        <option key={idx} value={s.nombre}>{s.nombre} ({s.cargo || 'Personal'})</option>
-                      ))}
-                    </select>
-                    <input
-                      type="text"
-                      value={newObraForm.prevencionista}
-                      onChange={(e) => setNewObraForm({ ...newObraForm, prevencionista: e.target.value })}
-                      placeholder="O escribe nombre..."
-                      className="w-full border border-slate-200 rounded-lg p-2 text-xs text-slate-800"
-                    />
-                  </div>
-                </div>
+                <h4 className="font-bold text-blue-950 uppercase text-[10px] tracking-wider border-b pb-1">2. Equipo responsable (opcional)</h4>
+                <ProjectResponsibleFields company={user.empresa} form={newObraForm} onChange={setNewObraForm}/>
               </div>
 
               {/* 3. Presupuesto y Planificación */}

@@ -26,6 +26,8 @@ import EquipmentAssignments from './EquipmentAssignments';
 import EquipmentInventory from './EquipmentInventory';
 import EquipmentGroups from './EquipmentGroups';
 import EquipmentCategories from './EquipmentCategories';
+import EquipmentObligationsFields from './EquipmentObligationsFields';
+import {withParentMeters} from '../utils/equipmentParentMeter';
 import { hasAssignedWork } from '../utils/equipmentAssignments';
 
 
@@ -113,6 +115,10 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
   // 1. Estados Modal Registro / Edición Equipo
   const [modalOpen, setModalOpen] = useState(false);
+  const [obligationForms,setObligationForms]=useState([]),[obligationFormsLoading,setObligationFormsLoading]=useState(false),[obligationFormsError,setObligationFormsError]=useState('');
+  useEffect(()=>{if(!modalOpen)return;let active=true;setObligationFormsLoading(true);setObligationFormsError('');
+    (async()=>{try{const rows=[];for(let offset=0;;offset+=500){const result=await supabase.from('prevencion_formularios').select('id,titulo').eq('empresa',user.empresa).order('id').range(offset,offset+499);if(result.error)throw result.error;rows.push(...result.data);if(result.data.length<500)break;}if(active)setObligationForms(rows);}catch{if(active)setObligationFormsError('No se pudieron cargar los checklists. Vuelve a abrir la ficha antes de guardar.');}finally{if(active)setObligationFormsLoading(false);}})();return()=>{active=false;};
+  },[modalOpen,user.empresa]);
   const [bulkImportOpen, setBulkImportOpen] = useState(false);
   const [modalLoading, setModalLoading] = useState(false);
   const [editingEquip, setEditingEquip] = useState(null);
@@ -267,7 +273,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
         };
       });
 
-      setMaquinaria(mergedData);
+      setMaquinaria(withParentMeters(mergedData));
       const quotes=[];
       for(let offset=0;;offset+=1000){const result=await supabase.from('maquinaria_uf_valores').select('fecha,valor').order('fecha').range(offset,offset+999);if(result.error)break;quotes.push(...result.data);if(result.data.length<1000)break;}
       setUfValues(quotes);
@@ -337,6 +343,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
     setMaintenanceDraft({ nombre: '', intervalo: '', unidad: 'horas', ultima_lectura: '', ultima_fecha: '' });
     setFormData({
       tipo: '',
+      reporte_obligatorio:false,checklist_obligatorio:false,obligaciones_desde:new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'}),checklist_formulario_id:'',equipo_principal_id:'',
       categoria_id:'',
       patente: '',
       marca: '',
@@ -369,12 +376,13 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
     setMaintenanceDraft({ nombre: '', intervalo: '', unidad: 'horas', ultima_lectura: '', ultima_fecha: '' });
     setFormData({
       tipo: equip.tipo || '',
+      reporte_obligatorio:equip.reporte_obligatorio===true,checklist_obligatorio:equip.checklist_obligatorio===true,obligaciones_desde:equip.obligaciones_desde||new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'}),checklist_formulario_id:equip.checklist_formulario_id||'',equipo_principal_id:equip.equipo_principal_id||'',
       categoria_id:equip.categoria_id||'',
       patente: equip.patente || '',
       marca: equip.marca || '',
       obra_nombre: equip.obra_nombre || '',
       fecha_asig: equip.fecha_asig || '',
-      horometro_inicial: equip.horometro_inicial ? equip.horometro_inicial.toString() : '0',
+      horometro_inicial: String(equip.horometro_propio??equip.horometro_inicial??0),
       planes_mantencion: Array.isArray(equip.planes_mantencion) ? equip.planes_mantencion : (equip.mantenimiento_intervalo ? [{ nombre: equip.mantenimiento_descripcion || 'Mantención preventiva', intervalo: equip.mantenimiento_intervalo, unidad: equip.mantenimiento_unidad || 'horas', ultima_lectura: equip.mantenimiento_ultima_lectura || '', ultima_fecha: equip.mantenimiento_ultima_fecha || '' }] : []),
       costo_interno: (equip.costo_interno !== undefined && equip.costo_interno !== null && equip.costo_interno !== 0) ? equip.costo_interno.toString() : '',
       unidad_costo_interno: equip.unidad_costo_interno || '$/día',
@@ -419,6 +427,8 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
   const handleSubmitEquip = async (e) => {
     e.preventDefault();
     if (editingEquip ? !canEdit : !canCreate) { setErrorMsg('Tu perfil no está autorizado para guardar equipos.'); return; }
+    if((formData.reporte_obligatorio||formData.checklist_obligatorio)&&!formData.obligaciones_desde){setErrorMsg('Indica desde qué fecha exigir los registros.');return;}
+    if(formData.checklist_obligatorio&&(!formData.checklist_formulario_id||obligationFormsLoading||obligationFormsError)){setErrorMsg('Selecciona el checklist requerido antes de guardar.');return;}
     if(formData.tipo_activo==='Arrendado'&&!formData.proveedor_nombre?.trim()){setErrorMsg('Indica el nombre del proveedor del equipo arrendado.');return;}
     if(isUfTariff(formData)&&(!Number.isFinite(Number(formData.costo_interno))||Number(formData.costo_interno)<0)){setErrorMsg('Indica una tarifa válida en UF.');return;}
     setModalLoading(true);
@@ -427,6 +437,10 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
 
     const dataToSave = {
+      reporte_obligatorio:!!formData.reporte_obligatorio,checklist_obligatorio:!!formData.checklist_obligatorio,
+      obligaciones_desde:(formData.reporte_obligatorio||formData.checklist_obligatorio)?formData.obligaciones_desde:null,
+      checklist_formulario_id:formData.checklist_formulario_id?Number(formData.checklist_formulario_id):null,
+      equipo_principal_id:formData.equipo_principal_id?Number(formData.equipo_principal_id):null,
       tipo: formData.tipo.trim(),
       categoria_id:formData.categoria_id?Number(formData.categoria_id):null,
       patente: formData.patente.toUpperCase().trim(),
@@ -474,7 +488,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
         const match = msg.match(/Could not find the '([^']+)' column/i) || msg.match(/column "([^"]+)"/i);
         if (match && match[1] && payload[match[1]] !== undefined) {
-          if(match[1]==='categoria_id')break;
+          if(['categoria_id','reporte_obligatorio','checklist_obligatorio','obligaciones_desde','checklist_formulario_id','equipo_principal_id'].includes(match[1]))break;
           delete payload[match[1]];
         } else {
           if (payload.registrado_por !== undefined) delete payload.registrado_por;
@@ -2711,6 +2725,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
               </div>
 
               {formData.tipo_activo==='Arrendado'&&<label className="block rounded-2xl border border-blue-200 bg-blue-50/50 p-3 text-xs font-bold text-slate-700">Proveedor del equipo *<input required maxLength={200} value={formData.proveedor_nombre||''} onChange={e=>setFormData(prev=>({...prev,proveedor_nombre:e.target.value}))} placeholder="Nombre o razón social del proveedor" className="mt-2 block w-full rounded-xl border border-slate-300 bg-white p-3 text-slate-900 focus:border-blue-700 focus:outline-none"/><span className="mt-2 block text-xs font-normal text-slate-500">La tarifa de arriendo indicada abajo se utiliza como costo del equipo en la obra asignada, según la unidad y condiciones de cobro.</span></label>}
+              <EquipmentObligationsFields value={formData} onChange={setFormData} equipment={maquinaria} forms={obligationForms} equipmentId={editingEquip?.id} loading={obligationFormsLoading} error={obligationFormsError}/>
               <div className="rounded-2xl border border-purple-200 bg-purple-50/70 p-3 flex items-center justify-between gap-4">
                 <div>
                   <label className="block text-[10px] font-black uppercase text-purple-950">Color en calendario de reservas</label>
@@ -2727,8 +2742,8 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                   <label className="block text-[10px] font-bold uppercase text-slate-600 mb-1">Horómetro actual</label>
                   <input
                     type="number"
-                    value={formData.horometro_inicial}
-                    readOnly={!!editingEquip}
+                    value={formData.equipo_principal_id?(maquinaria.find(e=>String(e.id)===String(formData.equipo_principal_id))?.horometro_inicial??''):formData.horometro_inicial}
+                    readOnly={!!editingEquip||!!formData.equipo_principal_id}
                     min="0"
                     step="any"
                     onChange={(e) => setFormData(prev => ({ ...prev, horometro_inicial: e.target.value }))}

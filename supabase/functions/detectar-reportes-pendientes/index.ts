@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { responsibleRecipients } from "./recipients.js";
 import {processSpecialtyNotifications} from './specialty.ts';
+import {processEquipmentPending} from './equipment.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 import {allocationNotices,types} from './allocations.ts';
@@ -21,6 +22,8 @@ Deno.serve(async (req) => {
   const suppliedSecret = req.headers.get('x-cron-secret') || '';
   const { data: cronAuthorized, error: cronAuthError } = await db.rpc('verify_internal_cron_secret', { p_secret: suppliedSecret });
   if (cronAuthError || cronAuthorized !== true) return json({ error: 'No autorizado' }, 401);
+  let equipmentResult:unknown;
+  try {equipmentResult=await processEquipmentPending(db);}catch{equipmentResult={equipmentError:'No se pudieron procesar los pendientes por equipo.'};}
   let specialtyResult: unknown;
   try { specialtyResult=await processSpecialtyNotifications(db); } catch { specialtyResult={specialtyError:'No se pudo procesar especialidad; revisar el registro del servicio.'}; }
   const now = new Date();
@@ -29,10 +32,11 @@ Deno.serve(async (req) => {
   const { data: rules, error: ruleError } = await db.from('notificaciones_reglas').select('*').in('evento_codigo', EVENTS).eq('activa', true);
   if (ruleError) return json({ error: ruleError.message }, 500);
   const dueRules = (rules || []).filter((rule: any) => rule.evento_codigo === 'prevencion_cumplimiento_pendiente' || String(rule.hora_envio || '18:00').slice(0, 5) <= local.time);
-  const results: any[] = [specialtyResult];
+  const results: any[] = [specialtyResult,equipmentResult];
 
   for (const rule of dueRules) {
     try {
+      if(rule.evento_codigo==='maquinaria_reporte_pendiente'){results.push({rule:rule.id,skipped:'replaced_by_equipment_obligations'});continue;}
       if(Object.hasOwn(types,rule.evento_codigo)){results.push(await allocationNotices(db,rule,local.date));continue;}
       if (rule.evento_codigo === 'prevencion_cumplimiento_pendiente') {
         results.push(await processCompliancePending(db, rule, local, now));
@@ -72,7 +76,7 @@ Deno.serve(async (req) => {
       ]);
       const worksWithEquipment = new Set((equipment || []).filter((item: any) => item.obra_nombre && !['fuera de servicio', 'dado de baja'].includes(String(item.estado_equipo || '').toLowerCase())).map((item: any) => item.obra_nombre));
       const pendingAdvance = names.filter((name: string) => !advanceReported.has(name));
-      const pendingMachinery = names.filter((name: string) => worksWithEquipment.has(name) && !machineryReported.has(name));
+      const pendingMachinery: string[] = [];
       const hasPending = rule.evento_codigo === 'avance_reporte_pendiente' ? pendingAdvance.length > 0 : rule.evento_codigo === 'maquinaria_reporte_pendiente' ? pendingMachinery.length > 0 : pendingAdvance.length > 0 || pendingMachinery.length > 0;
       if (!hasPending) {
         results.push({ rule: rule.id, skipped: 'nothing_pending' });

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import {supabase} from '../supabaseClient';
 import { Activity, AlertTriangle, CalendarClock, Gauge, Wrench, X, FileText, QrCode } from 'lucide-react';
 import MachineryDownload from './MachineryDownload';
 import EquipmentRecordHistory from './EquipmentRecordHistory';
@@ -12,6 +13,13 @@ export default function MachineryEquipmentDetailModal({ user, canEditForms=false
   const [tab, setTab] = useState('historial');
   const [panel, setPanel] = useState('');
   const [qrMessage, setQrMessage] = useState('');
+  const [parentMeter,setParentMeter]=useState(null);
+  useEffect(()=>{let active=true;setParentMeter(null);if(!equipment?.equipo_principal_id||equipment.horometro_origen)return;
+    supabase.from('inventario_maquinaria').select('id,patente,horometro_inicial').eq('empresa',equipment.empresa||company).eq('id',equipment.equipo_principal_id).maybeSingle().then(({data,error})=>{if(active)setParentMeter(error||!data?{error:true}:data);});
+    return()=>{active=false;};
+  },[equipment?.equipo_principal_id,equipment?.horometro_origen,equipment?.empresa,company]);
+  const meterValue=parentMeter?.horometro_inicial??equipment?.horometro_inicial;
+  const meterOrigin=equipment?.horometro_origen||parentMeter?.patente;
   const qrUrl = equipment?.publico_token ? `https://www.obraxis.cl/?maquinaria_token=${encodeURIComponent(equipment.publico_token)}` : '';
   async function downloadQr() {
     try { const image = await equipmentQrDownloadImage(qrUrl, equipment); const link=document.createElement('a');link.href=image;link.download=`QR-${equipment.patente || equipment.id}.png`;link.click(); }
@@ -26,11 +34,11 @@ export default function MachineryEquipmentDetailModal({ user, canEditForms=false
     ...scopedMaintenance.map(item => ({ ...item, kind: 'Mantención', sortDate: item.fecha || item.created_at })),
   ].sort((a, b) => String(b.sortDate).localeCompare(String(a.sortDate))), [scopedUsage, scopedFailures, scopedMaintenance]);
   const plans = useMemo(() => (Array.isArray(equipment?.planes_mantencion) ? equipment.planes_mantencion : []).map(plan => {
-    const current = Number(equipment?.horometro_inicial || 0);
+    const current = Number(meterValue || 0);
     const last = Number(plan.ultima_lectura || 0);
     const interval = Number(plan.intervalo || 0);
     return { ...plan, remaining: interval - (current - last), next: last + interval };
-  }).sort((a, b) => a.remaining - b.remaining), [equipment]);
+  }).sort((a, b) => a.remaining - b.remaining), [equipment,meterValue]);
   const totalUse = scopedUsage.reduce((sum, item) => sum + Number(item.horas_trabajadas || 0), 0);
   if (!equipment) return null;
   return <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm">
@@ -40,6 +48,8 @@ export default function MachineryEquipmentDetailModal({ user, canEditForms=false
         <button onClick={onClose} className="shrink-0 rounded-xl bg-slate-100 p-2 text-slate-600 hover:bg-slate-200" aria-label="Cerrar ficha"><X className="h-5 w-5" /></button>
       </div>
       <div className="space-y-5 p-5">
+        {meterOrigin&&<p className="rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm text-blue-950">Horómetro heredado de <strong>{meterOrigin}</strong>. No genera reportes ni cargos adicionales.</p>}
+        {parentMeter?.error&&<p role="alert" className="text-sm text-amber-800">No se pudo consultar el horómetro del equipo principal. Vuelve a abrir la ficha.</p>}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Acciones del equipo">
           <Action icon={FileText} label="Documentos" onClick={() => { setPanel('documentos'); setQrMessage(''); }} color="bg-blue-800" />
           <Action icon={QrCode} label="Código QR" onClick={() => { setPanel('qr'); setQrMessage(''); }} color="bg-slate-800" />
@@ -48,7 +58,7 @@ export default function MachineryEquipmentDetailModal({ user, canEditForms=false
           {onUsage && <Action icon={Gauge} label="Registrar uso" onClick={onUsage} color="bg-emerald-700" />}
           {onFailure && <Action icon={AlertTriangle} label="Reportar falla" onClick={onFailure} color="bg-rose-700" />}
           {onMaintenance && <Action icon={Wrench} label="Registrar mantención" onClick={onMaintenance} color="bg-indigo-700" />}
-          {canConfigureMeter && <Action icon={Gauge} label="Configurar horómetro" onClick={() => setPanel('meter')} color="bg-blue-900" />}
+          {canConfigureMeter && !equipment.equipo_principal_id && <Action icon={Gauge} label="Configurar horómetro" onClick={() => setPanel('meter')} color="bg-blue-900" />}
         </div>
         {panel === 'meter' && <EquipmentStartMeter key={equipment.id} equipment={equipment} onClose={()=>setPanel('')} onSaved={onMeterSaved}/>}
         {panel && panel !== 'meter' && <section className="space-y-3" aria-label={panel === 'qr' ? 'Código QR del equipo' : 'Documentos del equipo'}>
@@ -63,7 +73,7 @@ export default function MachineryEquipmentDetailModal({ user, canEditForms=false
           </div>}
         </section>}
         {!panel && <><div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi label="Lectura actual" value={Number(equipment.horometro_inicial || 0).toLocaleString('es-CL')} />
+          <Kpi label={equipment.equipo_principal_id?'Lectura heredada':'Lectura actual'} value={equipment.equipo_principal_id&&!meterOrigin?'Por consultar':Number(meterValue || 0).toLocaleString('es-CL')} />
           <Kpi label="Uso registrado" value={`${totalUse.toLocaleString('es-CL')} h`} />
           <Kpi label="Fallas" value={scopedFailures.length} tone={scopedFailures.length ? 'rose' : 'green'} />
           <Kpi label="Mantenciones" value={scopedMaintenance.length} />
