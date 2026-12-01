@@ -129,8 +129,14 @@ function App() {
   });
   const [sidebarOpen, setSidebarOpen] = useState(false); // Mobile drawer toggle
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true); // Desktop sidebar collapse toggle
-  const [, setObras] = useState([]);
-  const [, setObrasLoading] = useState(false);
+  const [mobileLayout, setMobileLayout] = useState(() => window.matchMedia('(max-width: 767px)').matches);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 767px)');
+    const update = () => setMobileLayout(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
   const [selectedObraName, setSelectedObraName] = useState(null);
   const [oxObra, setOxObra] = useState(null);
   const [oxDestination, setOxDestination] = useState(null);
@@ -231,29 +237,16 @@ function App() {
 
   // Cargar identidad visual de la empresa activa
   useEffect(() => {
-    if (!activeUserContext) return;
-    async function fetchObras() {
-      setObrasLoading(true);
-      try {
-        const { data, error } = await supabase.from('obras').select('*').eq('empresa', activeUserContext.empresa).order('nombre', { ascending: true });
-        if (error) throw error;
-        const permisoStr = activeUserContext.obras ? activeUserContext.obras.toString().trim().toLowerCase() : '';
-        const obrasPermitidasArr = permisoStr.split(',').map(item => item.trim());
-        const esTodas = obrasPermitidasArr.includes('todas') || (activeUserContext.rol_base || activeUserContext.rol || 'Inspector').toLowerCase() === 'superusuario';
-        setObras((data || []).filter(item => item.nombre && (esTodas || obrasPermitidasArr.includes(item.nombre.toString().trim().toLowerCase()))));
-      } catch (error) {
-        console.error('Error cargando obras en App:', error.message);
-      } finally {
-        setObrasLoading(false);
-      }
-    }
+    const company = activeUserContext?.empresa;
+    if (!company) return;
+    let active = true;
     async function fetchBranding() {
       try {
         let data = null;
         const { data: brandData, error: brandErr } = await supabase
           .from('config_empresa')
           .select('logo_base64, color_primario, color_secundario, modulos_activos, submenus_activos')
-          .eq('empresa', activeUserContext.empresa)
+          .eq('empresa', company)
           .maybeSingle();
 
         if (brandErr && brandErr.message.includes('column')) {
@@ -261,7 +254,7 @@ function App() {
           const { data: fallbackData, error: fallbackErr } = await supabase
             .from('config_empresa')
             .select('logo_base64, color_primario, color_secundario, modulos_activos, submenus_activos')
-            .eq('empresa', activeUserContext.empresa)
+            .eq('empresa', company)
             .maybeSingle();
           if (fallbackErr) throw fallbackErr;
           data = fallbackData;
@@ -271,6 +264,7 @@ function App() {
           data = brandData;
         }
         
+        if (!active) return;
         if (data) {
           setCompanyBranding(data);
           try { localStorage.setItem('obraxis_company_branding', JSON.stringify(data)); } catch{}
@@ -286,8 +280,15 @@ function App() {
       }
     }
     fetchBranding();
-    fetchObras();
-  }, [activeUserContext]);
+    const refreshBranding = event => {
+      if (!event.detail?.empresa || event.detail.empresa === company) void fetchBranding();
+    };
+    window.addEventListener('obraxis:permissions-updated', refreshBranding);
+    return () => {
+      active = false;
+      window.removeEventListener('obraxis:permissions-updated', refreshBranding);
+    };
+  }, [activeUserContext?.empresa]);
 
   const toggleFavorite = (e, name) => {
     e.stopPropagation();
@@ -661,7 +662,7 @@ function App() {
             <h4 className="text-xs font-bold text-slate-800 truncate">{user.usuario}</h4>
             <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider truncate">{user.rol}</p>
           </div>
-          {!preview&&<React.Suspense fallback={null}><PlatformNotificationCenter user={activeUserContext} onNavigate={openNotificationDestination}/></React.Suspense>}
+          {!preview&&!mobileLayout&&<React.Suspense fallback={null}><PlatformNotificationCenter user={activeUserContext} onNavigate={openNotificationDestination}/></React.Suspense>}
         </div>
 
         {/* Menu Navigation Links */}
@@ -749,7 +750,7 @@ function App() {
             <h1 className="text-sm font-bold text-white uppercase tracking-wider">Obraxis</h1>
           </div>
           <div className="flex items-center gap-2">
-            {!preview&&<React.Suspense fallback={null}><PlatformNotificationCenter compact user={activeUserContext} onNavigate={openNotificationDestination}/></React.Suspense>}
+            {!preview&&mobileLayout&&<React.Suspense fallback={null}><PlatformNotificationCenter compact user={activeUserContext} onNavigate={openNotificationDestination}/></React.Suspense>}
             <span className="text-[10px] font-bold bg-white/15 px-2.5 py-1 rounded-full uppercase">{activeUserContext?.empresa || 'Obraxis'}</span>
           </div>
         </header>

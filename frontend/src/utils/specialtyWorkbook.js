@@ -1,9 +1,10 @@
-import * as XLSX from 'xlsx';
+import {loadSpreadsheetEngine} from '../services/documentEngines.js';
 const number=v=>v==null||v===''?null:Number(v);
 export const normalizeFront=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLowerCase();
 const header=value=>normalizeFront(value).replace(/[^a-z0-9]/g,'');
 const aliases={numero:['numero','numeropila','npila','npunto','numeropunto','pila','punto','n'],norte:['norte','coordenadanorte','northing'],este:['este','coordenadaeste','easting'],etapa:['etapa'],frente:['frente','frentedetrabajo','nombrefrente','nombredefrentedetrabajo'],longitud_diseno:['longitud','longituddiseno','longituddediseno']};
-export function parsePileWorkbook(buffer,{frontColumn}={}){
+export async function parsePileWorkbook(buffer,{frontColumn}={}){
+ const XLSX=await loadSpreadsheetEngine();
  const book=XLSX.read(buffer,{type:'array',cellDates:true});
  const candidates=[];
  for(const sheet of book.SheetNames){
