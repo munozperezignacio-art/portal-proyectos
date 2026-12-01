@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 import {renderEquipmentPendingEmail} from '../../supabase/functions/_shared/equipmentPendingEmail.mjs';
 import {withParentMeters} from '../src/utils/equipmentParentMeter.js';
+import {checklistCandidates} from '../../supabase/functions/_shared/equipmentQr.mjs';
 
 test('SQL: obligaciones explícitas, fechas, asignaciones, supervisor, seguridad y envío único',async t=>{
  const db=new PGlite();
@@ -33,6 +34,34 @@ test('SQL: obligaciones explícitas, fechas, asignaciones, supervisor, seguridad
    insert into inventario_maquinaria values(1,'A','EXC-01','Excavadora','2026-11-27',now(),'Asturias',100),(2,'A','SIN-02','Excavadora','2026-11-27',now(),'Asturias',0),(3,'A','ACC-01','Accesorio','2026-11-27',now(),'Mercado',0),(4,'B','OTRO','Excavadora','2026-11-27',now(),'Ajena',0);`);
   await db.exec("alter table usuarios add column obras text,add column rol_base text;alter table roles add column rol_base text;alter table obras add column estado text default 'Activa';update usuarios set obras='Asturias' where id=2");
   await db.exec(await readFile(new URL('../../supabase/migrations/20261201014345_equipment_obligations_supervisor.sql',import.meta.url),'utf8'));
+  await db.exec("alter table prevencion_formularios add column titulo text;update prevencion_formularios set titulo='Lista de verificación excavadora' where id=1");
+  await db.exec(await readFile(new URL('../../supabase/migrations/20261201025330_equipment_checklist_existing_binding.sql',import.meta.url),'utf8'));
+  await t.test('resolución idéntica al QR: vínculo exclusivo, compartido, empresa y sin configuración',async()=>{
+   await db.exec('begin');
+   const fixtures=[
+    {id:10,empresa:'A',titulo:'Lista de verificación excavadora',campos:{}},
+    {id:11,empresa:'A',titulo:'Excavadora LODRILL',campos:{}},
+    {id:12,empresa:'A',titulo:'Excavadora IMPACT',campos:{}},
+    {id:13,empresa:'A',titulo:'Compresor de aire',campos:{}},
+    {id:14,empresa:'B',titulo:'Lista de verificación excavadora',campos:{}},
+    {id:15,empresa:'A',titulo:'Exclusivo',campos:{control_documental:{equipo_checklist_id:1}}},
+    {id:16,empresa:'A',titulo:'Otro exclusivo',campos:{control_documental:{equipo_checklist_id:1}}},
+    {id:17,empresa:'A',titulo:'Ajeno',campos:{control_documental:{equipo_checklist_id:4}}}
+   ];
+   for(const f of fixtures)await db.query('insert into prevencion_formularios(id,empresa,titulo,campos) values($1,$2,$3,$4)',[f.id,f.empresa,f.titulo,JSON.stringify(f.campos)]);
+   const forms=(await db.query('select * from prevencion_formularios')).rows;
+   for(const id of [1,2,3])for(const tipo of ['Excavadora','Excavadora IMPACT','Excavadora Mast','LoDrill','Compresor','Balde excavadora','Sin configurar']){
+    const actual=(await db.query('select private.equipment_checklist_candidates($1,$2,$3) id',['A',id,tipo])).rows.map(r=>r.id).sort((a,b)=>a-b);
+    assert.deepEqual(actual,checklistCandidates({id,empresa:'A',tipo},forms).sort((a,b)=>a-b));
+   }
+   await db.exec("update inventario_maquinaria set checklist_obligatorio=true,obligaciones_desde='2026-11-30',checklist_formulario_id=null where id=1");
+   assert.equal((await db.query("select count(*)::int count from private.equipment_pending_rows('2026-11-30') where equipo_id=1")).rows[0].count,1);
+   await db.exec(`insert into prevencion_respuestas values(1,1,'Asturias','{"_qr_identidad":{"equipo_id":1,"fecha":"2026-11-30"}}',now())`);
+   assert.equal((await db.query("select count(*)::int count from private.equipment_pending_rows('2026-11-30') where equipo_id=1")).rows[0].count,1);
+   await db.exec(`insert into prevencion_respuestas values(15,1,'Asturias','{"_qr_identidad":{"equipo_id":1,"fecha":"2026-11-30"}}',now())`);
+   assert.equal((await db.query("select count(*)::int count from private.equipment_pending_rows('2026-11-30') where equipo_id=1")).rows[0].count,0);
+   await db.exec('rollback');
+  });
   await t.test('ningún equipo es obligatorio por defecto',async()=>assert.equal((await db.query("select * from private.equipment_pending_rows('2026-11-30')")).rows.length,0));
   await t.test('sin obra o en bodega no genera pendientes nuevos; conserva solo días históricos en obra',async()=>{
    await db.exec(`insert into inventario_maquinaria(id,empresa,patente,tipo,fecha_asig,created_at,obra_nombre,reporte_obligatorio,checklist_obligatorio,obligaciones_desde,checklist_formulario_id) values

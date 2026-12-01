@@ -10,8 +10,10 @@ test('obligaciones independientes, fechas y guardado del equipo',async({page})=>
  await section.getByLabel('Reporte obligatorio en obra').check();
  await section.getByLabel('Exigir desde').fill('2026-11-24');
  await section.getByLabel('Checklist obligatorio en obra').check();
- await section.getByLabel('Checklist requerido').selectOption('10');
- await page.getByPlaceholder('Ej: Excavadora sobre orugas').fill('Prueba');
+ await expect(section.getByRole('combobox',{name:/checklist/i})).toHaveCount(0);
+ await expect(section.getByText(/automático|checklist vinculado|configuración del QR/i)).toHaveCount(0);
+ await page.getByPlaceholder('Ej: Excavadora sobre orugas').fill('Excavadora');
+ await expect(section.getByText('Lista de verificación excavadora',{exact:true})).toHaveCount(0);
  await page.getByPlaceholder('ej: BBBB-99').fill('TEST-99');
  if(test.info().project.name==='desktop-chromium')await page.setViewportSize({width:1100,height:1200});
  await section.scrollIntoViewIfNeeded();
@@ -19,7 +21,7 @@ test('obligaciones independientes, fechas y guardado del equipo',async({page})=>
  await page.getByRole('button',{name:/guardar equipo|registrar equipo/i}).click();
  await expect.poll(()=>page.evaluate(()=>window.writes.find(w=>w.table==='inventario_maquinaria')?.payload?.[0]?.reporte_obligatorio)).toBe(true);
  const saved=await page.evaluate(()=>window.writes.find(w=>w.table==='inventario_maquinaria').payload[0]);
- expect(saved.checklist_obligatorio).toBe(true);expect(saved.obligaciones_desde).toBe('2026-11-24');expect(saved.checklist_formulario_id).toBe(10);
+ expect(saved.checklist_obligatorio).toBe(true);expect(saved.obligaciones_desde).toBe('2026-11-24');expect(saved.checklist_formulario_id).toBeUndefined();
 });
 test('asociación de equipo muestra horómetro sin marcar obligaciones',async({page})=>{
  await page.goto(url);await page.getByText('Ver Inventario',{exact:true}).click();await page.getByRole('button',{name:/nuevo equipo/i}).click();
