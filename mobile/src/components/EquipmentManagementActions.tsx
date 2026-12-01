@@ -10,17 +10,17 @@ import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/lib/types';
 
 type Row = Record<string, any>;
-const today = () => new Date().toISOString().slice(0, 10);
 
 export function EquipmentManagementActions({ equipment, profile, onSaved, initialEquipment, maintenanceOnly = false, showAssign, showMaintenance = true }: { equipment: Row[]; profile: Profile; onSaved: () => void; initialEquipment?: Row; maintenanceOnly?: boolean; showAssign?: boolean; showMaintenance?: boolean }) {
   const {colors}=useTheme();
   const s=useThemedStyles(createStyles);
 
   const insets = useSafeAreaInsets(); const mayAssign = showAssign ?? !maintenanceOnly;
-  const [mode, setMode] = useState<'assign' | 'maintenance' | null>(null); const [works, setWorks] = useState<Row[]>([]); const [selected, setSelected] = useState<Row | null>(initialEquipment || null); const [work, setWork] = useState('Bodega / Sin asignar'); const [form, setForm] = useState({ fecha: today(), tipo: 'Preventiva', horometro: '', descripcion: '', costo: '', proveedor: '' }); const [saving, setSaving] = useState(false);
+  const [mode, setMode] = useState<'assign' | 'maintenance' | null>(null); const [works, setWorks] = useState<Row[]>([]); const [selected, setSelected] = useState<Row | null>(initialEquipment || null); const [work, setWork] = useState('Bodega / Sin asignar'); const [form, setForm] = useState({ fecha: '', tipo: 'Preventiva', horometro: '', descripcion: '', costo: '', proveedor: '' }); const [saving, setSaving] = useState(false);
   useEffect(() => { if (mode === 'assign') supabase.from('obras').select('id,nombre').eq('empresa', profile.empresa).order('nombre').then(({ data }) => setWorks(data || [])); }, [mode, profile.empresa]);
-  const open = (next: 'assign' | 'maintenance') => { setSelected(initialEquipment || null); setMode(next); };
+  const open = (next: 'assign' | 'maintenance') => { setSelected(initialEquipment || null); setForm(current=>({...current,fecha:''})); setMode(next); };
   const save = async () => {
+    if (mode === 'maintenance' && !form.fecha) return Alert.alert('Selecciona la fecha de la mantención');
     if (!selected) return Alert.alert('Selecciona un equipo'); setSaving(true);
     const result = mode === 'assign'
       ? await supabase.from('inventario_maquinaria').update({ obra_nombre: work }).eq('id', selected.id).eq('empresa', profile.empresa)

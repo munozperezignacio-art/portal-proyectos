@@ -147,7 +147,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
     equipo_id: '',
     equipo_patente: '',
     obra_nombre: '',
-    fecha: new Date().toISOString().split('T')[0],
+    fecha: '',
     horometro_inicial: '',
     horometro_final: '',
     combustible_cargado: '0',
@@ -178,8 +178,8 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
   const [fallaModalOpen, setFallaModalOpen] = useState(false);
   const [mantencionModalOpen, setMantencionModalOpen] = useState(false);
   const [statsEquipmentFilter, setStatsEquipmentFilter] = useState('');
-  const [fallaForm, setFallaForm] = useState({ equipo_id: '', fecha: dateToISO(new Date()), severidad: 'Media', detuvo_equipo: true, horas_fuera_servicio: '', descripcion: '', causa: '', solucion: '', responsable: '' });
-  const [mantencionForm, setMantencionForm] = useState({ equipo_id: '', fecha: dateToISO(new Date()), tipo: 'Preventiva', horometro: '', descripcion: '', costo: '', proveedor: '', responsable: '' });
+  const [fallaForm, setFallaForm] = useState({ equipo_id: '', fecha: '', severidad: 'Media', detuvo_equipo: true, horas_fuera_servicio: '', descripcion: '', causa: '', solucion: '', responsable: '' });
+  const [mantencionForm, setMantencionForm] = useState({ equipo_id: '', fecha: '', tipo: 'Preventiva', horometro: '', descripcion: '', costo: '', proveedor: '', responsable: '' });
 
   // 5. Estados Arriendos a Terceros
   const [arriendosList, setArriendosList] = useState([]);
@@ -1162,7 +1162,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                   equipo_id: maquinaria[0] ? maquinaria[0].id.toString() : '',
                   equipo_patente: maquinaria[0] ? maquinaria[0].patente : '',
                   obra_nombre: maquinaria[0] ? (maquinaria[0].obra_nombre || 'Bodega Central / Libre') : '',
-                  fecha: new Date().toISOString().split('T')[0],
+                  fecha: '',
                   horometro_inicial: maquinaria[0] ? (maquinaria[0].horometro_inicial || 0).toString() : '0',
                   horometro_final: '',
                   combustible_cargado: '0',
@@ -1227,8 +1227,8 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
               <div><h3 className="text-sm font-extrabold text-slate-900 uppercase tracking-wider">Estadísticas y confiabilidad de flota</h3><p className="text-xs text-slate-500">Indicadores de uso, consumo, mantenibilidad y disponibilidad operacional.</p></div>
               <div className="flex flex-wrap gap-2">
                 <select value={statsEquipmentFilter} onChange={e => setStatsEquipmentFilter(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold"><option value="">Toda la flota</option>{maquinaria.map(m => <option key={m.id} value={m.id}>{m.tipo} · {m.patente}</option>)}</select>
-                <button disabled={!allowed('fallas','crear')} onClick={() => { setFallaForm({ equipo_id: statsEquipmentFilter || (maquinaria[0]?.id ?? ''), fecha: dateToISO(new Date()), severidad: 'Media', detuvo_equipo: true, horas_fuera_servicio: '', descripcion: '', causa: '', solucion: '', responsable: user?.nombre || '' }); setFallaModalOpen(true); }} className="rounded-xl bg-rose-700 px-4 py-2 text-xs font-black text-white flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> Reportar falla</button>
-                <button disabled={!allowed('mantenimiento','crear')} onClick={() => { setMantencionForm({ equipo_id: statsEquipmentFilter || (maquinaria[0]?.id ?? ''), fecha: dateToISO(new Date()), tipo: 'Preventiva', horometro: '', descripcion: '', costo: '', proveedor: '', responsable: user?.nombre || '' }); setMantencionModalOpen(true); }} className="rounded-xl bg-indigo-700 px-4 py-2 text-xs font-black text-white flex items-center gap-1.5"><Wrench className="w-4 h-4" /> Registrar mantención</button>
+                <button disabled={!allowed('fallas','crear')} onClick={() => { setFallaForm({ equipo_id: statsEquipmentFilter || (maquinaria[0]?.id ?? ''), fecha: '', severidad: 'Media', detuvo_equipo: true, horas_fuera_servicio: '', descripcion: '', causa: '', solucion: '', responsable: user?.nombre || '' }); setFallaModalOpen(true); }} className="rounded-xl bg-rose-700 px-4 py-2 text-xs font-black text-white flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> Reportar falla</button>
+                <button disabled={!allowed('mantenimiento','crear')} onClick={() => { setMantencionForm({ equipo_id: statsEquipmentFilter || (maquinaria[0]?.id ?? ''), fecha: '', tipo: 'Preventiva', horometro: '', descripcion: '', costo: '', proveedor: '', responsable: user?.nombre || '' }); setMantencionModalOpen(true); }} className="rounded-xl bg-indigo-700 px-4 py-2 text-xs font-black text-white flex items-center gap-1.5"><Wrench className="w-4 h-4" /> Registrar mantención</button>
               </div>
             </div>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
@@ -2871,9 +2871,9 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
         failures={fallasList}
         maintenance={mantencionesList}
         onClose={() => setViewingEquip(null)}
-        onUsage={allowed('uso','crear') ? () => { setUsoForm({ equipo_id: String(viewingEquip.id), equipo_patente: viewingEquip.patente || '', obra_nombre: viewingEquip.obra_nombre || 'Bodega / Sin asignar', fecha: dateToISO(new Date()), horometro_inicial: String(viewingEquip.horometro_inicial || 0), horometro_final: '', combustible_cargado: '0', operador: '', operador_id: '', observaciones: '' }); setViewingEquip(null); setUsoModalOpen(true); } : undefined}
-        onFailure={allowed('fallas','crear') ? () => { setFallaForm({ equipo_id: String(viewingEquip.id), fecha: dateToISO(new Date()), severidad: 'Media', detuvo_equipo: true, horas_fuera_servicio: '', descripcion: '', causa: '', solucion: '', responsable: user?.nombre || user?.usuario || '' }); setViewingEquip(null); setFallaModalOpen(true); } : undefined}
-        onMaintenance={allowed('mantenimiento','crear') ? () => { setMantencionForm({ equipo_id: String(viewingEquip.id), fecha: dateToISO(new Date()), tipo: 'Preventiva', horometro: '', descripcion: '', costo: '', proveedor: '', responsable: user?.nombre || user?.usuario || '' }); setViewingEquip(null); setMantencionModalOpen(true); } : undefined}
+        onUsage={allowed('uso','crear') ? () => { setUsoForm({ equipo_id: String(viewingEquip.id), equipo_patente: viewingEquip.patente || '', obra_nombre: viewingEquip.obra_nombre || 'Bodega / Sin asignar', fecha: '', horometro_inicial: String(viewingEquip.horometro_inicial || 0), horometro_final: '', combustible_cargado: '0', operador: '', operador_id: '', observaciones: '' }); setViewingEquip(null); setUsoModalOpen(true); } : undefined}
+        onFailure={allowed('fallas','crear') ? () => { setFallaForm({ equipo_id: String(viewingEquip.id), fecha: '', severidad: 'Media', detuvo_equipo: true, horas_fuera_servicio: '', descripcion: '', causa: '', solucion: '', responsable: user?.nombre || user?.usuario || '' }); setViewingEquip(null); setFallaModalOpen(true); } : undefined}
+        onMaintenance={allowed('mantenimiento','crear') ? () => { setMantencionForm({ equipo_id: String(viewingEquip.id), fecha: '', tipo: 'Preventiva', horometro: '', descripcion: '', costo: '', proveedor: '', responsable: user?.nombre || user?.usuario || '' }); setViewingEquip(null); setMantencionModalOpen(true); } : undefined}
       />}
 
     </div>

@@ -7,8 +7,7 @@ import { useThemedStyles } from '@/theme/ThemeProvider';
 import type { ThemeColors } from '@/lib/theme';
 import type { Profile } from '@/lib/types';
 type Row = Record<string, any>;
-const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago'}).format(new Date());
-const initialForm=()=>({fecha:today(),operador:'',horometro_final:'',horas_trabajadas:'',hubo_combustible:'',combustible_cargado:'',hubo_falla:'',detuvo_equipo:'',horas_fuera_servicio:'',descripcion:'',severidad:'Media',observaciones:''});
+const initialForm=()=>({fecha:'',operador:'',horometro_final:'',horas_trabajadas:'',hubo_combustible:'',combustible_cargado:'',hubo_falla:'',detuvo_equipo:'',horas_fuera_servicio:'',descripcion:'',severidad:'Media',observaciones:''});
 export function MachineryUsageForm({equipment,initialEquipment,profile,onSaved}:{equipment:Row[];initialEquipment?:Row;profile:Profile;onSaved:()=>void}) {
   const s=useThemedStyles(styles);
   const [open,setOpen]=useState(false),[selected,setSelected]=useState<Row|null>(null),[config,setConfig]=useState<Row>({}),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState('');

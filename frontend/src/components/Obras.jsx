@@ -588,15 +588,15 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const [incidentFollowUpForm, setIncidentFollowUpForm] = useState({});
 
   const [showMantencionModal, setShowMantencionModal] = useState(false);
-  const [mantencionFormData, setMantencionFormData] = useState({ equipo_nombre: '', fecha: new Date().toISOString().substring(0, 10), tipo: 'Preventiva', costo: '', descripcion: '' });
+  const [mantencionFormData, setMantencionFormData] = useState({ equipo_nombre: '', fecha: '', tipo: 'Preventiva', costo: '', descripcion: '' });
   const [showUsoEquipoModal, setShowUsoEquipoModal] = useState(false);
-  const [usoEquipoFormData, setUsoEquipoFormData] = useState({ equipo_id: '', fecha: new Date().toISOString().substring(0, 10), lectura_final: '', combustible: '', operador: '', observaciones: '' });
+  const [usoEquipoFormData, setUsoEquipoFormData] = useState({ equipo_id: '', fecha: '', lectura_final: '', combustible: '', operador: '', observaciones: '' });
 
   const [showParalizacionModal, setShowParalizacionModal] = useState(false);
-  const [paralizacionFormData, setParalizacionFormData] = useState({ equipo_nombre: '', fecha_inicio: new Date().toISOString().substring(0, 10), horas_parada: 8, motivo: '' });
+  const [paralizacionFormData, setParalizacionFormData] = useState({ equipo_nombre: '', fecha_inicio: '', horas_parada: 8, motivo: '' });
 
   const [showAccidenteModal, setShowAccidenteModal] = useState(false);
-  const [accidenteFormData, setAccidenteFormData] = useState({ fecha: new Date().toISOString().substring(0, 10), tipo: 'STP', trabajador: '', dias_perdidos: 0, descripcion: '' });
+  const [accidenteFormData, setAccidenteFormData] = useState({ fecha: '', tipo: 'STP', trabajador: '', dias_perdidos: 0, descripcion: '' });
 
   const [fechaInicioReal, setFechaInicioReal] = useState(() => getObraDateRange(selectedObra).start);
 
@@ -776,7 +776,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const [avanceItems, setAvanceItems] = useState([
     { frente: 'Frente Principal', partida_id: null, partida: '', unidad: 'UND', cantidad: '', cuadrilla_id: '', observaciones: '' }
   ]);
-  const [avanceFecha, setAvanceFecha] = useState(new Date().toISOString().substring(0, 10));
+  const [avanceFecha, setAvanceFecha] = useState('');
   const [maqData, setMaqData] = useState({ operador: '', maquinaria: '', horometroEntrada: '', horometroSalida: '', litrosCombustible: '0', horometroCombustible: '0', paralizacion: 'Ninguna', observaciones: '', costoHora: '' });
   const [materialData, setMaterialData] = useState({ guia: '', tipoMovimiento: 'INGRESO', material: '', cantidad: '', unidad: '' });
 
@@ -1058,7 +1058,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const [bitacoraNotasList, setBitacoraNotasList] = useState([]);
   const [showBitacoraNoteModal, setShowBitacoraNoteModal] = useState(false);
   const [bitacoraNoteFormData, setBitacoraNoteFormData] = useState({
-    fecha: new Date().toISOString().substring(0, 10),
+    fecha: '',
     titulo: '',
     comentario: ''
   });
@@ -2363,6 +2363,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   // Enviar Reporte de Avance Multi-Partida
   const submitAvance = async (e) => {
     e.preventDefault();
+    if (!avanceFecha) { setErrorMsg('Selecciona la fecha del reporte antes de enviar.'); return; }
     if (!(editingRecordId ? canAdvanceEdit : canAdvanceCreate)) {
       setErrorMsg('Tu rol no tiene permiso para esta acción en Avances.');
       return;
@@ -2654,7 +2655,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const handleEditAvanceReport = (r) => {
     if (!canAdvanceEdit) return alert('No tienes permisos para editar este registro.');
     setEditingRecordId(r.id);
-    setAvanceFecha(r.created_at ? r.created_at.substring(0, 10) : new Date().toISOString().substring(0, 10));
+    setAvanceFecha(r.created_at ? r.created_at.substring(0, 10) : '');
     setAvanceItems([{ frente: r.frente || 'Frente Principal', partida_id: r.partida_id || null, partida: r.partida, unidad: r.unidad || 'UND', cantidad: r.cantidad, cuadrilla_id: r.cuadrilla_id || '', observaciones: r.observaciones || '' }]);
     setSuccessMsg('');
     setErrorMsg('');
@@ -3682,7 +3683,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
                   {canAdvanceCreate&&<button
                     disabled={!canAdvanceCreate}
-                    onClick={() => { setEditingRecordId(null); setAvanceItems([{ frente: 'Frente Principal', partida_id: null, partida: '', unidad: 'UND', cantidad: '', cuadrilla_id: '', observaciones: '' }]); setActiveModal('avance'); setSuccessMsg(''); setErrorMsg(''); }}
+                    onClick={() => { setEditingRecordId(null); setAvanceFecha(''); setAvanceItems([{ frente: 'Frente Principal', partida_id: null, partida: '', unidad: 'UND', cantidad: '', cuadrilla_id: '', observaciones: '' }]); setActiveModal('avance'); setSuccessMsg(''); setErrorMsg(''); }}
                     className="bg-blue-900 hover:bg-blue-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer transition shadow-xs"
                   >
                     <Plus className="w-4 h-4" />
@@ -3854,7 +3855,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                       <p className="text-xs text-slate-500">No hay reportes de avance registrados en esta obra aún.</p>
                       <button
                         disabled={!canAdvanceCreate}
-                        onClick={() => { setEditingRecordId(null); setAvanceItems([{ frente: 'Frente Principal', partida_id: null, partida: '', unidad: 'UND', cantidad: '', cuadrilla_id: '', observaciones: '' }]); setActiveModal('avance'); setSuccessMsg(''); setErrorMsg(''); }}
+                        onClick={() => { setEditingRecordId(null); setAvanceFecha(''); setAvanceItems([{ frente: 'Frente Principal', partida_id: null, partida: '', unidad: 'UND', cantidad: '', cuadrilla_id: '', observaciones: '' }]); setActiveModal('avance'); setSuccessMsg(''); setErrorMsg(''); }}
                         className="text-xs text-blue-900 font-bold hover:underline cursor-pointer"
                       >
                         + Ingresar el primer reporte de avance
@@ -4525,7 +4526,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 <div className="space-y-4">
                   <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
                     <div><h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-850">Confiabilidad de equipos en obra</h4><p className="mt-1 text-[11px] text-slate-500">Los reportes quedan visibles aquí y en el historial corporativo de Maquinarias.</p></div>
-                    {canObraMaquinariaCreate && <div className="flex flex-wrap gap-2"><button onClick={() => { setParalizacionFormData({ equipo_nombre: maquinariaList[0]?.id || '', fecha_inicio: new Date().toISOString().substring(0, 10), horas_parada: 1, motivo: '' }); setShowParalizacionModal(true); }} disabled={!maquinariaList.length} className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-black text-white disabled:opacity-40"><AlertTriangle className="mr-1.5 inline h-4 w-4"/>Reportar falla</button><button onClick={() => { setMantencionFormData({ equipo_nombre: maquinariaList[0]?.id || '', fecha: new Date().toISOString().substring(0, 10), tipo: 'Preventiva', costo: '', descripcion: '' }); setShowMantencionModal(true); }} disabled={!maquinariaList.length} className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-black text-white disabled:opacity-40"><Wrench className="mr-1.5 inline h-4 w-4"/>Registrar mantención</button></div>}
+                    {canObraMaquinariaCreate && <div className="flex flex-wrap gap-2"><button onClick={() => { setParalizacionFormData({ equipo_nombre: maquinariaList[0]?.id || '', fecha_inicio: '', horas_parada: 1, motivo: '' }); setShowParalizacionModal(true); }} disabled={!maquinariaList.length} className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-black text-white disabled:opacity-40"><AlertTriangle className="mr-1.5 inline h-4 w-4"/>Reportar falla</button><button onClick={() => { setMantencionFormData({ equipo_nombre: maquinariaList[0]?.id || '', fecha: '', tipo: 'Preventiva', costo: '', descripcion: '' }); setShowMantencionModal(true); }} disabled={!maquinariaList.length} className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-black text-white disabled:opacity-40"><Wrench className="mr-1.5 inline h-4 w-4"/>Registrar mantención</button></div>}
                   </div>
                   <div className="grid gap-4 xl:grid-cols-2">
                     <div className="rounded-2xl border border-rose-200 bg-white p-5"><div className="mb-3 flex items-center justify-between"><h5 className="text-xs font-black uppercase text-rose-900">Fallas reportadas</h5><span className="rounded-lg bg-rose-50 px-2.5 py-1 text-[10px] font-black text-rose-700">{paralizacionesMaquinariaList.length}</span></div>{paralizacionesMaquinariaList.length ? <div className="space-y-2">{paralizacionesMaquinariaList.map((item, index) => <div key={item.id || index} className="rounded-xl border border-slate-200 p-3 text-xs"><div className="flex justify-between gap-3"><b>{item.equipo_nombre || item.equipo_tipo}</b><span className="font-mono text-slate-500">{item.fecha_inicio || item.fecha}</span></div><p className="mt-1 text-slate-600">{item.motivo || item.descripcion}</p><p className="mt-1 text-[10px] font-bold text-rose-700">{item.horas_parada ?? item.horas_fuera_servicio ?? 0} h fuera de servicio · {item.severidad || 'Media'}</p></div>)}</div> : <p className="rounded-xl bg-slate-50 p-6 text-center text-xs text-slate-500">No hay fallas reportadas en esta obra.</p>}</div>
@@ -4636,7 +4637,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                       <button
                         onClick={() => {
                           setBitacoraNoteFormData({
-                            fecha: new Date().toISOString().substring(0, 10),
+                            fecha: '',
                             titulo: '',
                             comentario: ''
                           });
@@ -11407,7 +11408,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 try {
                   const payload = {
                     obra_nombre: selectedObra?.nombre || 'Obra Principal',
-                    fecha: bitacoraNoteFormData.fecha || new Date().toISOString().substring(0, 10),
+                    fecha: bitacoraNoteFormData.fecha,
                     titulo: bitacoraNoteFormData.titulo.trim() || 'Nota / Comentario de Faena',
                     comentario: bitacoraNoteFormData.comentario.trim(),
                     autor: user?.nombre || user?.usuario || 'Supervisor'
@@ -11496,7 +11497,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           onUsage={selectedObraEquipment._historicalOnly ? undefined : () => {
             setUsoEquipoFormData({
               equipo_id: String(selectedObraEquipment.id),
-              fecha: new Date().toISOString().substring(0, 10),
+              fecha: '',
               lectura_final: '',
               combustible: '',
               operador: user?.nombre || user?.usuario || '',
@@ -11508,7 +11509,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           onFailure={selectedObraEquipment._historicalOnly ? undefined : () => {
             setParalizacionFormData({
               equipo_nombre: selectedObraEquipment.id,
-              fecha_inicio: new Date().toISOString().substring(0, 10),
+              fecha_inicio: '',
               horas_parada: 1,
               motivo: ''
             });
@@ -11518,7 +11519,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           onMaintenance={selectedObraEquipment._historicalOnly ? undefined : () => {
             setMantencionFormData({
               equipo_nombre: selectedObraEquipment.id,
-              fecha: new Date().toISOString().substring(0, 10),
+              fecha: '',
               tipo: 'Preventiva',
               costo: '',
               descripcion: ''

@@ -23,10 +23,10 @@ function LegacyMachineryActions({ mode, equipment, profile, onSaved, initialEqui
   const s=useThemedStyles(createStyles);
 
   const insets = useSafeAreaInsets(); const [open, setOpen] = useState(false); const [selected, setSelected] = useState<Row | null>(null); const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState<Row>({ fecha: today(), fecha_inicio: today(), fecha_fin: today(), horometro_final: '', combustible_cargado: '', observaciones: '', descripcion: '', severidad: 'Media', detuvo_equipo: true, horas_fuera_servicio: '', obra_destino: '', proposito: '' });
+  const [form, setForm] = useState<Row>({ fecha: '', fecha_inicio: today(), fecha_fin: today(), horometro_final: '', combustible_cargado: '', observaciones: '', descripcion: '', severidad: 'Media', detuvo_equipo: true, horas_fuera_servicio: '', obra_destino: '', proposito: '' });
   const set = (key: string, value: any) => setForm(current => ({ ...current, [key]: value }));
   const save = async () => {
-    if (!selected) return Alert.alert('Selecciona un equipo'); setSaving(true); let result: any;
+    if (!selected) return Alert.alert('Selecciona un equipo'); if(mode!=='reservation'&&!form.fecha)return Alert.alert('Selecciona la fecha del reporte'); setSaving(true); let result: any;
     if (mode === 'usage') {
       const initial = Number(selected.horometro_inicial || 0), final = Number(form.horometro_final);
       if (!final || final < initial) { setSaving(false); return Alert.alert('Lectura inválida', `La lectura final debe ser igual o mayor que ${initial}.`); }

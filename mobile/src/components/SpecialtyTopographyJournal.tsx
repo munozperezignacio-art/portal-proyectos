@@ -13,7 +13,7 @@ function JournalButton({label,onPress,disabled}:{label:string;onPress:()=>void;d
 }
 export function SpecialtyTopographyJournal({elements,scope,disabled,call,onSaved}:{elements:Row[];scope:string;disabled:boolean;call:(action:string,data:Row)=>Promise<any>;onSaved:()=>Promise<void>}){
  const {colors}=useTheme();
- const [date,setDate]=useState(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago'}).format(new Date()));
+ const [date,setDate]=useState('');
  const [rows,setRows]=useState<Row[]>([]),[search,setSearch]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[ready,setReady]=useState(false);
  const lock=useRef(false),writes=useRef(Promise.resolve());
  useEffect(()=>{let alive=true;AsyncStorage.getItem(scope).then(raw=>{if(alive){if(raw){const saved=JSON.parse(raw);setRows(saved.rows||[]);if(saved.date)setDate(saved.date);}setReady(true);}}).catch(()=>{if(alive)setMessage('No fue posible recuperar el borrador. Vuelve a abrir esta obra.');});return()=>{alive=false;};},[scope]);

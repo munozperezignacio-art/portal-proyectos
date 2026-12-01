@@ -21,14 +21,14 @@ export default function MachineryPublicForm({token}) {
  </EquipmentQrPortal>;
 }
 function QrChecklist({formToken,token,identity}) {
- const [date,setDate]=useState(today),[work,setWork]=useState(null),[ready,setReady]=useState(false),[started,setStarted]=useState(false);
+ const [date,setDate]=useState(''),[work,setWork]=useState(null),[ready,setReady]=useState(false),[started,setStarted]=useState(false);
  const qrContext=useMemo(()=>({token,rut:identity.rut,fecha:date,obra_id:work?.id||null}),[token,identity.rut,date,work]);
  if(started)return <PublicFormFiller formToken={formToken} qrContext={qrContext}/>;
- return <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5"><h2 className="font-bold">Obra y fecha del checklist</h2><label className="block text-sm font-semibold">Fecha<input required type="date" max={today()} value={date} onChange={e=>setDate(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 p-3"/></label><EquipmentWorkSelector token={token} date={date} value={work} onChange={(w,r)=>{setWork(w);setReady(r);}}/><button disabled={!ready} onClick={()=>setStarted(true)} className="h-11 rounded-xl bg-indigo-900 px-4 font-bold text-white disabled:opacity-50">Continuar al checklist</button></section>;
+ return <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5"><h2 className="font-bold">Obra y fecha del checklist</h2><label className="block text-sm font-semibold">Fecha<input required type="date" max={today()} value={date} onChange={e=>setDate(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 p-3"/></label><EquipmentWorkSelector token={token} date={date} value={work} onChange={(w,r)=>{setWork(w);setReady(r);}}/><button disabled={!ready||!date} onClick={()=>setStarted(true)} className="h-11 rounded-xl bg-indigo-900 px-4 font-bold text-white disabled:opacity-50">Continuar al checklist</button></section>;
 }
 function QrMaintenance({token,identity,equipment}) {
  const [work,setWork]=useState(null),[workReady,setWorkReady]=useState(false);
- const [form,setForm]=useState({fecha:today(),horometro:String(equipment.horometro_inicial??''),tipo:'Preventiva',descripcion:''}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[receipt,setReceipt]=useState(null);
+ const [form,setForm]=useState({fecha:'',horometro:String(equipment.horometro_inicial??''),tipo:'Preventiva',descripcion:''}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[receipt,setReceipt]=useState(null);
  const request=useRef(crypto.randomUUID());
  if(receipt)return <p role="status" className="rounded-xl bg-emerald-50 p-4">Mantenimiento #{receipt} guardado en el historial del equipo.</p>;
  return <><EquipmentFormHeader title="Registrar mantenimiento" company={equipment.empresa}/><form className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" onSubmit={async e=>{e.preventDefault();if(busy||!workReady)return;setBusy(true);setError('');try{const result=await qrRequest({...form,obra_id:work?.id||null,action:'mantencion',token,rut:identity.rut,solicitud_id:request.current});setReceipt(result.id);}catch(failure){setError(failure.message);}finally{setBusy(false);}}}>
@@ -45,7 +45,7 @@ function MachineryDailyReport({ token, identity }) {
   const [work,setWork]=useState(null),[workReady,setWorkReady]=useState(false);
   const [equipment,setEquipment]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[receipt,setReceipt]=useState(null),[operators,setOperators]=useState([]);
   const request=useRef(crypto.randomUUID());
-  const [form,setForm]=useState({fecha:today(),operador:'',operador_id:'',autor_declarado:'',horometro_inicial:'',horometro_final:'',horas_trabajadas:'',hubo_combustible:'',combustible_cargado:'',hubo_falla:'',detuvo_equipo:'',horas_fuera_servicio:'',descripcion:'',severidad:'Media',observaciones:''});
+  const [form,setForm]=useState({fecha:'',operador:'',operador_id:'',autor_declarado:'',horometro_inicial:'',horometro_final:'',horas_trabajadas:'',hubo_combustible:'',combustible_cargado:'',hubo_falla:'',detuvo_equipo:'',horas_fuera_servicio:'',descripcion:'',severidad:'Media',observaciones:''});
   const set=(key,value)=>setForm(previous=>({...previous,[key]:value}));
   useEffect(()=>{let active=true;(async()=>{try{
     const {data,error:failure}=await supabase.functions.invoke('maquinaria-publica',{body:{action:'cargar',token}});

@@ -5,7 +5,7 @@ const field='rounded-lg border border-slate-300 bg-white p-2 text-sm w-full';
 const button='rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700 disabled:opacity-40';
 export default function SpecialtyTopographyEntry({elements,scope,allowed,call,refresh}){
  const [initial]=useState(()=>{try{return {data:JSON.parse(localStorage.getItem(scope)||'null'),error:''};}catch{return {data:null,error:'No se pudo recuperar el borrador. Vuelve a abrir la obra.'};}});
- const [date,setDate]=useState(initial.data?.date||new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago'}).format(new Date()));
+ const [date,setDate]=useState(initial.data?.date||'');
  const [rows,setRows]=useState(initial.data?.rows||[]),[search,setSearch]=useState(''),[message,setMessage]=useState(initial.error),[busy,setBusy]=useState(false);
  const lock=useRef(false);
  const persist=(next,day=date)=>{localStorage.setItem(scope,JSON.stringify({date:day,rows:next}));setRows(next);setDate(day);};

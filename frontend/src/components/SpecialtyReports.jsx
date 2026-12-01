@@ -34,7 +34,7 @@ export default function SpecialtyReports({work,user,parts=[],quality=false,setti
  const edit=async next=>{setDraft(next);try{await journal.edit(next);setNotice('Guardado en este dispositivo');}catch(e){setNotice(`No se pudo guardar localmente: ${e.message}`);}};
  const elements=sortPiles(state.elements.filter(e=>String(e.partida_id)===partId));
  const sessions=state.sessions.filter(s=>String(s.partida_id)===partId);
- const [workDate,setWorkDate]=useState(today);
+ const [workDate,setWorkDate]=useState('');
  const activeSession=sessions.find(s=>s.fecha===workDate);
  const blocked=!workDate||workDate>today()||workDate<cfg?.activa_desde?'Selecciona una fecha dentro del período de registro.':
  activeSession&&activeSession.estado!=='abierta'?'Esta jornada ya está registrada. Consulta el historial de reportes.':

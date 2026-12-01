@@ -10,10 +10,13 @@ import {SpecialtyTopographyJournal} from './SpecialtyTopographyJournal';
 import {configuredPileParts} from '@/lib/topographyJournal.mjs';
 import type {Profile} from '@/lib/types';
 import {matchesPile,sortPiles} from '@/lib/pileSearch.mjs';
+import {DateField} from './DateField';
+import {validInputDate} from '@/lib/dateInput';
 type Row=Record<string,any>;
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 export function SpecialtyJournal({profile,workId,parts,onSaved,initialOpen=false,quantityAction,onOpenChange,lockedPartId=0,initialMode='journal',embedded=false}:{profile:Profile;workId:number;parts:Row[];onSaved:()=>void;initialOpen?:boolean;quantityAction?:import('react').ReactNode;onOpenChange?:(open:boolean)=>void;lockedPartId?:number;initialMode?:string;embedded?:boolean}){
  const {colors}=useTheme();
+ const [workDate,setWorkDate]=useState('');
  const [open,setOpen]=useState(initialOpen),[state,setState]=useState<Row>({settings:[],elements:[],sessions:[],protocols:[]}),[selectedPartId,setPartId]=useState(0),[draft,setDraft]=useState<Row|null>(null),[message,setMessage]=useState(''),[search,setSearch]=useState(''),[tab,setTab]=useState('journal');
  const partId=lockedPartId||selectedPartId||state.settings[0]?.partida_id||0;
  useEffect(()=>{if(embedded){setOpen(true);setTab(initialMode);}},[embedded,initialMode]);
@@ -46,7 +49,7 @@ export function SpecialtyJournal({profile,workId,parts,onSaved,initialOpen=false
   {message?<Text accessibilityRole="alert" style={{color:colors.ink}}>{message}</Text>:null}
   {!embedded&&(configured.length===1?<Text style={{color:colors.muted}}>{parts.find(p=>p.id===partId)?.partida}</Text>:<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{configured.map((s:Row)=><View key={s.partida_id}>{button(parts.find(p=>p.id===s.partida_id)?.partida||String(s.partida_id),()=>{setPartId(s.partida_id);setSearch('');})}</View>)}</View>)}
   {!cfg?<Text style={{color:colors.muted}}>No hay especialidad configurada para esta obra. Configura la partida, el catálogo y los responsables desde la web antes de trabajar sin conexión.</Text>:<>
-  {tab==='journal'&&(!canExecute?<Text style={{color:colors.muted}}>Tu rol no tiene permiso para registrar avances en esta obra.</Text>:!draft?button('Iniciar / continuar jornada',()=>{const active=state.sessions.find((s:Row)=>s.partida_id===partId&&s.estado==='abierta');edit(active||{id:randomUUID(),partida_id:partId,fecha:today(),revision:0,datos:{pilas:[],observaciones:''}});}):<>
+  {tab==='journal'&&(!canExecute?<Text style={{color:colors.muted}}>Tu rol no tiene permiso para registrar avances en esta obra.</Text>:!draft?<><Text style={{color:colors.ink}}>Fecha de la jornada</Text><DateField value={workDate} onChange={setWorkDate}/>{button('Iniciar / continuar jornada',()=>{if(!validInputDate(workDate))return;const active=state.sessions.find((s:Row)=>s.partida_id===partId&&s.fecha===workDate&&s.estado==='abierta');edit(active||{id:randomUUID(),partida_id:partId,fecha:workDate,revision:0,datos:{pilas:[],observaciones:''}});},!validInputDate(workDate)||workDate>today()||workDate<cfg.activa_desde)}</>:<>
    <Text style={{color:colors.ink,fontWeight:'700'}}>{draft.fecha} · {rows.filter(r=>r.terminada).length} pilas terminadas</Text>
    <TextInput accessibilityLabel="Buscar pila" style={input} placeholder="Buscar número de pila o frente" placeholderTextColor={colors.muted} value={search} onChangeText={setSearch}/>
    {!draft.closeRequested&&search&&<ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{maxHeight:200}}>{sortPiles(elements).filter((e:Row)=>matchesPile(e,search)&&!e.sesion_id&&!rows.some(r=>r.element_id===e.id)).map((e:Row)=><View key={e.id}>{button(`Agregar pila ${e.numero} · ${e.frente||'Sin frente'}`,()=>{edit({...draft,datos:{...draft.datos,pilas:[...rows,{element_id:e.id,equipo:'',paladas:'',volumen:'',longitud:'',terminada:false}]}});setSearch('');})}</View>)}</ScrollView>}
