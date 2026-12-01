@@ -3,6 +3,7 @@ import { Activity, AlertTriangle, Bot, Download, Eye, Search, ShieldCheck, UserR
 import { supabase } from '../supabaseClient';
 import useUserPermissions from '../utils/useUserPermissions';
 import { can, isSuperUser } from '../utils/permissionsCatalog';
+import { auditSearchFilter } from '../utils/auditSearch';
 
 const PAGE_SIZE = 100;
 const fmtDate = value => value ? new Intl.DateTimeFormat('es-CL', { dateStyle: 'short', timeStyle: 'medium' }).format(new Date(value)) : '—';
@@ -25,7 +26,9 @@ export default function PlatformAudit({ user }) {
     let active = true;
     const load = async () => {
       setLoading(true); setError('');
-      let query = supabase.from('auditoria_plataforma').select('*').order('created_at', { ascending: false }).range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+      let query = supabase.from('auditoria_plataforma').select('*').order('created_at', { ascending: false }).order('id', { ascending: false }).range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+      const searchFilter=auditSearchFilter(filters.search);
+      if(searchFilter)query=query.or(searchFilter);
       if (filters.empresa) query = query.eq('empresa', filters.empresa);
       if (filters.modulo) query = query.eq('modulo', filters.modulo);
       if (filters.resultado) query = query.eq('resultado', filters.resultado);
@@ -34,20 +37,16 @@ export default function PlatformAudit({ user }) {
       const { data, error: queryError } = await query;
       if (!active) return;
       if (queryError) setError(queryError.message);
-      else { setRows(data || []); setHasMore((data || []).length === PAGE_SIZE); }
+      else { setRows((data || []).slice(0,PAGE_SIZE)); setHasMore((data || []).length > PAGE_SIZE); }
       setLoading(false);
     };
-    load();
-    return () => { active = false; };
-  }, [allowed, permissionsLoading, page, filters.empresa, filters.modulo, filters.resultado, filters.desde, filters.hasta]);
+    const timer=setTimeout(load,250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [allowed, permissionsLoading, page, filters.search, filters.empresa, filters.modulo, filters.resultado, filters.desde, filters.hasta]);
 
-  const visible = useMemo(() => {
-    const needle = filters.search.trim().toLowerCase();
-    if (!needle) return rows;
-    return rows.filter(row => [row.accion, row.descripcion, row.actor_nombre, row.actor_usuario, row.empresa, row.obra_nombre, row.modulo, row.entidad_tipo].some(value => String(value || '').toLowerCase().includes(needle)));
-  }, [rows, filters.search]);
+  const visible = rows;
   const companies = useMemo(() => [...new Set(rows.map(row => row.empresa).filter(Boolean))].sort(), [rows]);
-  const modules = useMemo(() => [...new Set(rows.map(row => row.modulo).filter(Boolean))].sort(), [rows]);
+  const modules = useMemo(() => [...new Set(['combustibles',filters.modulo,...rows.map(row => row.modulo)].filter(Boolean))].sort(), [rows,filters.modulo]);
   const stats = useMemo(() => ({ total: visible.length, ia: visible.filter(row => ['ia','ox'].includes(row.modulo)).length, failures: visible.filter(row => row.resultado === 'fallido' || row.nivel === 'critico').length, users: new Set(visible.map(row => row.actor_auth_user_id || row.actor_usuario || row.actor_nombre).filter(Boolean)).size }), [visible]);
 
   const exportCsv = () => {
@@ -74,7 +73,7 @@ export default function PlatformAudit({ user }) {
 
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
-        <label className="relative xl:col-span-2"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input value={filters.search} onChange={e => setFilters(v => ({...v, search:e.target.value}))} placeholder="Buscar acción, usuario, obra…" className="h-10 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-xs font-semibold outline-none focus:border-primary" /></label>
+        <label className="relative xl:col-span-2"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input value={filters.search} onChange={e => {setPage(0);setFilters(v => ({...v, search:e.target.value}));}} placeholder="Buscar acción, usuario, obra…" className="h-10 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-xs font-semibold outline-none focus:border-primary" /></label>
         {global && <select value={filters.empresa} onChange={e => { setPage(0); setFilters(v => ({...v, empresa:e.target.value})); }} className="h-10 rounded-xl border border-slate-200 px-3 text-xs font-bold"><option value="">Todas las empresas</option>{companies.map(value => <option key={value}>{value}</option>)}</select>}
         <select value={filters.modulo} onChange={e => { setPage(0); setFilters(v => ({...v, modulo:e.target.value})); }} className="h-10 rounded-xl border border-slate-200 px-3 text-xs font-bold"><option value="">Todos los módulos</option>{modules.map(value => <option key={value}>{value}</option>)}</select>
         <select value={filters.resultado} onChange={e => { setPage(0); setFilters(v => ({...v, resultado:e.target.value})); }} className="h-10 rounded-xl border border-slate-200 px-3 text-xs font-bold"><option value="">Todos los resultados</option><option value="exitoso">Exitosos</option><option value="fallido">Fallidos</option><option value="observado">Observados</option><option value="pendiente">Pendientes</option></select>
