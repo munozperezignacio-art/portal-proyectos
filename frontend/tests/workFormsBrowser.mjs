@@ -7,7 +7,7 @@ const browser=await chromium.launch({headless:true});try{
  await page.getByText('Dato asociado a la obra del QR').waitFor();assert.equal(await page.getByLabel('Obra',{exact:true}).count(),0);
  assert.equal(await page.locator('input[type=date]').inputValue(),'');
  assert((await page.evaluate(()=>window.requests.find(r=>r.action==='cargar'))).workQrContext.rut==='12.345.678-5');
- await page.goto('http://127.0.0.1:4181/e2e/fixtures/work-forms.html?admin');await page.getByRole('button',{name:'QR de formularios de la obra',exact:true}).click();
+ await page.goto('http://127.0.0.1:4181/e2e/fixtures/work-forms.html?admin');await page.getByRole('button',{name:'QR de Formularios',exact:true}).click();
  await page.getByRole('link',{name:'Descargar QR'}).waitFor();assert((await page.getByRole('link',{name:'Descargar QR'}).getAttribute('href')).startsWith('data:image/png'));
  await page.screenshot({path:'tests/artifacts/work-forms-qr.png'});
  console.log('PASS mobile browser: RUT, catalogue, locked work, blank required date, QR modal and download');

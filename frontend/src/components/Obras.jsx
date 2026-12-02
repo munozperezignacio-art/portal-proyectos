@@ -3305,6 +3305,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 <QrCode className="w-3.5 h-3.5" />
                 <span>QR de Faena</span>
               </button>
+              <WorkFormsQr work={selectedObra} allowed={!user?._rolePreview&&(can(user,userPermissions,'formularios.formularios.ver')||can(user,userPermissions,'prevencion.registros.ver'))&&(can(user,userPermissions,'formularios.formularios.configurar')||can(user,userPermissions,'prevencion.registros.configurar'))}/>
 
               {/* Botón GPS de Faena */}
               <button
@@ -3398,7 +3399,6 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           {/* NAVEGACIÓN PRINCIPAL: VISTA DE TARJETAS / RECTÁNGULOS OPERATIVOS */}
           {obraActiveSubmodule === null && (
             <div className="space-y-4">
-              {(can(user,userPermissions,'formularios.formularios.ver')||can(user,userPermissions,'prevencion.registros.ver'))&&<section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-extrabold text-slate-800">Registros operacionales</h3><p className="mt-1 text-xs text-slate-500">Formularios identificados con esta obra mediante su QR.</p></div><WorkFormsQr work={selectedObra} allowed={!user?._rolePreview&&(can(user,userPermissions,'formularios.formularios.configurar')||can(user,userPermissions,'prevencion.registros.configurar'))}/></div></section>}
               <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Todas las herramientas de la obra</h3>
               
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
