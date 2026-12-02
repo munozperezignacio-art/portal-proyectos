@@ -9,7 +9,8 @@ import {
   Send, CheckCircle2, Camera, AlertCircle, Loader2, Plus
 } from 'lucide-react';
 
-export default function PublicFormFiller({ formToken, qrContext = null, specialtyContext = null }) {
+export default function PublicFormFiller({ formToken, qrContext = null, specialtyContext = null, workQrContext = null }) {
+  const [lockedFields,setLockedFields]=useState([]);
   const specialtyWork=specialtyContext?.workId,specialtyType=specialtyContext?.tipo_id,specialtyPart=specialtyContext?.partida_id;
   const [form, setForm] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -78,10 +79,12 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
     setError('');
     try {
       const { data: publicPayload, error: err } = await supabase.functions.invoke('formulario-publico', {
-        body: { action: 'cargar', token: String(formToken), qrContext, specialty_context:specialtyType?{workId:specialtyWork,tipo_id:specialtyType,partida_id:specialtyPart}:null }
+        body: { action: 'cargar', token: String(formToken), qrContext, workQrContext, specialty_context:specialtyType?{workId:specialtyWork,tipo_id:specialtyType,partida_id:specialtyPart}:null }
       });
       const data = publicPayload?.form;
       if (err) throw err;
+      if(publicPayload?.error)throw new Error(publicPayload.error);
+      setLockedFields(publicPayload?.lockedFields||[]);
 
       if (!data) {
         setError('El formulario solicitado no existe o no se encuentra disponible.');
@@ -112,7 +115,7 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
         setFillAnswers({...initial,...(publicPayload?.initialAnswers||{})});
         if(publicPayload?.initialMetadata)setFillMetadata(current=>({...current,...publicPayload.initialMetadata}));
         const obraPreseleccionada = new URLSearchParams(window.location.search).get('obra');
-        if (obraPreseleccionada && normalizedForm.campos.some(workQuestion)) {
+        if (!workQrContext && obraPreseleccionada && normalizedForm.campos.some(workQuestion)) {
           const selectedWork = loadedWorks.find(work => work.nombre === obraPreseleccionada);
           setFillMetadata(current => ({ ...current, proyecto_nombre: obraPreseleccionada, obra_id: selectedWork?.id || '', centro_gestion_id: selectedWork?.centro_gestion_id || '' }));
         }
@@ -122,7 +125,7 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
     } finally {
       setLoading(false);
     }
-  }, [formToken, normalizeForm, qrContext,specialtyWork,specialtyType,specialtyPart]);
+  }, [formToken, normalizeForm, qrContext,workQrContext,specialtyWork,specialtyType,specialtyPart]);
 
   useEffect(() => {
     if (formToken) {
@@ -136,14 +139,14 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
     const ids = form.campos.filter(f => f.source === 'responsibles').map(f => f.id);
     if (!ids.length) return;
     setLinkedCatalogs(prev => ({...prev,...Object.fromEntries(ids.map(id=>[id,[]]))}));
-    supabase.functions.invoke('formulario-publico', {body:{action:'personal_centro',token:formToken,centro_gestion_id:fillMetadata.centro_gestion_id}})
+    supabase.functions.invoke('formulario-publico', {body:{action:'personal_centro',token:formToken,workQrContext,centro_gestion_id:fillMetadata.centro_gestion_id}})
       .then(({data,error:failure}) => {
         if (!active) return;
         if (failure) setError('No se pudo cargar el personal de la obra.');
         else setLinkedCatalogs(prev => ({...prev,...data?.catalogos}));
       });
     return () => { active = false; };
-  }, [form,formToken,fillMetadata.centro_gestion_id]);
+  }, [form,formToken,workQrContext,fillMetadata.centro_gestion_id]);
 
   const selectEquipment = (patente) => {
     const equipment = maquinariaList.find(item => item.patente === patente);
@@ -308,7 +311,7 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
       if (validationErrors.length) throw new Error(validationErrors.join('\n'));
       const { data: result, error: insErr } = await supabase.functions.invoke('formulario-publico', {
         body: {
-          action: 'enviar', token: String(formToken), qrContext, specialty_context:specialtyContext,
+          action: 'enviar', token: String(formToken), qrContext, workQrContext, specialty_context:specialtyContext,
           centro_gestion_id: fillMetadata.centro_gestion_id ? Number(fillMetadata.centro_gestion_id) : null,
           obra_id: fillMetadata.obra_id ? Number(fillMetadata.obra_id) : null,
           proyecto_nombre: fillMetadata.proyecto_nombre.trim() || null,
@@ -418,7 +421,7 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
           {!(form.campos.some(field => field.source === 'works') && form.campos.some(field => field.source === 'responsibles')) && <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
             {!form.campos.some(field => field.type === 'data_lookup' && field.source === 'responsibles') && <div>
               <label className="block text-[9px] font-bold uppercase text-slate-450 mb-1">Inspector / Trabajador *</label>
-              <input required value={fillMetadata.inspector}
+              <input required readOnly={Boolean(workQrContext)} value={fillMetadata.inspector}
                 onChange={(e) => setFillMetadata({ ...fillMetadata, inspector: e.target.value })}
                 placeholder="Nombre del responsable"
                 className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-semibold uppercase text-slate-800 focus:outline-none focus:border-primary" />
@@ -569,7 +572,9 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
                     {index + 1}. {displayedLabel} {f.required && <span className="text-red-500">*</span>}
                   </label>
 
-                  {workQuestion(original) ? (
+                  {lockedFields.includes(f.id) ? (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><p className="text-sm font-semibold text-slate-800">{typeof fillAnswers[f.id]==='object' ? fillAnswers[f.id]?._display||fillAnswers[f.id]?.nombre : fillAnswers[f.id]}</p><p className="mt-1 text-xs text-slate-500">Dato asociado a la obra del QR</p></div>
+                  ) : workQuestion(original) ? (
                     <div><input list={`work-${f.id}`} aria-label={f.label} required={f.required} maxLength={250} placeholder="Selecciona una obra o escribe su nombre" className="w-full rounded-xl border p-2.5" value={(f.type==='text'?fillAnswers[f.id]:fillAnswers[f.id]?.nombre) || ''} onChange={e=>{
                       const name=e.target.value;
                       const work=obrasList.find(w=>w.nombre?.trim().toLowerCase()===name.trim().toLowerCase());

@@ -3,6 +3,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { workCatalog, responsibleCatalog, removeHiddenAnswers, validateFormAnswers } from "../_shared/formFields.mjs";
 import { normalizeRut, checklistCandidates } from '../_shared/equipmentQr.mjs';
 import {signMobileForm,verifyMobileForm,mobileFormPermission,mobileWorkAllowed} from '../_shared/mobileForms.mjs';
+import {resolveWorkQr,workQrAction} from '../_shared/workQr.ts';
+import {workFormEligible,workFormAutofill,prepareWorkQrForm} from '../_shared/workForms.mjs';
 
 const cors={"Access-Control-Allow-Origin":"https://www.obraxis.cl","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -26,8 +28,21 @@ Deno.serve(async(req)=>{
     const limit=action==="enviar"?12:80;
     if((count||0)>=limit)return json({error:"Demasiados intentos. Intenta nuevamente más tarde."},429);
     const log=async(exitoso:boolean)=>{await db.from("formulario_publico_intentos").insert({token_hash:tokenHash,ip_hash:ipHash,accion:action,exitoso});};
+    if(['obra_qr','obra_qr_admin'].includes(action)){
+      await log(false);
+      try{return json(await workQrAction(db,req,body));}catch(error){return json({error:error.message||'No se pudo abrir el QR de obra.'},403);}
+    }
     const {data:form,error:formError}=await db.from("prevencion_formularios").select("id,titulo,descripcion,categoria,campos,publico_token,codigo,revision,fecha_revision,empresa,cargos_obligados").eq("publico_token",token).maybeSingle();
     if(formError||!form){await log(false);return json({error:"Formulario no disponible"},404);}
+    let workQr:any=null;
+    if(body.workQrContext){
+      await log(false);
+      try{workQr=await resolveWorkQr(db,req,body.workQrContext);}catch(error){return json({error:error.message},403);}
+      if(!workQr.actor||workQr.work.empresa!==form.empresa||!workFormEligible(form,workQr.work))return json({error:'Formulario no disponible para esta obra o persona.'},403);
+      if(body.qrContext||body.specialty_context||body.mobile_catalog||body.mobile_request_id)return json({error:'Contextos incompatibles.'},400);
+      form.campos=prepareWorkQrForm(form).campos;
+      body.obra_id=workQr.work.id;body.centro_gestion_id=workQr.work.centro_gestion_id;body.proyecto_nombre=workQr.work.nombre;body.inspector=workQr.actor.nombre;
+    }
     const mobile=body.mobile_catalog===true||Boolean(body.mobile_request_id);
     let mobileActor:any=null,mobileSnapshot:any=null;
     if(mobile){
@@ -138,22 +153,31 @@ Deno.serve(async(req)=>{
       const {data:centers,error}=await db.rpc("formulario_centros_gestion",{p_token:token});
       if(error)throw error;
       const center=(centers||[]).find((c:any)=>Number(c.id)===Number(body.centro_gestion_id));
+      if(workQr&&Number(center?.obra_id)!==Number(workQr.work.id))return json({error:'Centro no autorizado para este QR.'},403);
       if(!center){await log(false);return json({error:"Centro no autorizado"},403);}
       const entries=await Promise.all(fields.filter((f:any)=>f.type==="data_lookup"&&f.source==="responsibles").map(async(f:any)=>[String(f.id),await catalogFor(f,[center])]));
       await log(true);return json({catalogos:Object.fromEntries(entries)});
     }
     if(action==="cargar"){
       const {data:branding}=await db.from("config_empresa").select("logo_base64,color_primario,color_secundario").eq("empresa",form.empresa).maybeSingle();
-      const {data:centers,error:centerError}=await db.rpc("formulario_centros_gestion",{p_token:token});
+      const {data:allCenters,error:centerError}=await db.rpc("formulario_centros_gestion",{p_token:token});
       if(centerError)throw centerError;
+      const centers=workQr?(allCenters||[]).filter((c:any)=>Number(c.obra_id)===Number(workQr.work.id)):allCenters;
+      if(workQr&&!centers?.length)return json({error:'El formulario no está habilitado para esta obra.'},403);
       const storedFields:any=form.campos;
       const fields=Array.isArray(storedFields)?storedFields:(storedFields?.items||[]);
-      const linkedFields=fields.filter((field:any)=>field?.type==="data_lookup"&&field?.id&&!(storedFields?.control_documental?.personal_por_centro===true&&field.source==="responsibles"));
+      const linkedFields=fields.filter((field:any)=>field?.type==="data_lookup"&&field?.id&&(workQr||!(storedFields?.control_documental?.personal_por_centro===true&&field.source==="responsibles")));
       const catalogEntries=await Promise.all(linkedFields.map(async(field:any)=>{
         return[String(field.id),await catalogFor(field,Array.isArray(centers)?centers:[])];
       }));
       if(usage)catalogEntries.push(["__usage_equipment",await catalogFor(usageField,centers||[])]);
       const initialAnswers:any={},initialMetadata:any={};
+      let lockedFields:string[]=[];
+      if(workQr){
+        const automatic=workFormAutofill(form,workQr.work,workQr.actor,Object.fromEntries(catalogEntries));
+        Object.assign(initialAnswers,automatic.answers);lockedFields=automatic.locked;
+        Object.assign(initialMetadata,{obra_id:workQr.work.id,proyecto_nombre:workQr.work.nombre,centro_gestion_id:workQr.work.centro_gestion_id,inspector:workQr.actor.nombre});
+      }
       if(specialtyContext){
         const center=(centers||[]).find((c:any)=>Number(c.obra_id)===Number(specialtyContext.obra_id));
         if(!center)return json({error:'El formulario no está disponible para esta obra.'},403);
@@ -174,13 +198,14 @@ Deno.serve(async(req)=>{
       }
       const mobileReady=!usage&&!form.campos?.control_documental?.equipo_checklist_id;
       const mobile_snapshot=mobileActor&&mobileReady?await signMobileForm(form,mobileActor.auth_user_id,key):null;
-      await log(true); return json({form,branding:branding||null,centros:Array.isArray(centers)?centers:[],catalogos:Object.fromEntries(catalogEntries),initialAnswers,initialMetadata,mobile_snapshot});
+      await log(true); return json({form,branding:branding||null,centros:Array.isArray(centers)?centers:[],catalogos:Object.fromEntries(catalogEntries),initialAnswers,initialMetadata,lockedFields,mobile_snapshot});
     }
     if(action!=="enviar")return json({error:"Acción inválida"},400);
     const answers=body?.respuestas;
     if(!answers||typeof answers!=="object"||Array.isArray(answers))return json({error:"Respuestas inválidas"},400);
     delete answers._mobile;
     delete answers._especialidad;
+    delete answers._obra_qr;
     if(mobile&&usage)return json({error:'Los reportes de uso de maquinaria deben completarse en su módulo específico.'},400);
     if(qrEquipment){
       Object.assign(answers,Object.fromEntries(Object.entries(coreAnswers).filter(([id])=>fields.some((f:any)=>f.id===id))));
@@ -203,6 +228,13 @@ Deno.serve(async(req)=>{
     const centers=Array.isArray(authorizedCenters)?authorizedCenters:[];
     if((!qrEquipment&&!centerId&&workId)||(centerId&&!centers.some((center:any)=>Number(center.id)===centerId)))return json({error:"Centro de gestión no autorizado"},403);
     if(workId){const {data:work}=await db.from("obras").select("id,nombre,centro_gestion_id").eq("id",workId).eq("empresa",form.empresa).maybeSingle();if(!work||(Number(work.centro_gestion_id)||null)!==centerId)return json({error:"Obra no autorizada"},403);workName=work.nombre;}
+    if(workQr){
+      const scoped=centers.filter((c:any)=>Number(c.obra_id)===workQr.work.id);
+      const catalogs=Object.fromEntries(await Promise.all(fields.filter((f:any)=>f.type==='data_lookup').map(async(f:any)=>[f.id,await catalogFor(f,scoped)])));
+      Object.assign(answers,workFormAutofill(form,workQr.work,workQr.actor,catalogs).answers);
+      answers._obra_qr={obra_id:workQr.work.id,obra_nombre:workQr.work.nombre,persona_id:workQr.actor.id,nombre:workQr.actor.nombre,rut:workQr.actor.rut,cargo:workQr.actor.cargo,identidad:workQr.actor.identidad};
+      answers._qr_formulario={id:form.id,titulo:form.titulo,campos:form.campos,codigo:form.codigo,revision:form.revision,fecha_revision:form.fecha_revision,empresa:form.empresa};
+    }
     removeHiddenAnswers(fields,answers);
     const validationErrors=validateFormAnswers(fields,answers);
     if(validationErrors.length)return json({error:validationErrors.join("\n")},400);
@@ -223,7 +255,7 @@ Deno.serve(async(req)=>{
       answers[field.id]={_id:record._id,_display:record._display,...Object.fromEntries(keys.filter((key:string)=>Object.hasOwn(record,key)&&!key.startsWith("_")).map((key:string)=>[key,record[key]]))};
     }
     const responsibleField=fields.find((field:any)=>field.type==="data_lookup"&&field.source==="responsibles");
-    const inspector=qrActor?`${qrActor.nombre} · ${qrActor.cargo||''}`:clean(responsibleField?answers[responsibleField.id]?.nombre:body?.inspector,200)||"Trabajador Terreno",signature=clean(body?.firma_url,4*1024*1024)||null;
+    const inspector=workQr?workQr.actor.nombre:qrActor?`${qrActor.nombre} · ${qrActor.cargo||''}`:clean(responsibleField?answers[responsibleField.id]?.nombre:body?.inspector,200)||"Trabajador Terreno",signature=clean(body?.firma_url,4*1024*1024)||null;
     if(usage){
       const selected=answers.equipo_patente;
       const equipment=(await catalogFor(usageField,centers)).find((r:any)=>r.patente && String(r.patente).toUpperCase()===String(selected?.patente||selected).toUpperCase() && (!workId||Number(r.obra_id)===workId));

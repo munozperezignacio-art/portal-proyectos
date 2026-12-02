@@ -45,6 +45,7 @@ const RendicionGastos = lazyWithRetry(() => import('./components/RendicionGastos
 const Acreditaciones = lazyWithRetry(() => import('./components/Acreditaciones'), 'acreditaciones');
 const FormulariosCapacitaciones = lazyWithRetry(() => import('./components/FormulariosCapacitaciones'), 'formularios');
 const PublicFormFiller = lazyWithRetry(() => import('./components/PublicFormFiller'), 'formulario-publico');
+const WorkFormsPortal = lazyWithRetry(() => import('./components/WorkFormsPortal'), 'formularios-obra');
 const PublicTrainingFiller = lazyWithRetry(() => import('./components/PublicTrainingFiller'), 'capacitacion-publica');
 const PublicSubcontractAcreditacion = lazyWithRetry(() => import('./components/PublicSubcontractAcreditacion'), 'subcontrato-publico');
 const SubcontractOperationsPortal = lazyWithRetry(() => import('./components/SubcontractOperationsPortal'), 'operacion-subcontrato');
@@ -393,6 +394,7 @@ function App() {
   }
 
   const publicFormToken = urlParams.get('prevencion_form');
+  if(urlParams.get('formularios_obra'))return <React.Suspense fallback={<ModuleLoader/>}><WorkFormsPortal token={urlParams.get('formularios_obra')}/></React.Suspense>;
   if (publicFormToken) {
     return <React.Suspense fallback={<ModuleLoader />}><PublicFormFiller formToken={publicFormToken} /></React.Suspense>;
   }
