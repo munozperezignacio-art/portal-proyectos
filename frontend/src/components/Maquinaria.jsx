@@ -1211,7 +1211,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                       <td className="p-3 font-black text-emerald-700">+{log.horas_trabajadas} hrs</td>
                       <td className="p-3">{log.combustible_cargado} Lts</td>
                       <td className="p-3 text-slate-600">{log.operador}</td>
-                      <td className="p-3"><div className="flex items-center gap-2"><MachineryDownload companyBranding={companyBranding} company={user.empresa} equipmentId={log.equipo_id} reportId={log.id} allowed={!permissionsLoading && can(user, permissions, 'maquinaria.uso.descargar')} /><MachineryReportDelete user={user} report={log} onDeleted={id => setUsoList(current => current.filter(item => String(item.id) !== String(id)))} /></div></td>
+                      <td className="p-3"><div className="flex items-center gap-2"><MachineryDownload companyBranding={companyBranding} company={user.empresa} equipmentId={log.equipo_id} reportId={log.id} allowed={!permissionsLoading && can(user, permissions, 'maquinaria.uso.descargar')} /><MachineryReportDelete permissions={permissions} permissionsLoading={permissionsLoading} user={user} report={log} onDeleted={id => setUsoList(current => current.filter(item => String(item.id) !== String(id)))} /></div></td>
                     </tr>
                   ))}
                 </tbody>
@@ -2869,7 +2869,9 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
         canDownload={!permissionsLoading && can(user, permissions, 'maquinaria.uso.descargar') && can(user, permissions, 'maquinaria.fallas.descargar') && can(user, permissions, 'maquinaria.mantenimiento.descargar')}
         equipment={viewingEquip}
         usage={usoList}
-        onReportDeleted={id => setUsoList(current => current.filter(item => String(item.id) !== String(id)))}
+        deletePermissions={permissions}
+          deletePermissionsLoading={permissionsLoading}
+          onReportDeleted={id => setUsoList(current => current.filter(item => String(item.id) !== String(id)))}
         failures={fallasList}
         maintenance={mantencionesList}
         onClose={() => setViewingEquip(null)}

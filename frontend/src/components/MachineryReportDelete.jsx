@@ -3,11 +3,11 @@ import { Trash2 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { canDeleteMachineryReport, deleteMachineryReport } from '../utils/machineryReportDeletion';
 
-export default function MachineryReportDelete({ user, report, onDeleted }) {
+export default function MachineryReportDelete({ user, report, permissions, permissionsLoading = false, onDeleted }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pending = useRef(false);
-  if (!canDeleteMachineryReport(user, report)) return null;
+  if (permissionsLoading || !canDeleteMachineryReport(user, report, permissions)) return null;
 
   const remove = async () => {
     if (pending.current) return;
@@ -17,7 +17,7 @@ export default function MachineryReportDelete({ user, report, onDeleted }) {
     setBusy(true);
     setError('');
     try {
-      const id = await deleteMachineryReport(supabase, user, report);
+      const id = await deleteMachineryReport(supabase, user, report, permissions);
       onDeleted?.(id);
     } catch (failure) {
       setError(failure.message || 'No fue posible eliminar el reporte.');

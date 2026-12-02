@@ -1,13 +1,13 @@
-const companyAdminRoles = new Set(['administrador de empresa', 'administrador empresa']);
+import { can, MACHINERY_REPORT_DELETE_PERMISSION } from './permissionsCatalog.js';
 
-export function canDeleteMachineryReport(user, report) {
+export function canDeleteMachineryReport(user, report, permissions = user?.permisos || {}) {
   return Boolean(!user?._rolePreview && user?.empresa && report?.id && user.empresa === report.empresa
-    && [user.rol, user.rol_base].some(role => companyAdminRoles.has(String(role || '').trim().toLowerCase())));
+    && can(user, permissions, MACHINERY_REPORT_DELETE_PERMISSION));
 }
 
-export async function deleteMachineryReport(client, user, report) {
-  if (!canDeleteMachineryReport(user, report)) {
-    throw new Error('Solo el Administrador de Empresa puede eliminar reportes de su empresa.');
+export async function deleteMachineryReport(client, user, report, permissions = user?.permisos || {}) {
+  if (!canDeleteMachineryReport(user, report, permissions)) {
+    throw new Error('No tienes permiso para eliminar reportes de maquinaria de esta empresa.');
   }
   const { data, error } = await client.from('maquinaria_uso_diario').delete()
     .eq('id', report.id).eq('empresa', user.empresa).select('id');

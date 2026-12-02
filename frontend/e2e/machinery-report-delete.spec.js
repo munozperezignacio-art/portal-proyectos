@@ -39,3 +39,17 @@ test('contract administrator and supervisor have no delete option',async({page})
     await expect(page.getByRole('button',{name:/Eliminar reporte/})).toHaveCount(0);
   }
 });
+
+
+test('explicit permission enables another role and can revoke administrator access',async({page})=>{
+  await page.route('**/rest/v1/maquinaria_uso_diario?**',route=>route.fulfill({json:[{id:70}]}));
+  await page.goto(`${fixture}?role=Supervisor&permission=true`);
+  const button=page.getByRole('button',{name:/Eliminar reporte/});
+  await expect(button).toBeVisible();
+  page.once('dialog',dialog=>dialog.accept());
+  await button.click();
+  await expect(page.getByRole('status')).toHaveText('Reporte eliminado');
+  await page.goto(`${fixture}?permission=false`);
+  await expect(page.getByText('LRB18 · 25/11/2026 · 20 h · 516 L')).toBeVisible();
+  await expect(button).toHaveCount(0);
+});
