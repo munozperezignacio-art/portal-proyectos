@@ -3,6 +3,7 @@ import {createPortal} from 'react-dom';
 import './FormDesignerWorkspace.css';
 
 const DesignerContext = createContext(null);
+export function useDesignerSelection() { return useContext(DesignerContext); }
 const button = 'rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold';
 
 export default function FormDesignerWorkspace({settings, palette, actions, title, description, children}) {
@@ -20,7 +21,7 @@ export default function FormDesignerWorkspace({settings, palette, actions, title
         <span className="text-xs text-slate-500">{dirty?'Cambios sin guardar':'Guardado manual · revisa antes de guardar'}</span>
       </header>
       <div hidden={tab!=='Ajustes'} className="py-4">{settings}</div>
-      {tab!=='Ajustes' && <div className={tab==='Diseño'?'designer-columns':'py-4'}>
+      {tab!=='Ajustes' && <div className={tab==='Diseño'?`designer-columns ${selected == null ? 'designer-wide' : ''}`:'py-4'}>
         {tab==='Diseño' && <aside className="designer-palette rounded-2xl border border-slate-200 bg-slate-50 p-3">
           <h3 className="mb-3 font-bold">Agregar elementos</h3>
           <input aria-label="Buscar elementos" placeholder="Buscar elementos…" value={search} onChange={e=>setSearch(e.target.value)} className="mb-3 w-full rounded-xl border border-slate-300 bg-white p-2 text-sm"/>
@@ -29,12 +30,12 @@ export default function FormDesignerWorkspace({settings, palette, actions, title
         <main className="min-w-0 rounded-2xl bg-slate-50 p-3 sm:p-5" onDragOver={e=>{if(draggedElement.current){e.preventDefault();e.dataTransfer.dropEffect='copy';}}} onDrop={e=>{if(draggedElement.current){e.preventDefault();draggedElement.current.click();draggedElement.current=null;}}}>
           {tab==='Diseño'&&<p data-testid="element-drop" className="mb-3 rounded-xl border border-dashed border-primary/30 p-3 text-center text-xs text-slate-500">Arrastra aquí un elemento para agregarlo al final, o pulsa su botón.</p>}
           {tab==='Vista previa' && <div className="mb-4 flex flex-wrap gap-2"><button type="button" className={button} aria-pressed={!mobile} onClick={()=>setMobile(false)}>Escritorio</button><button type="button" className={button} aria-pressed={mobile} onClick={()=>setMobile(true)}>Móvil</button><p className="w-full text-xs text-slate-500">Vista de diseño. No envía respuestas ni consulta datos vinculados.</p></div>}
-          <div className="mx-auto space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm" style={{maxWidth:mobile&&tab==='Vista previa'?390:820}}>
+          <div className="mx-auto space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm" style={{maxWidth:tab==='Diseño'?'none':mobile?390:820}}>
             <header className="border-b border-slate-200 pb-4"><h2 className="text-xl font-extrabold text-slate-800">{title||'Formulario sin título'}</h2><p className="mt-2 text-sm text-slate-500">{description}</p></header>
             <div className={tab==='Vista previa'?'designer-preview':''} onClickCapture={e=>{if(e.target.closest('button[aria-label^="Subir"],button[aria-label^="Bajar"]'))setDirty(true);}}>{children}</div>
           </div>
         </main>
-        {tab==='Diseño' && <aside className="designer-properties rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-3 font-bold">Propiedades del campo</h3><p className="mb-3 text-xs text-slate-500">Selecciona una pregunta en el formulario. Las matrices se editan directamente en su tabla.</p><div ref={setPanel}/></aside>}
+        {tab==='Diseño' && selected != null && <aside className="designer-properties rounded-2xl border border-slate-200 bg-white p-4"><div className="flex items-center justify-between gap-2 mb-3"><h3 className="font-bold">Propiedades del campo</h3><button type="button" className={button} onClick={()=>setSelected(null)}>Cerrar</button></div><div ref={setPanel}/></aside>}
       </div>}
       <div className="designer-actions" onClickCapture={e=>{if(e.target.closest('button[type="submit"]'))setTab('Ajustes');}}>{actions}</div>
     </div>

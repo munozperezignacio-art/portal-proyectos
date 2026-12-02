@@ -1,5 +1,6 @@
 import WorkFleetStatistics from './WorkFleetStatistics';
 import WorkMaterialsHistory from './WorkMaterialsHistory';
+import {movementDate} from '../utils/workMaterials';
 import {WorkFrontInput} from './WorkFronts';
 import {dependentProgress,resolveWorkDependencies,inheritProgressPlan,linkedWorkPeriod} from '../utils/dependentProgress';
 import ProgressActivities from './ProgressActivities';
@@ -782,6 +783,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const [maqData, setMaqData] = useState({ operador: '', maquinaria: '', horometroEntrada: '', horometroSalida: '', litrosCombustible: '0', horometroCombustible: '0', paralizacion: 'Ninguna', observaciones: '', costoHora: '' });
   const [materialData, setMaterialData] = useState({ guia: '', tipoMovimiento: 'INGRESO', material: '', cantidad: '', unidad: '' });
   const [materialRevision, setMaterialRevision] = useState(0);
+  const [materialEditing, setMaterialEditing] = useState(null);
 
   // Estados para Cuadrillas y Arriendos
   const [cuadrillasList, setCuadrillasList] = useState([]);
@@ -3128,22 +3130,26 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     setSuccessMsg('');
 
     try {
-      const { error } = await supabase.from('inventario_materiales').insert([
-        {
+      if(user?._rolePreview) throw new Error('Ver como rol es solo lectura.');
+      if(materialEditing && !recordPermission('materiales','editar')) throw new Error('No tienes permiso para editar materiales.');
+      const payload = {
           empresa: user.empresa,
           obra_nombre: selectedObra.nombre,
+          fecha_movimiento: movementDate(materialData.fecha_movimiento),
           guia: materialData.guia || 'N/A',
           tipo_movimiento: materialData.tipoMovimiento,
           ...materialMovement(materialData),
           ...costSupplierFields(materialData)
-        }
-      ]);
+        };
+      const { error } = materialEditing
+        ? await supabase.from('inventario_materiales').update(payload).eq('id',materialEditing.id).eq('revision',materialEditing.revision).eq('empresa',user.empresa).eq('obra_nombre',selectedObra.nombre).select('id').single()
+        : await supabase.from('inventario_materiales').insert([payload]);
 
       if (error) throw error;
 
       setMaterialRevision(value => value + 1);
-      const warning=await notifyWorkRecord('material_registrado',`${materialData.tipoMovimiento}: ${materialData.material}. Cantidad: ${materialData.cantidad} ${materialData.unidad}. Guía: ${materialData.guia||'N/A'}.`);
-      setSuccessMsg(`Movimiento de material registrado con éxito.`+warning);
+      const warning=materialEditing?'':await notifyWorkRecord('material_registrado',`${materialData.tipoMovimiento}: ${materialData.material}. Cantidad: ${materialData.cantidad} ${materialData.unidad}. Guía: ${materialData.guia||'N/A'}.`);
+      setSuccessMsg(`Movimiento de material ${materialEditing?'actualizado':'registrado'} con éxito.`+warning);
       fetchObraDetails(selectedObra.nombre);
       setTimeout(() => setActiveModal(null), 1500);
     } catch (err) {
@@ -4622,14 +4628,14 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
             <div className="space-y-4 animate-in fade-in duration-200">
               <WorkHeaderActions><div className="flex flex-wrap items-center gap-2">
                 <button
-                  onClick={() => { setActiveModal('materiales'); setSuccessMsg(''); setErrorMsg(''); }}
+                  onClick={() => { setMaterialEditing(null); setMaterialData({fecha_movimiento:'',guia:'',tipoMovimiento:'INGRESO',material:'',cantidad:'',unidad:'',proveedor_rut:'',proveedor_nombre:''}); setActiveModal('materiales'); setSuccessMsg(''); setErrorMsg(''); }}
                   className="bg-cyan-900 hover:bg-cyan-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Registrar Guía / Movimiento</span>
                 </button>
               </div></WorkHeaderActions>
-              <WorkMaterialsHistory key={selectedObra.id} company={selectedObra.empresa || user.empresa} work={selectedObra.nombre} revision={materialRevision} />
+              <WorkMaterialsHistory key={selectedObra.id} company={selectedObra.empresa || user.empresa} work={selectedObra.nombre} revision={materialRevision} canEdit={!user?._rolePreview && recordPermission('materiales','editar')} onEdit={row=>{setMaterialEditing(row);setMaterialData({...row,fecha_movimiento:row.fecha_movimiento||'',tipoMovimiento:row.tipo_movimiento});setSuccessMsg('');setErrorMsg('');setActiveModal('materiales');}} />
             </div>
           )}
 
@@ -9164,7 +9170,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl w-full max-w-sm p-4 sm:p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200 max-h-[90vh] overflow-y-auto my-auto">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="font-bold text-slate-800 text-sm">Registro de Materiales</h3>
+              <h3 className="font-bold text-slate-800 text-sm">{materialEditing?'Editar movimiento de materiales':'Registro de Materiales'}</h3>
               <button onClick={() => setActiveModal(null)} className="text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
@@ -9172,6 +9178,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
             {errorMsg && <div className="bg-red-50 text-red-700 p-2.5 rounded-lg text-xs font-semibold mb-3">{errorMsg}</div>}
 
             <form id="material-movement" onSubmit={submitMateriales} className="space-y-4">
+              <label className="block text-xs font-bold text-slate-600">Fecha del ingreso / movimiento
+                <input type="date" required value={materialData.fecha_movimiento||''} onChange={e=>setMaterialData({...materialData,fecha_movimiento:e.target.value})} className="mt-1 w-full rounded-lg border border-slate-200 p-2.5 text-sm" />
+              </label>
               <fieldset className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
                 <legend className="px-1 text-xs font-bold text-slate-700">Proveedor (opcional)</legend>
                 <SupplierIdentityFields company={selectedObra.empresa || user.empresa} form={materialData} setForm={setMaterialData} formId="material-movement" partyLabel="proveedor" />
@@ -9242,7 +9251,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 disabled={modalLoading}
                 className="w-full bg-blue-900 hover:bg-blue-800 text-white font-semibold py-2.5 rounded-lg shadow-sm text-xs cursor-pointer disabled:opacity-70"
               >
-                {modalLoading ? 'Registrando...' : 'Registrar Movimiento'}
+                {modalLoading ? 'Guardando...' : materialEditing ? 'Guardar cambios' : 'Registrar Movimiento'}
               </button>
             </form>
           </div>

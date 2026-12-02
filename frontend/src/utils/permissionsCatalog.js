@@ -13,6 +13,7 @@ export const PERMISSION_ACTIONS = [
 
 export const PERMISSIONS_CATALOG = [
   { id: 'obras', label: 'Obras', menus: [
+    { id: 'materiales', label: 'Control de materiales', actions: ['editar'] },
     { id: 'sueldos', label: 'Ver sueldos de personal', actions: ['ver'] },
     { id: 'haberes', label: 'Haberes de obra (registrar, editar y descargar)', actions: ['crear', 'editar', 'descargar'] },
     { id: 'ficha', label: 'Ficha de la obra', actions: ['ver', 'crear', 'editar', 'eliminar', 'configurar'] },

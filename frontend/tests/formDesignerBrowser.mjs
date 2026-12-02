@@ -14,6 +14,10 @@ try{for(const width of [1440,390]){
  await page.getByRole('button',{name:'Editar Operador',exact:true}).waitFor();
  await page.getByText('Campo #1 · Texto corto',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Editar matriz',exact:true}).click();
+ assert.equal(await page.locator('.designer-properties').count(),0);
+ assert.equal(await page.getByLabel('Pregunta 1',{exact:true}).evaluate(el=>el.tagName),'TEXTAREA');
+ assert.ok(await page.getByLabel('Pregunta 1',{exact:true}).evaluate(el=>el.getBoundingClientRect().width>=280));
+ assert.ok(await page.getByLabel('Alternativa 1',{exact:true}).evaluate(el=>el.getBoundingClientRect().width>=104));
  await page.getByLabel('Pregunta 1',{exact:true}).fill('Estado de cables');
  await page.getByRole('button',{name:'Aplicar a la matriz'}).click();
  await page.getByRole('button',{name:'Vista previa',exact:true}).click();

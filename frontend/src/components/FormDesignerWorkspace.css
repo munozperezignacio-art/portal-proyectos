@@ -1,4 +1,10 @@
 .designer-columns{display:grid;grid-template-columns:210px minmax(0,1fr) 300px;gap:16px;padding-top:16px}
+.designer-columns.designer-wide{grid-template-columns:210px minmax(0,1fr)}
+.matrix-editor-table th:first-child,.matrix-editor-table td:first-child{min-width:300px;width:45%;text-align:left}
+.matrix-editor-table th:not(:first-child){min-width:120px}
+.matrix-editor-table textarea{box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;resize:vertical;line-height:1.5;text-align:left;font-weight:400}
+.matrix-question-input{min-height:90px}
+.matrix-option-input{min-height:64px;min-width:104px}
 .designer-palette,.designer-properties{align-self:start;position:sticky;top:16px;max-height:78vh;overflow:auto}
 .designer-palette button{width:100%;text-align:left;white-space:normal}
 .designer-palette button[hidden]{display:none}
@@ -10,4 +16,4 @@
 .designer-actions{position:sticky;bottom:0;background:white;z-index:10;padding:8px 0}
 .designer-actions>div{flex-wrap:wrap}
 @media(max-width:1100px){.designer-columns{grid-template-columns:180px minmax(0,1fr)}.designer-properties{grid-column:1/-1;position:static;max-height:none}}
-@media(max-width:640px){.designer-columns{grid-template-columns:minmax(0,1fr)}.designer-palette{position:static;max-height:240px}.designer-properties{grid-column:auto}.form-designer{min-width:0}}
+@media(max-width:640px){.designer-columns,.designer-columns.designer-wide{grid-template-columns:minmax(0,1fr)}.designer-palette{position:static;max-height:240px}.designer-properties{grid-column:auto}.form-designer{min-width:0}}

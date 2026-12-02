@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { loadWorkMaterials, filterWorkMaterials } from '../src/utils/workMaterials.js';
+import { loadWorkMaterials, filterWorkMaterials, movementDate, displayMovementDate } from '../src/utils/workMaterials.js';
+import {can} from '../src/utils/permissionsCatalog.js';
 import { costSupplierFields } from '../src/utils/costSupplier.js';
 import { PGlite } from '@electric-sql/pglite';
 
@@ -45,7 +46,7 @@ test('history is read-only, company/work scoped, newest first and loads beyond 1
   assert.equal(rows.length, 1003);
   assert.equal(calls.filter(c => c[0] === 'empresa' && c[1] === 'EMINSG').length, 2);
   assert.equal(calls.filter(c => c[0] === 'obra_nombre' && c[1] === 'GP- COSTANERA MIRADOR VILLARRICA').length, 2);
-  assert.deepEqual(calls.find(c => c[0] === 'created_at'), ['created_at', { ascending: false }]);
+  assert.deepEqual(calls.find(c => c[0] === 'fecha_movimiento'), ['fecha_movimiento', { ascending: false, nullsFirst: false }]);
   assert.deepEqual(await loadWorkMaterials(client, '', 'work'), []);
 });
 test('query errors are surfaced instead of showing empty history', async () => {
@@ -66,4 +67,41 @@ test('save refreshes history and view is mounted within material permission boun
   const save = source.slice(source.indexOf('const submitMateriales'), source.indexOf('// Si se selecciona un trabajador'));
   assert.ok(save.indexOf('setMaterialRevision') > save.indexOf('if (error) throw error'));
   assert.match(source, /obraActiveSubmodule === 'materiales' && canObraFichaView[\s\S]*?<WorkMaterialsHistory/);
+});
+
+test('movement day is mandatory, valid and never falls back to registration timestamp', () => {
+  for(const value of ['',null,'2026-02-30','02/12/2026']) assert.throws(()=>movementDate(value));
+  assert.equal(movementDate('2026-12-02'),'2026-12-02');
+  assert.equal(displayMovementDate('2026-12-02'),'02-12-2026');
+  assert.equal(displayMovementDate(null),'Por completar');
+  const user={empresa:'EMINSG',rol:'Supervisor',rol_base:'Personalizado'};
+  assert.equal(can(user,{'obras.materiales.editar':true},'obras.materiales.editar'),true);
+  assert.equal(can(user,{'obras.materiales.editar':false},'obras.materiales.editar'),false);
+});
+
+test('database denies unauthorized edits, requires day, preserves registration and detects stale revision', async()=>{
+  const db=new PGlite();
+  try{
+    await db.exec(`create schema private; create schema auth; create role anon; create role authenticated;
+      create function auth.uid() returns uuid language sql as $$select '11111111-1111-1111-1111-111111111111'::uuid$$;
+      create function private.obraxis_permission(text,text) returns boolean language sql as $$select current_setting('test.permission',true)='true'$$;
+      create function private.rrhh_partidas_permiso(text,integer,text) returns boolean language sql as $$select current_setting('test.work',true)='true'$$;
+      create table public.obras(id integer,empresa text,nombre text);
+      insert into public.obras values(1,'EMINSG','Obra');
+      create table public.inventario_materiales(id integer,empresa text,obra_nombre text,created_at timestamptz,cantidad numeric);
+      insert into public.inventario_materiales values(1,'EMINSG','Obra','2026-11-24T13:34:00Z',16);`);
+    await db.exec(readFileSync(new URL('../../supabase/migrations/20261202145107_materials_movement_date_edit.sql',import.meta.url),'utf8'));
+    assert.equal((await db.query('select fecha_movimiento from public.inventario_materiales')).rows[0].fecha_movimiento,null);
+    await db.exec("set test.permission='false'; set test.work='true'");
+    await assert.rejects(db.exec("update public.inventario_materiales set fecha_movimiento='2026-11-23' where id=1"),/permiso/);
+    await db.exec("set test.permission='true'; set test.work='false'");
+    await assert.rejects(db.exec("update public.inventario_materiales set fecha_movimiento='2026-11-23' where id=1"),/acceso/);
+    await db.exec("set test.work='true'");
+    await assert.rejects(db.exec('update public.inventario_materiales set cantidad=17 where id=1'),/fecha/);
+    await db.exec("update public.inventario_materiales set fecha_movimiento='2026-11-23',created_at=now() where id=1 and revision=0");
+    const result=(await db.query("select fecha_movimiento::text,created_at::text,revision,cantidad from public.inventario_materiales")).rows[0];
+    assert.equal(result.fecha_movimiento,'2026-11-23');assert.equal(result.revision,1);assert.equal(result.cantidad,'16');assert.match(result.created_at,/2026-11-24 13:34:00/);
+    assert.equal((await db.query('update public.inventario_materiales set cantidad=20 where id=1 and revision=0 returning id')).rows.length,0);
+    await assert.rejects(db.exec("insert into public.inventario_materiales(id,empresa,obra_nombre) values(2,'EMINSG','Obra')"),/fecha/);
+  }finally{await db.close();}
 });
