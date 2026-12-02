@@ -46,8 +46,40 @@ export function inheritProgressPlan(parts) {
   const sourceRate=Number(s.rendimiento_meta||s.rendimiento||0);
   const duration=Number(s.duracion_programada)>0?Number(s.duracion_programada):sourceRate>0?Math.max(1,Math.ceil(sourceQuantity/sourceRate)):null;
   const rate=duration?quantity/duration:0;
-  const result={...p,fecha_inicio:s.fecha_inicio,fecha_termino:s.fecha_termino,duracion_programada:duration,rendimiento:rate,rendimiento_meta:rate,origen_planificacion:`Proporcional a ${s.partida}`};
+  const result={...p,fecha_inicio:s.fecha_inicio,fecha_termino:s.fecha_termino,duracion_programada:duration,rendimiento:rate,rendimiento_meta:rate,predecesora:source.partida,tipo_relacion:'SS',desfase_dias:0,origen_planificacion:`Proporcional a ${s.partida}`};
   cache.set(p.id,result);return result;
  };
  return parts.map(p=>resolve(p));
+}
+
+// Re-evaluate on every schedule edit, not only when the budget is loaded.
+// These are derived planning values, never budget prices or production reports.
+export function inheritBudgetSchedule(tasks,items) {
+ const byId=new Map(tasks.filter(t=>t.presupuesto_item_id!=null).map(t=>[String(t.presupuesto_item_id),t]));
+ const budget=new Map(items.map(i=>[String(i.id),i]));
+ const cache=new Map();
+ function resolve(task,path=new Set()) {
+  const key=String(task.presupuesto_item_id),item=budget.get(key);
+  if(!item?.avance_depende_de)return task;
+  if(cache.has(key))return cache.get(key);
+  if(path.has(key))throw Error('Dependencia circular de avance');
+  const source=byId.get(String(item.avance_depende_de));
+  if(!source)throw Error('Falta la partida de referencia en la planificación');
+  const next=new Set(path);next.add(key);const resolved=resolve(source,next);
+  const result={...task,fecha_inicio:resolved.fecha_inicio,fecha_fin:resolved.fecha_fin,duracion:resolved.duracion,
+   rendimiento_meta:Number(resolved.duracion)>0?Number(item.cantidad)/Number(resolved.duracion):0,
+   predecesora_code:source.codigo,predecesora_tipo:'CC',predecesora_desfase:0,predecesora:`${source.codigo}CC+0`};
+  cache.set(key,result);return result;
+ }
+ return tasks.map(t=>resolve(t));
+}
+
+// Used after ordinary predecessor resolution, so the source's calculated period wins.
+export function linkedWorkPeriod(current, candidates) {
+ if(!current.avance_depende_de)return null;
+ const source=candidates.find(p=>String(p.id)===String(current.avance_depende_de));
+ if(!source)throw Error('Falta la referencia del avance');
+ const rate=source.duracionDias>0?Number(current.cantidad_presupuestada??current.cantidad)/source.duracionDias:0;
+ return {...current,fechaInicio:source.fechaInicio,fechaTermino:source.fechaTermino,
+  duracionDias:source.duracionDias,rend:rate,rendimiento_meta:rate,rendimiento:rate};
 }

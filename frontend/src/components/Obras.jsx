@@ -1,6 +1,6 @@
 import WorkFleetStatistics from './WorkFleetStatistics';
 import {WorkFrontInput} from './WorkFronts';
-import {dependentProgress,resolveWorkDependencies,inheritProgressPlan} from '../utils/dependentProgress';
+import {dependentProgress,resolveWorkDependencies,inheritProgressPlan,linkedWorkPeriod} from '../utils/dependentProgress';
 import ProgressActivities from './ProgressActivities';
 import ReportActivitiesAction from './ReportActivitiesAction';
 import { CHILEAN_HOLIDAYS } from '../utils/chileanHolidays';
@@ -856,6 +856,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
 
   const handleUpdatePartidaFechaInicio = async (partidaObj, newStartDate) => {
+    if (partidaObj.avance_depende_de) { alert('La fecha sigue automáticamente a la partida de referencia. Modifica esa partida.'); return; }
     if (!newStartDate) return;
 
     const updatedPartidas = partidasList.map(p => {
@@ -903,6 +904,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   };
 
   const handleUpdatePartidaDependency = async (partidaObj, predecesora, tipoRelacion, desfaseDias) => {
+    if (partidaObj.avance_depende_de) { alert('La programación sigue automáticamente a la partida de referencia. Modifica esa partida.'); return; }
     const updatedPartidas = partidasList.map(p => {
       if (p.partida === partidaObj.partida || (p.id && String(p.id) === String(partidaObj.id))) {
         return {
@@ -1259,11 +1261,14 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
         itemsMap.set(String(item.partida || item.id).trim(), { ...item });
       });
 
-      for (let pass = 0; pass < 5; pass++) {
+      for (let pass = 0; pass < initialItems.length + 1; pass++) {
         initialItems.forEach(item => {
           if (item.isGroup) return;
           const curr = itemsMap.get(String(item.partida || item.id).trim());
-          if (!curr || !curr.predecesora) return;
+          if (!curr) return;
+          const linked = linkedWorkPeriod(curr, [...itemsMap.values()]);
+          if (linked) { Object.assign(curr, linked); return; }
+          if (!curr.predecesora) return;
 
           const pred = itemsMap.get(String(curr.predecesora).trim());
           if (!pred) return;
@@ -6613,12 +6618,15 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   itemsMap.set(item.partida || item.id, { ...item });
                 });
 
-                for (let pass = 0; pass < 5; pass++) {
+                for (let pass = 0; pass < initialItems.length + 1; pass++) {
                   initialItems.forEach(item => {
                     if (item.isGroup) return;
 
                     const curr = itemsMap.get(item.partida || item.id);
-                    if (!curr || !curr.predecesora) return;
+                    if (!curr) return;
+                    const linked = linkedWorkPeriod(curr, [...itemsMap.values()]);
+                    if (linked) { Object.assign(curr, linked); return; }
+                    if (!curr.predecesora) return;
 
                     const pred = itemsMap.get(curr.predecesora);
                     if (!pred) return;
@@ -6897,6 +6905,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                           <div className="flex flex-col gap-1">
                                             <select
                                               value={p.predecesora || ''}
+                                              disabled={!!p.avance_depende_de}
                                               onChange={(e) => handleUpdatePartidaDependency(p, e.target.value, p.tipo_relacion || 'FS', p.desfase_dias || 0)}
                                               className="border border-slate-300 rounded px-1.5 py-0.5 text-[10px] font-semibold text-slate-800 bg-slate-50 hover:bg-white transition cursor-pointer max-w-[170px]"
                                             >
@@ -6915,6 +6924,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                               <div className="flex items-center gap-1">
                                                 <select
                                                   value={p.tipo_relacion || 'FS'}
+                                                  disabled={!!p.avance_depende_de}
                                                   onChange={(e) => handleUpdatePartidaDependency(p, p.predecesora, e.target.value, p.desfase_dias || 0)}
                                                   className="border border-slate-300 rounded px-1 py-0.5 text-[9.5px] font-bold text-indigo-900 bg-indigo-50"
                                                 >
@@ -6929,6 +6939,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                                   <input
                                                     type="number"
                                                     value={p.desfase_dias !== undefined ? p.desfase_dias : 0}
+                                                    disabled={!!p.avance_depende_de}
                                                     onChange={(e) => handleUpdatePartidaDependency(p, p.predecesora, p.tipo_relacion || 'FS', e.target.value)}
                                                     placeholder="0"
                                                     className="w-12 border border-slate-300 rounded px-1 py-0.5 text-[10px] font-bold text-slate-900 bg-white text-center font-mono"

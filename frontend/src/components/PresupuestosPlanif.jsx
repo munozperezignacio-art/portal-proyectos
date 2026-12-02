@@ -12,7 +12,7 @@ import { canConfigureEmails, getUserLevel } from '../utils/userLevel';
 import useUserPermissions from '../utils/useUserPermissions';
 import { can } from '../utils/permissionsCatalog';
 import { buildBudgetHierarchy, getBudgetGroupTotal, isBudgetGroup } from '../utils/budgetHierarchy';
-import {dependentProgress} from '../utils/dependentProgress';
+import {dependentProgress, inheritBudgetSchedule} from '../utils/dependentProgress';
 
 const ContextualEmailConfigModal = React.lazy(() => import('./ContextualEmailConfigModal'));
 const BudgetExcelImporter = React.lazy(() => import('./BudgetExcelImporter'));
@@ -813,22 +813,7 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
         };
       });
 
-      // A dependent item follows the source period, regardless of its own units.
-      const planned=new Set();
-      const inheritSchedule=(task,path=[])=>{
-        if(planned.has(task.presupuesto_item_id))return;
-        if(path.includes(task.presupuesto_item_id))throw new Error('Dependencia circular de avance');
-        const item=sortedItems.find(p=>p.id===task.presupuesto_item_id);
-        if(item?.avance_depende_de){
-          const source=mergedList.find(p=>String(p.presupuesto_item_id)===String(item.avance_depende_de));
-          if(!source)throw new Error('Falta la partida de referencia en la planificación');
-          inheritSchedule(source,[...path,task.presupuesto_item_id]);
-          task.fecha_inicio=source.fecha_inicio;task.fecha_fin=source.fecha_fin;task.duracion=source.duracion;
-          task.rendimiento_meta=0;
-        }
-        planned.add(task.presupuesto_item_id);
-      };
-      mergedList.forEach(task=>inheritSchedule(task));
+
       // Agregar hitos (que no coinciden con códigos de partidas de presupuesto)
       (cronoData || []).forEach(c => {
         if (!mergedList.some(m => m.id === c.id)) {
@@ -851,7 +836,7 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
         return codA.localeCompare(codB, undefined, { numeric: true, sensitivity: 'base' });
       });
 
-      setCronograma(sortedMergedList);
+      setCronograma(inheritBudgetSchedule(sortedMergedList, sortedItems));
 
       if (sortedMergedList.length > 0) {
         const startDates = sortedMergedList.map(t => t.fecha_inicio).filter(Boolean);
@@ -1673,6 +1658,10 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
   };
 
   const handleUpdateCronogramaField = (id, field, value) => {
+    if (itemsPresupuesto.some(i => String(i.id) === String(cronograma.find(t => t.id === id)?.presupuesto_item_id) && i.avance_depende_de) && ['fecha_inicio','duracion','predecesora_code','predecesora_tipo','predecesora_desfase'].includes(field)) {
+      setErrorMsg('Esta partida sigue la programación de su referencia. Modifica la partida de referencia.');
+      return;
+    }
     setErrorMsg(''); // Limpiar errores previos
     setCronograma(prev => {
       let list = prev.map(task => {
@@ -1706,6 +1695,7 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
       let invalidDetails = '';
 
       // Transitive predecessors resolution
+      list = inheritBudgetSchedule(list, itemsPresupuesto);
       let changed = true;
       let passes = 0;
       const maxPasses = 15;
@@ -1714,6 +1704,7 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
         changed = false;
         passes++;
         list = list.map(task => {
+          if (itemsPresupuesto.some(i => String(i.id) === String(task.presupuesto_item_id) && i.avance_depende_de)) return task;
           if (task.predecesora_code) {
             const targetNormalized = normalizeTaskCode(task.predecesora_code);
             const predTask = list.find(x => normalizeTaskCode(x.codigo) === targetNormalized);
@@ -1749,15 +1740,18 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
           }
           return task;
         });
+        const inherited = inheritBudgetSchedule(list, itemsPresupuesto);
+        if (inherited.some((t, i) => t.fecha_inicio !== list[i].fecha_inicio || t.fecha_fin !== list[i].fecha_fin || t.duracion !== list[i].duracion)) changed = true;
+        list = inherited;
       }
 
-      if (passes >= maxPasses) {
+      if (passes >= maxPasses && changed) {
         setTimeout(() => setErrorMsg('Error: Se ha detectado una dependencia circular o bucle infinito entre las predecesoras. Los plazos no se pudieron recalcular.'), 0);
       } else if (hasInvalidPredecessor) {
         setTimeout(() => setErrorMsg(`Alerta: ${invalidDetails}`), 0);
       }
 
-      return list;
+      return inheritBudgetSchedule(list, itemsPresupuesto);
     });
   };
 
@@ -1857,7 +1851,7 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
         };
       };
 
-      const sourceCronograma = Array.isArray(importedCronograma) ? importedCronograma : cronograma;
+      const sourceCronograma = inheritBudgetSchedule(Array.isArray(importedCronograma) ? importedCronograma : cronograma, itemsPresupuesto);
       const resolvedList = sourceCronograma.map(task => {
         const isChapter = isChapterRow(task, sourceCronograma);
         if (isChapter) {
@@ -3458,10 +3452,11 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
                     };
                   };
 
-                  const resolvedCronograma = cronograma.map(task => {
-                    const isChapter = isChapterRow(task, cronograma);
+                  const linkedCronograma = inheritBudgetSchedule(cronograma, itemsPresupuesto);
+                  const resolvedCronograma = linkedCronograma.map(task => {
+                    const isChapter = isChapterRow(task, linkedCronograma);
                     if (isChapter) {
-                      return resolveChapterTask(task, cronograma);
+                      return resolveChapterTask(task, linkedCronograma);
                     }
                     return { ...task, is_chapter: false };
                   });
@@ -3684,6 +3679,8 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
                                 <tbody className="divide-y divide-slate-150">
                                   {resolvedCronograma.map((task) => {
                                     const isChapter = task.is_chapter;
+                                    const linkedItem = itemsPresupuesto.find(i => String(i.id) === String(task.presupuesto_item_id) && i.avance_depende_de);
+                                    const referenceName = linkedItem ? itemsPresupuesto.find(i => String(i.id) === String(linkedItem.avance_depende_de))?.partida : '';
                                     const isMilestone = task.duracion === 0;
 
                                     return (
@@ -3705,6 +3702,7 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
                                             disabled={isChapter || task.is_partida}
                                             className={`w-full bg-transparent border-0 focus:ring-0 focus:outline-none p-1 text-xs uppercase ${isChapter ? 'font-black text-slate-900' : isMilestone ? 'text-slate-900 font-extrabold text-[11px]' : 'text-slate-850 font-semibold'}`}
                                           />
+                                          {linkedItem && <small className="block text-[10px] text-slate-500">Programación según {referenceName}</small>}
                                         </td>
                                         <td className="p-2">
                                           {isChapter ? (
@@ -3713,6 +3711,7 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
                                             <input
                                               type="date"
                                               value={task.fecha_inicio || ''}
+                                              disabled={!!linkedItem}
                                               onChange={(e) => handleUpdateCronogramaField(task.id, 'fecha_inicio', e.target.value)}
                                               className="w-full bg-transparent border-0 focus:ring-0 focus:outline-none p-1 text-[11px] text-slate-700 font-medium"
                                             />
@@ -3727,7 +3726,7 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
                                               min="1"
                                               value={task.duracion ?? ''}
                                               onChange={(e) => handleUpdateCronogramaField(task.id, 'duracion', e.target.value)}
-                                              disabled={isMilestone}
+                                              disabled={isMilestone || !!linkedItem}
                                               title={task.is_partida && task.rendimiento_meta > 0 ? "Calculado inicialmente por Cantidad/Rendimiento, pero editable manual" : ""}
                                               className={`w-full bg-transparent border-0 focus:ring-0 focus:outline-none p-1 text-xs text-center font-bold ${isMilestone ? 'text-slate-400 cursor-not-allowed bg-slate-55/20 rounded font-black' : 'text-slate-700'}`}
                                             />
@@ -3737,6 +3736,7 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
                                           <input
                                             type="text"
                                             value={task.predecesora_code || ''}
+                                            readOnly={!!linkedItem}
                                             onChange={(e) => !isChapter && handleUpdateCronogramaField(task.id, 'predecesora_code', e.target.value)}
                                             disabled={isChapter}
                                             placeholder={isChapter ? '' : 'código'}
@@ -3748,7 +3748,7 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
                                             <select
                                               value={task.predecesora_tipo || 'FC'}
                                               onChange={(e) => handleUpdateCronogramaField(task.id, 'predecesora_tipo', e.target.value)}
-                                              disabled={isChapter || !task.predecesora_code}
+                                              disabled={isChapter || !!linkedItem || !task.predecesora_code}
                                               className={`w-full border border-slate-200 rounded p-0.5 text-[10px] text-slate-700 bg-white font-semibold text-center cursor-pointer ${!task.predecesora_code ? 'opacity-40 cursor-not-allowed' : ''}`}
                                             >
                                               <option value="FC">FC</option>
@@ -3762,7 +3762,7 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
                                               type="number"
                                               value={task.predecesora_desfase ?? 0}
                                               onChange={(e) => handleUpdateCronogramaField(task.id, 'predecesora_desfase', parseInt(e.target.value, 10) || 0)}
-                                              disabled={isChapter || !task.predecesora_code}
+                                              disabled={isChapter || !!linkedItem || !task.predecesora_code}
                                               className={`w-full bg-transparent border border-slate-200 focus:ring-1 focus:ring-primary rounded p-0.5 text-xs text-slate-850 text-center font-bold ${!task.predecesora_code ? 'opacity-40 cursor-not-allowed' : ''}`}
                                             />
                                           )}
