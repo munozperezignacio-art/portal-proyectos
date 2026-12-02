@@ -1,4 +1,5 @@
 import WorkFleetStatistics from './WorkFleetStatistics';
+import WorkMaterialsHistory from './WorkMaterialsHistory';
 import {WorkFrontInput} from './WorkFronts';
 import {dependentProgress,resolveWorkDependencies,inheritProgressPlan,linkedWorkPeriod} from '../utils/dependentProgress';
 import ProgressActivities from './ProgressActivities';
@@ -780,6 +781,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const [avanceFecha, setAvanceFecha] = useState('');
   const [maqData, setMaqData] = useState({ operador: '', maquinaria: '', horometroEntrada: '', horometroSalida: '', litrosCombustible: '0', horometroCombustible: '0', paralizacion: 'Ninguna', observaciones: '', costoHora: '' });
   const [materialData, setMaterialData] = useState({ guia: '', tipoMovimiento: 'INGRESO', material: '', cantidad: '', unidad: '' });
+  const [materialRevision, setMaterialRevision] = useState(0);
 
   // Estados para Cuadrillas y Arriendos
   const [cuadrillasList, setCuadrillasList] = useState([]);
@@ -3132,12 +3134,14 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           obra_nombre: selectedObra.nombre,
           guia: materialData.guia || 'N/A',
           tipo_movimiento: materialData.tipoMovimiento,
-          ...materialMovement(materialData)
+          ...materialMovement(materialData),
+          ...costSupplierFields(materialData)
         }
       ]);
 
       if (error) throw error;
 
+      setMaterialRevision(value => value + 1);
       const warning=await notifyWorkRecord('material_registrado',`${materialData.tipoMovimiento}: ${materialData.material}. Cantidad: ${materialData.cantidad} ${materialData.unidad}. Guía: ${materialData.guia||'N/A'}.`);
       setSuccessMsg(`Movimiento de material registrado con éxito.`+warning);
       fetchObraDetails(selectedObra.nombre);
@@ -4625,6 +4629,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   <span>Registrar Guía / Movimiento</span>
                 </button>
               </div></WorkHeaderActions>
+              <WorkMaterialsHistory key={selectedObra.id} company={selectedObra.empresa || user.empresa} work={selectedObra.nombre} revision={materialRevision} />
             </div>
           )}
 
@@ -9166,7 +9171,11 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
             {successMsg && <div className="bg-emerald-50 text-emerald-700 p-2.5 rounded-lg text-xs font-semibold mb-3">{successMsg}</div>}
             {errorMsg && <div className="bg-red-50 text-red-700 p-2.5 rounded-lg text-xs font-semibold mb-3">{errorMsg}</div>}
 
-            <form onSubmit={submitMateriales} className="space-y-4">
+            <form id="material-movement" onSubmit={submitMateriales} className="space-y-4">
+              <fieldset className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+                <legend className="px-1 text-xs font-bold text-slate-700">Proveedor (opcional)</legend>
+                <SupplierIdentityFields company={selectedObra.empresa || user.empresa} form={materialData} setForm={setMaterialData} formId="material-movement" partyLabel="proveedor" />
+              </fieldset>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Guía / Documento</label>

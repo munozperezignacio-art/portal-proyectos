@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {supabase} from '../supabaseClient';
 import {cleanRut,formatRut,validateRut} from '../utils/rutUtils';
 
-export default function SupplierIdentityFields({company,form,setForm}) {
+export default function SupplierIdentityFields({company,form,setForm,formId='costo-inline',partyLabel='emisor'}) {
   const [hint,setHint]=useState('');
   const seq=useRef(0);
   useEffect(()=>()=>{seq.current++;},[company]);
@@ -36,14 +36,14 @@ export default function SupplierIdentityFields({company,form,setForm}) {
     setHint(unavailable?'Consulta incompleta. Escribe la razón social.':'Sin coincidencia en Obraxis. Escribe la razón social.');
   }
   return <div className="space-y-2">
-    <label className="block text-[10px] font-bold uppercase text-slate-500">RUT del emisor {invoice&&'*'}
-      <input form="costo-inline" aria-label="RUT del emisor" required={invoice} maxLength={12} value={form.proveedor_rut||''} onChange={e=>{
+    <label className="block text-[10px] font-bold uppercase text-slate-500">RUT del {partyLabel} {invoice&&'*'}
+      <input form={formId} aria-label={`RUT del ${partyLabel}`} required={invoice} maxLength={12} value={form.proveedor_rut||''} onChange={e=>{
         const value=e.target.value;seq.current++;setHint('');
         setForm(x=>({...x,proveedor_rut:value,proveedor_nombre:validateRut(x.proveedor_rut)&&cleanRut(value)!==cleanRut(x.proveedor_rut)?'':x.proveedor_nombre}));
       }} onBlur={lookup} placeholder="12.345.678-5" className={input}/>
     </label>
-    <label className="block text-[10px] font-bold uppercase text-slate-500">Razón social del emisor {invoice&&'*'}
-      <input form="costo-inline" aria-label="Razón social del emisor" required={invoice} maxLength={200} value={form.proveedor_nombre||''} onChange={e=>{const value=e.target.value;seq.current++;setHint('');setForm(x=>({...x,proveedor_nombre:value}));}} className={input}/>
+    <label className="block text-[10px] font-bold uppercase text-slate-500">Razón social del {partyLabel} {invoice&&'*'}
+      <input form={formId} aria-label={`Razón social del ${partyLabel}`} required={invoice} maxLength={200} value={form.proveedor_nombre||''} onChange={e=>{const value=e.target.value;seq.current++;setHint('');setForm(x=>({...x,proveedor_nombre:value}));}} className={input}/>
     </label>
     <small role="status">{hint}</small>
   </div>;
