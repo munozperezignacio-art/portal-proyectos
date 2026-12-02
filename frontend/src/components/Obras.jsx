@@ -1,5 +1,6 @@
 import WorkFleetStatistics from './WorkFleetStatistics';
 import WorkMaterialsHistory from './WorkMaterialsHistory';
+import {FORM_SUMMARY, RESPONSE_SUMMARY, allChecklistPages, summaryForm, summaryResponse, historicalPreventionForm, loadChecklistDetail} from '../utils/checklistHistory';
 import {movementDate} from '../utils/workMaterials';
 import {WorkFrontInput} from './WorkFronts';
 import {dependentProgress,resolveWorkDependencies,inheritProgressPlan,linkedWorkPeriod} from '../utils/dependentProgress';
@@ -582,6 +583,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const [accidentesPrevencionList, setAccidentesPrevencionList] = useState([]);
   const [formulariosPrevencionObra, setFormulariosPrevencionObra] = useState([]);
   const [respuestasPrevencionObra, setRespuestasPrevencionObra] = useState([]);
+  const [preventionLoadError,setPreventionLoadError]=useState('');
+  const [preventionLoading,setPreventionLoading]=useState(false);
   const [prevencionRecordFilter, setPrevencionRecordFilter] = useState('todos');
   const [showPrevencionAssignedForms, setShowPrevencionAssignedForms] = useState(false);
   const [prevencionFormSearch, setPrevencionFormSearch] = useState('');
@@ -1567,6 +1570,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   }, [selectedObra?.nombre, obraActiveSubmodule]);
 
   const fetchPrevencionObra = async (obraNombre) => {
+    setPreventionLoadError('');setPreventionLoading(true);
     const normalizedObra = String(obraNombre || '').trim().toLowerCase();
     const isThisObra = (value) => String(value || '').trim().toLowerCase() === normalizedObra;
     const isMachineryForm = (form) => {
@@ -1583,13 +1587,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
     try {
       let forms = [];
-      const { data, error } = await supabase
-        .from('prevencion_formularios')
-        .select('*')
-        .eq('empresa', user?.empresa)
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      forms = data || [];
+      forms = (await allChecklistPages(()=>supabase.from('prevencion_formularios').select(FORM_SUMMARY).eq('empresa',user?.empresa))).map(summaryForm);
 
       const applicableForms = forms.filter(form => {
         const module = String(form.categoria || form.modulo_asignado || 'general').toLowerCase();
@@ -1598,14 +1596,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       setFormulariosPrevencionObra(applicableForms);
 
       let responses = [];
-      const responseResult = await supabase
-        .from('prevencion_respuestas')
-        .select('*')
-        .eq('proyecto_nombre', obraNombre)
-        .order('created_at', { ascending: false });
-      if (responseResult.error) throw responseResult.error;
-      responses = responseResult.data || [];
-      const formById = new window.Map(applicableForms.map(form => [String(form.id), form]));
+      responses = (await allChecklistPages(()=>supabase.from('prevencion_respuestas').select(`${RESPONSE_SUMMARY},prevencion_formularios!inner(empresa)`).eq('prevencion_formularios.empresa',user?.empresa).eq('proyecto_nombre',obraNombre))).map(summaryResponse);
+      const formById = new window.Map(forms.filter(historicalPreventionForm).map(form => [String(form.id), form]));
       setRespuestasPrevencionObra(responses.filter(response => formById.has(String(response.formulario_id))).map(response => ({
         ...response,
         formulario: formById.get(String(response.formulario_id))
@@ -1616,16 +1608,19 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
         .select('*')
         .eq('empresa', user?.empresa || 'Obraxis')
         .order('codigo');
-      if (ptsError) throw ptsError;
+      if (ptsError) {setPreventionLoadError(`Procedimientos: ${ptsError.message}`);return;}
       setProcedimientosPrevencionObra(pts.filter(ptsItem => {
         const assigned = String(ptsItem.obra_nombre || '').toLowerCase();
         return !assigned || assigned.includes('biblioteca') || isThisObra(ptsItem.obra_nombre);
       }));
     } catch (error) {
+      setPreventionLoadError(`No se pudieron cargar los registros: ${error.message}`);
       console.warn('No se pudo cargar la prevención de la obra:', error.message);
       setFormulariosPrevencionObra([]);
       setRespuestasPrevencionObra([]);
       setProcedimientosPrevencionObra([]);
+    } finally {
+      setPreventionLoading(false);
     }
   };
 
@@ -1652,11 +1647,17 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     return control.tipo_registro === 'incidente_accidente';
   };
 
-  const openIncidentFollowUp = (response) => {
+  const openPreventionResponse = async response => {
+    try { setSelectedPrevencionResponse(await loadChecklistDetail(supabase,response,user.empresa)); }
+    catch(error){setPreventionLoadError(error.message);}
+  };
+
+  const openIncidentFollowUp = async (response) => {
     if (!(canPrevReview || canPrevEdit)) {
       setErrorMsg('Tu perfil no está autorizado para gestionar incidentes o accidentes.');
       return;
     }
+    try {response=await loadChecklistDetail(supabase,response,user.empresa);}catch(error){setPreventionLoadError(error.message);return;}
     const followUp = response.respuestas?.__seguimiento_accidente || {};
     setSelectedPrevencionResponse(response);
     setIncidentFollowUpForm({
@@ -1745,6 +1746,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       setErrorMsg('Tu perfil no está autorizado para descargar registros de prevención.');
       return;
     }
+    try {response=await loadChecklistDetail(supabase,response,user.empresa);}catch(error){setPreventionLoadError(error.message);return;}
     const form = response?.formulario;
     if (!form) return;
     const normalizedForm = { ...form, campos: getPrevencionFormFields(form) };
@@ -6129,6 +6131,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           )}
 
           {/* VISTA DEDICADA 10: PREVENCIÓN DE RIESGOS DE OBRA */}
+          {obraActiveSubmodule === 'prevencion' && preventionLoadError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{preventionLoadError}<button type="button" className="ml-3 underline" onClick={()=>fetchPrevencionObra(selectedObra.nombre)}>Reintentar</button></p>}
+          {obraActiveSubmodule === 'prevencion' && preventionLoading && <p role="status">Cargando registros de prevención…</p>}
           {obraActiveSubmodule === 'prevencion' && !canPrevView && (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center text-sm font-bold text-amber-900">Tu perfil no tiene permiso para ver Prevención de Riesgos de esta obra.</div>
           )}
@@ -6169,7 +6173,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   {formulariosPrevencionObra.length ? <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-black text-slate-800">Formularios asignados a esta obra</p><p className="mt-0.5 text-[10px] text-slate-500">Se mantienen plegados para priorizar los registros emitidos.</p></div><button type="button" onClick={() => setShowPrevencionAssignedForms(value => !value)} className="rounded-lg border border-rose-200 bg-white px-3 py-2 text-[10px] font-black text-rose-800 hover:bg-rose-50">{showPrevencionAssignedForms ? 'Ocultar asignados' : `Ver ${formulariosPrevencionObra.length} asignados`}</button></div>{showPrevencionAssignedForms && <div className="mt-3 border-t border-slate-200 pt-3"><div className="relative mb-3"><Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" /><input value={prevencionFormSearch} onChange={event => setPrevencionFormSearch(event.target.value)} placeholder="Buscar formulario asignado…" className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs outline-none focus:border-rose-400" /></div><div className="grid grid-cols-1 gap-3 md:grid-cols-2">{formulariosPrevencionObra.filter(form => `${form.codigo || ''} ${form.titulo || ''} ${form.descripcion || ''}`.toLowerCase().includes(prevencionFormSearch.trim().toLowerCase())).map(form => <div key={form.id || form.publico_token || form.titulo} className="rounded-xl border border-slate-200 bg-white p-3"><p className="text-[9px] font-black uppercase tracking-wide text-rose-800">{form.codigo || form.campos?.control_documental?.codigo || 'Formulario preventivo'}</p><h5 className="mt-1 text-xs font-extrabold text-slate-800">{form.titulo}</h5><p className="mt-1 min-h-8 text-[10px] leading-relaxed text-slate-500">{form.descripcion || 'Disponible para registrar en esta obra.'}</p><button type="button" onClick={() => openAssignedPrevencionForm(form)} className="mt-3 rounded-lg bg-rose-700 px-3 py-2 text-[10px] font-black text-white hover:bg-rose-800">Realizar registro</button></div>)}</div>{!formulariosPrevencionObra.some(form => `${form.codigo || ''} ${form.titulo || ''} ${form.descripcion || ''}`.toLowerCase().includes(prevencionFormSearch.trim().toLowerCase())) && <p className="py-3 text-center text-xs text-slate-500">No hay formularios que coincidan con la búsqueda.</p>}</div>}</div> : <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-5 text-center text-xs font-semibold text-slate-500">No hay formularios preventivos aplicables a esta obra.</div>}
                   <div className="border-t pt-3">
                     <div className="mb-3 flex flex-col justify-between gap-2 sm:flex-row sm:items-center"><div><p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Registros emitidos</p><p className="mt-1 text-[10px] text-slate-500">Consulta, revisa o descarga cada documento emitido en la obra.</p></div><select value={prevencionRecordFilter} onChange={event => setPrevencionRecordFilter(event.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700"><option value="todos">Todos los registros</option>{formulariosPrevencionObra.filter(form => !((form.campos?.control_documental || {}).tipo_registro === 'incidente_accidente')).map(form => <option key={form.id || form.titulo} value={String(form.id)}>{form.titulo}</option>)}</select></div>
-                    {(() => { const records = respuestasPrevencionObra.filter(response => !isIncidentResponse(response) && (prevencionRecordFilter === 'todos' || String(response.formulario_id) === prevencionRecordFilter)); return records.length ? <div className="overflow-x-auto rounded-xl border border-slate-200"><table className="w-full min-w-[680px] text-left text-xs"><thead className="bg-slate-100 text-[10px] font-black uppercase tracking-wider text-slate-500"><tr><th className="px-3 py-2.5">Formulario</th><th className="px-3 py-2.5">Informante</th><th className="px-3 py-2.5">Fecha</th><th className="px-3 py-2.5 text-right">Documento</th></tr></thead><tbody className="divide-y divide-slate-100">{records.map(response => <tr key={response.id || response.created_at} className="hover:bg-slate-50"><td className="px-3 py-3 font-bold text-slate-800">{response.formulario?.titulo || 'Registro preventivo'}</td><td className="px-3 py-3 text-slate-600">{response.inspector || 'Sin informante'}</td><td className="px-3 py-3 text-slate-600">{new Date(response.created_at || Date.now()).toLocaleString('es-CL')}</td><td className="px-3 py-3"><div className="flex justify-end gap-2"><button onClick={() => setSelectedPrevencionResponse(response)} className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-[10px] font-black text-slate-700 hover:bg-slate-200">Ver</button><button onClick={() => downloadPrevencionResponsePdf(response)} className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[10px] font-black text-emerald-700 hover:bg-emerald-100">Descargar PDF</button></div></td></tr>)}</tbody></table></div> : <p className="rounded-lg bg-slate-50 px-3 py-4 text-xs text-slate-500">No hay registros para el formulario seleccionado en esta obra.</p>; })()}
+                    {(() => { const records = respuestasPrevencionObra.filter(response => !isIncidentResponse(response) && (prevencionRecordFilter === 'todos' || String(response.formulario_id) === prevencionRecordFilter)); return records.length ? <div className="overflow-x-auto rounded-xl border border-slate-200"><table className="w-full min-w-[680px] text-left text-xs"><thead className="bg-slate-100 text-[10px] font-black uppercase tracking-wider text-slate-500"><tr><th className="px-3 py-2.5">Formulario</th><th className="px-3 py-2.5">Informante</th><th className="px-3 py-2.5">Fecha</th><th className="px-3 py-2.5 text-right">Documento</th></tr></thead><tbody className="divide-y divide-slate-100">{records.map(response => <tr key={response.id || response.created_at} className="hover:bg-slate-50"><td className="px-3 py-3 font-bold text-slate-800">{response.formulario?.titulo || 'Registro preventivo'}</td><td className="px-3 py-3 text-slate-600">{response.inspector || 'Sin informante'}</td><td className="px-3 py-3 text-slate-600">{new Date(response.created_at || Date.now()).toLocaleString('es-CL')}</td><td className="px-3 py-3"><div className="flex justify-end gap-2"><button onClick={() => openPreventionResponse(response)} className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-[10px] font-black text-slate-700 hover:bg-slate-200">Ver</button><button onClick={() => downloadPrevencionResponsePdf(response)} className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[10px] font-black text-emerald-700 hover:bg-emerald-100">Descargar PDF</button></div></td></tr>)}</tbody></table></div> : <p className="rounded-lg bg-slate-50 px-3 py-4 text-xs text-slate-500">No hay registros para el formulario seleccionado en esta obra.</p>; })()}
                   </div>
                 </div>
               )}
@@ -6186,7 +6190,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               {prevObraSubTab === 'incidentes' && (
                 <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-xs">
                   <div className="flex items-center justify-between gap-3 border-b pb-2"><div><h4 className="font-bold text-xs uppercase tracking-wider text-slate-800">⚠️ Accidentes e incidentes</h4><p className="mt-1 text-[10px] text-slate-500">Eventos reportados desde el formulario de incidente o accidente de esta obra.</p></div><span className="rounded-lg bg-rose-50 px-2 py-1 text-[10px] font-black text-rose-800">{respuestasPrevencionObra.filter(isIncidentResponse).length} eventos</span></div>
-                  {respuestasPrevencionObra.filter(isIncidentResponse).length ? <div className="space-y-2">{respuestasPrevencionObra.filter(isIncidentResponse).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))).map(response => { const answers = response.respuestas || {}; const followUp = answers.__seguimiento_accidente || {}; return <div key={response.id || response.created_at} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 lg:flex-row lg:items-center lg:justify-between"><div><p className="text-xs font-extrabold text-slate-800">{answers.tipo || 'Incidente / accidente reportado'}</p><p className="mt-1 text-[10px] text-slate-500">{answers.persona || response.inspector || 'Sin persona informada'} · {answers.fecha_evento ? new Date(`${answers.fecha_evento}T12:00:00`).toLocaleDateString('es-CL') : new Date(response.created_at || Date.now()).toLocaleDateString('es-CL')}{answers.descripcion ? ` · ${answers.descripcion}` : ''}</p><p className="mt-1 text-[10px] font-bold text-slate-600">{followUp.asistencia_mutual ? `Mutual: ${followUp.mutual_nombre || 'asistencia registrada'}` : 'Sin asistencia a mutual registrada'} · {followUp.dias_perdidos || 0} días perdidos</p></div><div className="flex flex-wrap gap-2"><button onClick={() => setSelectedPrevencionResponse(response)} className="rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-black text-slate-700 ring-1 ring-slate-200">Ver registro</button><button onClick={() => openIncidentFollowUp(response)} className="rounded-lg bg-rose-700 px-2.5 py-1.5 text-[10px] font-black text-white">Gestionar caso</button><button onClick={() => downloadPrevencionResponsePdf(response)} className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[10px] font-black text-emerald-700">PDF</button></div></div>; })}</div> : <div className="p-6 text-center bg-emerald-50 border border-emerald-100 rounded-xl space-y-2"><CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" /><p className="text-xs text-emerald-800 font-bold">Sin accidentes ni incidentes registrados en la obra.</p><p className="text-[11px] text-slate-500">Los eventos informados en terreno se asociarán automáticamente a esta obra.</p></div>}
+                  {respuestasPrevencionObra.filter(isIncidentResponse).length ? <div className="space-y-2">{respuestasPrevencionObra.filter(isIncidentResponse).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))).map(response => { const answers = response.respuestas || {}; const followUp = answers.__seguimiento_accidente || {}; return <div key={response.id || response.created_at} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 lg:flex-row lg:items-center lg:justify-between"><div><p className="text-xs font-extrabold text-slate-800">{answers.tipo || 'Incidente / accidente reportado'}</p><p className="mt-1 text-[10px] text-slate-500">{answers.persona || response.inspector || 'Sin persona informada'} · {answers.fecha_evento ? new Date(`${answers.fecha_evento}T12:00:00`).toLocaleDateString('es-CL') : new Date(response.created_at || Date.now()).toLocaleDateString('es-CL')}{answers.descripcion ? ` · ${answers.descripcion}` : ''}</p><p className="mt-1 text-[10px] font-bold text-slate-600">{followUp.asistencia_mutual ? `Mutual: ${followUp.mutual_nombre || 'asistencia registrada'}` : 'Sin asistencia a mutual registrada'} · {followUp.dias_perdidos || 0} días perdidos</p></div><div className="flex flex-wrap gap-2"><button onClick={() => openPreventionResponse(response)} className="rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-black text-slate-700 ring-1 ring-slate-200">Ver registro</button><button onClick={() => openIncidentFollowUp(response)} className="rounded-lg bg-rose-700 px-2.5 py-1.5 text-[10px] font-black text-white">Gestionar caso</button><button onClick={() => downloadPrevencionResponsePdf(response)} className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[10px] font-black text-emerald-700">PDF</button></div></div>; })}</div> : <div className="p-6 text-center bg-emerald-50 border border-emerald-100 rounded-xl space-y-2"><CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" /><p className="text-xs text-emerald-800 font-bold">Sin accidentes ni incidentes registrados en la obra.</p><p className="text-[11px] text-slate-500">Los eventos informados en terreno se asociarán automáticamente a esta obra.</p></div>}
                 </div>
               )}
             </div>

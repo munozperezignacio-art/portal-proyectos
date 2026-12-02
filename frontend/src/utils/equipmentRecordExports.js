@@ -1,5 +1,6 @@
 import { readAllMachineryRows, readMachineryExport, createMachineryPdf } from './machineryExports';
 import { generateFormPdf } from './pdfGenerator';
+import {allChecklistPages, RESPONSE_SUMMARY, summaryResponse, loadChecklistDetail} from './checklistHistory';
 
 export const recordKey = record => `${record.kind}:${record.id}`;
 export function checklistForm(response) {
@@ -9,21 +10,24 @@ export function checklistForm(response) {
   const control=form.campos?.control_documental||{};
   return {...form,campos:fields,codigo:control.codigo||form.codigo,revision:control.revision||form.revision,fecha_revision:control.fecha_revision||form.fecha_revision};
 }
-export async function readEquipmentRecords(db,{company,equipmentId,workName,canReadChecklists=false}) {
+export async function readEquipmentRecords(db,{company,equipmentId,workName,canReadChecklists=false,onLoadError}) {
   if(!company||!equipmentId)throw Error('Falta identificar el equipo.');
   const scoped=table=>{
     let q=db.from(table).select('*').eq('empresa',company).eq('equipo_id',equipmentId);
     return workName?q.eq('obra_nombre',workName):q;
   };
-  const [usage,maintenance,checklists]=await Promise.all([
+  const results=await Promise.allSettled([
     readAllMachineryRows(()=>scoped('maquinaria_uso_diario')),
     readAllMachineryRows(()=>scoped('maquinaria_mantenciones')),
-    canReadChecklists?readAllMachineryRows(()=>{
-      let q=db.from('prevencion_respuestas').select('*,prevencion_formularios!inner(*)').eq('prevencion_formularios.empresa',company).eq('respuestas->_qr_identidad->>equipo_id',String(equipmentId));
+    canReadChecklists?allChecklistPages(()=>{
+      let q=db.from('prevencion_respuestas').select(`${RESPONSE_SUMMARY},prevencion_formularios!inner(id,titulo,empresa)`).eq('prevencion_formularios.empresa',company).eq('checklist_equipo_id',String(equipmentId));
       return workName?q.eq('proyecto_nombre',workName):q;
     }):Promise.resolve([]),
   ]);
-  return [...usage.map(r=>({...r,kind:'Reporte',date:r.fecha})),...maintenance.map(r=>({...r,kind:'Mantención',date:r.fecha})),...checklists.map(r=>({...r,kind:'Checklist',date:r.respuestas?._qr_identidad?.fecha||String(r.created_at).slice(0,10)}))].sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.id).localeCompare(String(a.id)));
+  const errors=results.flatMap((r,i)=>r.status==='rejected'?[`${['Reportes','Mantenciones','Checklists'][i]}: ${r.reason.message}`]:[]);
+  if(errors.length){if(onLoadError)onLoadError(errors.join(' · '));else throw new Error(errors.join(' · '));}
+  const [usage,maintenance,checklists]=results.map(r=>r.status==='fulfilled'?r.value:[]);
+  return [...usage.map(r=>({...r,kind:'Reporte',date:r.fecha})),...maintenance.map(r=>({...r,kind:'Mantención',date:r.fecha})),...checklists.map(r=>({...summaryResponse(r),kind:'Checklist',date:r.identidad?.fecha||String(r.created_at).slice(0,10)}))].sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.id).localeCompare(String(a.id)));
 }
 const safe = value=>String(value||'equipo').replace(/[^\p{L}\p{N}_.-]+/gu,'_').slice(0,80);
 export async function equipmentRecordPdf(db, record, {company,equipment,workName,companyBranding}) {
@@ -35,6 +39,7 @@ export async function equipmentRecordPdf(db, record, {company,equipment,workName
   }
   let form,answers,metadata,mainSignature;
   if(record.kind==='Checklist'){
+    record=await loadChecklistDetail(db,record,company);
     form=checklistForm(record);answers=record.respuestas;mainSignature=record.firma_url;
     metadata={proyecto_nombre:record.proyecto_nombre||'',inspector:record.inspector||'',fecha:record.date};
   }else if(record.kind==='Mantención'){
