@@ -8,6 +8,7 @@ const specs={
  prevencion_registro_recibido:{table:'prevencion_respuestas',permission:'formularios.formularios.ver',fields:'id,obra_id,proyecto_nombre,created_at,inspector,respuestas,prevencion_formularios!inner(id,empresa,titulo,campos)'},
 };
 export function notificationReference(delivery){
+ if(delivery.evento_codigo==='formulario_respuesta_alerta')return notificationReference({...delivery,evento_codigo:'prevencion_registro_recibido'});
  const p=delivery.payload||{},code=({avance_registrado:'obra_reporte_avance',maquinaria_registrada:'obra_reporte_maquinaria'})[delivery.evento_codigo]||delivery.evento_codigo,spec=specs[code];
  if(!spec)return null;
  const prefix=code==='prevencion_registro_recibido'?'form':spec.table;

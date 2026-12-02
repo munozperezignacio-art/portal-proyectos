@@ -49,6 +49,72 @@ test('SQL routing: role settings, tenant/work/form filtering, dedup and email qu
  await save(1,{asistencia_registrada:pref()},{prevencion_registro_recibido:pref({forms:'selected',form_ids:['11']})});
  await db.exec("insert into asistencia_personal values(1,'TEST','Lonco'),(2,'TEST','Lonco'),(3,'TEST','Lonco')");
  assert.equal((await db.query("select * from notificaciones_entregas where evento_codigo='asistencia_registrada'")).rows.length,1);
+ await db.exec("alter table prevencion_formularios add column campos jsonb; alter table prevencion_respuestas add column respuestas jsonb");
+ await db.exec(readFileSync(new URL('../../../supabase/schema/form-answer-alerts.sql',import.meta.url),'utf8'));
+ await db.exec(readFileSync(new URL('../../../supabase/schema/form-answer-alerts.sql',import.meta.url),'utf8'));
+ const fields=[{id:'a',type:'radio',options:['Operativo','Revisar','Detener'],notifyAnswers:['Revisar','Detener']},{id:'b',type:'checkbox',options:['X','Y'],notifyAnswers:['Y']}];
+ const matches=async(f,a)=>(await db.query('select private.form_has_notifiable_answer($1,$2) matched',[JSON.stringify(f),JSON.stringify(a)])).rows[0].matched;
+ assert.equal(await matches(fields,{a:'Revisar'}),true);
+ assert.equal(await matches(fields,{a:'Detener'}),true);
+ assert.equal(await matches(fields,{a:'Operativo'}),false);
+ assert.equal(await matches(fields,{b:['X','Y']}),true);
+ assert.equal(await matches([{...fields[0],options:['Operativo']}],{a:'Revisar'}),false);
+ assert.equal(await matches([{...fields[0],notifyAnswers:[]}],{a:'Revisar'}),false);
+ assert.equal(await matches([{...fields[0],showWhen:{fieldId:'missing',equals:'Sí'}}],{a:'Revisar',missing:'Sí'}),false);
+ assert.equal(await matches([{id:'group',type:'repeater',subFields:fields}],{group:[{a:'Revisar'}]}),true);
+ await db.query('update prevencion_formularios set campos=$1 where id=11',[JSON.stringify(fields)]);
+ await save(1,{formulario_respuesta_alerta:pref({email:true,forms:'selected',form_ids:['11']})},{asistencia_registrada:pref()});
+ await db.exec("insert into prevencion_respuestas(id,formulario_id,obra_id,respuestas) values(30,11,1,'{\"a\":\"Revisar\",\"b\":[\"Y\"]}'),(31,11,2,'{\"a\":\"Detener\"}'),(32,11,1,'{\"a\":\"Operativo\"}')");
+ const alerts=(await db.query("select * from notificaciones_entregas where evento_codigo='formulario_respuesta_alerta'")).rows;
+ assert.equal(alerts.length,4); // each work's supervisor, two channels; not one per matching answer
+ assert.deepEqual(alerts.filter(a=>a.payload.respuesta_id===30).map(a=>a.destinatario).sort(),['1','one@example.invalid']);
+ assert.deepEqual(alerts.filter(a=>a.payload.respuesta_id===31).map(a=>a.destinatario).sort(),['2','two@example.invalid']);
+ await db.exec("update prevencion_respuestas set respuestas='{\"a\":\"Detener\"}' where id=32");
+ assert.equal((await db.query("select * from notificaciones_entregas where evento_codigo='formulario_respuesta_alerta'")).rows.length,4);
+ await db.exec(`
+ create table auth.users(id uuid,deleted_at timestamptz,banned_until timestamptz);
+ alter table usuarios add column nombre text;
+ alter table prevencion_formularios add column titulo text;
+ alter table prevencion_respuestas add column created_at timestamptz default now(),add column inspector text;
+ alter table inventario_maquinaria add column patente text;
+ alter table inventario_maquinaria alter column id type integer using id::integer;
+ insert into auth.users(id) values('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002');
+ update usuarios set auth_user_id=('00000000-0000-0000-0000-00000000000'||id)::uuid where id in(1,2);
+ insert into inventario_maquinaria values('7','TEST','EXC-7');
+ create table private.equipment_pending_platform(empresa text,day date,usuario_id integer,obra_id integer,equipo_id integer,obra_nombre text,payload jsonb);
+ create table private.equipment_pending_mail(id bigint generated always as identity,empresa text,day date,recipient text,usuario_id integer,payload jsonb,unique(empresa,day,recipient));
+ create function private.equipment_pending_role_rows(date) returns table(usuario_id integer,empresa text,recipient text,name text,role_id integer,role_name text,config jsonb,obra_id integer,obra_nombre text,item jsonb) language sql as $$select 1,'TEST','one@example.invalid','One',1,'Supervisor','{"email":true,"works":"assigned"}'::jsonb,1,'Lonco','{"equipo_id":7,"clase":"Reporte"}'::jsonb$$;
+ `);
+ await db.exec(readFileSync(new URL('../../../supabase/schema/form-alert-digests.sql',import.meta.url),'utf8'));
+ await db.exec(readFileSync(new URL('../../../supabase/schema/form-alert-digests.sql',import.meta.url),'utf8'));
+ await db.exec(`insert into prevencion_respuestas(id,formulario_id,obra_id,respuestas,created_at) values
+ (40,11,1,'{"a":"Revisar"}','2026-12-01T15:00:00Z'),
+ (41,11,1,'{"a":"Detener","_qr_identidad":{"equipo_id":7}}','2026-12-01T16:00:00Z'),
+ (42,11,2,'{"a":"Detener"}','2026-12-01T15:00:00Z'),
+ (43,11,1,'{"a":"Revisar"}','2026-12-02T03:00:00Z');`);
+ assert.equal((await db.query("select count(*)::int n from notificaciones_entregas where evento_codigo='formulario_respuesta_alerta' and canal='Correo'")).rows[0].n,2); // no new immediate mail
+ const collect=async(fn,at)=>(await db.query('select private.'+fn+'($1::timestamptz) jobs',[at])).rows[0].jobs;
+ assert.deepEqual(await collect('collect_form_alert_mail','2026-12-02T12:59:00Z'),[]);
+ const morning=await collect('collect_form_alert_mail','2026-12-02T13:00:00Z');
+ assert.equal(morning.length,2);
+ assert.deepEqual(morning.find(j=>j.recipient==='one@example.invalid').payload.alerts.map(a=>a.response_id),[40]);
+ assert.deepEqual(morning.find(j=>j.recipient==='two@example.invalid').payload.alerts.map(a=>a.response_id),[42]);
+ assert.deepEqual(await collect('collect_form_alert_mail','2026-12-02T13:15:00Z'),[]);
+ assert.deepEqual(await collect('collect_equipment_pending_mail','2026-12-02T13:59:00Z'),[]);
+ const eleven=await collect('collect_equipment_pending_mail','2026-12-02T14:00:00Z');
+ assert.equal(eleven.length,1);assert.equal(eleven[0].payload.items.length,1);assert.equal(eleven[0].payload.alerts[0].response_id,41);
+ assert.deepEqual(await collect('collect_equipment_pending_mail','2026-12-02T14:15:00Z'),[]);
+ assert.equal((await db.query("select private.form_alert_matches($1,$2) m",[JSON.stringify(fields),'{"a":"Revisar","b":["Y"]}'])).rows[0].m.length,2);
+ // Snapshot does not change when the template is edited later.
+ await db.exec("update prevencion_formularios set titulo='Título cambiado',campos='[]' where id=11");
+ assert.equal((await db.query("select detail->'matches' m from private.form_alert_events where response_id=40")).rows[0].m[0].answer,'Revisar');
+ await db.exec("update role_notifications set settings=jsonb_set(settings,'{formulario_respuesta_alerta,email}','false') where role_id=1");
+ assert.equal((await db.query("select * from private.form_alert_mail_rows('2026-12-02',true)")).rows.length,0);
+ await db.exec("update role_notifications set settings=jsonb_set(settings,'{formulario_respuesta_alerta,email}','true') where role_id=1");
+ await db.exec("insert into private.form_alert_events select 60,empresa,formulario_id,obra_id,obra,equipo_id,'2027-06-01T16:00:00Z',detail from private.form_alert_events where response_id=40");
+ assert.deepEqual(await collect('collect_form_alert_mail','2027-06-02T13:59:00Z'),[]);
+ assert.equal((await collect('collect_form_alert_mail','2027-06-02T14:00:00Z')).length,1);
+ assert.equal((await db.query("select has_function_privilege('authenticated','public.collect_form_alert_mail()','execute') allowed")).rows[0].allowed,false);
  }finally{await db.close();}
 });
 

@@ -76,6 +76,10 @@ export const NOTIFICATION_TEXT = {
     "title": "Obraxis · Nuevo formulario recibido",
     "body": "Se recibió un formulario completado. Abre Formularios para revisar sus respuestas."
   },
+  "formulario_respuesta_alerta": {
+    "title": "Obraxis · Respuesta de formulario requiere atención",
+    "body": "Un formulario contiene respuestas marcadas para notificar. Abre el registro para revisar las preguntas y respuestas."
+  },
   "prevencion_cumplimiento_pendiente": {
     "title": "Obraxis · Formulario pendiente de completar",
     "body": "Venció el plazo de un formulario asignado. Revisa el cumplimiento pendiente."

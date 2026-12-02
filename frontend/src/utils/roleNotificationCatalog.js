@@ -19,6 +19,7 @@ export const NOTIFICATION_EVENTS = [
  ['rrhh_imputacion_pendiente','Recursos Humanos','Imputaciones pendientes','obra'],
  ['maquinaria_imputacion_pendiente','Maquinaria','Imputaciones pendientes','obra'],
  ['prevencion_registro_recibido','Formularios','Formulario recibido','formulario'],
+ ['formulario_respuesta_alerta','Formularios','Respuesta de formulario marcada para notificar','formulario'],
  ['prevencion_cumplimiento_pendiente','Formularios','Cumplimiento preventivo pendiente','formulario'],
  ['enex_pendiente','Combustibles','Cargas pendientes de asignar','personal'],
  ['ep_subcontrato_documentos_pendientes','Subcontratos','Documentos pendientes del estado de pago','obra'],

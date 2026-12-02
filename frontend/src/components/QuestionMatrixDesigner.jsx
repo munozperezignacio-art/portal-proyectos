@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import NotifiableAnswers from './NotifiableAnswers';
 
 // Keep individual radio IDs: saved responses and conditional rules reference them.
 function parts(f){const label=String(f.label??''),i=label.indexOf(' · ');return i<0?null:[label.slice(0,i),label.slice(i+3)];}
@@ -26,6 +27,8 @@ export function MatrixEditor({rows,onApply,renderIndividual,index}){
  return <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
  <header className="flex flex-wrap items-center justify-between gap-2"><div><small>Matriz de preguntas y respuestas</small><h3 className="font-bold">{section}</h3></div>{!draft&&<div className="flex gap-2"><button type="button" className={button} onClick={start}>Editar matriz</button><button type="button" className={button} onClick={()=>setDetails(!details)}>{details?'Volver a la tabla':'Opciones por campo'}</button></div>}</header>
  {details?rows.map((f,i)=>renderIndividual(f,index+i)):<>
+ {draft ? <NotifiableAnswers options={draft.options} selected={draft.options.filter(o=>draft.rows.every(r=>(r.notifyAnswers||[]).includes(o)))} onChange={values=>setDraft({...draft,rows:draft.rows.map(r=>({...r,notifyAnswers:values}))})}/> : <NotifiableAnswers options={opts} selected={opts.filter(o=>rows.every(r=>(r.notifyAnswers||[]).includes(o)))} onChange={values=>onApply(rows.map(r=>({...r,notifyAnswers:values})))}/>}
+ <p className="text-xs text-slate-500">Esta selección se aplica a todas las filas. En «Opciones por campo» puedes personalizar cada pregunta.</p>
  {draft&&<label>Título de sección<input className={input} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>}
  <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr><th className="text-left p-2">Pregunta</th>{(draft?.options||opts).map((o,i)=><th className="p-2" key={i}>{draft?<><input aria-label={'Alternativa '+(i+1)} className={input} value={o} onChange={e=>setDraft({...draft,options:draft.options.map((v,j)=>i===j?e.target.value:v)})}/><button type="button" disabled={draft.options.length<=2} onClick={()=>setDraft({...draft,options:draft.options.filter((_,j)=>j!==i)})}>Quitar</button></>:o}</th>)}{draft&&<th>Obligatoria</th>}</tr></thead>
  <tbody>{(draft?.rows||rows).map((r,i)=><tr key={r.id} className="border-t"><td className="p-2">{draft?<input aria-label={'Pregunta '+(i+1)} className={input} value={r.question} onChange={e=>updateRow(i,{question:e.target.value})}/>:parts(r)[1]+(r.required?' *':'')}</td>{(draft?.options||opts).map((_,j)=><td key={j} className="text-center text-slate-400" aria-hidden="true">○</td>)}{draft&&<td className="text-center"><input aria-label={'Pregunta obligatoria '+(i+1)} type="checkbox" checked={!!r.required} onChange={e=>updateRow(i,{required:e.target.checked})}/></td>}</tr>)}</tbody></table></div>

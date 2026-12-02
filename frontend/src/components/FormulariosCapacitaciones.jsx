@@ -1,4 +1,5 @@
 import FormDesignerWorkspace, {DesignerField} from './FormDesignerWorkspace';
+import NotifiableAnswers from './NotifiableAnswers';
 import {MatrixList,newMatrixRows} from './QuestionMatrixDesigner';
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
@@ -850,6 +851,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
                   </div>
 
                   <DesignerField field={field}>
+                  {['select','radio','checkbox'].includes(field.type) && <NotifiableAnswers options={field.options} selected={field.notifyAnswers} onChange={values=>handleUpdateField(field.id,'notifyAnswers',values)}/>}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div className="md:col-span-2 space-y-1">
                       <label className="block text-[9.5px] font-bold text-slate-500 uppercase">Etiqueta de la Pregunta</label>
