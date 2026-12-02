@@ -7,6 +7,7 @@ import {filterLegacyRoleEmails} from '../utils/roleNotificationEmails';
 import useUserPermissions from '../utils/useUserPermissions';
 import { can } from '../utils/permissionsCatalog';
 import {navigationSubmenuEnabled} from '../utils/roleNavigation';
+import {loadPreventionHistory, loadPreventionDetail, preventionLoads, preventionLoadError} from '../utils/preventionLoading';
 import { 
   ShieldAlert, Plus, Save, Trash2, FileText, CheckCircle2,
   ChevronUp, ChevronDown, GripVertical, 
@@ -39,7 +40,12 @@ export default function Prevencion({ user, onBack, companyBranding }) {
 
   // Lista de Respuestas Enviadas
   const [respuestas, setRespuestas] = useState([]);
-  const [, setLoadingRespuestas] = useState(false);
+  const [loadingRespuestas, setLoadingRespuestas] = useState(false);
+  const [historyError, setHistoryError] = useState('');
+  const [statisticsResponses, setStatisticsResponses] = useState(null);
+  const [openingResponse, setOpeningResponse] = useState(null);
+  const historyRequest = useRef(0);
+  const detailRequest = useRef(0);
 
   // ESTADO DEL CREADOR DE FORMULARIOS
   const [builderTab, setBuilderTab] = useState('edit'); // 'edit' o 'preview'
@@ -73,6 +79,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
     archivo_tamano: ''
   });
   useEffect(() => {
+    if (permissionsLoading || !canView || activeSection !== 'procedimientos') return;
     let active = true;
     const loadProcedimientos = async () => {
       const { data, error } = await supabase
@@ -90,7 +97,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
     };
     loadProcedimientos();
     return () => { active = false; };
-  }, [user?.empresa]);
+  }, [user?.empresa, user?.id, permissionsLoading, canView, activeSection]);
 
   const [obrasList, setObrasList] = useState([]);
   const [formCompanyBranding, setFormCompanyBranding] = useState(null);
@@ -218,17 +225,47 @@ export default function Prevencion({ user, onBack, companyBranding }) {
   ];
 
   const initializePrevention = React.useEffectEvent(() => {
-    fetchFormularios();
-    fetchRespuestas();
-    fetchCapacitaciones();
-    fetchIntentosEvaluaciones();
-    fetchPersonalMaestro();
-    fetchUsuariosCumplimiento();
-    fetchAsignacionesCumplimiento();
-    fetchRegistrosCumplimientoLog();
-    fetchObrasList();
+    const loaders = {history:fetchRespuestas, forms:fetchFormularios, training:fetchCapacitaciones,
+      attempts:fetchIntentosEvaluaciones, people:fetchPersonalMaestro, users:fetchUsuariosCumplimiento,
+      assignments:fetchAsignacionesCumplimiento, complianceLog:fetchRegistrosCumplimientoLog,
+      works:fetchObrasList, schedule:fetchScheduledReportConfig};
+    preventionLoads(activeSection, {ready:!permissionsLoading && Boolean(user?.empresa), canView,
+      canCreate, canConfigure, compliance:isSubmenuEnabled('prevencion_cumplimiento')})
+      .forEach(key => loaders[key]());
   });
-  useEffect(() => { initializePrevention(); }, [user?.empresa]);
+  useEffect(() => {
+    setOpeningResponse(null);
+    initializePrevention();
+    return () => { historyRequest.current++; detailRequest.current++; };
+  }, [user?.empresa, user?.id, permissionsLoading, canView, canCreate, canConfigure, activeSection]);
+  useEffect(() => {
+    setRespuestas([]);
+    setSelectedResponseDetail(null);
+    setOpeningResponse(null);
+  }, [user?.id, user?.empresa]);
+  // Statistics need answer values, but must not make every history visit download media.
+  useEffect(() => {
+    if (permissionsLoading || !canView || activeSection !== 'estadisticas') return;
+    let active = true;
+    setStatisticsResponses(null);
+    const load = async () => {
+      try {
+        const rows = await loadPreventionHistory(supabase, user?.empresa);
+        const compact = [];
+        const findings = value => value && typeof value === 'object'
+          ? Object.values(value).flatMap(findings)
+          : ['no cumple','rechazado','rechazada','deficiente'].includes(String(value || '').trim().toLowerCase()) ? [value] : [];
+        for (const row of rows) {
+          if (!active) return;
+          const detail = await loadPreventionDetail(supabase, row.id, user?.empresa);
+          compact.push({...row, respuestas:{tipo:detail.respuestas?.tipo, hallazgos:findings(detail.respuestas)}});
+        }
+        if (active) setStatisticsResponses(compact);
+      } catch (err) { if (active) setErrorMsg(preventionLoadError(err)); }
+    };
+    load();
+    return () => {active = false;};
+  }, [activeSection, user?.id, user?.empresa, permissionsLoading, canView]);
 
   const fetchObrasList = async () => {
     try {
@@ -281,18 +318,33 @@ export default function Prevencion({ user, onBack, companyBranding }) {
   };
 
   const fetchRespuestas = async () => {
+    const request = ++historyRequest.current;
     setLoadingRespuestas(true);
+    setHistoryError('');
     try {
-      const { data, error } = await supabase
-        .from('prevencion_respuestas')
-        .select('*, prevencion_formularios(titulo, categoria)')
-        .order('created_at', { ascending: false });
-      if (error) throw error;
+      const data = await loadPreventionHistory(supabase, user?.empresa);
+      if (request !== historyRequest.current) return;
       setRespuestas(data || []);
     } catch (err) {
+      if (request !== historyRequest.current) return;
+      setHistoryError(preventionLoadError(err));
       console.error('Error al cargar respuestas:', err?.message || 'Error desconocido');
     } finally {
-      setLoadingRespuestas(false);
+      if (request === historyRequest.current) setLoadingRespuestas(false);
+    }
+  };
+
+  const openResponseDetail = async (row) => {
+    const request = ++detailRequest.current;
+    setOpeningResponse(row.id);
+    setErrorMsg('');
+    try {
+      const detail = await loadPreventionDetail(supabase, row.id, user?.empresa);
+      if (request === detailRequest.current) setSelectedResponseDetail(detail);
+    } catch (err) {
+      if (request === detailRequest.current) setErrorMsg(preventionLoadError(err));
+    } finally {
+      if (request === detailRequest.current) setOpeningResponse(null);
     }
   };
 
@@ -1466,6 +1518,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
       {/* Alertas */}
       {successMsg && <div className="bg-emerald-50 text-emerald-700 p-3.5 rounded-xl text-xs font-semibold border border-emerald-250 animate-in fade-in duration-150">{successMsg}</div>}
       {errorMsg && <div className="bg-red-50 text-red-700 p-3.5 rounded-xl text-xs font-semibold border border-red-250 animate-in fade-in duration-150">{errorMsg}</div>}
+      {historyError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{historyError} <button type="button" onClick={fetchRespuestas} disabled={loadingRespuestas} className="ml-3 font-bold underline">Reintentar</button></div>}
 
       {/* ================= VISTA PRINCIPAL: RECTÁNGULOS ================= */}
       {activeSection === '' && (
@@ -1516,9 +1569,6 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                 setActiveSection('cumplimiento'); 
                 setErrorMsg(''); 
                 setSuccessMsg(''); 
-                fetchAsignacionesCumplimiento(); 
-                fetchRegistrosCumplimientoLog(); 
-                fetchScheduledReportConfig();
               }}
               className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
             >
@@ -2494,7 +2544,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
       )}
 
       {/* ================= APARTADO 4: REGISTRO DE RESPUESTAS E INSPECCIONES ================= */}
-      {activeSection === 'estadisticas' && <PreventionStatistics respuestas={respuestas} formularios={formularios} cumplimiento={registrosCumplimientoLog} asignaciones={asignacionesCumplimiento} obras={obrasList} />}
+      {activeSection === 'estadisticas' && (statisticsResponses === null ? <p role="status">Cargando estadísticas…</p> : <PreventionStatistics respuestas={statisticsResponses} formularios={formularios} cumplimiento={registrosCumplimientoLog} asignaciones={asignacionesCumplimiento} obras={obrasList} />)}
 
       {activeSection === 'respuestas' && (
         <div className="space-y-4 animate-in fade-in duration-200">
@@ -2514,7 +2564,8 @@ export default function Prevencion({ user, onBack, companyBranding }) {
               )}
             </div>
 
-            {respuestas.length === 0 ? (
+            {loadingRespuestas && <div role="status" className="p-4 text-sm text-slate-500">Cargando historial…</div>}
+            {respuestas.length === 0 ? (!historyError && !loadingRespuestas &&
               <div className="p-8 text-center text-xs text-slate-400 italic">
                 No hay inspecciones enviadas registradas en el sistema.
               </div>
@@ -2551,17 +2602,18 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                               <Check className="w-3 h-3" /> Firmado
                             </span>
                           ) : (
-                            <span className="text-[9px] text-slate-400 italic">Sin firma</span>
+                            <span className="text-[9px] text-slate-400">Ver en detalle</span>
                           )}
                         </td>
                         <td className="p-3.5 text-center">
                           <div className="flex items-center justify-center gap-1">
                             <button
-                              onClick={() => setSelectedResponseDetail(r)}
+                              onClick={() => openResponseDetail(r)}
+                              disabled={openingResponse !== null}
                               className="p-1.5 text-primary hover:bg-primary/10 rounded-lg transition cursor-pointer"
                               title="Ver detalle completo"
                             >
-                              <Eye className="w-4 h-4" />
+                              {openingResponse === r.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
                             </button>
                             <button
                               onClick={() => handleDeleteRespuesta(r.id)}

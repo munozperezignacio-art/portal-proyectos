@@ -1,0 +1,22 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"></head><body><div id="fixture"></div><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';
+import Prevencion from '../../src/components/Prevencion.jsx';
+import {supabase} from '../../src/supabaseClient.js';
+import '../../src/index.css';
+window.calls=[];window.fail=location.search.includes('fail');
+const permisos={'prevencion.registros.ver':true,'prevencion.registros.configurar':false,'prevencion.registros.crear':false};
+const user={id:999,empresa:'PRUEBA',rol:'Prevención',permisos,modulos:'prevencion',submenus:'prevencion_cumplimiento'};
+supabase.from=table=>{
+ const call={table,filters:[]};window.calls.push(call);
+ const query={select(fields){call.fields=fields;return this;},eq(...args){call.filters.push(args);return this;},order(){return this;},range(start,end){call.range=[start,end];return this;},single(){call.single=true;return this;},maybeSingle(){call.single=true;return this;},then(resolve,reject){return Promise.resolve().then(()=>{
+ if(table==='roles')return {data:{nombre:'Prevención',permisos}};
+ if(table==='usuarios')return {data:user};
+ if(table==='prevencion_respuestas'){
+  if(window.fail)return {error:{code:'42501',message:'permission denied'}};
+  const row={id:1,formulario_id:1,inspector:'Inspector prueba',proyecto_nombre:'Obra prueba',created_at:'2026-12-01T12:00:00Z',prevencion_formularios:{titulo:'Checklist prueba',categoria:'prevencion',empresa:'PRUEBA'}};
+  return {data:call.single?{...row,respuestas:{observacion:'Contenido conservado'}}:[row]};
+ }return {data:[]};
+ }).then(resolve,reject);}};return query;
+};
+createRoot(document.getElementById('fixture')).render(React.createElement(Prevencion,{user,onBack:()=>{}}));
+</script></body></html>
