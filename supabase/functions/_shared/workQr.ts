@@ -9,7 +9,7 @@ export async function resolveWorkQr(db:any,req:Request,context:any) {
  const result=await db.from('obras').select('id,nombre,empresa,estado,centro_gestion_id,ubicacion,cliente,administrador,admin_contrato,oficina_tecnica,prevencionista').eq('id',qr.data.obra_id).single();
  if(result.error)throw result.error;
  const work=result.data;
- if(work.estado!=='Activa')throw new Error('Esta obra no está activa para nuevos registros.');
+ if((work.estado||'Activa')!=='Activa')throw new Error('Esta obra no está activa para nuevos registros.');
  let actor:any=null;
  const jwt=(req.headers.get('authorization')||'').replace(/^Bearer\s+/i,'');
  const auth=await db.auth.getUser(jwt);

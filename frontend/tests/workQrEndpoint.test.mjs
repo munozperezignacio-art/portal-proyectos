@@ -19,5 +19,7 @@ const request=body=>handler(new Request('https://test',{method:'POST',body:JSON.
 let response=await request({action:'cargar'});assert.equal(response.status,200,await response.clone().text());const loaded=await response.json();assert.equal(loaded.initialAnswers.work,'Asturias III');assert.equal(loaded.initialAnswers.name,'Persona autorizada');assert(loaded.lockedFields.includes('work'));
 response=await request({action:'enviar',obra_id:999,proyecto_nombre:'Otra',inspector:'Falso',respuestas:{work:'Otra',name:'Falso',day:'2026-12-02'}});assert.equal(response.status,200,await response.clone().text());assert.equal(saved.proyecto_nombre,'Asturias III');assert.equal(saved.inspector,'Persona autorizada');assert.equal(saved.respuestas.work,'Asturias III');assert.equal(saved.respuestas.name,'Persona autorizada');
 response=await request({action:'enviar',respuestas:{}});assert.equal(response.status,400);
+work.estado=null;assert.equal((await request({action:'cargar'})).status,200);
+work.estado='Terminada';assert.equal((await request({action:'cargar'})).status,403);work.estado='Activa';
 member=false;assert.equal((await request({action:'cargar'})).status,403);member=true;active=false;assert.equal((await request({action:'cargar'})).status,403);
 console.log('PASS actual endpoint: trusted work/person, tamper rejection, required date, nonmember and disabled QR');
