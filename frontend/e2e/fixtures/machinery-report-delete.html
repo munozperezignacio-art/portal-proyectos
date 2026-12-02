@@ -1,0 +1,17 @@
+<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Eliminar reporte</title></head><body><div id="root"></div><script type="module">
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import MachineryReportDelete from '/src/components/MachineryReportDelete.jsx';
+import '/src/index.css';
+function Fixture(){
+  const [exists,setExists]=React.useState(true);
+  const role=new URLSearchParams(location.search).get('role')||'Administrador de Empresa';
+  const user={empresa:'QA',rol:role};
+  const report={id:70,empresa:'QA',equipo_tipo:'LRB18',equipo_patente:'PIL-02',fecha:'2026-11-25'};
+  return React.createElement('main',{className:'p-6'},exists?React.createElement(React.Fragment,null,
+    React.createElement('p',null,'LRB18 · 25/11/2026 · 20 h · 516 L'),
+    React.createElement(MachineryReportDelete,{user,report,onDeleted:()=>setExists(false)})
+  ):React.createElement('p',{role:'status'},'Reporte eliminado'));
+}
+createRoot(document.getElementById('root')).render(React.createElement(Fixture));
+</script></body></html>
