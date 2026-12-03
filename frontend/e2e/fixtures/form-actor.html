@@ -1,0 +1,16 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"></head><body><div id="fixture"></div><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';import PublicFormFiller from '../../src/components/PublicFormFiller.jsx';import WorkFormsPortal from '../../src/components/WorkFormsPortal.jsx';import {supabase} from '../../src/supabaseClient.js';import '../../src/index.css';
+window.requests=[];
+Object.defineProperty(supabase,'functions',{value:{invoke:async(name,{body})=>{
+window.requests.push(body);
+if(body.action==='obra_qr'){
+ if(!body.rut)return {data:{obra:'Asturias III',identificacion_requerida:true}};
+ if(!body.continuar_sin_asignacion)return {data:{obra:'Asturias III',confirmacion_requerida:true}};
+ return {data:{obra:'Asturias III',actor:{nombre:'Persona prueba'},formularios:[{id:1,titulo:'Registro prueba',token:'test'}]}};
+}
+if(body.action==='enviar')return {data:{ok:true}};
+if(!body.actorContext&&!body.workQrContext)return {data:{identificacion_requerida:true}};
+return {data:{form:{id:1,titulo:'Registro prueba',campos:[{id:'who',type:'data_lookup',source:'actor',selectorKey:'nombre',autofillKeys:['rut','cargo'],label:'Quien realiza',required:true},{id:'day',type:'date',label:'Fecha',required:true}]},actor:{nombre:'Persona prueba',identidad:'declarada por RUT'},initialAnswers:{who:{_id:'7',_display:'Persona prueba',nombre:'Persona prueba',rut:'12345678-5',cargo:'Operador'}},initialMetadata:{inspector:'Persona prueba'},lockedFields:['who'],centros:[],catalogos:{}}};
+}}});
+createRoot(document.getElementById('fixture')).render(location.search.includes('work')?React.createElement(WorkFormsPortal,{token:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'}):React.createElement(PublicFormFiller,{formToken:'test'}));
+</script></body></html>

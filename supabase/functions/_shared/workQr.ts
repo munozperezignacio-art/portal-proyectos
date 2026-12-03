@@ -1,6 +1,7 @@
 import {mobileFormPermission,mobileWorkAllowed} from './mobileForms.mjs';
 import {normalizeRut} from './equipmentQr.mjs';
 import {workFormEligible} from './workForms.mjs';
+import {resolveFormActor} from './formActor.ts';
 export async function resolveWorkQr(db:any,req:Request,context:any) {
  if(!/^[0-9a-f-]{36}$/i.test(context?.token||''))throw new Error('QR de obra inválido.');
  const qr=await db.from('obra_formularios_qr').select('obra_id,activo').eq('token',context.token).maybeSingle();
@@ -25,8 +26,13 @@ export async function resolveWorkQr(db:any,req:Request,context:any) {
  }else if(context.rut){
   const p=await db.rpc('obra_formulario_actor',{p_obra:work.id,p_rut:normalizeRut(context.rut)});
   if(p.error)throw p.error;
-  if(p.data?.length!==1)throw new Error('RUT no habilitado para esta obra. Revisa su asignación.');
-  actor={...p.data[0],identidad:'declarada por RUT'};
+  if(p.data?.length===1)actor={...p.data[0],identidad:'declarada por RUT',asignado_obra:true};
+  else {
+   actor=await resolveFormActor(db,req,work.empresa,context);
+   if(!actor)throw new Error('RUT no habilitado en la nómina de esta empresa.');
+   if(context.continuar_sin_asignacion!==true)return {work,actor:null,confirmacion_requerida:true};
+   actor={...actor,asignado_obra:false,continuo_sin_asignacion:true};
+  }
  }
  return {work,actor};
 }
@@ -48,7 +54,8 @@ export async function workQrAction(db:any,req:Request,body:any) {
   if(qr.error)throw qr.error;
   return {...qr.data,obra:w.data.nombre};
  }
- const {work,actor}=await resolveWorkQr(db,req,{token:body.token,rut:body.rut});
+ const {work,actor,confirmacion_requerida}=await resolveWorkQr(db,req,{token:body.token,rut:body.rut,continuar_sin_asignacion:body.continuar_sin_asignacion});
+ if(confirmacion_requerida)return {obra:work.nombre,confirmacion_requerida:true};
  if(!actor)return {obra:work.nombre,identificacion_requerida:true};
  const forms=[];
  for(let offset=0;;offset+=100){

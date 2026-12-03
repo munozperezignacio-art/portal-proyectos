@@ -5,6 +5,8 @@ import { normalizeRut, checklistCandidates } from '../_shared/equipmentQr.mjs';
 import {signMobileForm,verifyMobileForm,mobileFormPermission,mobileWorkAllowed} from '../_shared/mobileForms.mjs';
 import {resolveWorkQr,workQrAction} from '../_shared/workQr.ts';
 import {workFormEligible,workFormAutofill,prepareWorkQrForm} from '../_shared/workForms.mjs';
+import {actorField,actorAutofill} from '../_shared/formActor.mjs';
+import {resolveFormActor} from '../_shared/formActor.ts';
 
 const cors={"Access-Control-Allow-Origin":"https://www.obraxis.cl","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -97,10 +99,20 @@ Deno.serve(async(req)=>{
     }
     if(form.campos?.control_documental?.equipo_checklist_id&&!qrEquipment)return json({error:'Abre este checklist desde el QR del equipo para identificarte.'},403);
     const fields=Array.isArray(form.campos)?form.campos:(form.campos?.items||[]);
+    let formActor:any=workQr?.actor||qrActor||null;
+    if(fields.some(actorField)&&!formActor){
+      await log(false);
+      try{formActor=await resolveFormActor(db,req,form.empresa,body.actorContext);}catch(error){return json({error:error.message},403);}
+      if(!formActor){
+        if(action==='cargar')return json({identificacion_requerida:true,titulo:form.titulo});
+        return json({error:'Identifica quién realiza el formulario antes de enviarlo.'},403);
+      }
+    }
     const coreAnswers=qrEquipment?{qr_equipo:[qrEquipment.tipo,qrEquipment.patente].filter(Boolean).join(' · '),qr_rut:qrActor.rut,qr_nombre:qrActor.nombre,qr_cargo:qrActor.cargo||'Sin cargo informado',qr_fecha:qrDate}:{};
     const usage=form.campos?.control_documental?.tipo_registro==="maquinaria_uso";
     const usageField={source:"machinery",selectorKey:"patente",autofillKeys:["marca","tipo","horometro_inicial"]};
     const catalogFor=async(field:any,centers:any[])=>{
+      if(field.source==='actor')return [];
       if(field.source==="machinery"){
         const results:any[]=[];
         const control=form.campos?.control_documental||{};
@@ -196,9 +208,13 @@ Deno.serve(async(req)=>{
           if(f.source==='works')initialAnswers[f.id]=(catalogEntries.find(([id]:any)=>id===String(f.id))?.[1]||[]).find((r:any)=>Number(r.obra_id)===Number(qrWork?.id));
         }
       }
+      if(formActor&&fields.some(actorField)){
+        const automatic=actorAutofill(fields,formActor);Object.assign(initialAnswers,automatic.answers);lockedFields=[...new Set([...lockedFields,...automatic.locked])];
+        initialMetadata.inspector=formActor.nombre;
+      }
       const mobileReady=!usage&&!form.campos?.control_documental?.equipo_checklist_id;
       const mobile_snapshot=mobileActor&&mobileReady?await signMobileForm(form,mobileActor.auth_user_id,key):null;
-      await log(true); return json({form,branding:branding||null,centros:Array.isArray(centers)?centers:[],catalogos:Object.fromEntries(catalogEntries),initialAnswers,initialMetadata,lockedFields,mobile_snapshot});
+      await log(true); return json({form,branding:branding||null,centros:Array.isArray(centers)?centers:[],catalogos:Object.fromEntries(catalogEntries),initialAnswers,initialMetadata,lockedFields,mobile_snapshot,actor:fields.some(actorField)?formActor:null});
     }
     if(action!=="enviar")return json({error:"Acción inválida"},400);
     const answers=body?.respuestas;
@@ -206,6 +222,7 @@ Deno.serve(async(req)=>{
     delete answers._mobile;
     delete answers._especialidad;
     delete answers._obra_qr;
+    delete answers._quien_realiza;
     if(mobile&&usage)return json({error:'Los reportes de uso de maquinaria deben completarse en su módulo específico.'},400);
     if(qrEquipment){
       Object.assign(answers,Object.fromEntries(Object.entries(coreAnswers).filter(([id])=>fields.some((f:any)=>f.id===id))));
@@ -232,13 +249,18 @@ Deno.serve(async(req)=>{
       const scoped=centers.filter((c:any)=>Number(c.obra_id)===workQr.work.id);
       const catalogs=Object.fromEntries(await Promise.all(fields.filter((f:any)=>f.type==='data_lookup').map(async(f:any)=>[f.id,await catalogFor(f,scoped)])));
       Object.assign(answers,workFormAutofill(form,workQr.work,workQr.actor,catalogs).answers);
-      answers._obra_qr={obra_id:workQr.work.id,obra_nombre:workQr.work.nombre,persona_id:workQr.actor.id,nombre:workQr.actor.nombre,rut:workQr.actor.rut,cargo:workQr.actor.cargo,identidad:workQr.actor.identidad};
+      answers._obra_qr={obra_id:workQr.work.id,obra_nombre:workQr.work.nombre,persona_id:workQr.actor.id,nombre:workQr.actor.nombre,rut:workQr.actor.rut,cargo:workQr.actor.cargo,identidad:workQr.actor.identidad,continuo_sin_asignacion:workQr.actor.continuo_sin_asignacion===true};
       answers._qr_formulario={id:form.id,titulo:form.titulo,campos:form.campos,codigo:form.codigo,revision:form.revision,fecha_revision:form.fecha_revision,empresa:form.empresa};
+    }
+    if(formActor&&fields.some(actorField)){
+      Object.assign(answers,actorAutofill(fields,formActor).answers);
+      answers._quien_realiza={...formActor,obra_id:workQr?.work.id||null};
     }
     removeHiddenAnswers(fields,answers);
     const validationErrors=validateFormAnswers(fields,answers);
     if(validationErrors.length)return json({error:validationErrors.join("\n")},400);
     for(const field of fields.filter((field:any)=>field.type==="data_lookup")){
+      if(actorField(field))continue;
       const value=answers[field.id];
       if(!value)continue;
       if(value._id==="manual"&&!centerId&&!workId&&["works","responsibles"].includes(field.source)){
@@ -255,7 +277,7 @@ Deno.serve(async(req)=>{
       answers[field.id]={_id:record._id,_display:record._display,...Object.fromEntries(keys.filter((key:string)=>Object.hasOwn(record,key)&&!key.startsWith("_")).map((key:string)=>[key,record[key]]))};
     }
     const responsibleField=fields.find((field:any)=>field.type==="data_lookup"&&field.source==="responsibles");
-    const inspector=workQr?workQr.actor.nombre:qrActor?`${qrActor.nombre} · ${qrActor.cargo||''}`:clean(responsibleField?answers[responsibleField.id]?.nombre:body?.inspector,200)||"Trabajador Terreno",signature=clean(body?.firma_url,4*1024*1024)||null;
+    const inspector=formActor?formActor.nombre:workQr?workQr.actor.nombre:qrActor?`${qrActor.nombre} · ${qrActor.cargo||''}`:clean(responsibleField?answers[responsibleField.id]?.nombre:body?.inspector,200)||"Trabajador Terreno",signature=clean(body?.firma_url,4*1024*1024)||null;
     if(usage){
       const selected=answers.equipo_patente;
       const equipment=(await catalogFor(usageField,centers)).find((r:any)=>r.patente && String(r.patente).toUpperCase()===String(selected?.patente||selected).toUpperCase() && (!workId||Number(r.obra_id)===workId));

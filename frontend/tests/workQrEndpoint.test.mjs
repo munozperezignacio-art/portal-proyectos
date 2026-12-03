@@ -1,8 +1,8 @@
 import {readFile} from 'node:fs/promises';import {stripTypeScriptTypes} from 'node:module';import assert from 'node:assert/strict';
-let saved,handler,active=true,member=true;
+let saved,handler,active=true,member=true,roster=true;
 const form={id:1,empresa:'TEST',titulo:'Registro',publico_token:'form-token-1',campos:{items:[{id:'work',type:'text',label:'Obra'},{id:'name',type:'text',label:'Informante',autoSource:'actor.nombre'},{id:'day',type:'date',label:'Fecha',required:true}],control_documental:{todas_las_obras:true}}};
 const work={id:2,nombre:'Asturias III',empresa:'TEST',estado:'Activa',centro_gestion_id:20};
-globalThis.__workQrDb={auth:{getUser:async()=>({data:{user:null}})},rpc:async name=>({data:name==='obra_formulario_actor'?(member?[{id:7,nombre:'Persona autorizada',rut:'12345678-5',cargo:'Trabajador'}]:[]):[{id:20,obra_id:2,obra_nombre:work.nombre}]}),from:table=>{
+globalThis.__workQrDb={auth:{getUser:async()=>({data:{user:null}})},rpc:async name=>({data:name==='obra_formulario_actor'||name==='formulario_persona_empresa'?((name==='obra_formulario_actor'?member:roster)?[{id:7,nombre:'Persona autorizada',rut:'12345678-5',cargo:'Trabajador'}]:[]):[{id:20,obra_id:2,obra_nombre:work.nombre}]}),from:table=>{
  let insert;const filters={};const q={select(){return q;},eq(k,v){filters[k]=v;return q;},gte(){return q;},order(){return q;},range(){return q;},single(){return q;},maybeSingle(){return q;},insert(value){insert=value;return q;},then(a,b){let result={data:null,count:0};
  if(table==='obra_formularios_qr')result.data={obra_id:2,activo:active};
  if(table==='obras')result.data=work;
@@ -20,7 +20,12 @@ let response=await request({action:'cargar'});assert.equal(response.status,200,a
 response=await request({action:'enviar',obra_id:999,proyecto_nombre:'Otra',inspector:'Falso',respuestas:{work:'Otra',name:'Falso',day:'2026-12-02'}});assert.equal(response.status,200,await response.clone().text());assert.equal(saved.proyecto_nombre,'Asturias III');assert.equal(saved.inspector,'Persona autorizada');assert.equal(saved.respuestas.work,'Asturias III');assert.equal(saved.respuestas.name,'Persona autorizada');
 response=await request({action:'enviar',respuestas:{}});assert.equal(response.status,400);
 work.estado=null;assert.equal((await request({action:'cargar'})).status,200);
-response=await request({action:'enviar',workQrContext:null,inspector:'Persona sin obra',respuestas:{day:'2026-12-03'}});assert.equal(response.status,200,await response.clone().text());assert.equal(saved.formulario_id,form.id);assert.equal(saved.obra_id,null);assert.equal(saved.centro_gestion_id,null);assert.equal(saved.proyecto_nombre,null);
+response=await request({action:'cargar',workQrContext:null});assert.equal((await response.json()).identificacion_requerida,true);
+response=await request({action:'enviar',workQrContext:null,actorContext:{rut:'123456785'},inspector:'Persona sin obra',respuestas:{day:'2026-12-03'}});assert.equal(response.status,200,await response.clone().text());assert.equal(saved.formulario_id,form.id);assert.equal(saved.obra_id,null);assert.equal(saved.centro_gestion_id,null);assert.equal(saved.proyecto_nombre,null);assert.equal(saved.respuestas._quien_realiza.nombre,'Persona autorizada');
 work.estado='Terminada';assert.equal((await request({action:'cargar'})).status,403);work.estado='Activa';
-member=false;assert.equal((await request({action:'cargar'})).status,403);member=true;active=false;assert.equal((await request({action:'cargar'})).status,403);
+member=false;assert.equal((await request({action:'cargar'})).status,403);
+response=await request({action:'obra_qr',token:context.token,rut:context.rut});assert.equal((await response.json()).confirmacion_requerida,true);
+response=await request({action:'enviar',workQrContext:{...context,continuar_sin_asignacion:true},respuestas:{day:'2026-12-03',name:'Falso'}});assert.equal(response.status,200,await response.clone().text());assert.equal(saved.respuestas._obra_qr.continuo_sin_asignacion,true);assert.equal(saved.respuestas.name,'Persona autorizada');
+roster=false;assert.equal((await request({action:'enviar',workQrContext:{...context,continuar_sin_asignacion:true},respuestas:{day:'2026-12-03'}})).status,403);
+member=true;active=false;assert.equal((await request({action:'cargar'})).status,403);
 console.log('PASS actual endpoint: trusted work/person, tamper rejection, required date, nonmember and disabled QR');
