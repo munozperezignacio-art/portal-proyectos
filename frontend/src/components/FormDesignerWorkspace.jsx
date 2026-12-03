@@ -6,7 +6,7 @@ const DesignerContext = createContext(null);
 export function useDesignerSelection() { return useContext(DesignerContext); }
 const button = 'rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold';
 
-export default function FormDesignerWorkspace({settings, palette, actions, title, description, children}) {
+export default function FormDesignerWorkspace({settings, palette, actions, title, description, children, responses}) {
   const [tab, setTab] = useState('Diseño');
   const [selected, setSelected] = useState(null);
   const [panel, setPanel] = useState(null);
@@ -17,11 +17,12 @@ export default function FormDesignerWorkspace({settings, palette, actions, title
   return <DesignerContext.Provider value={{selected, setSelected, panel, preview:tab==='Vista previa'}}>
     <div className="form-designer" onChangeCapture={e=>{if(e.target.getAttribute('aria-label')!=='Buscar elementos')setDirty(true);}}>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
-        <nav aria-label="Etapas del diseñador" className="flex flex-wrap gap-2">{['Diseño','Ajustes','Vista previa'].map(name=><button key={name} type="button" aria-pressed={tab===name} onClick={()=>setTab(name)} className={`${button} ${tab===name?'bg-primary text-white':'bg-white text-slate-700'}`}>{name}</button>)}</nav>
+        <nav aria-label="Etapas del diseñador" className="flex flex-wrap gap-2">{['Diseño','Ajustes','Vista previa',...(responses ? ['Respuestas de este formulario'] : [])].map(name=><button key={name} type="button" aria-pressed={tab===name} onClick={()=>setTab(name)} className={`${button} ${tab===name?'bg-primary text-white':'bg-white text-slate-700'}`}>{name}</button>)}</nav>
         <span className="text-xs text-slate-500">{dirty?'Cambios sin guardar':'Guardado manual · revisa antes de guardar'}</span>
       </header>
       <div hidden={tab!=='Ajustes'} className="py-4">{settings}</div>
-      {tab!=='Ajustes' && <div className={tab==='Diseño'?`designer-columns ${selected == null ? 'designer-wide' : ''}`:'py-4'}>
+      {tab==='Respuestas de este formulario' && <div className="py-4">{responses}</div>}
+      {(tab==='Diseño'||tab==='Vista previa') && <div className={tab==='Diseño'?`designer-columns ${selected == null ? 'designer-wide' : ''}`:'py-4'}>
         {tab==='Diseño' && <aside className="designer-palette rounded-2xl border border-slate-200 bg-slate-50 p-3">
           <h3 className="mb-3 font-bold">Agregar elementos</h3>
           <input aria-label="Buscar elementos" placeholder="Buscar elementos…" value={search} onChange={e=>setSearch(e.target.value)} className="mb-3 w-full rounded-xl border border-slate-300 bg-white p-2 text-sm"/>

@@ -1,4 +1,5 @@
 import FormDesignerWorkspace, {DesignerField} from './FormDesignerWorkspace';
+import FormResponses from './FormResponses';
 import NotifiableAnswers from './NotifiableAnswers';
 import {MatrixList,newMatrixRows} from './QuestionMatrixDesigner';
 import React, { useState, useEffect } from 'react';
@@ -344,10 +345,6 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
       setErrorMsg('Selecciona al menos un cargo para cada campo Responsable.');
       return;
     }
-    if (!allWorks && !formCenterIds.length) {
-      setErrorMsg('Selecciona al menos un centro de gestión para publicar y registrar este formulario.');
-      return;
-    }
 
     setLoading(true);
     const token = 'FORM_' + Math.random().toString(36).substring(2, 9).toUpperCase();
@@ -498,6 +495,11 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
   };
 
   const resolveResponseForm = async (response) => {
+    if (!response.respuestas) {
+      const {data,error}=await supabase.from('prevencion_respuestas').select('*,prevencion_formularios!inner(titulo,categoria,empresa)').eq('id',response.id).eq('prevencion_formularios.empresa',user.empresa).single();
+      if(error)throw error;
+      response=data;
+    }
     if (response.respuestas?._mobile && response.respuestas?._qr_formulario) return { ...response, prevencion_formularios: response.respuestas._qr_formulario };
     if (response.prevencion_formularios?.campos) return response;
     if (!response.formulario_id) return response;
@@ -536,7 +538,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
     const resolved = await resolveResponseForm(response);
     const form = responseForm(resolved);
     const { generateFormPdf } = await import('../utils/pdfGenerator');
-    const base64 = await generateFormPdf({ form, metadata: { proyecto_nombre: response.proyecto_nombre || '', inspector: response.inspector || '' }, answers: response.respuestas || {}, mainSignature: response.firma_url, companyLogo: companyBranding?.logo_base64 });
+    const base64 = await generateFormPdf({ form, metadata: { proyecto_nombre: resolved.proyecto_nombre || '', inspector: resolved.inspector || '' }, answers: resolved.respuestas || {}, mainSignature: resolved.firma_url, companyLogo: companyBranding?.logo_base64 });
     const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     const link = document.createElement('a'); link.href = url; link.download = `${(form.titulo || 'Formulario').replace(/[^a-zA-Z0-9]/g, '_')}_${new Date(response.created_at || Date.now()).toISOString().slice(0, 10)}.pdf`; link.click(); URL.revokeObjectURL(url);
@@ -715,6 +717,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
 
           <form onSubmit={handleSaveForm} className="space-y-6">
             <FormDesignerWorkspace title={formTitle} description={formDesc}
+              responses={<FormResponses key={editingForm?.id||'new'} formId={editingForm?.id} company={user.empresa} canReview={canReview} canDownload={canDownload} onReview={reviewResponse} onDownload={async row=>{try{await downloadResponsePdf(row);}catch(error){setErrorMsg('No se pudo descargar la respuesta: '+error.message);}}}/>}
               settings={<>            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
               <div className="md:col-span-2 space-y-1">
                 <label className="block text-[10.5px] font-extrabold uppercase text-slate-600">Título del Formulario *</label>
@@ -775,11 +778,11 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
               </div>
               <div className="md:col-span-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3">
                 <div>
-                  <label className="block text-[10.5px] font-extrabold uppercase text-slate-600">Centros de gestión autorizados *</label>
-                  <p className="mt-1 text-[10px] text-slate-400">El enlace público solo podrá consultar y registrar información de los centros seleccionados.</p>
+                  <label className="block text-[10.5px] font-extrabold uppercase text-slate-600">Centros de gestión autorizados (opcional)</label>
+                  <p className="mt-1 text-[10px] text-slate-400">No es obligatorio asociar una obra. Las respuestas se guardan en este formulario. Esta selección limita los centros disponibles si agregas campos vinculados.</p>
                 </div>
                 <label className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs font-bold text-slate-700"><input type="checkbox" checked={allWorks} onChange={e => setAllWorks(e.target.checked)} />Todas las obras, actuales y futuras</label>
-                {allWorks ? <p className="text-xs text-slate-500">Incluye automáticamente las obras de esta empresa y sus centros activos, también cuando se creen nuevas obras. No incluye centros independientes sin obra.</p> : availableCenters.length ? <div className="flex flex-wrap gap-2">{availableCenters.map(center => <label key={center.id} className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-[10px] font-bold transition ${formCenterIds.includes(center.id) ? 'border-primary bg-primary text-white' : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-primary/50'}`}><input type="checkbox" className="sr-only" checked={formCenterIds.includes(center.id)} onChange={() => setFormCenterIds(current => current.includes(center.id) ? current.filter(id => id !== center.id) : [...current, center.id])} />{center.codigo} · {center.nombre}</label>)}</div> : <p className="text-[10px] text-amber-700">Crea primero un centro de gestión activo para poder publicar el formulario.</p>}
+                {allWorks ? <p className="text-xs text-slate-500">Incluye automáticamente las obras de esta empresa y sus centros activos, también cuando se creen nuevas obras. No incluye centros independientes sin obra.</p> : availableCenters.length ? <div className="flex flex-wrap gap-2">{availableCenters.map(center => <label key={center.id} className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-[10px] font-bold transition ${formCenterIds.includes(center.id) ? 'border-primary bg-primary text-white' : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-primary/50'}`}><input type="checkbox" className="sr-only" checked={formCenterIds.includes(center.id)} onChange={() => setFormCenterIds(current => current.includes(center.id) ? current.filter(id => id !== center.id) : [...current, center.id])} />{center.codigo} · {center.nombre}</label>)}</div> : <p className="text-[10px] text-amber-700">No hay centros disponibles. Puedes guardar el formulario sin asociarlo a una obra.</p>}
               </div>
 
               <div className="md:col-span-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3">
@@ -795,7 +798,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
               palette={<>            {/* Barra de herramientas para agregar campos */}
             <div className="space-y-3">
               <label className="block text-xs font-extrabold uppercase text-slate-700">Diseño de Campos y Preguntas</label>
-              <p className="text-[11px] text-slate-500">Cada respuesta registra centro de gestión, obra vinculada y usuario responsable desde el encabezado.</p>
+              <p className="text-[11px] text-slate-500">Las respuestas se guardan en este formulario. La obra solo se registra cuando corresponda.</p>
               <div className="flex flex-wrap gap-2">
                 {[['text','Texto corto'],['textarea','Texto largo'],['date','Fecha'],['time','Hora'],['select','Lista desplegable'],['radio','Selección múltiple · una respuesta'],['checkbox','Checkbox · varias respuestas'],['rating','Nivel de valoración'],['photo','Subir imágenes'],['signature','Dibujar firma'],['repeater','Grupo repetible']].map(([type,label]) => <button key={type} type="button" onClick={() => handleAddField(type)} className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">+ {label}</button>)}
                 <button type="button" onClick={() => addLinkedDataField('risk_matrix')} className="rounded-xl bg-rose-50 px-3.5 py-2 text-xs font-black text-rose-800 hover:bg-rose-100">+ Usar matriz de riesgo</button>
