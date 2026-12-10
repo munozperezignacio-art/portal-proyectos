@@ -1,7 +1,9 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {supabase} from '../supabaseClient';
+import EnexHistory from './EnexHistory';
 
 export default function EnexPending({company}) {
+  const [tab,setTab]=useState('pending');
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -45,6 +47,10 @@ export default function EnexPending({company}) {
   }
 
   return <section className="space-y-4">
+    <nav aria-label="Mis combustibles" className="flex flex-wrap gap-2 rounded-xl bg-slate-100 p-1">
+      {[['pending','Pendientes'],['history','Realizadas']].map(([key,label])=><button key={key} type="button" aria-pressed={tab===key} disabled={busy} onClick={()=>setTab(key)} className={`rounded-xl px-4 py-2.5 text-sm font-bold ${tab===key?'bg-primary text-white':'bg-white text-primary'} disabled:opacity-50`}>{label}</button>)}
+    </nav>
+    {tab==='history'?<EnexHistory key={company} company={company}/>:<>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-xl font-bold">Combustibles · Mis pendientes</h2>
       <button type="button" disabled={busy} onClick={() => setRevision(n => n + 1)} className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-primary disabled:opacity-50">Actualizar pendientes</button>
@@ -65,5 +71,6 @@ export default function EnexPending({company}) {
       {data.centers.length === 0 && <p className="text-sm text-amber-800">No hay centros de gestión activos. Solicita a Administración que habilite el centro correspondiente.</p>}
       <button type="button" disabled={!choices[r.id]} onClick={() => save(r.id)} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">Guardar asignación</button>
     </fieldset>)}
+    </>}
   </section>;
 }

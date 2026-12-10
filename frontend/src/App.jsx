@@ -668,7 +668,7 @@ function App() {
         </div>
 
         {/* Menu Navigation Links */}
-        {personalFuelAccess&&<button className="mx-4 my-2 rounded-lg border p-2 text-sm font-bold" onClick={()=>{setCurrentModule('combustibles');navigateTo(ENEX_PENDING_PATH);}}>Combustibles · Mis pendientes</button>}
+        {personalFuelAccess&&<button className="mx-4 my-2 rounded-lg border p-2 text-sm font-bold" onClick={()=>{setCurrentModule('combustibles');navigateTo(ENEX_PENDING_PATH);}}>Mis combustibles</button>}
         <RoleExplorer key={user.id+':'+user.empresa} user={user} name={preview?.role.nombre||''} onChange={switchRole}/>
         <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto">
           {/* Dashboard/Inicio */}

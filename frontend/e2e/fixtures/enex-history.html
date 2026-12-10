@@ -1,0 +1,6 @@
+<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root" style="max-width:1100px;margin:24px auto;padding:16px"></div><script type="module">
+import React from 'react';import{createRoot}from'react-dom/client';import '../../src/index.css';
+import EnexPending from '../../src/components/EnexPending.jsx';import{ supabase }from'../../src/supabaseClient.js';
+supabase.rpc=async(name,args)=>{const r=await fetch('/test-enex-history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,args})});return r.json();};
+createRoot(document.getElementById('root')).render(React.createElement(EnexPending,{company:'EMINSG'}));
+</script></body></html>
