@@ -1,5 +1,10 @@
 project_id = "wegphblwwcfidvdbdtdq"
 
+# Sincronización con Trello: valida x-cron-secret (pg_cron) o el JWT del
+# usuario dentro de la función.
+[functions.sincronizar-trello]
+verify_jwt = false
+
 # Estas funciones no usan el JWT del gateway porque son tareas internas de
 # pg_cron. Ambas rechazan toda solicitud cuyo x-cron-secret no coincida con el
 # secreto privado almacenado en Vault.
