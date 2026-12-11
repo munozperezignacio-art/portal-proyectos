@@ -1,5 +1,5 @@
 import React,{useEffect,useState,useRef} from 'react';
-import {Fuel} from 'lucide-react';
+import {Fuel,Download} from 'lucide-react';
 import './EnexFuel.css';
 import AssignmentWindow from './EnexAssignmentWindow';
 import EnexOwners from './EnexOwners';
@@ -7,6 +7,7 @@ import EnexInvoiceRules from './EnexInvoiceRules';
 import EnexInvoices from './EnexInvoices';
 import {groupFuelByVehicle} from '../utils/enexStatistics';
 import {filterFuelMovements} from '../utils/enexMovementFilters';
+import {downloadAssignments} from '../utils/enexAssignmentsExport';
 import {supabase} from '../supabaseClient';
 import useUserPermissions from '../utils/useUserPermissions';
 import {parseEnexCsv,planImport,summarize,createOperationGate} from '../utils/enex.js';
@@ -20,6 +21,7 @@ export default function EnexFuel({user}) {
  const allowed=action=>permissions[`maquinaria.enex.${action}`]===true;
  const [rows,setRows]=useState([]),[works,setWorks]=useState([]),[centers,setCenters]=useState([]);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [exporting,setExporting]=useState(false),exportGate=useRef(false);
  const [preview,setPreview]=useState(null),[confirmed,setConfirmed]=useState(false),[updated,setUpdated]=useState('');
  const [portal,setPortal]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[work,setWork]=useState(''),[center,setCenter]=useState(''),[status,setStatus]=useState(''),[search,setSearch]=useState('');
  const [editing,setEditing]=useState(null),[assignWork,setAssignWork]=useState(''),[assignCenter,setAssignCenter]=useState(''),[note,setNote]=useState('');
@@ -36,6 +38,14 @@ export default function EnexFuel({user}) {
  if(!allowed('ver'))return <p>Sin permiso para consultar combustible.</p>;
  const filtered=filterFuelMovements(rows,{portal,from,to,work,center,status,search});
  const total=summarize(filtered);
+ async function exportAssignments(){
+  if(busy||exportGate.current||!filtered.length||(from&&to&&from>to))return;
+  exportGate.current=true;setExporting(true);setError('');setNotice('');
+  try{
+   const count=await downloadAssignments({db:supabase,company:user.empresa,ids:filtered.map(r=>r.id),filters:{portal,from,to,work,center,status,search},filterLabels:[['Portal',portal||'Ambos'],['Desde',from||'Sin límite'],['Hasta',to||'Sin límite'],['Obra',works.find(w=>String(w.id)===work)?.nombre||'Todas'],['Centro',centers.find(c=>String(c.id)===center)?.nombre||'Todos'],['Estado',status==='assigned'?'Asignados':status==='pending'?'Pendientes':'Asignados y pendientes'],['Búsqueda',search||'Sin filtro']]});
+   setNotice(`Excel preparado: ${count} movimientos, con resumen y detalle de asignaciones.`);
+  }catch(e){setError(e.message);}finally{exportGate.current=false;setExporting(false);}
+ }
  async function chooseFile(event) {
   setError('');setPreview(null);setConfirmed(false);
   const file=event.target.files?.[0];if(!file)return;
@@ -75,6 +85,7 @@ export default function EnexFuel({user}) {
   </fieldset>
   {from&&to&&from>to&&<p role="alert" className="text-red-700">La fecha Desde no puede ser posterior a Hasta.</p>}
   <p className="enex-info">{filtered.length} de {rows.length} movimientos · Más recientes primero, según fecha y hora de la carga.</p>
+  <div className="enex-export-toolbar"><p>Descarga el resumen y el detalle según los filtros actuales.</p><button type="button" onClick={exportAssignments} disabled={busy||exporting||!filtered.length||Boolean(from&&to&&from>to)}><Download size={17} aria-hidden="true"/>{exporting?'Preparando Excel…':'Descargar asignaciones'}</button></div>
   {tab==='Estadísticas'?<div className="enex-table-wrap"><table><caption>Consumo por vehículo en el período seleccionado</caption><thead><tr>{['Vehículo','Portal','Cargas','Litros','Consumo ($)','Pendientes'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{groupFuelByVehicle(filtered).map(v=><tr key={v.portal+v.vehicle}>{[v.vehicle,v.portal,v.count,(v.litersMilli/1000).toLocaleString('es-CL'),v.debit.toLocaleString('es-CL'),v.pending].map((cell,i)=><td key={i}>{cell}</td>)}</tr>)}</tbody></table></div>:<>
   <section className="enex-info" aria-label="Movimientos sospechosos"><h3 className="font-bold">Movimientos sospechosos · revisión parcial</h3><p>{filtered.filter(r=>r.liters_milli>250000).length} cargas de más de 250 litros en los movimientos visibles.</p><p>Reglas por tarjeta: dos cargas consecutivas en menos de 30 minutos o más de tres cargas en un día. No evaluables todavía: la importación actual no contiene el identificador de tarjeta.</p><p>Una alerta indica que hay que revisar la carga; no confirma un uso indebido.</p></section>
   {allowed('importar')&&<fieldset disabled={busy}><legend>Importar lectura verificada</legend><input aria-label="CSV Enex" type="file" accept=".csv,text/csv" onChange={chooseFile}/>

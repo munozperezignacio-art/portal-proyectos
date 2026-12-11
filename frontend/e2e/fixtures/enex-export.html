@@ -1,0 +1,9 @@
+<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root" style="max-width:1200px;margin:auto;padding:16px"></div><script type="module">
+import React from 'react';import{createRoot}from'react-dom/client';import '../../src/index.css';
+import EnexFuel from '../../src/components/EnexFuel.jsx';import{ supabase }from'../../src/supabaseClient.js';
+const request=async(name,args)=>{const r=await fetch('/test-enex-export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,args})});return r.json();};
+supabase.rpc=request;
+supabase.from=table=>({select(){return this},eq(){return this},order(){return this},range(){return this},then(resolve,reject){return request('table',{table}).then(resolve,reject)}});
+const user={id:1,empresa:'EMINSG',_rolePreview:true,permisos:{'maquinaria.enex.ver':true}};
+createRoot(document.getElementById('root')).render(React.createElement(EnexFuel,{user}));
+</script></body></html>
