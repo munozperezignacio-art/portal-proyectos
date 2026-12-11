@@ -14,6 +14,9 @@ import {
 import { supabase } from "../supabaseClient";
 import { sendSystemEmail } from "../utils/emailService";
 import { buildExecutiveReportHtml } from "../utils/executiveReportHtml";
+import { safeReportDocument, printSafeReport } from "../utils/safeReportHtml";
+import useUserPermissions from "../utils/useUserPermissions";
+import { canSensitive } from "../utils/permissionsCatalog";
 
 const TEMPLATES = [
   [
@@ -108,6 +111,9 @@ export default function ExecutiveReportScheduler({
   obras = [],
   roles = [],
 }) {
+  const { permissions, loading: permissionsLoading } = useUserPermissions(user);
+  const canManage = !permissionsLoading && canSensitive(user, permissions, 'admin.permisos.configurar');
+  const canSend = canManage && canSensitive(user, permissions, 'admin.permisos.enviar');
   const [schedules, setSchedules] = useState([]),
     [runs, setRuns] = useState([]),
     [users, setUsers] = useState([]),
@@ -198,6 +204,7 @@ export default function ExecutiveReportScheduler({
   };
   const save = async (e) => {
     e.preventDefault();
+    if (!canManage) return setMessage('No tienes permiso para configurar informes.');
     if (form.alcance_tipo === "Seleccionadas" && !form.obras.length)
       return setMessage("Selecciona al menos una obra.");
     const payload = {
@@ -402,6 +409,8 @@ export default function ExecutiveReportScheduler({
     recordExecution = true,
     useAI = true,
   ) => {
+    if (recordExecution && !canManage) return setMessage('No tienes permiso para generar informes guardados.');
+    if (send && !canSend) return setMessage('No tienes permiso para enviar informes.');
     setBusy(true);
     try {
       const baseResult = preparedResult || (await buildEvm(schedule));
@@ -479,9 +488,11 @@ export default function ExecutiveReportScheduler({
     }
   };
   const remove = async (id) => {
+    if (!canManage) return;
     if (!confirm("¿Eliminar esta programación? El historial se conservará."))
       return;
-    await supabase.from("informes_programaciones").delete().eq("id", id);
+    const { error } = await supabase.from("informes_programaciones").delete().eq("id", id);
+    if (error) return setMessage(error.message);
     load();
   };
   const openCreate = () => {
@@ -504,6 +515,7 @@ export default function ExecutiveReportScheduler({
     setModal(true);
   };
   const toggle = async (schedule) => {
+    if (!canManage) return;
     const { error } = await supabase
       .from("informes_programaciones")
       .update({
@@ -520,13 +532,7 @@ export default function ExecutiveReportScheduler({
     load();
   };
   const printReport = (execution) => {
-    const reportWindow = window.open("", "_blank", "noopener,noreferrer");
-    if (!reportWindow) {
-      setMessage("El navegador bloqueó la ventana de impresión.");
-      return;
-    }
-    reportWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${execution.nombre || "Informe Obraxis"}</title><style>@page{size:A4;margin:12mm}body{margin:0;background:#fff} @media print{button{display:none!important}}</style></head><body>${execution.contenido_html || ""}<script>window.onload=()=>window.print()</script></body></html>`);
-    reportWindow.document.close();
+    printSafeReport(execution.contenido_html, execution.nombre || 'Informe Obraxis');
   };
   return (
     <div className="space-y-4">
@@ -544,6 +550,7 @@ export default function ExecutiveReportScheduler({
           </div>
           <button
             onClick={openCreate}
+            disabled={!canManage}
             className="flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-xs font-black"
           >
             <Plus className="h-4 w-4" />
@@ -577,12 +584,14 @@ export default function ExecutiveReportScheduler({
               <div className="flex items-center gap-1">
                 <button
                   onClick={() => toggle(s)}
+                  disabled={!canManage}
                   className={`rounded-full px-2.5 py-1 text-[9px] font-black ${s.activa ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"}`}
                 >
                   {s.activa ? "Activo" : "Pausado"}
                 </button>
                 <button
                   onClick={() => openEdit(s)}
+                  disabled={!canManage}
                   className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"
                   title="Editar informe"
                 >
@@ -590,6 +599,7 @@ export default function ExecutiveReportScheduler({
                 </button>
                 <button
                   onClick={() => remove(s.id)}
+                  disabled={!canManage}
                   className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"
                   title="Eliminar informe"
                 >
@@ -607,7 +617,7 @@ export default function ExecutiveReportScheduler({
                 Vista previa
               </button>
               <button
-                disabled={busy}
+                disabled={busy || !canManage}
                 onClick={() => run(s, false)}
                 className="flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-2 text-[10px] font-black text-white"
               >
@@ -708,7 +718,7 @@ export default function ExecutiveReportScheduler({
         <div className="fixed inset-0 z-[9999] overflow-y-auto bg-slate-950/70 p-4">
           <div className="mx-auto max-w-4xl">
             <div className="mb-3 flex justify-end gap-2">
-              {previewData && (
+              {previewData && canSend && (
                 <button
                   disabled={busy}
                   onClick={() => run(previewData.schedule, true, previewData.result)}
@@ -725,9 +735,7 @@ export default function ExecutiveReportScheduler({
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div
-              dangerouslySetInnerHTML={{ __html: preview }}
-            />
+            <iframe title="Vista previa del informe" sandbox="" srcDoc={safeReportDocument(preview)} className="h-[80vh] w-full rounded-xl bg-white" />
           </div>
         </div>
       )}
@@ -999,7 +1007,7 @@ export default function ExecutiveReportScheduler({
               {form.usar_ia !== false && <p className="mt-2 text-xs text-slate-500">La interpretación de IA se incorpora al generar el informe, no en esta vista previa.</p>}
               {draftPreviewError && <p role="alert" className="mt-3 text-sm text-red-700">{draftPreviewError}</p>}
               {draftPreview && draftPreview.key !== draftKey && <p role="status" className="mt-3 text-xs text-amber-800">Cambiaste la configuración. Actualiza la vista previa para ver el nuevo resultado.</p>}
-              {draftPreview?.key === draftKey && <iframe title="Vista previa del informe seleccionado" sandbox="" srcDoc={draftPreview.html} className="mt-4 h-[65vh] min-h-80 w-full rounded-xl border border-slate-200 bg-white" />}
+              {draftPreview?.key === draftKey && <iframe title="Vista previa del informe seleccionado" sandbox="" srcDoc={safeReportDocument(draftPreview.html)} className="mt-4 h-[65vh] min-h-80 w-full rounded-xl border border-slate-200 bg-white" />}
             </section>
             <button className="mt-6 w-full rounded-xl bg-slate-950 py-3 text-xs font-black text-white">
               {editingId ? "Guardar cambios" : "Guardar programación"}

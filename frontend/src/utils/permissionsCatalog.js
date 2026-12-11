@@ -112,3 +112,12 @@ export const can = (user, permissions, key) => {
 };
 
 export const mergePermissions = (...sources) => Object.assign({}, ...sources.filter(Boolean));
+
+// Sensitive operations use strict booleans, including for privileged users.
+// Keep the legacy approval key only when no canonical override exists.
+export const canSensitive = (user, permissions, key, legacyKey) => {
+  for (const candidate of [key, legacyKey].filter(Boolean)) {
+    if (Object.prototype.hasOwnProperty.call(permissions || {}, candidate)) return permissions[candidate] === true;
+  }
+  return defaultPermission(user, key);
+};

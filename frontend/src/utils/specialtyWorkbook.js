@@ -1,6 +1,7 @@
-import * as XLSX from 'xlsx';
+import {loadSpreadsheetEngine} from '../services/documentEngines.js';
 const number=v=>v==null||v===''?null:Number(v);
-export function parsePileWorkbook(buffer){
+export async function parsePileWorkbook(buffer){
+ const XLSX=await loadSpreadsheetEngine();
  const book=XLSX.read(buffer,{type:'array',cellDates:true});
  if(!book.Sheets['DISEÑO']||!book.Sheets.AVANCE)throw new Error('Se requieren las hojas DISEÑO y AVANCE del formato de pilas.');
  const design=XLSX.utils.sheet_to_json(book.Sheets['DISEÑO'],{header:1,defval:null});

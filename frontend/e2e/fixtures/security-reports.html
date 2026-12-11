@@ -1,0 +1,21 @@
+<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><main id="fixture"></main><script type="module">
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import '../../src/index.css';
+import ExecutiveReportScheduler from '../../src/components/ExecutiveReportScheduler.jsx';
+import SubcontratosObra from '../../src/components/SubcontratosObra.jsx';
+import {supabase} from '../../src/supabaseClient.js';
+import {safeReportDocument,printSafeReport} from '../../src/utils/safeReportHtml.js';
+window.safeReportDocument=safeReportDocument;
+window.printSafeReport=printSafeReport;
+supabase.from=table=>{
+ const request={table,operation:'select',filters:[]};
+ const run=async()=>{const r=await fetch('/__security-db',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request)});return r.json();};
+ const query={select(){return this;},insert(value){request.operation='insert';request.payload=value;return this;},update(value){request.operation='update';request.payload=value;return this;},delete(){request.operation='delete';return this;},eq(key,value){request.filters.push([key,value]);return this;},neq(){return this;},in(){return this;},gte(){return this;},order(){return this;},limit(){return this;},range(){return this;},maybeSingle(){request.single=true;return run();},single(){request.single=true;return run();},then(resolve,reject){return run().then(resolve,reject);}};
+ return query;
+};
+supabase.functions.invoke=async()=>({error:{message:'Los servicios externos están deshabilitados en esta prueba.'}});
+supabase.rpc=async(name,payload)=>{const r=await fetch('/__security-rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,payload})});return r.json();};
+const component=new URLSearchParams(location.search).has('subcontracts')?SubcontratosObra:ExecutiveReportScheduler;
+createRoot(document.getElementById('fixture')).render(React.createElement(component,{user:{id:1,usuario:'actor',nombre:'Actor real',correo:'actor@example.invalid',empresa:'TEST A',rol:'Revisor de prueba',rol_base:'Supervisor',permisos:{}},obra:{id:1,nombre:'Obra A',empresa:'TEST A'},obras:[{id:1,nombre:'Obra A',empresa:'TEST A',estado:'Activa'}],roles:[]}));
+</script></body></html>

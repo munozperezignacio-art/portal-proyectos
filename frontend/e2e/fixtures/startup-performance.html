@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body><div id="fixture"></div><script type="module">
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import '../../src/index.css';
+import App from '../../src/App.jsx';
+import {supabase} from '../../src/supabaseClient.js';
+
+// Only synthetic data: no authenticated session or production requests.
+window.calls=[];
+const profile={id:'performance-user',usuario:'Prueba',empresa:'Prueba',rol:'Inspector',rol_base:'Inspector',obras:'Todas',modulos:'obras',submenus:'',permisos:{'obras.gestion.ver':true},correo:'test@example.invalid'};
+supabase.auth.getUser=async()=>({data:{user:{id:'auth-test',email:profile.correo}},error:null});
+supabase.auth.onAuthStateChange=()=>({data:{subscription:{unsubscribe(){}}}});
+Object.defineProperty(supabase,'functions',{value:{invoke:async(name,options)=>{
+  window.calls.push({name,action:options?.body?.action});
+  return {data:{data:name==='runtime-config'?{}:[]},error:null};
+}}});
+supabase.from=name=>{
+  let columns='',single=false;
+  const query={
+    select(value){columns=value;return this;},
+    eq(){return this;},ilike(){return this;},order(){return this;},limit(){return this;},gte(){return this;},lte(){return this;},
+    maybeSingle(){single=true;return this;},single(){single=true;return this;},
+    then(resolve,reject){
+      window.calls.push({name,columns});
+      const data=name==='usuarios'?profile:name==='config_empresa'?{empresa:'Prueba',color_primario:'#1e3a8a',modulos_activos:'obras'}:single?null:[];
+      return Promise.resolve({data,error:null}).then(resolve,reject);
+    }
+  };
+  return query;
+};
+createRoot(document.getElementById('fixture')).render(React.createElement(App));
+</script></body></html>

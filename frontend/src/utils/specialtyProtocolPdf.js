@@ -1,4 +1,4 @@
-import {jsPDF} from 'jspdf';
+import {loadPdfEngine} from '../services/documentEngines.js';
 import geometry from './protocolTemplateGeometry.json' with {type:'json'};
 // Original Excel printouts, stripped of previous values, signatures and logos.
 const assets={ejecucion:[new URL('../assets/protocols/ejecucion-1.png',import.meta.url),new URL('../assets/protocols/ejecucion-2.png',import.meta.url)],topografia:[new URL('../assets/protocols/topografia-1.png',import.meta.url),new URL('../assets/protocols/topografia-2.png',import.meta.url)]};
@@ -6,9 +6,10 @@ const bounds={ejecucion:[[112.58,54.956,728.62,539.496],[124.7,54.956,716.38,539
 const date=v=>v?String(v).slice(0,10).split('-').reverse().join('-'):'';
 const number=(v,d=2)=>v==null||v===''?'':Number.isFinite(Number(v))?Number(v).toLocaleString('es-CL',{minimumFractionDigits:d,maximumFractionDigits:d}):String(v);
 const diff=(a,b)=>a==null||a===''||b==null||b===''?'':number(Number(a)-Number(b),3);
-export function createSpecialtyProtocolPdf(protocol,companyLogo=null,backgrounds){
+export async function createSpecialtyProtocolPdf(protocol,companyLogo=null,backgrounds){
  if(backgrounds?.length!==2||backgrounds.some(b=>!b?.length))throw new Error('No se cargó la plantilla original del protocolo.');
  if(!['ejecucion','topografia'].includes(protocol.tipo))throw new Error('Tipo de protocolo no reconocido.');
+ const jsPDF=await loadPdfEngine();
  const kind=protocol.tipo,s=protocol.snapshot,f=s.fijos||{},execution=kind==='ejecucion',size=execution?[841.92,595.32]:[595.32,841.92];
  const doc=new jsPDF({orientation:execution?'landscape':'portrait',unit:'pt',format:size});
  const hasControl=p=>['deformacion','cst','bst'].some(k=>p.topografia[k]!=null&&p.topografia[k]!=='');

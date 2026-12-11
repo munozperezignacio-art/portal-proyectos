@@ -1,0 +1,402 @@
+[
+  {
+    "schemaname": "public",
+    "tablename": "acreditaciones_resumen_obra",
+    "policyname": "acreditaciones_resumen_obra_manage",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "(EXISTS ( SELECT 1\n   FROM usuarios u\n  WHERE ((u.auth_user_id = ( SELECT auth.uid() AS uid)) AND (u.empresa = u.empresa))))",
+    "with_check": "(EXISTS ( SELECT 1\n   FROM usuarios u\n  WHERE ((u.auth_user_id = ( SELECT auth.uid() AS uid)) AND (u.empresa = u.empresa))))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "acreditaciones_resumen_obra",
+    "policyname": "acreditaciones_resumen_obra_select",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(EXISTS ( SELECT 1\n   FROM usuarios u\n  WHERE ((u.auth_user_id = ( SELECT auth.uid() AS uid)) AND (u.empresa = u.empresa))))",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "enex_assignment_audit",
+    "policyname": "enex_audit_insert",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(private.enex_allowed(empresa, 'editar'::text) AND (actor = auth.uid()) AND (pg_trigger_depth() > 0))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "enex_assignment_audit",
+    "policyname": "enex_audit_read",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "private.enex_allowed(empresa, 'ver'::text)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "enex_assignments",
+    "policyname": "enex_assignment_insert",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(private.enex_allowed(empresa, 'editar'::text) AND (actor = auth.uid()))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "enex_assignments",
+    "policyname": "enex_assignment_read",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "private.enex_allowed(empresa, 'ver'::text)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "enex_assignments",
+    "policyname": "enex_assignment_update",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "private.enex_allowed(empresa, 'editar'::text)",
+    "with_check": "(private.enex_allowed(empresa, 'editar'::text) AND (actor = auth.uid()))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "enex_import_receipts",
+    "policyname": "enex_receipt_insert",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(private.enex_allowed(empresa, 'importar'::text) AND (actor = auth.uid()))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "enex_import_receipts",
+    "policyname": "enex_receipt_read",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "private.enex_allowed(empresa, 'ver'::text)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "enex_invoice_rules",
+    "policyname": "enex_invoice_rules_insert",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(private.enex_allowed(empresa, 'editar'::text) AND private.enex_allowed(empresa, 'ver'::text) AND (actor = auth.uid()))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "enex_invoice_rules",
+    "policyname": "enex_invoice_rules_read",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "private.enex_allowed(empresa, 'ver'::text)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "enex_invoice_rules",
+    "policyname": "enex_invoice_rules_update",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "(private.enex_allowed(empresa, 'editar'::text) AND private.enex_allowed(empresa, 'ver'::text))",
+    "with_check": "(private.enex_allowed(empresa, 'editar'::text) AND private.enex_allowed(empresa, 'ver'::text) AND (actor = auth.uid()))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "enex_invoice_rules_audit",
+    "policyname": "enex_invoice_rules_audit_insert",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(private.enex_allowed(empresa, 'editar'::text) AND (actor = auth.uid()) AND (pg_trigger_depth() > 0))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "enex_invoice_rules_audit",
+    "policyname": "enex_invoice_rules_audit_read",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "private.enex_allowed(empresa, 'ver'::text)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "enex_movements",
+    "policyname": "enex_insert",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(private.enex_allowed(empresa, 'importar'::text) AND (actor = auth.uid()))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "enex_movements",
+    "policyname": "enex_read",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "private.enex_allowed(empresa, 'ver'::text)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "enex_owners",
+    "policyname": "enex_read_own_vehicles",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((owner_id = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1\n   FROM usuarios u\n  WHERE ((u.auth_user_id = ( SELECT auth.uid() AS uid)) AND (u.empresa = enex_owners.empresa)))))",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "enex_owners",
+    "policyname": "owners_manage",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "private.enex_allowed(empresa, 'editar'::text)",
+    "with_check": "(private.enex_allowed(empresa, 'editar'::text) AND (EXISTS ( SELECT 1\n   FROM usuarios u\n  WHERE ((u.empresa = enex_owners.empresa) AND (u.auth_user_id = enex_owners.owner_id)))) AND (EXISTS ( SELECT 1\n   FROM enex_movements m\n  WHERE ((m.empresa = enex_owners.empresa) AND (m.portal = enex_owners.portal) AND (m.vehicle = enex_owners.vehicle)))))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "equipo_documentos_qr",
+    "policyname": "equipo_docs_insert",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((NOT publico_qr) AND (created_by = auth.uid()) AND (EXISTS ( SELECT 1\n   FROM inventario_maquinaria e\n  WHERE ((e.id = equipo_documentos_qr.equipo_id) AND private.obraxis_permission(e.empresa, 'maquinaria.inventario.configurar'::text)))))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "equipo_documentos_qr",
+    "policyname": "equipo_docs_read",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(EXISTS ( SELECT 1\n   FROM inventario_maquinaria e\n  WHERE ((e.id = equipo_documentos_qr.equipo_id) AND private.obraxis_permission(e.empresa, 'maquinaria.inventario.ver'::text))))",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "equipo_documentos_qr",
+    "policyname": "equipo_docs_update",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "(EXISTS ( SELECT 1\n   FROM inventario_maquinaria e\n  WHERE ((e.id = equipo_documentos_qr.equipo_id) AND private.obraxis_permission(e.empresa, 'maquinaria.inventario.configurar'::text))))",
+    "with_check": "(EXISTS ( SELECT 1\n   FROM inventario_maquinaria e\n  WHERE ((e.id = equipo_documentos_qr.equipo_id) AND private.obraxis_permission(e.empresa, 'maquinaria.inventario.configurar'::text))))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "mandante_acreditaciones",
+    "policyname": "mandante_acreditaciones_empresas",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(EXISTS ( SELECT 1\n   FROM mandante_contratos c\n  WHERE ((c.id = mandante_acreditaciones.contrato_id) AND (( SELECT private.usuario_puede_empresa(c.empresa_mandante) AS usuario_puede_empresa) OR ((c.empresa_obraxis_vinculada IS NOT NULL) AND ( SELECT private.usuario_puede_empresa(c.empresa_obraxis_vinculada) AS usuario_puede_empresa))))))",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "mandante_acreditaciones",
+    "policyname": "mandante_acreditaciones_mandante",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "( SELECT private.usuario_puede_empresa(mandante_acreditaciones.empresa_mandante) AS usuario_puede_empresa)",
+    "with_check": "( SELECT private.usuario_puede_empresa(mandante_acreditaciones.empresa_mandante) AS usuario_puede_empresa)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "mandante_informes_config",
+    "policyname": "mandante_informes_config_manage",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "(EXISTS ( SELECT 1\n   FROM usuarios u\n  WHERE ((u.auth_user_id = ( SELECT auth.uid() AS uid)) AND (u.empresa = mandante_informes_config.empresa_mandante))))",
+    "with_check": "(EXISTS ( SELECT 1\n   FROM usuarios u\n  WHERE ((u.auth_user_id = ( SELECT auth.uid() AS uid)) AND (u.empresa = mandante_informes_config.empresa_mandante))))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "mandante_informes_config",
+    "policyname": "mandante_informes_config_select",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(EXISTS ( SELECT 1\n   FROM (mandante_contratos c\n     JOIN usuarios u ON ((u.auth_user_id = ( SELECT auth.uid() AS uid))))\n  WHERE ((c.id = mandante_informes_config.contrato_id) AND ((u.empresa = c.empresa_mandante) OR (u.empresa = c.empresa_obraxis_vinculada)))))",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "mandante_obligaciones",
+    "policyname": "mandante_obligaciones_empresas",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(EXISTS ( SELECT 1\n   FROM mandante_contratos c\n  WHERE ((c.id = mandante_obligaciones.contrato_id) AND (( SELECT private.usuario_puede_empresa(c.empresa_mandante) AS usuario_puede_empresa) OR ((c.empresa_obraxis_vinculada IS NOT NULL) AND ( SELECT private.usuario_puede_empresa(c.empresa_obraxis_vinculada) AS usuario_puede_empresa))))))",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "mandante_obligaciones",
+    "policyname": "mandante_obligaciones_mandante",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "( SELECT private.usuario_puede_empresa(mandante_obligaciones.empresa_mandante) AS usuario_puede_empresa)",
+    "with_check": "( SELECT private.usuario_puede_empresa(mandante_obligaciones.empresa_mandante) AS usuario_puede_empresa)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "role_notifications",
+    "policyname": "role_notifications_read",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "private.obraxis_actor_can_access_company(empresa)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "role_notifications",
+    "policyname": "role_notifications_write",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "private.obraxis_actor_can_manage_company(empresa)",
+    "with_check": "private.obraxis_actor_can_manage_company(empresa)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "subcontrato_asistencia",
+    "policyname": "colaboradora envia asistencia",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((contrato_colaborativo_id IS NOT NULL) AND (EXISTS ( SELECT 1\n   FROM contratos_colaborativos c\n  WHERE ((c.id = subcontrato_asistencia.contrato_colaborativo_id) AND (c.estado = 'Activo'::text) AND private.obraxis_actor_can_access_company(c.empresa_colaboradora)))))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "subcontrato_asistencia",
+    "policyname": "empresa_interna_select",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(EXISTS ( SELECT 1\n   FROM usuarios u\n  WHERE ((u.auth_user_id = ( SELECT auth.uid() AS uid)) AND ((u.empresa = subcontrato_asistencia.empresa) OR (lower(u.empresa) = 'obraxis'::text)))))",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "subcontrato_asistencia",
+    "policyname": "miembros contrato ven asistencia",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((contrato_colaborativo_id IS NOT NULL) AND (EXISTS ( SELECT 1\n   FROM contratos_colaborativos c\n  WHERE ((c.id = subcontrato_asistencia.contrato_colaborativo_id) AND (private.obraxis_actor_can_access_company(c.empresa_contratista) OR private.obraxis_actor_can_access_company(c.empresa_colaboradora))))))",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "subcontrato_avances",
+    "policyname": "colaboradora envia avances",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((contrato_colaborativo_id IS NOT NULL) AND (EXISTS ( SELECT 1\n   FROM contratos_colaborativos c\n  WHERE ((c.id = subcontrato_avances.contrato_colaborativo_id) AND (c.estado = 'Activo'::text) AND private.obraxis_actor_can_access_company(c.empresa_colaboradora)))))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "subcontrato_avances",
+    "policyname": "contratista revisa avances",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "(EXISTS ( SELECT 1\n   FROM contratos_colaborativos c\n  WHERE ((c.id = subcontrato_avances.contrato_colaborativo_id) AND private.obraxis_actor_can_access_company(c.empresa_contratista))))",
+    "with_check": "(EXISTS ( SELECT 1\n   FROM contratos_colaborativos c\n  WHERE ((c.id = subcontrato_avances.contrato_colaborativo_id) AND private.obraxis_actor_can_access_company(c.empresa_contratista))))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "subcontrato_avances",
+    "policyname": "empresa_interna_select",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(EXISTS ( SELECT 1\n   FROM usuarios u\n  WHERE ((u.auth_user_id = ( SELECT auth.uid() AS uid)) AND ((u.empresa = subcontrato_avances.empresa) OR (lower(u.empresa) = 'obraxis'::text)))))",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "subcontrato_avances",
+    "policyname": "miembros contrato ven avances",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((contrato_colaborativo_id IS NOT NULL) AND (EXISTS ( SELECT 1\n   FROM contratos_colaborativos c\n  WHERE ((c.id = subcontrato_avances.contrato_colaborativo_id) AND (private.obraxis_actor_can_access_company(c.empresa_contratista) OR private.obraxis_actor_can_access_company(c.empresa_colaboradora))))))",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "subcontrato_estados_pago",
+    "policyname": "colaboradora envia estados pago",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((contrato_colaborativo_id IS NOT NULL) AND (EXISTS ( SELECT 1\n   FROM contratos_colaborativos c\n  WHERE ((c.id = subcontrato_estados_pago.contrato_colaborativo_id) AND (c.estado = 'Activo'::text) AND private.obraxis_actor_can_access_company(c.empresa_colaboradora)))))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "subcontrato_estados_pago",
+    "policyname": "contratista revisa estados pago",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "(EXISTS ( SELECT 1\n   FROM contratos_colaborativos c\n  WHERE ((c.id = subcontrato_estados_pago.contrato_colaborativo_id) AND private.obraxis_actor_can_access_company(c.empresa_contratista))))",
+    "with_check": "(EXISTS ( SELECT 1\n   FROM contratos_colaborativos c\n  WHERE ((c.id = subcontrato_estados_pago.contrato_colaborativo_id) AND private.obraxis_actor_can_access_company(c.empresa_contratista))))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "subcontrato_estados_pago",
+    "policyname": "empresa_interna_select",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(EXISTS ( SELECT 1\n   FROM usuarios u\n  WHERE ((u.auth_user_id = ( SELECT auth.uid() AS uid)) AND ((u.empresa = subcontrato_estados_pago.empresa) OR (lower(u.empresa) = 'obraxis'::text)))))",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "subcontrato_estados_pago",
+    "policyname": "miembros contrato ven estados pago",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((contrato_colaborativo_id IS NOT NULL) AND (EXISTS ( SELECT 1\n   FROM contratos_colaborativos c\n  WHERE ((c.id = subcontrato_estados_pago.contrato_colaborativo_id) AND (private.obraxis_actor_can_access_company(c.empresa_contratista) OR private.obraxis_actor_can_access_company(c.empresa_colaboradora))))))",
+    "with_check": null
+  }
+]
