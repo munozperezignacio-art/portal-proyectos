@@ -26,7 +26,7 @@ test('QR resolves active operator by verified personnel and company; rejects mis
  let handler,saved=null,lookupError=false;
  let operators=[{id:'00000000-0000-0000-0000-000000000007',empresa:'TEST',trabajador_id:42,activo:true}];
  const db={rpc:async(name,args)=>{
-  if(name==='equipo_qr_persona')return {data:[{id:42,nombre:'Operador prueba',cargo:'Operador'}],error:null};
+  if(name==='equipo_qr_actor')return {data:[{id:42,nombre:'Operador prueba',cargo:'Operador'}],error:null};
   if(name==='registrar_reporte_maquinaria'){saved=args;return {data:{id:99},error:null};}
   return {data:[],error:null};
  },from:table=>{

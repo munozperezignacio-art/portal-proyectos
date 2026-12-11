@@ -19,8 +19,7 @@ test('public work selector, native controls, validation, independent signatures 
   });
   await page.goto('/?prevencion_form=test-token-123');
   await page.getByPlaceholder('Nombre del responsable').fill('Persona de prueba');
-  await page.getByRole('combobox',{name:'Obra',exact:true}).selectOption('1');
-  await expect(page.getByText('Administrador demo',{exact:true})).toBeVisible();
+  await page.getByRole('combobox',{name:'Obra',exact:true}).fill('Obra demo');
   await page.getByRole('combobox',{name:'Lista de prueba'}).selectOption('Segunda');
   await page.locator('input[type=date]').first().fill('2026-10-28');
   await page.locator('input[type=time]').first().fill('08:30');
@@ -38,6 +37,8 @@ test('public work selector, native controls, validation, independent signatures 
   await page.getByRole('button',{name:'Enviar',exact:true}).click();
   await expect(page.getByText('¡Inspección Enviada con Éxito!')).toBeVisible();
   expect(submitted.obra_id).toBe(1);
+  // Since 8d7c211 the work is a free-text input with suggestions; linked data is saved, not shown under the field.
+  expect(submitted.respuestas.work.admin_contrato).toBe('Administrador demo');
   expect(submitted.respuestas.sign1).toMatch(/^data:image/);
   expect(submitted.respuestas.sign2).not.toBe(submitted.respuestas.sign1);
   const base64=await page.evaluate(async ({fields,answers})=>{

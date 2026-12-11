@@ -19,6 +19,8 @@ test('jornadas: permisos, cierre único, repetición, conflictos y aislamiento',
  insert into usuarios values(1,'00000000-0000-4000-8000-000000000001','A','Admin','a','Administrador de Empresa',null,'Todas'),(2,'00000000-0000-4000-8000-000000000002','A','Ejecutor','e','Supervisor',null,'Todas');
  set test.uid='00000000-0000-4000-8000-000000000001';`);
  await db.exec(await readFile(new URL('../../supabase/schema/specialty-reporting.sql',import.meta.url),'utf8'));
+ // Closing a day requires the bucket volume configured in Calidad for the work (0,3 m3 x 4 paladas = 1,2 m3).
+ await db.exec(`insert into private.specialty_quality_work(obra_id,datos) values(1,'{"volumen_cuchara":"0.3"}')`);
  const call=async(action,data,work=1)=>(await db.query('select public.specialty_api($1,$2,$3) as r',[work,action,JSON.stringify(data)])).rows[0].r;
  await call('configure',{partida_id:1,ejecucion:'00000000-0000-4000-8000-000000000002',activa_desde:'2026-01-01'});
  await call('catalog',{partida_id:1,rows:[{etapa:'1',numero:'1',norte:1,este:2,longitud_diseno:6}]});
@@ -39,7 +41,8 @@ test('jornadas: permisos, cierre único, repetición, conflictos y aislamiento',
  assert.equal((await db.query('select count(*)::int n,sum(cantidad) total from avances_produccion_partidas')).rows[0].n,1);
  await assert.rejects(call('close',{...payload,id:'10000000-0000-4000-8000-000000000002',fecha:'2026-01-02'}),/ya ejecutada/);
  await assert.rejects(call('state',{},2),/No autorizado/);
- await assert.rejects(db.exec("insert into avances_produccion_partidas(obra_id,partida_id,partida,created_at,cantidad) values(1,1,'Pilas','2026-02-01',1)"),/especialidad/);
+ // Since adc77b3 manual numeric progress is allowed, but never on a date that already has a specialty session.
+ await assert.rejects(db.exec("insert into avances_produccion_partidas(obra_id,partida_id,partida,created_at,cantidad) values(1,1,'Pilas','2026-01-01T12:00:00Z',1)"),/Ya existe una jornada por especialidad/);
  await assert.rejects(db.exec('delete from avances_produccion_partidas'),/vinculado/);
  await db.exec("set test.uid='00000000-0000-4000-8000-000000000001';insert into avances_produccion_partidas(obra_id,partida_id,partida,created_at,cantidad) values(1,1,'Pilas','2025-12-01T12:00:00Z',1)");
  await call('catalog',{partida_id:1,rows:[{etapa:'1',numero:'2',norte:2,este:2,longitud_diseno:6}]});

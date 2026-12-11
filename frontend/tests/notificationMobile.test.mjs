@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {createRequire} from 'node:module';
-const require=createRequire(new URL('../../mobile/package.json',import.meta.url));const ts=require('typescript');
+// Prefer the mobile app's TypeScript; the frontend CI job only installs frontend dependencies.
+const loadTypeScript=()=>{try{return createRequire(new URL('../../mobile/package.json',import.meta.url))('typescript');}catch{return createRequire(import.meta.url)('typescript');}};const ts=loadTypeScript();
 const source=readFileSync(new URL('../../mobile/src/app/notificacion/[id].tsx',import.meta.url),'utf8');
 const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 async function open(value,record=null){

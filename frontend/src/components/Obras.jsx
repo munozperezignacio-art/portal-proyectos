@@ -6236,7 +6236,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   </h3>
                   <p className="text-[11px] text-slate-500">Gestión de precios unitarios (P.U.), cantidades y presupuesto directo de la obra</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={openWorkBudgetImporter}
                     disabled={preparingWorkBudget}
@@ -10225,7 +10225,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <h3 className="font-extrabold text-slate-800 text-sm">
                 {partidaFormData.es_titulo || partidaFormData.unidad === 'TITULO' ? '📁 Insertar Título o Grupo de Obra' : (editingPartida ? 'Editar Partida de Obra' : 'Crear Nueva Partida de Obra')}
               </h3>
-              <button onClick={() => setShowPartidaModal(false)} className="text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer">✕</button>
+              <button type="button" aria-label="Cerrar partida" onClick={() => setShowPartidaModal(false)} className="shrink-0 rounded-lg p-2 -m-2 text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
             <form
