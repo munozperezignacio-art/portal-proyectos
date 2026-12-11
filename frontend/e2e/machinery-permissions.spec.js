@@ -26,6 +26,20 @@ for(const [section,label,button,placeholder] of [['fallas','Analizar Flota','Rep
   await open(page);await page.getByText(label,{exact:true}).click();await expect(page.getByRole('button',{name:button,exact:true})).toBeDisabled();
  });
 }
+test('uso registra la obra donde se usó según la fecha',async({page})=>{
+ await open(page,'section=uso&assigned=1');await page.getByText('Registrar Horómetro',{exact:true}).click();
+ await page.getByRole('button',{name:'Registrar Horómetro / Uso'}).click();
+ const form=page.locator('form').last();
+ await expect(form.getByText('Selecciona primero la fecha del reporte.')).toBeVisible();
+ await form.locator('input[type=date]').fill('2025-12-31');
+ await expect(form.getByText(/no tenía obra asignada en esa fecha/)).toBeVisible();
+ await form.locator('input[type=date]').fill('2026-11-24');
+ await expect(form.getByLabel('Obra donde se usó *')).toHaveValue('Obra de prueba');
+ await form.locator('input[type=number]').nth(1).fill('102');
+ await page.getByRole('combobox',{name:'Operador a cargo'}).selectOption('1');
+ await form.locator('button[type=submit]').click();await page.getByRole('button',{name:'Confirmar fecha y enviar'}).click();
+ await expect.poll(()=>page.evaluate(()=>window.writes.find(w=>w.table==='maquinaria_uso_diario'&&w.operation==='insert')?.payload?.[0]?.obra_nombre)).toBe('Obra de prueba');
+});
 test('uso se registra sin permiso de crear inventario',async({page})=>{
  await open(page,'section=uso');await page.getByText('Registrar Horómetro',{exact:true}).click();
  await page.getByRole('button',{name:'Registrar Horómetro / Uso'}).click();

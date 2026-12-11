@@ -30,6 +30,7 @@ import EquipmentCategories from './EquipmentCategories';
 import EquipmentObligationsFields from './EquipmentObligationsFields';
 import {withParentMeters} from '../utils/equipmentParentMeter';
 import { hasAssignedWork } from '../utils/equipmentAssignments';
+import { worksForEquipmentOnDate } from '../utils/machineryWorkOnDate';
 
 
 // Listado de feriados nacionales en Chile (MM-DD)
@@ -144,6 +145,8 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
   // 3. Estados Registro de Uso y Horómetros
   const [usoList, setUsoList] = useState([]);
   const [usoModalOpen, setUsoModalOpen] = useState(false);
+  // Works the equipment was assigned to on the report date ("dónde se usó"), as the QR report does.
+  const [usoWorks, setUsoWorks] = useState({ loading: false, list: [], error: '' });
   const [usoForm, setUsoForm] = useState({
     equipo_id: '',
     equipo_patente: '',
@@ -155,6 +158,21 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
     operador: '',
     observaciones: ''
   });
+  useEffect(() => {
+    if (!usoModalOpen || !usoForm.equipo_id || !usoForm.fecha) { setUsoWorks({ loading: false, list: [], error: '' }); return undefined; }
+    let active = true;
+    const equipment = maquinaria.find(m => String(m.id) === String(usoForm.equipo_id));
+    setUsoWorks({ loading: true, list: [], error: '' });
+    supabase.from('maquinaria_periodos_costo').select('equipo_id,obra_id,desde,hasta').eq('empresa', user?.empresa).eq('equipo_id', usoForm.equipo_id)
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) { setUsoWorks({ loading: false, list: [], error: 'No se pudieron consultar las asignaciones del equipo.' }); return; }
+        const list = worksForEquipmentOnDate({ equipment, periods: data || [], works: obras, date: usoForm.fecha });
+        setUsoWorks({ loading: false, list, error: '' });
+        setUsoForm(prev => ({ ...prev, obra_nombre: list.length === 1 ? list[0].nombre : list.some(w => w.nombre === prev.obra_nombre) ? prev.obra_nombre : '' }));
+      });
+    return () => { active = false; };
+  }, [usoModalOpen, usoForm.equipo_id, usoForm.fecha, maquinaria, obras, user?.empresa]);
 
   // 4. Estados Reserva y Disponibilidad Futura (con Edición y Detalles)
   const [reservasList, setReservasList] = useState([]);
@@ -522,6 +540,10 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
     const hIni = parseFloat(usoForm.horometro_inicial) || 0;
     const hFin = parseFloat(usoForm.horometro_final) || 0;
     if (hFin < hIni) { setErrorMsg('La lectura final no puede ser inferior a la lectura inicial registrada.'); return; }
+    if (!usoForm.fecha) { setErrorMsg('Selecciona la fecha del reporte.'); return; }
+    if (usoWorks.loading) { setErrorMsg('Espera a que se carguen las obras asignadas al equipo.'); return; }
+    if (usoWorks.error) { setErrorMsg(usoWorks.error); return; }
+    if (usoWorks.list.length && !usoWorks.list.some(w => w.nombre === usoForm.obra_nombre)) { setErrorMsg('Selecciona la obra donde se usó el equipo.'); return; }
     const hrsTrabajadas = Math.max(0, hFin - hIni);
 
     const eq = maquinaria.find(m => m.id.toString() === usoForm.equipo_id.toString());
@@ -530,7 +552,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
       equipo_id: usoForm.equipo_id,
       equipo_tipo: eq ? eq.tipo : 'Equipo',
       equipo_patente: eq ? eq.patente : usoForm.equipo_patente,
-      obra_nombre: eq ? (eq.obra_nombre || 'Bodega Central / Libre') : usoForm.obra_nombre,
+      obra_nombre: usoWorks.list.length ? usoForm.obra_nombre : 'Bodega / Sin asignar',
       fecha: usoForm.fecha,
       horometro_inicial: hIni,
       horometro_final: hFin,
@@ -2613,6 +2635,18 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                   className="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-800"
                   required
                 />
+              </div>
+
+              <div>
+                <label htmlFor="uso-obra" className="block text-[10px] font-bold uppercase text-slate-600 mb-1">Obra donde se usó *</label>
+                {!usoForm.fecha ? <p className="text-xs text-slate-500">Selecciona primero la fecha del reporte.</p>
+                  : usoWorks.loading ? <p role="status" className="text-xs text-slate-500">Consultando asignaciones…</p>
+                  : usoWorks.error ? <p role="alert" className="text-xs text-rose-700">{usoWorks.error}</p>
+                  : usoWorks.list.length ? <select id="uso-obra" required value={usoForm.obra_nombre || ''} onChange={(e) => setUsoForm(prev => ({ ...prev, obra_nombre: e.target.value }))} className="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-800">
+                      {usoWorks.list.length > 1 && <option value="">Seleccionar obra asignada en esa fecha</option>}
+                      {usoWorks.list.map(w => <option key={w.id} value={w.nombre}>{w.nombre}</option>)}
+                    </select>
+                  : <p className="text-xs text-slate-500">El equipo no tenía obra asignada en esa fecha. Se registrará como Bodega / Sin asignar.</p>}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
