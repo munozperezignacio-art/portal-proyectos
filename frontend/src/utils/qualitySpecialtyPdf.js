@@ -1,5 +1,6 @@
-import {jsPDF} from 'jspdf';
-export function qualitySpecialtyPdf(record){
+import {loadPdfEngine} from '../services/documentEngines.js';
+export async function qualitySpecialtyPdf(record){
+ const jsPDF=await loadPdfEngine();
  const doc=new jsPDF({unit:'mm',format:'a4'}),s=record.snapshot;
  let y=20;
  const line=(text,bold=false)=>{

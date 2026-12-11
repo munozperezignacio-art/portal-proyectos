@@ -15,5 +15,6 @@ export function setModulePermissions(permissions,module,value) {
 }
 export function moduleHasViewAccess(user,permissions,id) {
   const module=id==='calidad'?{permissionModule:'obras',menus:[{id:'calidad'}]}:PERMISSIONS_CATALOG.find(m=>m.id===permissionModuleId(id));
-  return !module || module.menus.some(menu=>can(user,permissions,permissionKey(module.permissionModule || module.id,menu.id,'ver')));
+  // Only menus that define a 'ver' action can grant module visibility.
+  return !module || module.menus.filter(menu=>!menu.actions || menu.actions.includes('ver')).some(menu=>can(user,permissions,permissionKey(module.permissionModule || module.id,menu.id,'ver')));
 }
