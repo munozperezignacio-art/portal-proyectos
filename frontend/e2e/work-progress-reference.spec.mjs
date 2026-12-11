@@ -18,7 +18,7 @@ test('create and edit work-local reference, proportional duration, cancel and pe
  await expect(page.getByRole('heading',{name:'Crear Nueva Partida de Obra'})).toHaveCount(0);
  await table.locator('tbody tr').filter({hasText:'Servicio camión aljibe'}).getByTitle('Editar partida',{exact:true}).click();
  await expect(page.getByLabel('Avance de la partida')).toHaveValue('2');
- await page.getByRole('button',{name:'✕',exact:true}).click();
+ await page.getByRole('button',{name:'Cerrar partida',exact:true}).click();
  await page.getByRole('button',{name:/Nueva Partida|Agregar Partida/i}).first().click();
  await expect(page.getByRole('heading',{name:'Crear Nueva Partida de Obra'})).toBeVisible();
  await page.getByPlaceholder('Ej. Excavaciones e Instalación de Moldajes').fill('Control proporcional');
