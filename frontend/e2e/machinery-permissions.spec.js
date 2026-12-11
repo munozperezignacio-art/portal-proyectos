@@ -20,6 +20,7 @@ for(const [section,label,button,placeholder] of [['fallas','Analizar Flota','Rep
  test(`${section}: guarda con permiso propio, bloquea con permiso de inventario`,async({page})=>{
   await open(page,`section=${section}`);await page.getByText(label,{exact:true}).click();
   await page.getByRole('button',{name:button,exact:true}).click();await page.getByPlaceholder(placeholder).fill('Prueba local');
+  await page.locator('input[type=date]').last().fill('2026-11-24');
   await page.getByRole('button',{name:section==='fallas'?'Registrar falla':'Guardar mantención',exact:true}).click();
   await expect.poll(()=>page.evaluate(()=>window.writes.length)).toBe(1);
   await open(page);await page.getByText(label,{exact:true}).click();await expect(page.getByRole('button',{name:button,exact:true})).toBeDisabled();
@@ -28,7 +29,7 @@ for(const [section,label,button,placeholder] of [['fallas','Analizar Flota','Rep
 test('uso se registra sin permiso de crear inventario',async({page})=>{
  await open(page,'section=uso');await page.getByText('Registrar Horómetro',{exact:true}).click();
  await page.getByRole('button',{name:'Registrar Horómetro / Uso'}).click();
- const form=page.locator('form').last();await form.locator('input[type=number]').nth(1).fill('102');
+ const form=page.locator('form').last();await form.locator('input[type=date]').fill('2026-11-24');await form.locator('input[type=number]').nth(1).fill('102');
  await page.getByRole('combobox',{name:'Operador a cargo'}).selectOption('1');
  await form.locator('button[type=submit]').click();await page.getByRole('button',{name:'Confirmar fecha y enviar'}).click();
  await expect.poll(()=>page.evaluate(()=>window.writes.some(w=>w.table==='maquinaria_uso_diario'&&w.operation==='insert'))).toBe(true);

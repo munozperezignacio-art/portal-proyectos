@@ -2603,6 +2603,18 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                 </select>
               </div>
 
+              <div>
+                <label htmlFor="uso-fecha" className="block text-[10px] font-bold uppercase text-slate-600 mb-1">Fecha del reporte *</label>
+                <input
+                  id="uso-fecha"
+                  type="date"
+                  value={usoForm.fecha}
+                  onChange={(e) => setUsoForm(prev => ({ ...prev, fecha: e.target.value }))}
+                  className="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-800"
+                  required
+                />
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[10px] font-bold uppercase text-slate-600 mb-1">H. Inicial (hrs) *</label>
