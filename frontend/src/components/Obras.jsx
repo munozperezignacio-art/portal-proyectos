@@ -6236,7 +6236,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   </h3>
                   <p className="text-[11px] text-slate-500">Gestión de precios unitarios (P.U.), cantidades y presupuesto directo de la obra</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={openWorkBudgetImporter}
                     disabled={preparingWorkBudget}
