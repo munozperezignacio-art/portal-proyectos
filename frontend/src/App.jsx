@@ -83,7 +83,7 @@ function GroupedModuleLinks({ modules, currentModule, onSelect }) {
     const entries = modules.filter(module => group.ids.includes(module.id));
     if (!entries.length) return null;
     return <div key={group.label} className="space-y-1.5">
-      <p className="px-3 pt-3 text-[9px] font-black uppercase tracking-[0.14em] text-slate-400">{group.label}</p>
+      <p className="px-3 pt-3 text-xs font-black uppercase tracking-[0.14em] text-slate-400">{group.label}</p>
       {entries.map(module => <button key={module.id} onClick={() => onSelect(module)} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer text-left ${currentModule === module.id ? 'bg-primary text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}><span className="shrink-0">{module.sidebarIcon}</span><span className="leading-snug flex-1 min-w-0">{module.sidebarTitle || module.title}</span></button>)}
     </div>;
   });
@@ -618,7 +618,7 @@ function App() {
             />
             <div className="flex flex-col min-w-0">
               <span className="text-slate-800 font-extrabold text-[13px] tracking-wide uppercase leading-tight">Obraxis</span>
-              <span className="text-slate-400 font-black text-[9px] uppercase tracking-wider truncate leading-none mt-0.5">
+              <span className="text-slate-400 font-black text-xs uppercase tracking-wider truncate leading-none mt-0.5">
                 {activeUserContext?.empresa || 'Obraxis'}
               </span>
             </div>
@@ -635,7 +635,7 @@ function App() {
         {/* Cambiador de Empresa para Superusuario Obraxis (Escritorio) */}
         {user && user.empresa === 'Obraxis' && (user.rol_base || user.rol || 'Inspector').toLowerCase() === 'superusuario' && empresasList.length > 0 && (
           <div className="p-4 border-b border-slate-100 bg-slate-50/50 space-y-1.5 animate-in fade-in duration-200">
-            <div className="flex items-center gap-1.5 text-[9px] font-extrabold text-slate-500 uppercase tracking-wider">
+            <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-500 uppercase tracking-wider">
               <Building2 className="w-3.5 h-3.5 text-primary" />
               <span>Trabajar en Empresa</span>
             </div>
@@ -662,7 +662,7 @@ function App() {
           </div>
           <div className="flex-1 overflow-hidden">
             <h4 className="text-xs font-bold text-slate-800 truncate">{user.usuario}</h4>
-            <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider truncate">{user.rol}</p>
+            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider truncate">{user.rol}</p>
           </div>
           {!preview&&!mobileLayout&&<React.Suspense fallback={null}><PlatformNotificationCenter user={activeUserContext} onNavigate={openNotificationDestination}/></React.Suspense>}
         </div>
@@ -753,7 +753,7 @@ function App() {
           </div>
           <div className="flex items-center gap-2">
             {!preview&&mobileLayout&&<React.Suspense fallback={null}><PlatformNotificationCenter compact user={activeUserContext} onNavigate={openNotificationDestination}/></React.Suspense>}
-            <span className="text-[10px] font-bold bg-white/15 px-2.5 py-1 rounded-full uppercase">{activeUserContext?.empresa || 'Obraxis'}</span>
+            <span className="text-xs font-bold bg-white/15 px-2.5 py-1 rounded-full uppercase">{activeUserContext?.empresa || 'Obraxis'}</span>
           </div>
         </header>
 
@@ -776,7 +776,7 @@ function App() {
                   />
                   <div className="flex flex-col min-w-0">
                     <span className="text-slate-800 font-extrabold text-[12px] tracking-wide uppercase leading-tight">Obraxis</span>
-                    <span className="text-slate-400 font-black text-[8px] uppercase tracking-wider truncate leading-none mt-0.5">
+                    <span className="text-slate-400 font-black text-xs uppercase tracking-wider truncate leading-none mt-0.5">
                       {activeUserContext?.empresa || 'Obraxis'}
                     </span>
                   </div>
@@ -789,7 +789,7 @@ function App() {
               {/* Cambiador de Empresa para Superusuario Obraxis (Móvil) */}
               {user && user.empresa === 'Obraxis' && (user.rol_base || user.rol || 'Inspector').toLowerCase() === 'superusuario' && empresasList.length > 0 && (
                 <div className="p-4 border-b border-slate-100 bg-slate-50/50 space-y-1 animate-in fade-in duration-200">
-                  <div className="flex items-center gap-1.5 text-[8.5px] font-extrabold text-slate-500 uppercase tracking-wider">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-500 uppercase tracking-wider">
                     <Building2 className="w-3.5 h-3.5 text-primary" />
                     <span>Trabajar en Empresa</span>
                   </div>
@@ -816,7 +816,7 @@ function App() {
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-slate-800">{user.usuario}</h4>
-                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{user.rol}</p>
+                  <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">{user.rol}</p>
                 </div>
               </div>
 
@@ -892,10 +892,10 @@ function App() {
                   <p className="text-xs text-slate-500 mt-0.5">Selecciona un módulo para comenzar a trabajar.</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <span className="text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 px-3 py-1.5 rounded-xl uppercase tracking-wide">
+                  <span className="text-xs font-bold bg-primary/10 text-primary border border-primary/20 px-3 py-1.5 rounded-xl uppercase tracking-wide">
                     Empresa: {activeUserContext?.empresa || 'Obraxis'}
                   </span>
-                  <span className="text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 px-3 py-1.5 rounded-xl uppercase tracking-wide">
+                  <span className="text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200 px-3 py-1.5 rounded-xl uppercase tracking-wide">
                     Rol: {user.rol}
                   </span>
                 </div>
@@ -924,7 +924,7 @@ function App() {
                       <h3 className="font-extrabold text-slate-800 text-xs tracking-wide leading-snug group-hover:text-primary transition uppercase">
                         {m.title}
                       </h3>
-                      <p className="text-[10px] text-slate-500 leading-normal">
+                      <p className="text-xs text-slate-500 leading-normal">
                         {m.description}
                       </p>
                     </div>
