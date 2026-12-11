@@ -10,7 +10,8 @@ const query=new URLSearchParams(location.search),section=query.get('section')||'
 const permissions=Object.fromEntries(PERMISSIONS_CATALOG.find(m=>m.id==='maquinaria').menus.flatMap(s=>s.actions.map(a=>[`maquinaria.${s.id}.${a}`,a==='ver'])));
 permissions[`maquinaria.${section}.${action}`]=query.get('deny')!=='1';
 const user={id:999,empresa:'TEST_ONLY',rol:'Maquinarias',rol_base:'Personalizado',usuario:'TEST',permisos:permissions,_rolePreview:query.has('preview')};
-const equipment={id:1,empresa:user.empresa,tipo:'Excavadora de prueba',patente:'TEST-01',marca:'Prueba',obra_nombre:null,horometro_inicial:100,planes_mantencion:[],costo_interno:10,unidad_costo_interno:'$/día'};
+const assigned=query.has('assigned');
+const equipment={id:1,empresa:user.empresa,tipo:'Excavadora de prueba',patente:'TEST-01',marca:'Prueba',obra_nombre:assigned?'Obra de prueba':null,fecha_asig:assigned?'2026-01-01':null,horometro_inicial:100,planes_mantencion:[],costo_interno:10,unidad_costo_interno:'$/día'};
 window.writes=[];
 supabase.from=table=>{
  let operation=null,payload=null,single=false;
