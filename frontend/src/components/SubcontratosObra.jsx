@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import useUserPermissions from '../utils/useUserPermissions';
-import { can } from '../utils/permissionsCatalog';
+import { can, canSensitive } from '../utils/permissionsCatalog';
 import CollaborativeContracts from './CollaborativeContracts';
 import SubcontractContractManager from './SubcontractContractManager';
 
@@ -14,7 +14,7 @@ const actorName = user => user?.nombre || user?.usuario || user?.correo || 'Usua
 const safeName = value => String(value || 'archivo').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9._-]/g, '_');
 
 export default function SubcontratosObra({ obra, user }) {
-  const { permissions } = useUserPermissions(user);
+  const { permissions, loading: permissionsLoading } = useUserPermissions(user);
   const [subs, setSubs] = useState([]);
   const [avances, setAvances] = useState([]);
   const [asistencia, setAsistencia] = useState([]);
@@ -28,8 +28,8 @@ export default function SubcontratosObra({ obra, user }) {
   const [msg, setMsg] = useState('');
   const [reqForm, setReqForm] = useState({ codigo: '', nombre: '', categoria: 'Contractual', obligatorio: true, requiere_vigencia: false });
 
-  const mayReview = can(user, permissions, 'obras.subcontratos.revisar');
-  const mayApprove = can(user, permissions, 'obras.subcontratos.aprobar');
+  const mayReview = !permissionsLoading && canSensitive(user, permissions, 'obras.subcontratos.revisar');
+  const mayApprove = !permissionsLoading && canSensitive(user, permissions, 'obras.subcontratos.aprobar', 'obras.subcontratos.aprobar_pago');
   const mayConfigure = can(user, permissions, 'obras.subcontratos.configurar');
 
   const load = useCallback(async () => {
