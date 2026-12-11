@@ -10,11 +10,11 @@ test('work and responsible replace duplicated header and filter people by work',
   await page.goto('/?prevencion_form=test-responsibles');
   await expect(page.getByPlaceholder('Nombre del responsable')).toHaveCount(0);
   await expect(page.getByText('Centro de gestión *',{exact:true})).toHaveCount(0);
-  await page.getByRole('combobox',{name:'Obra',exact:true}).selectOption('1');
+  await page.getByRole('combobox',{name:'Obra',exact:true}).fill('Obra A');
   const responsible=page.getByRole('combobox',{name:'Responsable',exact:true});
   await expect(responsible.locator('option')).toHaveCount(3);
   await responsible.selectOption('1:7');
-  await page.getByRole('combobox',{name:'Obra',exact:true}).selectOption('2');
+  await page.getByRole('combobox',{name:'Obra',exact:true}).fill('Obra B');
   await expect(responsible).toHaveValue('');
   await expect(responsible.locator('option')).toHaveCount(2);
   await responsible.selectOption('3:8');

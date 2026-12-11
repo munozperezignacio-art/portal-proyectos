@@ -21,7 +21,8 @@ export default function PermissionsGovernancePanel({ user, initialRoleId = '' })
   const [loadError,setLoadError]=useState('');
   const initializedRole=useRef('');
   const [roleRevision,setRoleRevision]=useState(0);
-  useEffect(()=>{const refresh=e=>{if(e.detail?.empresa===user.empresa)setRoleRevision(n=>n+1);};window.addEventListener('obraxis:permissions-updated',refresh);return()=>window.removeEventListener('obraxis:permissions-updated',refresh);},[user.empresa]);
+  // Reload when another screen changes permissions; this panel already applied its own save and must keep its confirmation visible.
+  useEffect(()=>{const refresh=e=>{if(e.detail?.empresa===user.empresa&&e.detail?.source!=='permissions-governance')setRoleRevision(n=>n+1);};window.addEventListener('obraxis:permissions-updated',refresh);return()=>window.removeEventListener('obraxis:permissions-updated',refresh);},[user.empresa]);
 
   useEffect(() => {
     let active=true;
@@ -98,7 +99,7 @@ export default function PermissionsGovernancePanel({ user, initialRoleId = '' })
       const setter = subjectType === 'rol' ? setRoles : setUsers;
       setter(items => items.map(item => item.id === selected.id ? { ...item, permisos:data.permisos || payload.permisos } : item));
       setMessage({ ok: true, text: 'Permisos guardados y disponibles para aplicar en los módulos.' });
-      window.dispatchEvent(new CustomEvent('obraxis:permissions-updated',{detail:{empresa:user.empresa}}));
+      window.dispatchEvent(new CustomEvent('obraxis:permissions-updated',{detail:{empresa:user.empresa,source:'permissions-governance'}}));
     }
     }catch(error){setMessage({ok:false,text:`No fue posible guardar los permisos: ${error.message || 'Revise su conexión.'}`});}
     finally{setSaving(false);}
