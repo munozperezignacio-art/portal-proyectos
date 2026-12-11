@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {createSpecialtyProtocolPdf,projectControlElevation} from '../src/utils/specialtyProtocolPdf.js';
 const backgrounds=Object.fromEntries(await Promise.all(['ejecucion','topografia'].map(async kind=>[kind,await Promise.all([1,2].map(n=>readFile(new URL(`../src/assets/protocols/${kind}-${n}.png`,import.meta.url))))])));
 function fixture(tipo,count,controls=false){return {tipo,estado:'borrador',correlativo:'TEST',fecha:'2026-11-06',snapshot:{empresa:'Prueba',obra:'Prueba',autor:'Prueba',fijos:{},pilas:Array.from({length:count},(_,i)=>({id:String(i),numero:`PILA-${i+1}`,norte:100+i,este:200+i,topografia:{cota_inicial:10,cota_final:4,...(controls?{deformacion:0.2,profundidad_control:1}:{})},ejecucion:{longitud:6,paladas:12,volumen:3.24}}))}};}
@@ -41,12 +43,12 @@ test('BST type, depth and pile comments survive PDF export',async()=>{
  assert.ok(doc.output().includes('BST: 0,20'));
  assert.ok(doc.output().includes('1,50'));
  assert.ok(doc.output().includes('Comentario exclusivo pila 1'));
- doc.save('C:/Users/ignac/AppData/Local/Temp/protocol-controls-test.pdf');
+ doc.save(join(tmpdir(),'protocol-controls-test.pdf'));
  const topo=fixture('topografia',1);
  topo.snapshot.fijos={usar_cota_plataforma:true,plataforma_proyecto:'99.48',puntos_referencia:[{referencia:'PR-1',norte:100,este:200,elevacion:99.48}],autocontrol:{pilas_grava:'si'}};
  topo.snapshot.pilas[0].topografia={cota_diseno:80,cota_real:99.5};
  const topodoc=await createSpecialtyProtocolPdf(topo,null,backgrounds.topografia);
  assert.ok(topodoc.output().includes('99,480'));
  assert.ok(topodoc.output().includes('0,020'));
- topodoc.save('C:/Users/ignac/AppData/Local/Temp/protocol-topography-test.pdf');
+ topodoc.save(join(tmpdir(),'protocol-topography-test.pdf'));
 });

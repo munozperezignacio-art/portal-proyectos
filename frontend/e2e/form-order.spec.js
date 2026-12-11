@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 
 test('designer reorders whole fields with drag handle and accessible arrows', async ({ page }) => {
+  // The designer is taller now; keep source and target on screen so the native drag can complete.
+  await page.setViewportSize({ width: 1280, height: 1600 });
   await page.route('**/rest/v1/**', route => route.fulfill({ json: [] }));
   await page.goto('/');
   await page.evaluate(async () => {
@@ -17,7 +19,8 @@ test('designer reorders whole fields with drag handle and accessible arrows', as
   await page.getByRole('button', { name: '+ Fecha', exact: true }).click();
   await page.getByRole('button', { name: '+ Hora', exact: true }).click();
   const cards = page.locator('[data-field-id]');
-  const labels = () => cards.locator('input[type=text]').evaluateAll(inputs => inputs.map(input => input.value));
+  // Field cards are collapsed by default; read the order from each card's drag handle.
+  const labels = () => cards.locator('button[aria-label^="Arrastrar "]').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label').replace(/^Arrastrar /, '')));
   expect(await labels()).toEqual(['Nombre o Título', 'Nuevo campo (date)', 'Nuevo campo (time)']);
   await page.getByRole('button', { name: 'Arrastrar Nuevo campo (time)', exact: true }).dragTo(cards.first());
   expect(await labels()).toEqual(['Nuevo campo (time)', 'Nombre o Título', 'Nuevo campo (date)']);

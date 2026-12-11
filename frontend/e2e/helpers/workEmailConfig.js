@@ -3,8 +3,8 @@ import {expect} from '@playwright/test';
 export async function checkWorkEmailConfig(page){
   await page.goto('/e2e/fixtures/work-email-config.html');
   const type=page.getByLabel('Tipo de notificación');
-  const enabled=page.getByLabel('Enviar automáticamente este tipo de registro a sus destinatarios.');
-  const save=page.getByRole('button',{name:'Guardar configuración de obra',exact:true});
+  const enabled=page.getByLabel('Enviar automáticamente a los destinatarios de esta obra.');
+  const save=page.getByRole('button',{name:'Guardar configuración de correos',exact:true});
   await expect(type).toBeEnabled();
   await expect(type.locator('option')).toHaveCount(7);
   await expect(page.getByText('advance@example.invalid',{exact:true})).toBeVisible();
@@ -56,15 +56,15 @@ export async function checkWorkEmailErrors(page){
   const type=page.getByLabel('Tipo de notificación');
   await expect(type).toBeEnabled();
   await type.selectOption('asistencia_registrada');
-  await page.getByLabel('Enviar automáticamente este tipo de registro a sus destinatarios.').check();
+  await page.getByLabel('Enviar automáticamente a los destinatarios de esta obra.').check();
   await page.evaluate(()=>{window.failSave=true;});
-  await page.getByRole('button',{name:'Guardar configuración de obra',exact:true}).click();
+  await page.getByRole('button',{name:'Guardar configuración de correos',exact:true}).click();
   await expect(page.getByText('Simulated save failure')).toBeVisible();
   expect(await page.evaluate(()=>window.savedPatches.length)).toBe(0);
   await page.getByRole('button',{name:'Cerrar configuración de correos'}).click();
   await page.evaluate(()=>{window.failLoad=true;});
   await page.getByRole('button',{name:'Abrir configuración'}).click();
   await expect(page.getByText('Simulated load failure')).toBeVisible();
-  await expect(page.getByRole('button',{name:'Guardar configuración de obra',exact:true})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Guardar configuración de correos',exact:true})).toBeDisabled();
   await expect(type).toBeDisabled();
 }

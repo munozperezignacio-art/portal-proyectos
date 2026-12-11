@@ -19,7 +19,18 @@ supabase.from=table=>{
   return Promise.resolve({data:{empresa:window.config.empresa},error:null});
  }};return chain;
 };
+// Work email settings are saved through this RPC with optimistic version checking.
+supabase.rpc=async(name,args)=>{
+ if(name==='filter_legacy_notification_emails')return {data:args.p_emails.map(email=>email.toLowerCase().trim()),error:null};
+ if(name!=='guardar_correos_obra')return {data:null,error:{message:'Unexpected RPC '+name}};
+ if(args.p_empresa!==window.config.empresa)return {data:null,error:{message:'Company not found'}};
+ if(window.failSave)return {data:null,error:{message:'Simulated save failure'}};
+ if(args.p_version!==window.config.updated_at)return {data:null,error:{message:'Stale configuration'}};
+ const patch={correos_contextuales:structuredClone(args.p_contextos)};window.savedPatches.push(patch);
+ window.config={...window.config,...structuredClone(patch),updated_at:new Date(Date.parse(window.config.updated_at)+1000).toISOString()};
+ return {data:window.config.updated_at,error:null};
+};
 window.notifyFixture=(event='asistencia_registrada')=>sendWorkRecordNotification({company:'Prueba',work:'Lonco',workId:3,event,summary:'Resumen del registro de prueba.'});
-function Fixture(){const [open,setOpen]=useState(true);return React.createElement(React.Fragment,null,React.createElement('button',{onClick:()=>setOpen(true)},'Abrir configuración'),React.createElement(ContextualEmailConfigModal,{isOpen:open,onClose:()=>setOpen(false),moduloTitle:'Configurar Correos de Obra',moduloKey:'avances_obra',obraNombre:'Lonco',obraId:3,user:{empresa:'Prueba'}}));}
+function Fixture(){const [open,setOpen]=useState(true);return React.createElement(React.Fragment,null,React.createElement('button',{onClick:()=>setOpen(true)},'Abrir configuración'),React.createElement(ContextualEmailConfigModal,{isOpen:open,onClose:()=>setOpen(false),moduloTitle:'Configurar Correos de Obra',moduloKey:'avances_obra',obraNombre:'Lonco',obraId:3,user:{empresa:'Prueba',rol:'Administrador',obras:'Todas'}}));}
 createRoot(document.getElementById('fixture')).render(React.createElement(Fixture));
 </script></body></html>
