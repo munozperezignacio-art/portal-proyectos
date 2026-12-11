@@ -30,6 +30,8 @@ import EquipmentCategories from './EquipmentCategories';
 import EquipmentObligationsFields from './EquipmentObligationsFields';
 import {withParentMeters} from '../utils/equipmentParentMeter';
 import { hasAssignedWork } from '../utils/equipmentAssignments';
+import { worksForEquipmentOnDate } from '../utils/machineryWorkOnDate';
+const USO_BODEGA = 'Bodega / Sin asignar';
 
 
 // Listado de feriados nacionales en Chile (MM-DD)
@@ -144,6 +146,8 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
   // 3. Estados Registro de Uso y Horómetros
   const [usoList, setUsoList] = useState([]);
   const [usoModalOpen, setUsoModalOpen] = useState(false);
+  // Works the equipment was assigned to on the report date ("dónde se usó"), as the QR report does.
+  const [usoWorks, setUsoWorks] = useState({ loading: false, list: [], error: '' });
   const [usoForm, setUsoForm] = useState({
     equipo_id: '',
     equipo_patente: '',
@@ -155,6 +159,22 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
     operador: '',
     observaciones: ''
   });
+  useEffect(() => {
+    if (!usoModalOpen || !usoForm.equipo_id || !usoForm.fecha) { setUsoWorks({ loading: false, list: [], error: '' }); return undefined; }
+    let active = true;
+    const equipment = maquinaria.find(m => String(m.id) === String(usoForm.equipo_id));
+    setUsoWorks({ loading: true, list: [], error: '' });
+    supabase.from('maquinaria_periodos_costo').select('equipo_id,obra_id,desde,hasta').eq('empresa', user?.empresa).eq('equipo_id', usoForm.equipo_id)
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) { setUsoWorks({ loading: false, list: [], error: 'No se pudieron consultar las asignaciones del equipo.' }); return; }
+        const list = worksForEquipmentOnDate({ equipment, periods: data || [], works: obras, date: usoForm.fecha });
+        setUsoWorks({ loading: false, list, error: '' });
+        // Suggest the single assigned work; the user can still choose another work or the warehouse.
+        if (list.length === 1) setUsoForm(prev => ({ ...prev, obra_nombre: list[0].nombre }));
+      });
+    return () => { active = false; };
+  }, [usoModalOpen, usoForm.equipo_id, usoForm.fecha, maquinaria, obras, user?.empresa]);
 
   // 4. Estados Reserva y Disponibilidad Futura (con Edición y Detalles)
   const [reservasList, setReservasList] = useState([]);
@@ -522,6 +542,8 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
     const hIni = parseFloat(usoForm.horometro_inicial) || 0;
     const hFin = parseFloat(usoForm.horometro_final) || 0;
     if (hFin < hIni) { setErrorMsg('La lectura final no puede ser inferior a la lectura inicial registrada.'); return; }
+    if (!usoForm.fecha) { setErrorMsg('Selecciona la fecha del reporte.'); return; }
+    if (!usoForm.obra_nombre) { setErrorMsg('Selecciona el lugar de uso del equipo.'); return; }
     const hrsTrabajadas = Math.max(0, hFin - hIni);
 
     const eq = maquinaria.find(m => m.id.toString() === usoForm.equipo_id.toString());
@@ -530,7 +552,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
       equipo_id: usoForm.equipo_id,
       equipo_tipo: eq ? eq.tipo : 'Equipo',
       equipo_patente: eq ? eq.patente : usoForm.equipo_patente,
-      obra_nombre: eq ? (eq.obra_nombre || 'Bodega Central / Libre') : usoForm.obra_nombre,
+      obra_nombre: usoForm.obra_nombre,
       fecha: usoForm.fecha,
       horometro_inicial: hIni,
       horometro_final: hFin,
@@ -1162,7 +1184,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                 setUsoForm({
                   equipo_id: maquinaria[0] ? maquinaria[0].id.toString() : '',
                   equipo_patente: maquinaria[0] ? maquinaria[0].patente : '',
-                  obra_nombre: maquinaria[0] ? (maquinaria[0].obra_nombre || 'Bodega Central / Libre') : '',
+                  obra_nombre: '',
                   fecha: '',
                   horometro_inicial: maquinaria[0] ? (maquinaria[0].horometro_inicial || 0).toString() : '0',
                   horometro_final: '',
@@ -2590,7 +2612,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                       ...prev,
                       equipo_id: e.target.value,
                       equipo_patente: selected ? selected.patente : '',
-                      obra_nombre: selected ? (selected.obra_nombre || 'Bodega Central') : '',
+                      obra_nombre: '',
                       horometro_inicial: selected ? (selected.horometro_inicial || 0).toString() : '0'
                     }));
                   }}
@@ -2613,6 +2635,20 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                   className="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-800"
                   required
                 />
+              </div>
+
+              <div>
+                <label htmlFor="uso-obra" className="block text-[10px] font-bold uppercase text-slate-600 mb-1">Lugar de Uso de equipo *</label>
+                <select id="uso-obra" required value={usoForm.obra_nombre || ''} onChange={(e) => setUsoForm(prev => ({ ...prev, obra_nombre: e.target.value }))} className="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-800">
+                  <option value="">Seleccionar obra o bodega</option>
+                  {usoWorks.list.length > 0 && <optgroup label="Asignadas al equipo en esa fecha">{usoWorks.list.map(w => <option key={`a-${w.id}`} value={w.nombre}>{w.nombre}</option>)}</optgroup>}
+                  <optgroup label="Otras obras">{obras.filter(w => !usoWorks.list.some(a => a.id === w.id)).map(w => <option key={w.id} value={w.nombre}>{w.nombre}</option>)}</optgroup>
+                  <option value={USO_BODEGA}>{USO_BODEGA}</option>
+                </select>
+                {!usoForm.fecha ? <p className="mt-1 text-[11px] text-slate-500">Con la fecha se sugiere la obra asignada ese día.</p>
+                  : usoWorks.loading ? <p role="status" className="mt-1 text-[11px] text-slate-500">Consultando asignaciones…</p>
+                  : usoWorks.error ? <p role="alert" className="mt-1 text-[11px] text-rose-700">{usoWorks.error} Elige la obra manualmente.</p>
+                  : !usoWorks.list.length ? <p className="mt-1 text-[11px] text-slate-500">El equipo no tenía obra asignada en esa fecha.</p> : null}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -2887,7 +2923,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
         failures={fallasList}
         maintenance={mantencionesList}
         onClose={() => setViewingEquip(null)}
-        onUsage={allowed('uso','crear') ? () => { setUsoForm({ equipo_id: String(viewingEquip.id), equipo_patente: viewingEquip.patente || '', obra_nombre: viewingEquip.obra_nombre || 'Bodega / Sin asignar', fecha: '', horometro_inicial: String(viewingEquip.horometro_inicial || 0), horometro_final: '', combustible_cargado: '0', operador: '', operador_id: '', observaciones: '' }); setViewingEquip(null); setUsoModalOpen(true); } : undefined}
+        onUsage={allowed('uso','crear') ? () => { setUsoForm({ equipo_id: String(viewingEquip.id), equipo_patente: viewingEquip.patente || '', obra_nombre: '', fecha: '', horometro_inicial: String(viewingEquip.horometro_inicial || 0), horometro_final: '', combustible_cargado: '0', operador: '', operador_id: '', observaciones: '' }); setViewingEquip(null); setUsoModalOpen(true); } : undefined}
         onFailure={allowed('fallas','crear') ? () => { setFallaForm({ equipo_id: String(viewingEquip.id), fecha: '', severidad: 'Media', detuvo_equipo: true, horas_fuera_servicio: '', descripcion: '', causa: '', solucion: '', responsable: user?.nombre || user?.usuario || '' }); setViewingEquip(null); setFallaModalOpen(true); } : undefined}
         onMaintenance={allowed('mantenimiento','crear') ? () => { setMantencionForm({ equipo_id: String(viewingEquip.id), fecha: '', tipo: 'Preventiva', horometro: '', descripcion: '', costo: '', proveedor: '', responsable: user?.nombre || user?.usuario || '' }); setViewingEquip(null); setMantencionModalOpen(true); } : undefined}
       />}
