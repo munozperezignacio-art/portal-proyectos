@@ -543,7 +543,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
     const hFin = parseFloat(usoForm.horometro_final) || 0;
     if (hFin < hIni) { setErrorMsg('La lectura final no puede ser inferior a la lectura inicial registrada.'); return; }
     if (!usoForm.fecha) { setErrorMsg('Selecciona la fecha del reporte.'); return; }
-    if (!usoForm.obra_nombre) { setErrorMsg('Selecciona la obra o bodega donde se usó el equipo.'); return; }
+    if (!usoForm.obra_nombre) { setErrorMsg('Selecciona el lugar de uso del equipo.'); return; }
     const hrsTrabajadas = Math.max(0, hFin - hIni);
 
     const eq = maquinaria.find(m => m.id.toString() === usoForm.equipo_id.toString());
@@ -2638,7 +2638,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
               </div>
 
               <div>
-                <label htmlFor="uso-obra" className="block text-[10px] font-bold uppercase text-slate-600 mb-1">Obra o bodega donde se usó *</label>
+                <label htmlFor="uso-obra" className="block text-[10px] font-bold uppercase text-slate-600 mb-1">Lugar de Uso de equipo *</label>
                 <select id="uso-obra" required value={usoForm.obra_nombre || ''} onChange={(e) => setUsoForm(prev => ({ ...prev, obra_nombre: e.target.value }))} className="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-800">
                   <option value="">Seleccionar obra o bodega</option>
                   {usoWorks.list.length > 0 && <optgroup label="Asignadas al equipo en esa fecha">{usoWorks.list.map(w => <option key={`a-${w.id}`} value={w.nombre}>{w.nombre}</option>)}</optgroup>}

@@ -33,11 +33,11 @@ test('uso registra la obra donde se usó según la fecha',async({page})=>{
  await expect(form.getByText('Con la fecha se sugiere la obra asignada ese día.')).toBeVisible();
  await form.locator('input[type=date]').fill('2025-12-31');
  await expect(form.getByText(/no tenía obra asignada en esa fecha/)).toBeVisible();
- await expect(form.getByLabel('Obra o bodega donde se usó *')).toHaveValue('');
+ await expect(form.getByLabel('Lugar de Uso de equipo *')).toHaveValue('');
  await form.locator('input[type=date]').fill('2026-11-24');
  // The assigned work is suggested, but any work or the warehouse can be chosen.
- await expect(form.getByLabel('Obra o bodega donde se usó *')).toHaveValue('Obra de prueba');
- await expect(form.getByLabel('Obra o bodega donde se usó *').locator('option',{hasText:'Bodega / Sin asignar'})).toHaveCount(1);
+ await expect(form.getByLabel('Lugar de Uso de equipo *')).toHaveValue('Obra de prueba');
+ await expect(form.getByLabel('Lugar de Uso de equipo *').locator('option',{hasText:'Bodega / Sin asignar'})).toHaveCount(1);
  await form.locator('input[type=number]').nth(1).fill('102');
  await page.getByRole('combobox',{name:'Operador a cargo'}).selectOption('1');
  await form.locator('button[type=submit]').click();await page.getByRole('button',{name:'Confirmar fecha y enviar'}).click();
@@ -46,7 +46,7 @@ test('uso registra la obra donde se usó según la fecha',async({page})=>{
 test('uso se registra sin permiso de crear inventario',async({page})=>{
  await open(page,'section=uso');await page.getByText('Registrar Horómetro',{exact:true}).click();
  await page.getByRole('button',{name:'Registrar Horómetro / Uso'}).click();
- const form=page.locator('form').last();await form.locator('input[type=date]').fill('2026-11-24');await form.getByLabel('Obra o bodega donde se usó *').selectOption('Bodega / Sin asignar');await form.locator('input[type=number]').nth(1).fill('102');
+ const form=page.locator('form').last();await form.locator('input[type=date]').fill('2026-11-24');await form.getByLabel('Lugar de Uso de equipo *').selectOption('Bodega / Sin asignar');await form.locator('input[type=number]').nth(1).fill('102');
  await page.getByRole('combobox',{name:'Operador a cargo'}).selectOption('1');
  await form.locator('button[type=submit]').click();await page.getByRole('button',{name:'Confirmar fecha y enviar'}).click();
  await expect.poll(()=>page.evaluate(()=>window.writes.some(w=>w.table==='maquinaria_uso_diario'&&w.operation==='insert'))).toBe(true);
