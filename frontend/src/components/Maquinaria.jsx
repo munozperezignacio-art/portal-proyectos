@@ -1266,7 +1266,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
               <p className="text-xs text-slate-500">Control de disponibilidad operacional para grandes flotas de equipos.</p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <div className="bg-slate-100 p-1 rounded-xl flex text-xs font-bold border border-slate-200">
                 <button
                   onClick={() => setReservaViewMode('calendario')}

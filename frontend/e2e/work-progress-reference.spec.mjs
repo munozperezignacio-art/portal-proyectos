@@ -14,6 +14,8 @@ test('create and edit work-local reference, proportional duration, cancel and pe
  await expect.poll(()=>page.evaluate(()=>window.partSaves.length)).toBe(1);
  expect(await page.evaluate(()=>window.partSaves[0].avance_depende_de)).toBe(2);
  await expect(table.getByText(/Avance según Ingeniería/)).toBeVisible();
+ // Let the create dialog finish closing; on slower mobile runs it can still cover the edit dialog.
+ await expect(page.getByRole('heading',{name:'Crear Nueva Partida de Obra'})).toHaveCount(0);
  await table.locator('tbody tr').filter({hasText:'Servicio camión aljibe'}).getByTitle('Editar partida',{exact:true}).click();
  await expect(page.getByLabel('Avance de la partida')).toHaveValue('2');
  await page.getByRole('button',{name:'✕',exact:true}).click();
