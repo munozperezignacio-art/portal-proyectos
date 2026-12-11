@@ -27,7 +27,7 @@ test('Enex fits the machinery menu and preserves filters, assignments and contro
  await expect(panel).toContainText('No hay cargas para estos filtros');
  await panel.getByRole('combobox',{name:'Portal',exact:true}).selectOption('');
  await panel.getByRole('button',{name:'Asignar',exact:true}).click();
- const form=panel.getByRole('group',{name:'Asignación explícita'});
+ const form=panel.getByRole('group',{name:'Destino de la carga'});
  await form.getByRole('combobox',{name:'Obra',exact:true}).selectOption('1');
  await form.getByRole('button',{name:'Guardar asignación'}).click();
  await expect(panel.getByRole('cell',{name:/Obra de prueba/})).toBeVisible();

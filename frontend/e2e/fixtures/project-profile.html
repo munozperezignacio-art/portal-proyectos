@@ -33,6 +33,8 @@ window.advanceSaves=[];
 window.advanceRows=advanceFixture?[{id:81,obra_id:123,empresa:'TEST',obra_nombre:work.nombre,partida_id:2,partida:budgetRows[1].partida,unidad:'M2',cantidad:9,frente:'Frente Principal',observaciones:'Observación original conservada',created_at:new Date().toISOString()}]:[];
 window.costSaves=[];window.costRows=[];window.failCost=false;
 const chartCosts=new URLSearchParams(location.search).has('chartCosts');
+// Payroll detail per partida is only read with salary permission; without it Obras uses an aggregated RPC.
+if(chartCosts)user.permisos['obras.sueldos.ver']=true;
 if(chartCosts){budgetRows[1].costo_por_dia=10000;budgetRows[1].rendimiento_meta=1000;}
 const chartToday=new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'});
 const chartFuture=new Date(Date.now()+86400000*30).toLocaleDateString('en-CA',{timeZone:'America/Santiago'});
