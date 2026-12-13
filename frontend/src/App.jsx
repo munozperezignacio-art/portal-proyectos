@@ -924,7 +924,7 @@ function App() {
                       <h3 className="font-extrabold text-slate-800 text-xs tracking-wide leading-snug group-hover:text-primary transition uppercase">
                         {m.title}
                       </h3>
-                      <p className="text-[10px] text-slate-500 leading-normal">
+                      <p className="text-xs text-slate-500 leading-normal">
                         {m.description}
                       </p>
                     </div>
