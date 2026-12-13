@@ -1054,7 +1054,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                 <div className="p-3.5 bg-blue-50 text-blue-600 rounded-2xl group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
                   <Building2 className="w-5 h-5" />
                 </div>
-                <span className="text-[9px] font-extrabold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 uppercase">Faenas</span>
+                <span className="text-[9px] font-extrabold px-2.5 py-0.5 rounded-full bg-blue-100 text-primary uppercase">Faenas</span>
               </div>
               <div className="space-y-1 mt-3">
                 <h3 className="font-extrabold text-slate-850 text-xs uppercase tracking-wider group-hover:text-blue-600 transition">
@@ -1098,25 +1098,25 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
             {/* Tarjeta 4: Reserva y Disponibilidad */}
             <div 
               onClick={() => allowed('reservas','ver') && setActiveSection('reservas')} aria-disabled={!allowed('reservas','ver')}
-              className="group bg-white border border-slate-200 rounded-3xl p-5 shadow-xs hover:shadow-md hover:border-purple-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]"
+              className="group bg-white border border-slate-200 rounded-3xl p-5 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]"
             >
               <div className="flex items-start justify-between">
-                <div className="p-3.5 bg-purple-50 text-purple-600 rounded-2xl group-hover:bg-purple-600 group-hover:text-white transition-all duration-300">
+                <div className="p-3.5 bg-primary/5 text-primary rounded-2xl group-hover:bg-primary-hover group-hover:text-white transition-all duration-300">
                   <CalendarDays className="w-5 h-5" />
                 </div>
-                <span className="text-[9px] font-extrabold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800 uppercase">{reservasList.length} Reservas</span>
+                <span className="text-[9px] font-extrabold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary uppercase">{reservasList.length} Reservas</span>
               </div>
               <div className="space-y-1 mt-3">
-                <h3 className="font-extrabold text-slate-850 text-xs uppercase tracking-wider group-hover:text-purple-600 transition">
+                <h3 className="font-extrabold text-slate-850 text-xs uppercase tracking-wider group-hover:text-primary transition">
                   Reserva y Disponibilidad
                 </h3>
                 <p className="text-[11px] text-slate-500 leading-snug">
                   Agenda de obras futuras, edición de reservas y tabla consolidada de flota.
                 </p>
               </div>
-              <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] font-extrabold text-purple-600 group-hover:text-purple-700">
+              <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] font-extrabold text-primary group-hover:text-primary">
                 <span>Agenda Futura</span>
-                <ChevronRight className="w-3.5 h-3.5 text-purple-600 group-hover:translate-x-1 transition-transform shrink-0" />
+                <ChevronRight className="w-3.5 h-3.5 text-primary group-hover:translate-x-1 transition-transform shrink-0" />
               </div>
             </div>
 
@@ -1145,7 +1145,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
               </div>
             </div>
             {permissions['maquinaria.enex.ver'] === true && <button type="button" onClick={() => setActiveSection('enex')} className="group text-left bg-white border border-slate-200 rounded-3xl p-5 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-primary transition-all duration-300 flex flex-col justify-between min-h-[190px]">
-              <div className="flex items-start justify-between"><div className="p-3.5 bg-indigo-50 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition"><Fuel className="w-5 h-5" /></div><span className="text-[9px] font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-50 text-primary uppercase">Enex</span></div>
+              <div className="flex items-start justify-between"><div className="p-3.5 bg-primary/5 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition"><Fuel className="w-5 h-5" /></div><span className="text-[9px] font-extrabold px-2.5 py-0.5 rounded-full bg-primary/5 text-primary uppercase">Enex</span></div>
               <div className="space-y-1 mt-3"><h3 className="font-extrabold text-slate-850 text-xs uppercase tracking-wider group-hover:text-primary">Combustible Enex</h3><p className="text-[11px] text-slate-500 leading-snug">Cargas, consumo y asignaciones a obras o centros de gestión.</p></div>
               <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] font-extrabold text-primary"><span>Gestionar combustible</span><ChevronRight className="w-3.5 h-3.5" /></div>
             </button>}
@@ -1251,11 +1251,11 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
               <div className="flex flex-wrap gap-2">
                 <select value={statsEquipmentFilter} onChange={e => setStatsEquipmentFilter(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold"><option value="">Toda la flota</option>{maquinaria.map(m => <option key={m.id} value={m.id}>{m.tipo} · {m.patente}</option>)}</select>
                 <button disabled={!allowed('fallas','crear')} onClick={() => { setFallaForm({ equipo_id: statsEquipmentFilter || (maquinaria[0]?.id ?? ''), fecha: '', severidad: 'Media', detuvo_equipo: true, horas_fuera_servicio: '', descripcion: '', causa: '', solucion: '', responsable: user?.nombre || '' }); setFallaModalOpen(true); }} className="rounded-xl bg-rose-700 px-4 py-2 text-xs font-black text-white flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> Reportar falla</button>
-                <button disabled={!allowed('mantenimiento','crear')} onClick={() => { setMantencionForm({ equipo_id: statsEquipmentFilter || (maquinaria[0]?.id ?? ''), fecha: '', tipo: 'Preventiva', horometro: '', descripcion: '', costo: '', proveedor: '', responsable: user?.nombre || '' }); setMantencionModalOpen(true); }} className="rounded-xl bg-indigo-700 px-4 py-2 text-xs font-black text-white flex items-center gap-1.5"><Wrench className="w-4 h-4" /> Registrar mantención</button>
+                <button disabled={!allowed('mantenimiento','crear')} onClick={() => { setMantencionForm({ equipo_id: statsEquipmentFilter || (maquinaria[0]?.id ?? ''), fecha: '', tipo: 'Preventiva', horometro: '', descripcion: '', costo: '', proveedor: '', responsable: user?.nombre || '' }); setMantencionModalOpen(true); }} className="rounded-xl bg-primary px-4 py-2 text-xs font-black text-white flex items-center gap-1.5"><Wrench className="w-4 h-4" /> Registrar mantención</button>
               </div>
             </div>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
-              {[['Horas de uso', `${totalHours.toLocaleString('es-CL')} h`, Gauge, 'text-emerald-700 bg-emerald-50'], ['Utilización', `${utilizationRate.toFixed(1)}%`, BarChart3, 'text-blue-700 bg-blue-50'], ['Disponibilidad', `${operationalAvailability.toFixed(1)}%`, Activity, 'text-cyan-700 bg-cyan-50'], ['Consumo', `${totalFuel.toLocaleString('es-CL')} L`, Fuel, 'text-amber-700 bg-amber-50'], ['Índice de fallas', `${failureRate.toFixed(2)} / 1.000 h`, AlertTriangle, 'text-rose-700 bg-rose-50'], ['MTBF', `${mtbf.toFixed(1)} h`, Activity, 'text-cyan-700 bg-cyan-50'], ['Costo por hora', `$${Math.round(costPerHour).toLocaleString('es-CL')}`, DollarSign, 'text-violet-700 bg-violet-50'], ['Horas detenidas', `${downtimeHours.toLocaleString('es-CL')} h`, Clock, 'text-indigo-700 bg-indigo-50']].map(([label,value,Icon,style]) => <div key={label} className="rounded-2xl border border-slate-200 p-4"><div className={`inline-flex p-2 rounded-xl ${style}`}><Icon className="w-4 h-4" /></div><p className="mt-3 text-[10px] font-black uppercase text-slate-500">{label}</p><p className="text-lg font-black text-slate-900">{value}</p></div>)}
+              {[['Horas de uso', `${totalHours.toLocaleString('es-CL')} h`, Gauge, 'text-emerald-700 bg-emerald-50'], ['Utilización', `${utilizationRate.toFixed(1)}%`, BarChart3, 'text-blue-700 bg-blue-50'], ['Disponibilidad', `${operationalAvailability.toFixed(1)}%`, Activity, 'text-cyan-700 bg-cyan-50'], ['Consumo', `${totalFuel.toLocaleString('es-CL')} L`, Fuel, 'text-amber-700 bg-amber-50'], ['Índice de fallas', `${failureRate.toFixed(2)} / 1.000 h`, AlertTriangle, 'text-rose-700 bg-rose-50'], ['MTBF', `${mtbf.toFixed(1)} h`, Activity, 'text-cyan-700 bg-cyan-50'], ['Costo por hora', `$${Math.round(costPerHour).toLocaleString('es-CL')}`, DollarSign, 'text-primary bg-primary/5'], ['Horas detenidas', `${downtimeHours.toLocaleString('es-CL')} h`, Clock, 'text-primary bg-primary/5']].map(([label,value,Icon,style]) => <div key={label} className="rounded-2xl border border-slate-200 p-4"><div className={`inline-flex p-2 rounded-xl ${style}`}><Icon className="w-4 h-4" /></div><p className="mt-3 text-[10px] font-black uppercase text-slate-500">{label}</p><p className="text-lg font-black text-slate-900">{value}</p></div>)}
             </div>
           </div>
 
@@ -1265,7 +1265,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
             <div className="rounded-3xl border border-slate-200 bg-white p-5"><div className="flex items-start justify-between gap-3"><div><h4 className="text-xs font-black uppercase text-slate-900">Control de lecturas</h4><p className="mt-1 text-[10px] text-slate-500">Discontinuidades y variaciones atípicas detectadas en los registros.</p></div><span className={`rounded-lg px-2 py-1 text-[10px] font-black ${readingAnomalies.length ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}`}>{readingAnomalies.length} alertas</span></div><div className="mt-4 space-y-2">{readingAnomalies.length ? readingAnomalies.slice(0, 10).map((item, index) => <div key={`${item.equipment.id}-${item.log.id || index}`} className="rounded-xl border border-rose-100 bg-rose-50/60 p-3"><p className="text-xs font-bold text-slate-800">{item.equipment.patente} · {item.log.fecha || 'Sin fecha'}</p>{item.reasons.map(reason => <p key={reason} className="mt-1 text-[10px] text-rose-800">• {reason}</p>)}</div>) : <p className="rounded-xl bg-emerald-50 p-4 text-center text-xs font-semibold text-emerald-800">Las lecturas del alcance mantienen continuidad.</p>}</div></div>
           </div>
 
-          <div className="rounded-3xl border border-violet-200 bg-violet-50/60 p-5"><h4 className="text-xs font-black uppercase text-violet-950">Lectura económica de la flota</h4><div className="mt-3 grid gap-3 sm:grid-cols-3"><div className="rounded-2xl bg-white p-4"><p className="text-[10px] font-black uppercase text-slate-500">Costo operacional imputable</p><p className="mt-1 text-lg font-black text-slate-900">${Math.round(operatingCost).toLocaleString('es-CL')}</p></div><div className="rounded-2xl bg-white p-4"><p className="text-[10px] font-black uppercase text-slate-500">Mantenciones ejecutadas</p><p className="mt-1 text-lg font-black text-slate-900">${Math.round(maintenanceCost).toLocaleString('es-CL')}</p></div><div className="rounded-2xl bg-white p-4"><p className="text-[10px] font-black uppercase text-slate-500">Costo total / hora</p><p className="mt-1 text-lg font-black text-violet-900">${Math.round(costPerHour).toLocaleString('es-CL')}</p></div></div><p className="mt-3 text-[10px] text-violet-800">El costo operacional utiliza la tarifa interna configurada por equipo y los días u horas efectivamente registrados. No incluye combustible mientras no exista un precio unitario validado.</p></div>
+          <div className="rounded-3xl border border-primary/20 bg-primary/3 p-5"><h4 className="text-xs font-black uppercase text-primary">Lectura económica de la flota</h4><div className="mt-3 grid gap-3 sm:grid-cols-3"><div className="rounded-2xl bg-white p-4"><p className="text-[10px] font-black uppercase text-slate-500">Costo operacional imputable</p><p className="mt-1 text-lg font-black text-slate-900">${Math.round(operatingCost).toLocaleString('es-CL')}</p></div><div className="rounded-2xl bg-white p-4"><p className="text-[10px] font-black uppercase text-slate-500">Mantenciones ejecutadas</p><p className="mt-1 text-lg font-black text-slate-900">${Math.round(maintenanceCost).toLocaleString('es-CL')}</p></div><div className="rounded-2xl bg-white p-4"><p className="text-[10px] font-black uppercase text-slate-500">Costo total / hora</p><p className="mt-1 text-lg font-black text-primary">${Math.round(costPerHour).toLocaleString('es-CL')}</p></div></div><p className="mt-3 text-[10px] text-primary">El costo operacional utiliza la tarifa interna configurada por equipo y los días u horas efectivamente registrados. No incluye combustible mientras no exista un precio unitario validado.</p></div>
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
             <div className="bg-white p-5 rounded-3xl border border-slate-200"><h4 className="text-xs font-black uppercase text-slate-900">Uso acumulado por equipo</h4><p className="text-[10px] text-slate-500 mb-4">Horas registradas en terreno.</p><div className="space-y-3 max-h-[390px] overflow-y-auto">{usageByEquipment.map(item => <div key={item.equipment.id}><div className="flex justify-between text-[10px] font-bold mb-1"><span>{item.equipment.tipo} · {item.equipment.patente}</span><span>{item.hours.toLocaleString('es-CL')} h</span></div><div className="h-3 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${Math.max(item.hours > 0 ? 3 : 0, (item.hours / maxUsageHours) * 100)}%`, backgroundColor: item.color }} /></div></div>)}</div></div>
@@ -1273,7 +1273,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
           </div>
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-            <div className="bg-white p-5 rounded-3xl border border-slate-200"><h4 className="text-xs font-black uppercase text-slate-900 mb-3">Historial de mantenciones</h4>{statsMantenciones.length === 0 ? <p className="text-xs text-slate-400 py-6">Aún no existen mantenciones ejecutadas.</p> : <div className="space-y-2">{statsMantenciones.map(item => <div key={item.id} className="rounded-xl bg-slate-50 border border-slate-200 p-3"><div className="flex justify-between"><b className="text-xs">{item.equipo_tipo} · {item.equipo_patente}</b><span className="text-[10px] font-bold text-indigo-700">{item.tipo}</span></div><p className="text-[11px] text-slate-600 mt-1">{item.fecha} · {item.descripcion}</p><p className="text-[10px] text-slate-400">{item.horometro ? `${item.horometro} h · ` : ''}{item.proveedor || item.responsable || 'Sin responsable informado'}</p></div>)}</div>}</div>
+            <div className="bg-white p-5 rounded-3xl border border-slate-200"><h4 className="text-xs font-black uppercase text-slate-900 mb-3">Historial de mantenciones</h4>{statsMantenciones.length === 0 ? <p className="text-xs text-slate-400 py-6">Aún no existen mantenciones ejecutadas.</p> : <div className="space-y-2">{statsMantenciones.map(item => <div key={item.id} className="rounded-xl bg-slate-50 border border-slate-200 p-3"><div className="flex justify-between"><b className="text-xs">{item.equipo_tipo} · {item.equipo_patente}</b><span className="text-[10px] font-bold text-primary">{item.tipo}</span></div><p className="text-[11px] text-slate-600 mt-1">{item.fecha} · {item.descripcion}</p><p className="text-[10px] text-slate-400">{item.horometro ? `${item.horometro} h · ` : ''}{item.proveedor || item.responsable || 'Sin responsable informado'}</p></div>)}</div>}</div>
             <div className="bg-white p-5 rounded-3xl border border-slate-200"><h4 className="text-xs font-black uppercase text-slate-900 mb-3">Historial de fallas</h4>{statsFallas.length === 0 ? <p className="text-xs text-slate-400 py-6">No hay fallas registradas en el alcance.</p> : <div className="space-y-2">{statsFallas.map(item => <div key={item.id} className="rounded-xl bg-rose-50/60 border border-rose-200 p-3"><div className="flex justify-between"><b className="text-xs">{item.equipo_tipo} · {item.equipo_patente}</b><span className="text-[10px] font-black text-rose-700">{item.severidad}</span></div><p className="text-[11px] text-slate-700 mt-1">{item.fecha} · {item.descripcion}</p><p className="text-[10px] text-slate-500">{item.horas_fuera_servicio || 0} h fuera de servicio · {item.detuvo_equipo ? 'Con detención' : 'Sin detención'}</p>{item.causa && <p className="text-[10px] text-slate-500 mt-1">Causa: {item.causa}</p>}</div>)}</div>}</div>
           </div>
         </div>
@@ -1292,21 +1292,21 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
               <div className="bg-slate-100 p-1 rounded-xl flex text-xs font-bold border border-slate-200">
                 <button
                   onClick={() => setReservaViewMode('calendario')}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${reservaViewMode === 'calendario' ? 'bg-white text-purple-950 shadow-2xs font-extrabold' : 'text-slate-600 hover:text-slate-900'}`}
+                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${reservaViewMode === 'calendario' ? 'bg-white text-primary shadow-2xs font-extrabold' : 'text-slate-600 hover:text-slate-900'}`}
                 >
                   <CalendarDays className="w-3.5 h-3.5" />
                   <span>Calendario</span>
                 </button>
                 <button
                   onClick={() => setReservaViewMode('tabla')}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${reservaViewMode === 'tabla' ? 'bg-white text-purple-950 shadow-2xs font-extrabold' : 'text-slate-600 hover:text-slate-900'}`}
+                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${reservaViewMode === 'tabla' ? 'bg-white text-primary shadow-2xs font-extrabold' : 'text-slate-600 hover:text-slate-900'}`}
                 >
                   <List className="w-3.5 h-3.5" />
                   <span>Tabla Consolidada</span>
                 </button>
                 <button
                   onClick={() => setReservaViewMode('matriz')}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${reservaViewMode === 'matriz' ? 'bg-white text-purple-950 shadow-2xs font-extrabold' : 'text-slate-600 hover:text-slate-900'}`}
+                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${reservaViewMode === 'matriz' ? 'bg-white text-primary shadow-2xs font-extrabold' : 'text-slate-600 hover:text-slate-900'}`}
                 >
                   <Grid className="w-3.5 h-3.5" />
                   <span>Matriz de Estados</span>
@@ -1327,7 +1327,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                   });
                   setReservaModalOpen(true);
                 }}
-                className="bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm"
+                className="bg-primary hover:bg-primary-hover text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm"
               >
                 <Calendar className="w-4 h-4" />
                 <span>Nueva Reserva Futura</span>
@@ -1359,8 +1359,8 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                       const isToday = iso === dateToISO(new Date());
                       const isDraft = calendarSelectionStart && iso === calendarSelectionStart;
                       return (
-                        <button type="button" key={iso} onClick={() => selectCalendarDate(day)} className={`min-h-[112px] p-1.5 border-r border-b border-slate-100 text-left align-top hover:bg-purple-50 transition ${inCurrentMonth ? 'bg-white' : 'bg-slate-50/70'} ${isDraft ? 'ring-2 ring-inset ring-purple-500' : ''}`}>
-                          <span className={`inline-flex w-6 h-6 items-center justify-center rounded-full text-[10px] font-black ${isToday ? 'bg-purple-700 text-white' : inCurrentMonth ? 'text-slate-800' : 'text-slate-400'}`}>{day.getDate()}</span>
+                        <button type="button" key={iso} onClick={() => selectCalendarDate(day)} className={`min-h-[112px] p-1.5 border-r border-b border-slate-100 text-left align-top hover:bg-primary/5 transition ${inCurrentMonth ? 'bg-white' : 'bg-slate-50/70'} ${isDraft ? 'ring-2 ring-inset ring-primary/80' : ''}`}>
+                          <span className={`inline-flex w-6 h-6 items-center justify-center rounded-full text-[10px] font-black ${isToday ? 'bg-primary text-white' : inCurrentMonth ? 'text-slate-800' : 'text-slate-400'}`}>{day.getDate()}</span>
                           <div className="space-y-1 mt-1">
                             {dayReservations.slice(0, 3).map((res, index) => {
                               const equipmentIndex = maquinaria.findIndex(m => String(m.id) === String(res.equipo_id));
@@ -1392,7 +1392,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                   </div>}
                 </aside>
               </div>
-              {calendarSelectionStart && <div className="rounded-xl border border-purple-200 bg-purple-50 px-4 py-2 text-xs font-bold text-purple-900">Inicio seleccionado: {calendarSelectionStart}. Ahora selecciona la fecha de término.</div>}
+              {calendarSelectionStart && <div className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-2 text-xs font-bold text-primary">Inicio seleccionado: {calendarSelectionStart}. Ahora selecciona la fecha de término.</div>}
             </div>
           )}
 
@@ -1476,7 +1476,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                           <td className="p-3">
                             {res ? (
                               <div>
-                                <p className="font-extrabold text-blue-900 uppercase text-[11px]">{res.obra_destino}</p>
+                                <p className="font-extrabold text-primary uppercase text-[11px]">{res.obra_destino}</p>
                                 <p className="text-[10px] text-slate-500">{res.fecha_inicio} al {res.fecha_fin} ({res.solicitante})</p>
                               </div>
                             ) : (
@@ -1557,11 +1557,11 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
               {/* ESTADO 2: RESERVADO */}
               <div className="bg-blue-50/50 border border-blue-200 rounded-3xl p-5 space-y-3">
                 <div className="flex items-center justify-between border-b border-blue-200/60 pb-2">
-                  <span className="text-xs font-black text-blue-900 uppercase flex items-center gap-1.5">
+                  <span className="text-xs font-black text-primary uppercase flex items-center gap-1.5">
                     <CalendarDays className="w-4 h-4 text-blue-700" />
                     <span>Reservados (Futuro)</span>
                   </span>
-                  <span className="text-[10px] font-black bg-blue-200 text-blue-900 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-black bg-blue-200 text-primary px-2 py-0.5 rounded-full">
                     {reservasList.length}
                   </span>
                 </div>
@@ -1588,7 +1588,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                           <button disabled={!allowed('reservas','eliminar')} onClick={() => handleDeleteReserva(res)} className="text-[10px]">🗑️</button>
                         </div>
                       </div>
-                      <p className="text-[11px] text-blue-950 font-bold">Obra Futura: {res.obra_destino}</p>
+                      <p className="text-[11px] text-primary font-bold">Obra Futura: {res.obra_destino}</p>
                       <p className="text-[10px] text-slate-500">{res.fecha_inicio} al {res.fecha_fin}</p>
                     </div>
                   ))}
@@ -1709,7 +1709,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                   <div className="pt-3 border-t border-amber-200/80 flex flex-wrap gap-2 justify-end text-xs">
                     <button disabled={!allowed('arriendos','descargar')}
                       onClick={() => setQrModalArriendo(arr)}
-                      className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold border border-blue-200 transition cursor-pointer flex items-center gap-1"
+                      className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-primary font-bold border border-blue-200 transition cursor-pointer flex items-center gap-1"
                       title="Generar e imprimir Código QR para cabina del equipo"
                     >
                       <QrCode className="w-3.5 h-3.5" />
@@ -1718,7 +1718,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
                     <button disabled={!allowed('uso','ver')}
                       onClick={() => setViewingBitacoraArriendo(arr)}
-                      className="px-3 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-900 font-bold border border-purple-200 transition cursor-pointer flex items-center gap-1"
+                      className="px-3 py-1.5 rounded-xl bg-primary/5 hover:bg-primary/10 text-primary font-bold border border-primary/20 transition cursor-pointer flex items-center gap-1"
                     >
                       <span>📋 Bitácora Uso</span>
                     </button>
@@ -2031,7 +2031,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                       <span>+{cal.diasLaborables} días cobrables</span>
                     </div>
                     {cal.diasNoLaborablesConUso > 0 && (
-                      <div className="flex justify-between font-bold text-purple-900">
+                      <div className="flex justify-between font-bold text-primary">
                         <span>Feriados / Fines de Semana con Uso Efectivo:</span>
                         <span>+{cal.diasNoLaborablesConUso} días cobrables</span>
                       </div>
@@ -2047,7 +2047,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                   <div className="space-y-1.5 font-medium text-slate-800 pt-1">
                     <div className="flex justify-between items-center">
                       <span>Horas Trabajadas Reales en Faena (Bitácora):</span>
-                      <b className="text-purple-900 text-sm">{hrsRealesTrabajadas} hrs</b>
+                      <b className="text-primary text-sm">{hrsRealesTrabajadas} hrs</b>
                     </div>
                     <div className="flex justify-between items-center">
                       <span>Total Unidades a Cobrar ({unidadCobroLabel}):</span>
@@ -2168,7 +2168,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
               <div className="flex justify-between items-center border-b border-slate-200 pb-3">
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-850 uppercase tracking-wider flex items-center gap-2">
-                    <Gauge className="w-5 h-5 text-purple-600" />
+                    <Gauge className="w-5 h-5 text-primary" />
                     <span>Bitácora y Reportes de Uso del Contrato</span>
                   </h3>
                   <p className="text-xs text-slate-500 font-medium">
@@ -2202,7 +2202,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                           <td className="p-3 font-bold text-slate-700">{l.fecha}</td>
                           <td className="p-3">{l.horometro_inicial} hrs</td>
                           <td className="p-3">{l.horometro_final} hrs</td>
-                          <td className="p-3 font-black text-purple-900">+{l.horas_trabajadas} hrs</td>
+                          <td className="p-3 font-black text-primary">+{l.horas_trabajadas} hrs</td>
                           <td className="p-3">{l.combustible_cargado || 0} Lts</td>
                           <td className="p-3 text-slate-600">{l.operador}</td>
                         </tr>
@@ -2213,7 +2213,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
               )}
 
               <div className="flex justify-end pt-2">
-                <button onClick={() => setViewingBitacoraArriendo(null)} className="px-5 py-2.5 rounded-xl bg-purple-600 text-white font-bold text-xs shadow-sm">
+                <button onClick={() => setViewingBitacoraArriendo(null)} className="px-5 py-2.5 rounded-xl bg-primary text-white font-bold text-xs shadow-sm">
                   Cerrar Bitácora
                 </button>
               </div>
@@ -2244,7 +2244,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
               <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
                 <div>
                   <p className="font-black text-slate-900 text-sm uppercase">{arr.equipo_tipo}</p>
-                  <p className="font-extrabold text-blue-900 text-xs">Patente: {arr.equipo_patente}</p>
+                  <p className="font-extrabold text-primary text-xs">Patente: {arr.equipo_patente}</p>
                   <p className="text-[11px] text-slate-500 font-semibold mt-0.5">{arr.empresa_arrendataria} | Obra: {arr.obra_cliente || 'N/A'}</p>
                 </div>
 
@@ -2284,13 +2284,13 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
       {/* MODAL RESERVA DE EQUIPO FUTURO (CON CREACIÓN Y EDICIÓN) */}
       {fallaModalOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4"><div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-xl"><h3 className="flex items-center gap-2 text-sm font-black uppercase text-rose-800"><AlertTriangle className="w-5 h-5" /> Reportar falla de equipo</h3><form onSubmit={handleFallaSubmit} className="mt-4 space-y-3 text-xs"><div className="grid grid-cols-2 gap-3"><select required value={fallaForm.equipo_id} onChange={e=>setFallaForm(p=>({...p,equipo_id:e.target.value}))} className="rounded-xl border p-2.5 font-bold"><option value="">Seleccionar equipo</option>{maquinaria.map(m=><option key={m.id} value={m.id}>{m.tipo} · {m.patente}</option>)}</select><input required type="date" value={fallaForm.fecha} onChange={e=>setFallaForm(p=>({...p,fecha:e.target.value}))} className="rounded-xl border p-2.5 font-bold"/><select value={fallaForm.severidad} onChange={e=>setFallaForm(p=>({...p,severidad:e.target.value}))} className="rounded-xl border p-2.5 font-bold"><option>Baja</option><option>Media</option><option>Alta</option><option>Crítica</option></select><input type="number" min="0" step="0.5" placeholder="Horas fuera de servicio" value={fallaForm.horas_fuera_servicio} onChange={e=>setFallaForm(p=>({...p,horas_fuera_servicio:e.target.value}))} className="rounded-xl border p-2.5"/></div><label className="flex items-center gap-2 rounded-xl bg-rose-50 p-3 font-bold"><input type="checkbox" checked={fallaForm.detuvo_equipo} onChange={e=>setFallaForm(p=>({...p,detuvo_equipo:e.target.checked}))}/> La falla detuvo el equipo</label><textarea required placeholder="Descripción de la falla *" value={fallaForm.descripcion} onChange={e=>setFallaForm(p=>({...p,descripcion:e.target.value}))} className="w-full rounded-xl border p-2.5"/><input placeholder="Causa identificada o probable" value={fallaForm.causa} onChange={e=>setFallaForm(p=>({...p,causa:e.target.value}))} className="w-full rounded-xl border p-2.5"/><input placeholder="Solución o acción correctiva" value={fallaForm.solucion} onChange={e=>setFallaForm(p=>({...p,solucion:e.target.value}))} className="w-full rounded-xl border p-2.5"/><input placeholder="Responsable" value={fallaForm.responsable} onChange={e=>setFallaForm(p=>({...p,responsable:e.target.value}))} className="w-full rounded-xl border p-2.5"/><div className="flex justify-end gap-2"><button type="button" onClick={()=>setFallaModalOpen(false)} className="rounded-xl bg-slate-100 px-4 py-2 font-bold">Cancelar</button><button className="rounded-xl bg-rose-700 px-4 py-2 font-black text-white">Registrar falla</button></div></form></div></div>}
 
-      {mantencionModalOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4"><div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-xl"><h3 className="flex items-center gap-2 text-sm font-black uppercase text-indigo-800"><Wrench className="w-5 h-5" /> Registrar mantención ejecutada</h3><form onSubmit={handleMantencionSubmit} className="mt-4 space-y-3 text-xs"><div className="grid grid-cols-2 gap-3"><select required value={mantencionForm.equipo_id} onChange={e=>setMantencionForm(p=>({...p,equipo_id:e.target.value}))} className="rounded-xl border p-2.5 font-bold"><option value="">Seleccionar equipo</option>{maquinaria.map(m=><option key={m.id} value={m.id}>{m.tipo} · {m.patente}</option>)}</select><input required type="date" value={mantencionForm.fecha} onChange={e=>setMantencionForm(p=>({...p,fecha:e.target.value}))} className="rounded-xl border p-2.5 font-bold"/><select value={mantencionForm.tipo} onChange={e=>setMantencionForm(p=>({...p,tipo:e.target.value}))} className="rounded-xl border p-2.5 font-bold"><option>Preventiva</option><option>Correctiva</option><option>Predictiva</option><option>Inspección</option></select><input type="number" min="0" step="0.1" placeholder="Horómetro al ejecutar" value={mantencionForm.horometro} onChange={e=>setMantencionForm(p=>({...p,horometro:e.target.value}))} className="rounded-xl border p-2.5"/></div><textarea required placeholder="Trabajo realizado *" value={mantencionForm.descripcion} onChange={e=>setMantencionForm(p=>({...p,descripcion:e.target.value}))} className="w-full rounded-xl border p-2.5"/><div className="grid grid-cols-2 gap-3"><input type="number" min="0" placeholder="Costo ($)" value={mantencionForm.costo} onChange={e=>setMantencionForm(p=>({...p,costo:e.target.value}))} className="rounded-xl border p-2.5"/><input placeholder="Proveedor / taller" value={mantencionForm.proveedor} onChange={e=>setMantencionForm(p=>({...p,proveedor:e.target.value}))} className="rounded-xl border p-2.5"/></div><input placeholder="Responsable" value={mantencionForm.responsable} onChange={e=>setMantencionForm(p=>({...p,responsable:e.target.value}))} className="w-full rounded-xl border p-2.5"/><div className="flex justify-end gap-2"><button type="button" onClick={()=>setMantencionModalOpen(false)} className="rounded-xl bg-slate-100 px-4 py-2 font-bold">Cancelar</button><button className="rounded-xl bg-indigo-700 px-4 py-2 font-black text-white">Guardar mantención</button></div></form></div></div>}
+      {mantencionModalOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4"><div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-xl"><h3 className="flex items-center gap-2 text-sm font-black uppercase text-primary"><Wrench className="w-5 h-5" /> Registrar mantención ejecutada</h3><form onSubmit={handleMantencionSubmit} className="mt-4 space-y-3 text-xs"><div className="grid grid-cols-2 gap-3"><select required value={mantencionForm.equipo_id} onChange={e=>setMantencionForm(p=>({...p,equipo_id:e.target.value}))} className="rounded-xl border p-2.5 font-bold"><option value="">Seleccionar equipo</option>{maquinaria.map(m=><option key={m.id} value={m.id}>{m.tipo} · {m.patente}</option>)}</select><input required type="date" value={mantencionForm.fecha} onChange={e=>setMantencionForm(p=>({...p,fecha:e.target.value}))} className="rounded-xl border p-2.5 font-bold"/><select value={mantencionForm.tipo} onChange={e=>setMantencionForm(p=>({...p,tipo:e.target.value}))} className="rounded-xl border p-2.5 font-bold"><option>Preventiva</option><option>Correctiva</option><option>Predictiva</option><option>Inspección</option></select><input type="number" min="0" step="0.1" placeholder="Horómetro al ejecutar" value={mantencionForm.horometro} onChange={e=>setMantencionForm(p=>({...p,horometro:e.target.value}))} className="rounded-xl border p-2.5"/></div><textarea required placeholder="Trabajo realizado *" value={mantencionForm.descripcion} onChange={e=>setMantencionForm(p=>({...p,descripcion:e.target.value}))} className="w-full rounded-xl border p-2.5"/><div className="grid grid-cols-2 gap-3"><input type="number" min="0" placeholder="Costo ($)" value={mantencionForm.costo} onChange={e=>setMantencionForm(p=>({...p,costo:e.target.value}))} className="rounded-xl border p-2.5"/><input placeholder="Proveedor / taller" value={mantencionForm.proveedor} onChange={e=>setMantencionForm(p=>({...p,proveedor:e.target.value}))} className="rounded-xl border p-2.5"/></div><input placeholder="Responsable" value={mantencionForm.responsable} onChange={e=>setMantencionForm(p=>({...p,responsable:e.target.value}))} className="w-full rounded-xl border p-2.5"/><div className="flex justify-end gap-2"><button type="button" onClick={()=>setMantencionModalOpen(false)} className="rounded-xl bg-slate-100 px-4 py-2 font-bold">Cancelar</button><button className="rounded-xl bg-primary px-4 py-2 font-black text-white">Guardar mantención</button></div></form></div></div>}
 
       {reservaModalOpen && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in">
           <div className="bg-white rounded-3xl border border-slate-200 p-6 max-w-md w-full space-y-4 shadow-xl">
             <h3 className="text-sm font-extrabold text-slate-850 uppercase tracking-wider flex items-center gap-2">
-              <CalendarDays className="w-5 h-5 text-purple-600" />
+              <CalendarDays className="w-5 h-5 text-primary" />
               <span>{editingReserva ? 'Editar Reserva de Obra Futura' : 'Agendar Reserva de Obra Futura'}</span>
             </h3>
 
@@ -2346,7 +2346,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
               <div className="flex justify-end gap-2 pt-3">
                 <button type="button" onClick={() => setReservaModalOpen(false)} className="px-4 py-2 rounded-xl bg-slate-100 font-bold">Cancelar</button>
-                <button type="submit" className="px-5 py-2 rounded-xl bg-purple-600 text-white font-bold">{editingReserva ? 'Guardar Cambios' : 'Confirmar Reserva'}</button>
+                <button type="submit" className="px-5 py-2 rounded-xl bg-primary text-white font-bold">{editingReserva ? 'Guardar Cambios' : 'Confirmar Reserva'}</button>
               </div>
             </form>
           </div>
@@ -2769,12 +2769,12 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
               {formData.tipo_activo==='Arrendado'&&<label className="block rounded-2xl border border-blue-200 bg-blue-50/50 p-3 text-xs font-bold text-slate-700">Proveedor del equipo *<input required maxLength={200} value={formData.proveedor_nombre||''} onChange={e=>setFormData(prev=>({...prev,proveedor_nombre:e.target.value}))} placeholder="Nombre o razón social del proveedor" className="mt-2 block w-full rounded-xl border border-slate-300 bg-white p-3 text-slate-900 focus:border-blue-700 focus:outline-none"/><span className="mt-2 block text-xs font-normal text-slate-500">La tarifa de arriendo indicada abajo se utiliza como costo del equipo en la obra asignada, según la unidad y condiciones de cobro.</span></label>}
               <EquipmentObligationsFields value={formData} onChange={setFormData} equipment={maquinaria} equipmentId={editingEquip?.id}/>
-              <div className="rounded-2xl border border-purple-200 bg-purple-50/70 p-3 flex items-center justify-between gap-4">
+              <div className="rounded-2xl border border-primary/20 bg-primary/3 p-3 flex items-center justify-between gap-4">
                 <div>
-                  <label className="block text-[10px] font-black uppercase text-purple-950">Color en calendario de reservas</label>
+                  <label className="block text-[10px] font-black uppercase text-primary">Color en calendario de reservas</label>
                   <p className="text-[10px] text-slate-500 mt-0.5">Identifica este equipo en toda la planificación.</p>
                 </div>
-                <div className="flex items-center gap-2 rounded-xl bg-white border border-purple-200 px-2 py-1.5">
+                <div className="flex items-center gap-2 rounded-xl bg-white border border-primary/20 px-2 py-1.5">
                   <input type="color" value={formData.color_calendario || EQUIPMENT_COLORS[0]} onChange={(e) => setFormData(prev => ({ ...prev, color_calendario: e.target.value.toUpperCase() }))} className="w-9 h-9 border-0 p-0 bg-transparent cursor-pointer" />
                   <span className="text-[10px] font-mono font-bold text-slate-600">{formData.color_calendario || EQUIPMENT_COLORS[0]}</span>
                 </div>
@@ -2815,7 +2815,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                   {formData.tipo_activo==='Arrendado'?'💲 Valor de arriendo a cargo de la obra':'💲 Costo interno de operación en obra'}
                 </span>
                 <div className="flex gap-2" role="group" aria-label="Moneda de la tarifa">
-                  {['CLP','UF'].map(currency=><button key={currency} type="button" aria-pressed={isUfTariff(formData)===(currency==='UF')} onClick={()=>setFormData(prev=>({...prev,unidad_costo_interno:(currency==='UF'?'UF':'$')+'/'+(prev.unidad_costo_interno||'$/día').split('/')[1]}))} className={`rounded-xl border px-4 py-2 text-xs font-bold ${isUfTariff(formData)===(currency==='UF')?'bg-blue-900 border-blue-900 text-white':'bg-white border-amber-300 text-slate-700'}`}>{currency==='CLP'?'Pesos (CLP)':'UF'}</button>)}
+                  {['CLP','UF'].map(currency=><button key={currency} type="button" aria-pressed={isUfTariff(formData)===(currency==='UF')} onClick={()=>setFormData(prev=>({...prev,unidad_costo_interno:(currency==='UF'?'UF':'$')+'/'+(prev.unidad_costo_interno||'$/día').split('/')[1]}))} className={`rounded-xl border px-4 py-2 text-xs font-bold ${isUfTariff(formData)===(currency==='UF')?'bg-primary border-primary text-white':'bg-white border-amber-300 text-slate-700'}`}>{currency==='CLP'?'Pesos (CLP)':'UF'}</button>)}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
@@ -2890,9 +2890,9 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                 </p>
               </div>
 
-              <details className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3.5">
-                <summary className="cursor-pointer text-[10.5px] font-extrabold uppercase tracking-wider text-indigo-950">⚙️ Planes de mantención</summary>
-                <div className="mt-3 space-y-2"><div className="grid grid-cols-2 gap-2"><input placeholder="Mantención (ej. cambio de aceite)" value={maintenanceDraft.nombre} onChange={e=>setMaintenanceDraft(prev=>({...prev,nombre:e.target.value}))} className="rounded-lg border border-indigo-200 p-2 text-xs"/><input type="number" min="0" placeholder="Cada X" value={maintenanceDraft.intervalo} onChange={e=>setMaintenanceDraft(prev=>({...prev,intervalo:e.target.value}))} className="rounded-lg border border-indigo-200 p-2 text-xs"/><select value={maintenanceDraft.unidad} onChange={e=>setMaintenanceDraft(prev=>({...prev,unidad:e.target.value}))} className="rounded-lg border border-indigo-200 p-2 text-xs"><option value="horas">Horómetro</option><option value="dias">Días</option><option value="kilometros">Kilómetros</option><option value="ciclos">Ciclos</option></select><input type="date" value={maintenanceDraft.ultima_fecha} onChange={e=>setMaintenanceDraft(prev=>({...prev,ultima_fecha:e.target.value}))} className="rounded-lg border border-indigo-200 p-2 text-xs"/></div><button type="button" onClick={addMaintenancePlan} className="rounded-lg bg-indigo-700 px-3 py-2 text-[11px] font-black text-white">+ Agregar plan</button>{(formData.planes_mantencion || []).map(plan=><div key={plan.id} className="flex items-center justify-between rounded-lg bg-white p-2 text-xs"><span><b>{plan.nombre}</b> · cada {plan.intervalo} {plan.unidad}</span><button type="button" onClick={()=>removeMaintenancePlan(plan.id)} className="font-black text-rose-700">Quitar</button></div>)}</div>
+              <details className="rounded-2xl border border-primary/20 bg-primary/3 p-3.5">
+                <summary className="cursor-pointer text-[10.5px] font-extrabold uppercase tracking-wider text-primary">⚙️ Planes de mantención</summary>
+                <div className="mt-3 space-y-2"><div className="grid grid-cols-2 gap-2"><input placeholder="Mantención (ej. cambio de aceite)" value={maintenanceDraft.nombre} onChange={e=>setMaintenanceDraft(prev=>({...prev,nombre:e.target.value}))} className="rounded-lg border border-primary/20 p-2 text-xs"/><input type="number" min="0" placeholder="Cada X" value={maintenanceDraft.intervalo} onChange={e=>setMaintenanceDraft(prev=>({...prev,intervalo:e.target.value}))} className="rounded-lg border border-primary/20 p-2 text-xs"/><select value={maintenanceDraft.unidad} onChange={e=>setMaintenanceDraft(prev=>({...prev,unidad:e.target.value}))} className="rounded-lg border border-primary/20 p-2 text-xs"><option value="horas">Horómetro</option><option value="dias">Días</option><option value="kilometros">Kilómetros</option><option value="ciclos">Ciclos</option></select><input type="date" value={maintenanceDraft.ultima_fecha} onChange={e=>setMaintenanceDraft(prev=>({...prev,ultima_fecha:e.target.value}))} className="rounded-lg border border-primary/20 p-2 text-xs"/></div><button type="button" onClick={addMaintenancePlan} className="rounded-lg bg-primary px-3 py-2 text-[11px] font-black text-white">+ Agregar plan</button>{(formData.planes_mantencion || []).map(plan=><div key={plan.id} className="flex items-center justify-between rounded-lg bg-white p-2 text-xs"><span><b>{plan.nombre}</b> · cada {plan.intervalo} {plan.unidad}</span><button type="button" onClick={()=>removeMaintenancePlan(plan.id)} className="font-black text-rose-700">Quitar</button></div>)}</div>
               </details>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
