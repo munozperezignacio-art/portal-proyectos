@@ -3193,7 +3193,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
             {canCreateObras(user) && (
               <button
                 onClick={() => setShowCreateObraModal(true)}
-                className="bg-blue-900 hover:bg-blue-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+                className="bg-primary hover:bg-primary-hover text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition"
               >
                 <Plus className="w-4 h-4" />
                 <span>Crear Nueva Obra</span>
@@ -3281,7 +3281,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
             <div>
               <button 
                 onClick={handleBackToProjects} 
-                className="text-xs text-blue-900 hover:text-blue-700 font-semibold flex items-center gap-1 mb-2 cursor-pointer"
+                className="text-xs text-primary hover:text-blue-700 font-semibold flex items-center gap-1 mb-2 cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Volver a proyectos</span>
@@ -3293,7 +3293,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
             
             <div className="flex flex-wrap gap-2">
               <button onClick={() => setShowObraTools(value => !value)} className="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-[11px] text-slate-700 font-bold px-3 py-2 border border-slate-300 rounded-lg transition"><Settings className="w-3.5 h-3.5" /><span>{showObraTools ? 'Ocultar herramientas' : 'Herramientas'}</span></button>
-              {canObraFichaView && <button onClick={openObraDetails} className="flex items-center gap-1.5 bg-blue-900 hover:bg-blue-800 text-xs text-white font-bold px-3 py-2 border border-blue-900 rounded-lg transition"><Edit className="w-4 h-4" /><span>Ficha del proyecto</span></button>}
+              {canObraFichaView && <button onClick={openObraDetails} className="flex items-center gap-1.5 bg-primary hover:bg-primary-hover text-xs text-white font-bold px-3 py-2 border border-primary rounded-lg transition"><Edit className="w-4 h-4" /><span>Ficha del proyecto</span></button>}
               {showObraTools && <>
 
               {/* Botón QR de Faena */}
@@ -3319,7 +3319,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   setErrorMsg('');
                   setShowGPSModal(true);
                 }}
-                className="flex items-center gap-1.5 bg-blue-900 text-[11px] text-white font-bold px-3 py-2 rounded-lg hover:bg-blue-800 transition cursor-pointer shadow-sm"
+                className="flex items-center gap-1.5 bg-primary text-[11px] text-white font-bold px-3 py-2 rounded-lg hover:bg-primary-hover transition cursor-pointer shadow-sm"
                 title="Configurar ubicación GPS de la Obra"
               >
                 <MapPin className="w-3.5 h-3.5" />
@@ -3351,7 +3351,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   href={selectedObra.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 bg-blue-50 text-[11px] text-blue-900 font-bold px-3 py-2 border border-blue-200 rounded-lg hover:bg-blue-100 transition cursor-pointer"
+                  className="flex items-center gap-1.5 bg-blue-50 text-[11px] text-primary font-bold px-3 py-2 border border-blue-200 rounded-lg hover:bg-blue-100 transition cursor-pointer"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                   <span>Planos y Carpetas</span>
@@ -3364,7 +3364,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           {/* Tarjetas de Métricas Rápidas */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="bg-white p-4 border border-slate-200 rounded-xl shadow-sm flex items-center gap-3">
-              <div className="p-2.5 bg-blue-50 text-blue-950 rounded-lg">
+              <div className="p-2.5 bg-blue-50 text-primary rounded-lg">
                 <Users className="w-5 h-5" />
               </div>
               <div>
@@ -3374,7 +3374,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
             </div>
 
             <div className="bg-white p-4 border border-slate-200 rounded-xl shadow-sm flex items-center gap-3">
-              <div className="p-2.5 bg-blue-50 text-blue-950 rounded-lg">
+              <div className="p-2.5 bg-blue-50 text-primary rounded-lg">
                 <Truck className="w-5 h-5" />
               </div>
               <div>
@@ -3386,13 +3386,13 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <div className="p-2.5 bg-emerald-50 text-emerald-800 rounded-lg"><FileSpreadsheet className="w-5 h-5" /></div>
               <div><p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Reportes de avance</p><p className="text-xl font-black text-slate-800">{reportesAvanceList.length} <span className="text-xs font-normal text-slate-400">ingresados</span></p></div>
             </div>
-            <button onClick={() => setObraActiveSubmodule('estadisticas')} className="bg-blue-950 p-4 border border-blue-900 rounded-xl shadow-sm flex items-center gap-3 text-left transition hover:bg-blue-900">
+            <button onClick={() => setObraActiveSubmodule('estadisticas')} className="bg-primary p-4 border border-primary rounded-xl shadow-sm flex items-center gap-3 text-left transition hover:bg-primary-hover">
               <div className="p-2.5 bg-white/10 text-white rounded-lg"><BarChart3 className="w-5 h-5" /></div>
               <div><p className="text-[10px] text-blue-200 font-bold uppercase tracking-wider">Estatus de la Obra</p><p className="text-xs font-black text-white">Ver indicadores y alertas →</p></div>
             </button>
           </div>
 
-          {obraActiveSubmodule === null && <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4"><div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"><div><p className="text-xs font-black uppercase tracking-wider text-blue-900">Acciones de hoy</p><p className="mt-1 text-xs text-slate-600">Accesos directos para registrar, controlar y resolver lo prioritario en faena.</p></div><div className="flex flex-wrap gap-2"><button onClick={() => setObraActiveSubmodule('avance')} className="rounded-lg bg-blue-900 px-3 py-2 text-xs font-bold text-white">Registrar avance</button><button onClick={() => { setPrevObraSubTab('inspecciones'); setShowPrevencionAssignedForms(true); setObraActiveSubmodule('prevencion'); }} className="rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-800">Registros asignados</button><button onClick={() => { setEquipoTab('asistencia'); setObraActiveSubmodule('equipo'); }} className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-blue-900">Asistencia</button><button onClick={() => setObraActiveSubmodule('calidad')} className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-blue-900">Calidad</button><button onClick={() => setObraActiveSubmodule('estados_pago')} className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-blue-900">Estados de pago</button></div></div></div>}
+          {obraActiveSubmodule === null && <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4"><div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"><div><p className="text-xs font-black uppercase tracking-wider text-primary">Acciones de hoy</p><p className="mt-1 text-xs text-slate-600">Accesos directos para registrar, controlar y resolver lo prioritario en faena.</p></div><div className="flex flex-wrap gap-2"><button onClick={() => setObraActiveSubmodule('avance')} className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-white">Registrar avance</button><button onClick={() => { setPrevObraSubTab('inspecciones'); setShowPrevencionAssignedForms(true); setObraActiveSubmodule('prevencion'); }} className="rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-800">Registros asignados</button><button onClick={() => { setEquipoTab('asistencia'); setObraActiveSubmodule('equipo'); }} className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-primary">Asistencia</button><button onClick={() => setObraActiveSubmodule('calidad')} className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-primary">Calidad</button><button onClick={() => setObraActiveSubmodule('estados_pago')} className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-primary">Estados de pago</button></div></div></div>}
 
           {obraActiveSubmodule === null && <button onClick={() => setObraActiveSubmodule('solicitudes')} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white"><Send className="w-4 h-4"/> Solicitudes de la obra</button>}
 
@@ -3409,13 +3409,13 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   className="p-5 bg-white border border-slate-200 hover:border-blue-600 rounded-2xl shadow-xs hover:shadow-md transition text-left cursor-pointer group flex flex-col justify-between space-y-3"
                 >
                   <div className="flex justify-between items-start">
-                    <div className="p-3 bg-blue-50 text-blue-900 rounded-xl group-hover:bg-blue-900 group-hover:text-white transition">
+                    <div className="p-3 bg-blue-50 text-primary rounded-xl group-hover:bg-primary-hover group-hover:text-white transition">
                       <FileSpreadsheet className="w-6 h-6" />
                     </div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-blue-900 bg-blue-50 px-2 py-1 rounded-md border border-blue-200">Producción</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-primary bg-blue-50 px-2 py-1 rounded-md border border-blue-200">Producción</span>
                   </div>
                   <div>
-                    <h4 className="font-extrabold text-slate-800 text-sm group-hover:text-blue-950">Reporte de Avance</h4>
+                    <h4 className="font-extrabold text-slate-800 text-sm group-hover:text-primary">Reporte de Avance</h4>
                     <p className="text-xs text-slate-500 mt-1 leading-relaxed">Ingreso de avances multi-partida con comentarios obligatorios por supervisor.</p>
                   </div>
                 </button>
@@ -3440,16 +3440,16 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 {/* 3. Personal Asignado (RRHH) */}
                 <button
                   onClick={() => { setEquipoTab('personal'); setObraActiveSubmodule('equipo'); }}
-                  className="hidden p-5 bg-white border border-slate-200 hover:border-purple-600 rounded-2xl shadow-xs hover:shadow-md transition text-left cursor-pointer group flex flex-col justify-between space-y-3"
+                  className="hidden p-5 bg-white border border-slate-200 hover:border-primary rounded-2xl shadow-xs hover:shadow-md transition text-left cursor-pointer group flex flex-col justify-between space-y-3"
                 >
                   <div className="flex justify-between items-start">
-                    <div className="p-3 bg-purple-50 text-purple-900 rounded-xl group-hover:bg-purple-900 group-hover:text-white transition">
+                    <div className="p-3 bg-primary/5 text-primary rounded-xl group-hover:bg-primary-hover group-hover:text-white transition">
                       <Users className="w-6 h-6" />
                     </div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-purple-900 bg-purple-50 px-2 py-1 rounded-md border border-purple-200">RRHH</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-primary bg-primary/5 px-2 py-1 rounded-md border border-primary/20">RRHH</span>
                   </div>
                   <div>
-                    <h4 className="font-extrabold text-slate-800 text-sm group-hover:text-purple-950">Personal Asignado</h4>
+                    <h4 className="font-extrabold text-slate-800 text-sm group-hover:text-primary">Personal Asignado</h4>
                     <p className="text-xs text-slate-500 mt-1 leading-relaxed">Nómina de trabajadores asignados a la obra, contratos, RUTs y cargos.</p>
                   </div>
                 </button>
@@ -3474,16 +3474,16 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 {/* 5. Equipos & Maquinarias */}
                 <button
                   onClick={() => setObraActiveSubmodule('maquinaria')}
-                  className="p-5 bg-white border border-slate-200 hover:border-indigo-600 rounded-2xl shadow-xs hover:shadow-md transition text-left cursor-pointer group flex flex-col justify-between space-y-3"
+                  className="p-5 bg-white border border-slate-200 hover:border-primary rounded-2xl shadow-xs hover:shadow-md transition text-left cursor-pointer group flex flex-col justify-between space-y-3"
                 >
                   <div className="flex justify-between items-start">
-                    <div className="p-3 bg-indigo-50 text-indigo-900 rounded-xl group-hover:bg-indigo-900 group-hover:text-white transition">
+                    <div className="p-3 bg-primary/5 text-primary rounded-xl group-hover:bg-primary-hover group-hover:text-white transition">
                       <Wrench className="w-6 h-6" />
                     </div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-900 bg-indigo-50 px-2 py-1 rounded-md border border-indigo-200">Equipos</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-primary bg-primary/5 px-2 py-1 rounded-md border border-primary/20">Equipos</span>
                   </div>
                   <div>
-                    <h4 className="font-extrabold text-slate-800 text-sm group-hover:text-indigo-950">Equipos & Maquinarias</h4>
+                    <h4 className="font-extrabold text-slate-800 text-sm group-hover:text-primary">Equipos & Maquinarias</h4>
                     <p className="text-xs text-slate-500 mt-1 leading-relaxed">Maquinaria propia con costo por hora y arriendos externos con proveedor.</p>
                   </div>
                 </button>
@@ -3525,16 +3525,16 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 {/* 8. Libro de Obras Digital */}
                 <button
                   onClick={() => setObraActiveSubmodule('libro_obra')}
-                  className="p-5 bg-white border border-slate-200 hover:border-blue-800 rounded-2xl shadow-xs hover:shadow-md transition text-left cursor-pointer group flex flex-col justify-between space-y-3"
+                  className="p-5 bg-white border border-slate-200 hover:border-primary rounded-2xl shadow-xs hover:shadow-md transition text-left cursor-pointer group flex flex-col justify-between space-y-3"
                 >
                   <div className="flex justify-between items-start">
-                    <div className="p-3 bg-blue-50 text-blue-900 rounded-xl group-hover:bg-blue-900 group-hover:text-white transition">
+                    <div className="p-3 bg-blue-50 text-primary rounded-xl group-hover:bg-primary-hover group-hover:text-white transition">
                       <BookOpenCheck className="w-6 h-6" />
                     </div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-blue-900 bg-blue-50 px-2 py-1 rounded-md border border-blue-200">Folios Oficiales</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-primary bg-blue-50 px-2 py-1 rounded-md border border-blue-200">Folios Oficiales</span>
                   </div>
                   <div>
-                    <h4 className="font-extrabold text-slate-800 text-sm group-hover:text-blue-950">Libro de Obras Digital</h4>
+                    <h4 className="font-extrabold text-slate-800 text-sm group-hover:text-primary">Libro de Obras Digital</h4>
                     <p className="text-xs text-slate-500 mt-1 leading-relaxed">Registro formal de instrucciones, observaciones, acuerdos e incidencias de esta obra.</p>
                   </div>
                 </button>
@@ -3555,9 +3555,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   </div>
                 </button>
 
-                <button onClick={() => setObraActiveSubmodule('subcontratos')} className="p-5 bg-white border border-slate-200 hover:border-violet-700 rounded-2xl shadow-xs hover:shadow-md transition text-left cursor-pointer group flex flex-col justify-between space-y-3">
-                  <div className="flex justify-between items-start"><div className="p-3 bg-violet-50 text-violet-900 rounded-xl group-hover:bg-violet-900 group-hover:text-white transition"><Building2 className="w-6 h-6" /></div><span className="text-[10px] font-bold uppercase tracking-wider text-violet-900 bg-violet-50 px-2 py-1 rounded-md border border-violet-200">Empresas colaboradoras</span></div>
-                  <div><h4 className="font-extrabold text-slate-800 text-sm group-hover:text-violet-950">Subcontratos</h4><p className="text-xs text-slate-500 mt-1 leading-relaxed">Avances, asistencia, acreditación y estados de pago presentados por subcontratistas.</p></div>
+                <button onClick={() => setObraActiveSubmodule('subcontratos')} className="p-5 bg-white border border-slate-200 hover:border-primary rounded-2xl shadow-xs hover:shadow-md transition text-left cursor-pointer group flex flex-col justify-between space-y-3">
+                  <div className="flex justify-between items-start"><div className="p-3 bg-primary/5 text-primary rounded-xl group-hover:bg-primary-hover group-hover:text-white transition"><Building2 className="w-6 h-6" /></div><span className="text-[10px] font-bold uppercase tracking-wider text-primary bg-primary/5 px-2 py-1 rounded-md border border-primary/20">Empresas colaboradoras</span></div>
+                  <div><h4 className="font-extrabold text-slate-800 text-sm group-hover:text-primary">Subcontratos</h4><p className="text-xs text-slate-500 mt-1 leading-relaxed">Avances, asistencia, acreditación y estados de pago presentados por subcontratistas.</p></div>
                 </button>
 
                 {/* 9. Estadísticas */}
@@ -3566,13 +3566,13 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   className="p-5 bg-white border border-slate-200 hover:border-blue-700 rounded-2xl shadow-xs hover:shadow-md transition text-left cursor-pointer group flex flex-col justify-between space-y-3"
                 >
                   <div className="flex justify-between items-start">
-                    <div className="p-3 bg-blue-50 text-blue-900 rounded-xl group-hover:bg-blue-900 group-hover:text-white transition">
+                    <div className="p-3 bg-blue-50 text-primary rounded-xl group-hover:bg-primary-hover group-hover:text-white transition">
                       <BarChart3 className="w-6 h-6" />
                     </div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-blue-900 bg-blue-50 px-2 py-1 rounded-md border border-blue-200">Métricas KPIs</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-primary bg-blue-50 px-2 py-1 rounded-md border border-blue-200">Métricas KPIs</span>
                   </div>
                   <div>
-                    <h4 className="font-extrabold text-slate-800 text-sm group-hover:text-blue-950">Estadísticas de Obra</h4>
+                    <h4 className="font-extrabold text-slate-800 text-sm group-hover:text-primary">Estadísticas de Obra</h4>
                     <p className="text-xs text-slate-500 mt-1 leading-relaxed">Indicadores clave de rendimiento, horas hombre, avance físico y seguridad de la obra.</p>
                   </div>
                 </button>
@@ -3631,16 +3631,16 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 {/* 12. Planificación */}
                 <button
                   onClick={() => { setGestionObraTab('planificacion'); setObraActiveSubmodule('gestion_obra'); }}
-                  className="hidden p-5 bg-white border border-slate-200 hover:border-indigo-600 rounded-2xl shadow-xs hover:shadow-md transition text-left cursor-pointer group flex flex-col justify-between space-y-3"
+                  className="hidden p-5 bg-white border border-slate-200 hover:border-primary rounded-2xl shadow-xs hover:shadow-md transition text-left cursor-pointer group flex flex-col justify-between space-y-3"
                 >
                   <div className="flex justify-between items-start">
-                    <div className="p-3 bg-indigo-50 text-indigo-900 rounded-xl group-hover:bg-indigo-900 group-hover:text-white transition">
+                    <div className="p-3 bg-primary/5 text-primary rounded-xl group-hover:bg-primary-hover group-hover:text-white transition">
                       <CalendarRange className="w-6 h-6" />
                     </div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-900 bg-indigo-50 px-2 py-1 rounded-md border border-indigo-200">MS Project / Gantt</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-primary bg-primary/5 px-2 py-1 rounded-md border border-primary/20">MS Project / Gantt</span>
                   </div>
                   <div>
-                    <h4 className="font-extrabold text-slate-800 text-sm group-hover:text-indigo-950">Planificación</h4>
+                    <h4 className="font-extrabold text-slate-800 text-sm group-hover:text-primary">Planificación</h4>
                     <p className="text-xs text-slate-500 mt-1 leading-relaxed">Carta Gantt de obra, duraciones y opción de importar archivos desde MS Project.</p>
                   </div>
                 </button>
@@ -3669,8 +3669,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           {/* DENTRO DE UN SUBMÓDULO: BOTÓN PARA VOLVER A LAS TARJETAS */}
           {obraActiveSubmodule !== null && (
             <header className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-              <button type="button" onClick={()=>setObraActiveSubmodule(null)} aria-label="Volver a Módulos de Operación" className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-blue-900 hover:bg-slate-100"><ArrowLeft className="h-4 w-4"/> Módulos</button>
-              <div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-blue-50 p-2 text-blue-900">{React.createElement(({avance:FileSpreadsheet,equipo:UserCheck,maquinaria:Wrench,materiales:ArrowRightLeft,bitacora:History,libro_obra:BookOpenCheck,estados_pago:ReceiptText,subcontratos:Building2,estadisticas:BarChart3,calidad:ClipboardCheck,prevencion:ShieldCheck,gestion_obra:DollarSign,solicitudes:Send})[obraActiveSubmodule]||Building2,{className:'h-6 w-6','aria-hidden':true})}</span><div>
+              <button type="button" onClick={()=>setObraActiveSubmodule(null)} aria-label="Volver a Módulos de Operación" className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-primary hover:bg-slate-100"><ArrowLeft className="h-4 w-4"/> Módulos</button>
+              <div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-blue-50 p-2 text-primary">{React.createElement(({avance:FileSpreadsheet,equipo:UserCheck,maquinaria:Wrench,materiales:ArrowRightLeft,bitacora:History,libro_obra:BookOpenCheck,estados_pago:ReceiptText,subcontratos:Building2,estadisticas:BarChart3,calidad:ClipboardCheck,prevencion:ShieldCheck,gestion_obra:DollarSign,solicitudes:Send})[obraActiveSubmodule]||Building2,{className:'h-6 w-6','aria-hidden':true})}</span><div>
               <h2 className="text-xl font-extrabold leading-tight sm:text-2xl text-slate-900">{{avance:'Reportes de avance',equipo:'Equipo de obra',maquinaria:'Maquinaria',materiales:'Materiales y bodega',bitacora:'Bitácora',libro_obra:'Libro de obras digital',estados_pago:'Estados de pago',subcontratos:'Subcontratos',estadisticas:'Estadísticas',calidad:'Calidad',prevencion:'Prevención de riesgos',gestion_obra:'Plan y control de obra',solicitudes:'Solicitudes'}[obraActiveSubmodule]}</h2>
               <p className="text-xs text-slate-600">{selectedObra?.nombre}</p></div></div>
               <div id="obra-module-actions" className="ml-auto flex max-w-full flex-wrap items-center gap-2 [&_button]:whitespace-normal [&_div]:max-w-full [&_div.flex]:flex-wrap"/>
@@ -3689,13 +3689,13 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   {canObraAvancesView&&<div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
                     <button
                       onClick={() => setAvanceSubTab('visor')}
-                      className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${avanceSubTab === 'visor' ? 'bg-white text-blue-950 shadow-xs' : 'text-slate-500 hover:text-slate-700'}`}
+                      className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${avanceSubTab === 'visor' ? 'bg-white text-primary shadow-xs' : 'text-slate-500 hover:text-slate-700'}`}
                     >
                       📊 Visor de Avance
                     </button>
                     <button
                       onClick={() => setAvanceSubTab('registro')}
-                      className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${avanceSubTab === 'registro' ? 'bg-white text-blue-950 shadow-xs' : 'text-slate-500 hover:text-slate-700'}`}
+                      className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${avanceSubTab === 'registro' ? 'bg-white text-primary shadow-xs' : 'text-slate-500 hover:text-slate-700'}`}
                     >
                       📋 Registro de Reportes
                     </button>
@@ -3704,7 +3704,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   {canAdvanceCreate&&<button
                     disabled={!canAdvanceCreate}
                     onClick={() => { setEditingRecordId(null); setAvanceFecha(''); setAvanceItems([{ frente: 'Frente Principal', partida_id: null, partida: '', unidad: 'UND', cantidad: '', cuadrilla_id: '', observaciones: '' }]); setActiveModal('avance'); setSuccessMsg(''); setErrorMsg(''); }}
-                    className="bg-blue-900 hover:bg-blue-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer transition shadow-xs"
+                    className="bg-primary hover:bg-primary-hover text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer transition shadow-xs"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Ingresar Reporte de Avance</span>
@@ -3770,7 +3770,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                           <div className="bg-white p-3.5 border border-slate-200 rounded-xl shadow-xs">
                             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Avance Global Obra</span>
-                            <p className="text-xl font-black text-blue-900 mt-1">
+                            <p className="text-xl font-black text-primary mt-1">
                               {avanceGlobalCalculado} %
                             </p>
                           </div>
@@ -3830,9 +3830,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                   <div onClick={isTitle ? () => setAvanceExpandedGroups(current => ({ ...current, [groupKey]: !current[groupKey] })) : undefined} className={`p-3 border rounded-xl space-y-2 ${isTitle ? 'bg-slate-100 border-slate-300 cursor-pointer' : 'bg-white border-slate-200 ml-4'}`}>
                                     <div className="flex justify-between items-center text-xs font-bold">
                                       <span className={isTitle ? 'text-slate-900 uppercase tracking-wide' : 'text-slate-800'}>{isTitle ? '📁 ' : ''}{p.partida}</span>
-                                      {pctVal !== null ? <span className={isTitle ? 'text-emerald-800 font-black' : 'text-blue-950 font-black'}>{pctVal}%</span> : <span className="text-slate-400 font-semibold">Sin ponderación</span>}
+                                      {pctVal !== null ? <span className={isTitle ? 'text-emerald-800 font-black' : 'text-primary font-black'}>{pctVal}%</span> : <span className="text-slate-400 font-semibold">Sin ponderación</span>}
                                     </div>
-                                    {pctVal !== null && <div className="w-full bg-slate-200 rounded-full h-3 overflow-hidden"><div className={`h-3 rounded-full transition-all duration-500 ${isTitle ? 'bg-emerald-600' : pctVal >= 80 ? 'bg-emerald-600' : pctVal >= 40 ? 'bg-blue-900' : 'bg-amber-500'}`} style={{ width: `${pctVal}%` }} /></div>}
+                                    {pctVal !== null && <div className="w-full bg-slate-200 rounded-full h-3 overflow-hidden"><div className={`h-3 rounded-full transition-all duration-500 ${isTitle ? 'bg-emerald-600' : pctVal >= 80 ? 'bg-emerald-600' : pctVal >= 40 ? 'bg-primary' : 'bg-amber-500'}`} style={{ width: `${pctVal}%` }} /></div>}
                                     <div className={`grid grid-cols-2 gap-2 text-[10px] font-bold ${isTitle ? 'text-slate-300' : 'text-slate-500'}`}><span>Programado: {plannedPct === null ? 'Sin programación' : `${plannedPct}%`}</span><span className={variancePct === null ? '' : variancePct < 0 ? 'text-rose-500' : 'text-emerald-500'}>{variancePct === null ? 'Desfase: N/D' : `Desfase: ${variancePct > 0 ? '+' : ''}${variancePct}%`}</span></div>
                                     <div className="flex justify-between items-center text-[10px] text-slate-500 font-semibold pt-0.5">
                                       {isTitle && <span className="font-black text-slate-700">{groupExpanded ? '− Ocultar partidas' : '+ Ver partidas'}</span>}
@@ -3876,7 +3876,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                       <button
                         disabled={!canAdvanceCreate}
                         onClick={() => { setEditingRecordId(null); setAvanceFecha(''); setAvanceItems([{ frente: 'Frente Principal', partida_id: null, partida: '', unidad: 'UND', cantidad: '', cuadrilla_id: '', observaciones: '' }]); setActiveModal('avance'); setSuccessMsg(''); setErrorMsg(''); }}
-                        className="text-xs text-blue-900 font-bold hover:underline cursor-pointer"
+                        className="text-xs text-primary font-bold hover:underline cursor-pointer"
                       >
                         + Ingresar el primer reporte de avance
                       </button>
@@ -3905,7 +3905,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                 <td className="p-2.5 font-mono font-bold text-slate-700">{fechaStr}</td>
                                 <td className="p-2.5 font-semibold text-slate-800">{r.supervisor || 'Supervisor'}</td>
                                 <td className="p-2.5 font-medium text-slate-600">{r.frente || 'Frente Principal'}</td>
-                                <td className="p-2.5 font-bold text-blue-950">{r.partida}
+                                <td className="p-2.5 font-bold text-primary">{r.partida}
                                   {jornada && <details className="mt-1 font-normal"><summary className="cursor-pointer">Detalle de la jornada</summary>
                                     <ReportPileDiagram history={specialtyHistory} session={jornada}/>
                                     <p>Pilas terminadas: {jornada.datos.pilas.filter(p=>p.terminada).map(p=>specialtyHistory.elements.find(e=>e.id===p.element_id)?.numero).filter(Boolean).join(', ') || 'Sin pilas terminadas'}</p>
@@ -3919,7 +3919,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                     <div className="flex items-center justify-center gap-1">
                                       {canAdvanceEdit && <button
                                         onClick={() => handleEditAvanceReport(r)}
-                                        className="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition cursor-pointer"
+                                        className="p-1.5 text-blue-600 hover:text-primary hover:bg-blue-50 rounded-lg transition cursor-pointer"
                                         title="Editar reporte de avance"
                                       >
                                         <Edit className="w-4 h-4" />
@@ -3960,13 +3960,13 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
                     <button
                       onClick={() => setAsistenciaSubTab('registro')}
-                      className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${asistenciaSubTab === 'registro' ? 'bg-white text-blue-950 shadow-xs' : 'text-slate-500 hover:text-slate-700'}`}
+                      className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${asistenciaSubTab === 'registro' ? 'bg-white text-primary shadow-xs' : 'text-slate-500 hover:text-slate-700'}`}
                     >
                       Registro Diario & Horas Extras
                     </button>
                     <button
                       onClick={() => setAsistenciaSubTab('libro')}
-                      className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${asistenciaSubTab === 'libro' ? 'bg-white text-blue-950 shadow-xs' : 'text-slate-500 hover:text-slate-700'}`}
+                      className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${asistenciaSubTab === 'libro' ? 'bg-white text-primary shadow-xs' : 'text-slate-500 hover:text-slate-700'}`}
                     >
                       Libro Asistencia Digital
                     </button>
@@ -3974,10 +3974,10 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
                   {asistenciaSubTab === 'registro' && (
                     <div className="flex flex-wrap gap-2">
-                    <button onClick={()=>setShowWeeklySchedule(true)} className="border border-blue-200 bg-white text-blue-900 font-bold px-4 py-2.5 rounded-xl text-xs">Jornada semanal</button>
+                    <button onClick={()=>setShowWeeklySchedule(true)} className="border border-blue-200 bg-white text-primary font-bold px-4 py-2.5 rounded-xl text-xs">Jornada semanal</button>
                     <button
                       onClick={() => { setAsistenciaData(current=>({...current,otras_horas:0})); setActiveModal('asistencia'); setSuccessMsg(''); setErrorMsg(''); }}
-                      className="bg-blue-900 hover:bg-blue-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+                      className="bg-primary hover:bg-primary-hover text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
                     >
                       <UserCheck className="w-4 h-4" />
                       <span>Registrar Marcaje</span>
@@ -4045,7 +4045,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     <div className="flex justify-end pt-1">
                       <button
                         onClick={handleDownloadLibroAsistencia}
-                        className="bg-blue-900 hover:bg-blue-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+                        className="bg-primary hover:bg-primary-hover text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>
@@ -4124,14 +4124,14 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                       {a.asistencia}
                                     </span>
                                   </td>
-                                  <td className="p-2.5 font-mono font-semibold text-blue-900">{a.ingreso || '-'}</td>
+                                  <td className="p-2.5 font-mono font-semibold text-primary">{a.ingreso || '-'}</td>
                                   <td className="p-2.5 font-mono font-semibold text-slate-700">{a.salida || '-'}</td>
                                   <td className="p-2.5 font-semibold text-slate-600">{a.colacion || 'SI'}</td>
                                   <td className="p-2.5 font-bold text-emerald-700"><AttendanceExtraHours record={a} onReview={canPersonnelEdit ? ()=>handleEditAsistenciaRecord(a) : undefined}/></td>
                                   <td className="p-2.5 font-semibold">{Number(a.otras_horas ?? 0).toLocaleString('es-CL')} h</td>
                                   <td className="p-2.5">
                                     {a.verificado_qr ? (
-                                      <span className="text-[10px] bg-blue-50 text-blue-900 font-bold px-2 py-0.5 rounded border border-blue-200">✓ QR + GPS ({a.distancia_obra_m ? `${a.distancia_obra_m}m` : 'Verificado'})</span>
+                                      <span className="text-[10px] bg-blue-50 text-primary font-bold px-2 py-0.5 rounded border border-blue-200">✓ QR + GPS ({a.distancia_obra_m ? `${a.distancia_obra_m}m` : 'Verificado'})</span>
                                     ) : (
                                       <span className="text-[10px] bg-slate-100 text-slate-600 font-medium px-2 py-0.5 rounded">Manual</span>
                                     )}
@@ -4141,7 +4141,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                       <div className="flex items-center justify-center gap-1">
                                         {canPersonnelEdit && <button
                                           onClick={() => handleEditAsistenciaRecord(a)}
-                                          className="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition cursor-pointer"
+                                          className="p-1.5 text-blue-600 hover:text-primary hover:bg-blue-50 rounded-lg transition cursor-pointer"
                                           title="Editar marcaje de asistencia"
                                         >
                                           <Edit className="w-4 h-4" />
@@ -4200,7 +4200,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                 <tr key={a.id || idx} className="hover:bg-slate-50">
                                   <td className="p-2 font-mono font-bold text-slate-700 border-r">{fechaStr}</td>
                                   <td className="p-2 font-semibold text-slate-800 border-r">{a.trabajador} ({a.rut || 'RUT N/D'})</td>
-                                  <td className="p-2 font-mono border-r text-blue-900 font-bold">{a.ingreso || '08:00'}</td>
+                                  <td className="p-2 font-mono border-r text-primary font-bold">{a.ingreso || '08:00'}</td>
                                   <td className="p-2 text-center border-r">
                                     {a.firma_base64 ? (
                                       <div className="flex flex-col items-center justify-center py-0.5">
@@ -4245,7 +4245,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 </div>
                 <button
                   onClick={() => setShowAddWorkerModal(true)}
-                  className="bg-purple-900 hover:bg-purple-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  className="bg-primary hover:bg-primary-hover text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Asignar Nuevo Trabajador</span>
@@ -4257,7 +4257,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   <div className="text-center py-6 space-y-2">
                     <Users className="w-8 h-8 text-slate-300 mx-auto" />
                     <p className="text-xs text-slate-500">No hay trabajadores asignados en la nómina de esta obra.</p>
-                    <button onClick={() => setShowAddWorkerModal(true)} className="text-xs text-purple-900 font-bold hover:underline cursor-pointer">
+                    <button onClick={() => setShowAddWorkerModal(true)} className="text-xs text-primary font-bold hover:underline cursor-pointer">
                       + Asignar primer trabajador
                     </button>
                   </div>
@@ -4278,7 +4278,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                           <tr key={idx} className="hover:bg-slate-50">
                             <td className="p-2.5 font-bold text-slate-800">{p.nombre}</td>
                             <td className="p-2.5 font-mono text-slate-600">{p.rut}</td>
-                            <td className="p-2.5 font-semibold text-blue-950">{p.cargo}</td>
+                            <td className="p-2.5 font-semibold text-primary">{p.cargo}</td>
                             <td className="p-2.5"><span className="text-[10px] bg-emerald-50 text-emerald-800 font-bold px-2 py-0.5 rounded border border-emerald-200">Activo en Faena</span></td>
                             {canPersonnelActions && (
                               <td className="p-2.5 text-center">
@@ -4303,7 +4303,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                     </button>
                                   {canPersonnelEdit && <button
                                     onClick={() => handleEditWorkerFromObra(p)}
-                                    className="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition cursor-pointer"
+                                    className="p-1.5 text-blue-600 hover:text-primary hover:bg-blue-50 rounded-lg transition cursor-pointer"
                                     title="Editar trabajador"
                                   >
                                     <Edit className="w-4 h-4" />
@@ -4369,7 +4369,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             <div className="flex items-center gap-1">
                               {canPersonnelEdit && <button
                                 onClick={() => handleEditCuadrilla(c)}
-                                className="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition cursor-pointer"
+                                className="p-1.5 text-blue-600 hover:text-primary hover:bg-blue-50 rounded-lg transition cursor-pointer"
                                 title="Editar cuadrilla de trabajo"
                               >
                                 <Edit className="w-4 h-4" />
@@ -4449,7 +4449,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 {maqSubTab === 'arriendos' && (
                   <WorkHeaderActions><button
                     onClick={() => setShowArriendoModal(true)}
-                    className="bg-indigo-900 hover:bg-indigo-800 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    className="bg-primary hover:bg-primary-hover text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Registrar Arriendo</span>
@@ -4470,7 +4470,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         Equipos asignados desde el módulo de Maquinaria con imputación de Costo Interno.
                       </p>
                     </div>
-                    <span className="text-xs font-black text-blue-950 bg-blue-50 px-3 py-1 rounded-xl border border-blue-200">
+                    <span className="text-xs font-black text-primary bg-blue-50 px-3 py-1 rounded-xl border border-blue-200">
                       {getEquiposParaObraActual().length} Equipos vinculados
                     </span>
                   </div>
@@ -4522,7 +4522,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                   <span className="text-[10px] font-black px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-900 border border-emerald-300 uppercase">
                                     {m._historicalOnly ? 'Histórico en esta obra' : m.estado_equipo || 'Operativo'}
                                   </span>
-                                  <span className="ml-2 text-[10px] font-black text-blue-800">Ver ficha →</span>
+                                  <span className="ml-2 text-[10px] font-black text-primary">Ver ficha →</span>
                                 </td>
                               </tr>
                             );
@@ -4586,7 +4586,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                               <tr key={a.id || aIdx} className="hover:bg-slate-50">
                                 <td className="p-2 font-bold text-slate-800">{a.equipo}</td>
                                 <td className="p-2 font-mono text-slate-600">{a.patente || '-'}</td>
-                                <td className="p-2 font-bold text-blue-950">{a.proveedor}</td>
+                                <td className="p-2 font-bold text-primary">{a.proveedor}</td>
                                 <td className="p-2 font-bold text-emerald-800">
                                   ${tarifaVal} <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">{unidadStr}</span>
                                   {a.moneda_costo && a.moneda_costo !== 'CLP' && <small className="block mt-1">{Number(a.costo_original).toLocaleString('es-CL', {maximumFractionDigits:6})} {a.moneda_costo}{unidadStr.slice(1)} · Conversión guardada: ${Number(a.cambio_costo_clp).toLocaleString('es-CL')}</small>}
@@ -4600,7 +4600,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                     <div className="flex items-center justify-center gap-1">
                                       {canEquipmentEdit && <button
                                         onClick={() => handleEditArriendo(a)}
-                                        className="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition cursor-pointer"
+                                        className="p-1.5 text-blue-600 hover:text-primary hover:bg-blue-50 rounded-lg transition cursor-pointer"
                                         title="Editar arriendo de maquinaria"
                                       >
                                         <Edit className="w-4 h-4" />
@@ -4664,7 +4664,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                           });
                           setShowBitacoraNoteModal(true);
                         }}
-                        className="bg-blue-900 hover:bg-blue-800 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        className="bg-primary hover:bg-primary-hover text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
                       >
                         <Plus className="w-4 h-4" />
                         <span>Agregar Nota / Comentario</span>
@@ -4704,7 +4704,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             className={`px-3 py-2 text-xs font-bold rounded-lg transition cursor-pointer flex items-center gap-1 ${isSelected ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
                           >
                             <span>{f.label}</span>
-                            {isSelected && f.id !== 'todos' && <span className="text-[9px] bg-blue-800 text-white px-1.5 rounded-full">✓</span>}
+                            {isSelected && f.id !== 'todos' && <span className="text-[9px] bg-primary text-white px-1.5 rounded-full">✓</span>}
                           </button>
                         );
                       })}
@@ -4729,11 +4729,11 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     <div className="absolute -left-[31px] top-1.5 w-4 h-4 bg-blue-700 rounded-full border-2 border-white ring-2 ring-blue-200"></div>
                     <div className="bg-blue-50/70 border border-blue-200 p-3.5 rounded-xl space-y-2 shadow-2xs">
                       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs font-bold text-slate-800">
-                        <span className="text-blue-950 font-extrabold text-sm flex items-center gap-1.5">
+                        <span className="text-primary font-extrabold text-sm flex items-center gap-1.5">
                           🚀 Inicio Oficial de Faena & Acta de Entrega de Terreno
                         </span>
                         <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-blue-300 shadow-2xs">
-                          <label className="text-[10px] font-bold text-blue-900 uppercase">Fecha Inicio:</label>
+                          <label className="text-[10px] font-bold text-primary uppercase">Fecha Inicio:</label>
                           <input
                             type="date"
                             value={fechaInicioReal}
@@ -4748,7 +4748,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         </div>
                       </div>
                       <p className="text-xs text-slate-700 font-medium">Reunión inicial de coordinación con mandante e hito contractual de inicio de obras.</p>
-                      <span className="inline-block text-[9px] bg-blue-900 text-white px-2 py-0.5 rounded font-bold">Hito Obra Mandatorio</span>
+                      <span className="inline-block text-[9px] bg-primary text-white px-2 py-0.5 rounded font-bold">Hito Obra Mandatorio</span>
                     </div>
                   </div>
 
@@ -4842,7 +4842,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                           <div className={`absolute -left-[31px] top-1.5 w-4 h-4 rounded-full border-2 border-white ${isAmber ? 'bg-amber-500 ring-2 ring-amber-100' : isBlue ? 'bg-blue-600 ring-2 ring-blue-100' : isRose ? 'bg-rose-600 ring-2 ring-rose-100' : 'bg-emerald-600 ring-2 ring-emerald-100'}`}></div>
                           <div className={`p-3.5 rounded-xl space-y-1.5 shadow-2xs border ${isAmber ? 'bg-amber-50/80 border-amber-200' : isBlue ? 'bg-blue-50/70 border-blue-200' : isRose ? 'bg-rose-50/70 border-rose-200' : 'bg-emerald-50/70 border-emerald-200'}`}>
                             <div className="flex justify-between items-center text-xs font-bold">
-                              <span className={isAmber ? 'text-amber-950 font-extrabold' : isBlue ? 'text-blue-950 font-extrabold' : isRose ? 'text-rose-950 font-extrabold' : 'text-emerald-950 font-extrabold'}>
+                              <span className={isAmber ? 'text-amber-950 font-extrabold' : isBlue ? 'text-primary font-extrabold' : isRose ? 'text-rose-950 font-extrabold' : 'text-emerald-950 font-extrabold'}>
                                 {item.title}
                               </span>
                               <span className="text-[10px] text-slate-700 font-mono bg-white px-2 py-0.5 rounded border border-slate-200 font-bold">
@@ -4854,7 +4854,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             </p>
                             <div className="flex justify-between items-center text-[10px] text-slate-500 pt-1 border-t border-slate-200/60 font-semibold">
                               <span>Registrado por: <strong>{item.author}</strong></span>
-                              <span className={`inline-block px-2 py-0.5 rounded font-bold ${isAmber ? 'bg-amber-100 text-amber-900' : isBlue ? 'bg-blue-100 text-blue-900' : isRose ? 'bg-rose-100 text-rose-900' : 'bg-emerald-100 text-emerald-900'}`}>
+                              <span className={`inline-block px-2 py-0.5 rounded font-bold ${isAmber ? 'bg-amber-100 text-amber-900' : isBlue ? 'bg-blue-100 text-primary' : isRose ? 'bg-rose-100 text-rose-900' : 'bg-emerald-100 text-emerald-900'}`}>
                                 {item.badge}
                               </span>
                             </div>
@@ -4896,10 +4896,10 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
                 {/* Indicador Tiempo Presente (Hoy) */}
                 <div className="flex items-center gap-3 pt-2 border-t border-dashed border-slate-300">
-                  <span className="text-[10px] font-bold bg-blue-900 text-white px-3 py-1 rounded-full uppercase tracking-wider shadow-2xs">
+                  <span className="text-[10px] font-bold bg-primary text-white px-3 py-1 rounded-full uppercase tracking-wider shadow-2xs">
                     ⬇️ Tiempo Presente / Hoy ({new Date().toLocaleDateString('es-CL')})
                   </span>
-                  <div className="h-0.5 flex-1 bg-blue-900"></div>
+                  <div className="h-0.5 flex-1 bg-primary"></div>
                 </div>
 
               </div>
@@ -4948,7 +4948,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                       </button>
                       <button
                         onClick={() => setShowContextualEmailModal(true)}
-                        className="bg-indigo-900 hover:bg-indigo-800 text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        className="bg-primary hover:bg-primary-hover text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
                         title="Enviar Reporte por Correo"
                       >
                         <Send className="w-3.5 h-3.5" />
@@ -4961,7 +4961,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-slate-700 whitespace-nowrap flex items-center gap-1">
-                        <Calendar className="w-3.5 h-3.5 text-blue-900" />
+                        <Calendar className="w-3.5 h-3.5 text-primary" />
                         <span>Fecha de Corte Histórica:</span>
                       </span>
                       <input
@@ -4975,7 +4975,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
                     <div className="flex min-w-0 flex-col items-stretch gap-2 sm:flex-row sm:items-center">
                       <span className="text-xs font-bold text-slate-700 whitespace-nowrap flex items-center gap-1">
-                        <Filter className="w-3.5 h-3.5 text-blue-900" />
+                        <Filter className="w-3.5 h-3.5 text-primary" />
                         <span>Filtro de Alcance:</span>
                       </span>
                       <select
@@ -5023,7 +5023,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         onClick={() => setEstadisticasTab(tab.id)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
                           estadisticasTab === tab.id
-                            ? 'bg-blue-900 text-white border-blue-900 shadow-xs'
+                            ? 'bg-primary text-white border-primary shadow-xs'
                             : 'bg-white text-slate-700 hover:bg-slate-100 border-slate-200'
                         }`}
                       >
@@ -5451,7 +5451,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     {/* PESTAÑA 0: CONTROL EJECUTIVO — lectura rápida para jefatura de obra */}
                     {estadisticasTab === 'resumen' && (
                       <div className="space-y-5">
-                        <div className="bg-gradient-to-r from-slate-950 via-blue-950 to-indigo-900 text-white p-5 rounded-2xl shadow-sm">
+                        <div className="bg-gradient-to-r from-slate-950 via-primary to-primary text-white p-5 rounded-2xl shadow-sm">
                           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                             <div>
                               <p className="text-[10px] font-black uppercase tracking-[0.18em] text-blue-200">Control ejecutivo al {fCorteStr}</p>
@@ -5467,7 +5467,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
-                          <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-1"><span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Avance real vs. plan</span><p className="text-2xl font-black text-blue-950">{pctAvanceGlobal}% <span className="text-xs text-slate-400 font-bold">/ {plannedGlobalPct.toFixed(1)}%</span></p><p className={`text-[10px] font-bold ${scheduleGapGlobal >= 0 ? 'text-emerald-700' : 'text-amber-700'}`}>{scheduleGapGlobal >= 0 ? '+' : ''}{scheduleGapGlobal.toFixed(1)}% contra programación</p></div>
+                          <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-1"><span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Avance real vs. plan</span><p className="text-2xl font-black text-primary">{pctAvanceGlobal}% <span className="text-xs text-slate-400 font-bold">/ {plannedGlobalPct.toFixed(1)}%</span></p><p className={`text-[10px] font-bold ${scheduleGapGlobal >= 0 ? 'text-emerald-700' : 'text-amber-700'}`}>{scheduleGapGlobal >= 0 ? '+' : ''}{scheduleGapGlobal.toFixed(1)}% contra programación</p></div>
                           <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-1"><span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{actualFinishAtCutoff?'Término real de trabajos':'Impacto de la red programada'}</span><p className={`text-2xl font-black ${scheduleDaysGlobal === null || scheduleDaysGlobal >= 0 ? 'text-emerald-700' : 'text-amber-700'}`}>{actualFinishAtCutoff || (scheduleDaysGlobal === null ? 'Sin base' : scheduleDaysGlobal === 0 ? 'En plazo' : `${Math.abs(scheduleDaysGlobal).toLocaleString('es-CL',{maximumFractionDigits:2})} días ${scheduleDaysGlobal > 0 ? 'ganados' : 'perdidos'}`)}</p><p className="text-[10px] text-slate-500 font-semibold">{actualFinishAtCutoff ? `100% del alcance · Programado: ${contractualFinish||'Sin fecha'} · Costos finales independientes` : projectedFinish ? `Término proyectado ${projectedFinish}` : (pathAnalysis.issue || 'Seleccione la obra completa para evaluar la ruta crítica')}</p></div>
                           <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-1"><span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{scheduleClose.closed ? 'SPI de cierre' : 'Índice de plazo (SPI)'}</span><p className={`text-2xl font-black ${SPI >= 1 ? 'text-emerald-700' : 'text-amber-700'}`}>{SPI?.toFixed(2) ?? 'N/D'}</p><p className="text-[10px] text-slate-500 font-semibold">{scheduleClose.closed ? `Fijado al ${scheduleClose.date.split('-').reverse().join('-')} · Término al 100%` : `${partidasAtrasadas} partida(s) con atraso relevante`}</p></div>
                           <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-1"><span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{costIndexLabel}</span><p className={`text-2xl font-black ${CPI >= 1 ? 'text-emerald-700' : 'text-rose-700'}`}>{displayedCostIndex?.toFixed(2) ?? 'N/D'}</p><p className="text-[10px] text-slate-500 font-semibold">EAC: {EAC == null ? 'Sin información suficiente' : `${EAC.toLocaleString('es-CL')}`}</p></div>
@@ -5477,19 +5477,19 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         <p className="text-xs text-slate-600">Atraso físico = (cantidad programada − ejecutada) / rendimiento diario. Impacto de obra: propagación de dependencias FS/SS y holguras, sin sumar ramas paralelas ni duplicar atraso observado. {pathAnalysis.issue || (!partidaExecutiveStats.some(p=>p.predecessor) ? 'No hay dependencias cargadas: las partidas se consideran independientes. Complete el cronograma para validar la ruta crítica.' : 'Ruta crítica según la programación cargada.')} El término a ritmo reciente se consulta en Proyección.</p>
                         <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
                           <div className="xl:col-span-2 bg-white p-5 border border-slate-200 rounded-2xl shadow-xs space-y-4">
-                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3"><div><h4 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-1.5"><BarChart3 className="w-4 h-4 text-blue-900" />Mapa de cumplimiento por partida</h4><p className="text-[10px] text-slate-500 mt-1">Azul: avance real. Verde: avance planificado al corte.</p></div><span className="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-1 rounded-lg">{targetPartidas.length} partidas en alcance</span></div>
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3"><div><h4 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-1.5"><BarChart3 className="w-4 h-4 text-primary" />Mapa de cumplimiento por partida</h4><p className="text-[10px] text-slate-500 mt-1">Azul: avance real. Verde: avance planificado al corte.</p></div><span className="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-1 rounded-lg">{targetPartidas.length} partidas en alcance</span></div>
                             {partidaExecutiveStats.length === 0 ? <p className="text-xs text-slate-500 italic text-center p-6 bg-slate-50 rounded-xl">No hay partidas ejecutables para el filtro seleccionado.</p> : <div className="space-y-3 max-h-[430px] overflow-y-auto pr-1">{partidaExecutiveStats.slice().sort((a, b) => a.scheduleGap - b.scheduleGap).map((partida, idx) => {
                               const statusStyle = partida.status === 'cost' ? 'bg-rose-100 text-rose-800 border-rose-200' : partida.status === 'schedule' || partida.status === 'no-progress' ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-emerald-100 text-emerald-800 border-emerald-200';
                               const statusLabel = partida.status === 'cost' ? 'Costo en alerta' : partida.status === 'schedule' ? 'Atraso de plazo' : partida.status === 'no-progress' ? 'Sin avance' : 'Controlada';
-                              return <div key={`exec-partida-${idx}`} className="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-2"><div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5"><span className="font-bold text-xs text-slate-800 truncate" title={partida.partida}>{partida.partida}</span><span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded border ${statusStyle}`}>{statusLabel}</span></div><div className="space-y-1"><div className="h-2.5 bg-slate-200 rounded-full overflow-hidden relative"><div className="h-full bg-emerald-500/80 rounded-full absolute left-0 top-0" style={{ width: `${Math.min(100, partida.plannedPct)}%` }}></div><div className="h-full bg-blue-900 rounded-full absolute left-0 top-0 opacity-90" style={{ width: `${Math.min(100, partida.actualPct)}%` }}></div></div><div className="flex justify-between text-[10px] font-semibold"><span className="text-blue-950">Real {partida.actualPct.toFixed(1)}%</span><span className="text-emerald-700">Plan {partida.plannedPct.toFixed(1)}%</span><span className={partida.scheduleDays >= 0 ? 'text-emerald-700' : 'text-amber-700'}>{partida.scheduleDays === null ? 'Sin rendimiento' : partida.scheduleDays === 0 ? 'En plazo' : `${Math.abs(partida.scheduleDays).toLocaleString('es-CL',{maximumFractionDigits:2})} d ${partida.scheduleDays > 0 ? 'ganados' : 'perdidos'}`}</span></div></div><div className="flex flex-wrap gap-x-3 gap-y-1 text-[9.5px] text-slate-500 font-medium"><span>{(() => {const path=pathAnalysis.rows.find(p=>p.name===partida.partida);return !path ? pathAnalysis.issue : `${path.critical?'Ruta crítica':'Partida con holgura'} · holgura ${path.float.toLocaleString('es-CL',{maximumFractionDigits:2})} d · impacto ${path.impact.toLocaleString('es-CL',{maximumFractionDigits:2})} d`;})()}</span><span>Brecha: {partida.difference?.toLocaleString('es-CL',{maximumFractionDigits:2}) ?? 'N/D'} unidades / {partida.rate.toLocaleString('es-CL',{maximumFractionDigits:2})} por día</span><span>Término plan: <b className="text-slate-700">{partida.scheduledFinish || 'Sin fecha'}</b></span><span>Venta ganada: <b className="text-slate-700">${partida.ventaAvance.toLocaleString('es-CL')}</b></span><span>Costo imputado: <b className={partida.costGap > 0 ? 'text-rose-700' : 'text-slate-700'}>${partida.costo.toLocaleString('es-CL')}</b></span></div></div>;
+                              return <div key={`exec-partida-${idx}`} className="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-2"><div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5"><span className="font-bold text-xs text-slate-800 truncate" title={partida.partida}>{partida.partida}</span><span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded border ${statusStyle}`}>{statusLabel}</span></div><div className="space-y-1"><div className="h-2.5 bg-slate-200 rounded-full overflow-hidden relative"><div className="h-full bg-emerald-500/80 rounded-full absolute left-0 top-0" style={{ width: `${Math.min(100, partida.plannedPct)}%` }}></div><div className="h-full bg-primary rounded-full absolute left-0 top-0 opacity-90" style={{ width: `${Math.min(100, partida.actualPct)}%` }}></div></div><div className="flex justify-between text-[10px] font-semibold"><span className="text-primary">Real {partida.actualPct.toFixed(1)}%</span><span className="text-emerald-700">Plan {partida.plannedPct.toFixed(1)}%</span><span className={partida.scheduleDays >= 0 ? 'text-emerald-700' : 'text-amber-700'}>{partida.scheduleDays === null ? 'Sin rendimiento' : partida.scheduleDays === 0 ? 'En plazo' : `${Math.abs(partida.scheduleDays).toLocaleString('es-CL',{maximumFractionDigits:2})} d ${partida.scheduleDays > 0 ? 'ganados' : 'perdidos'}`}</span></div></div><div className="flex flex-wrap gap-x-3 gap-y-1 text-[9.5px] text-slate-500 font-medium"><span>{(() => {const path=pathAnalysis.rows.find(p=>p.name===partida.partida);return !path ? pathAnalysis.issue : `${path.critical?'Ruta crítica':'Partida con holgura'} · holgura ${path.float.toLocaleString('es-CL',{maximumFractionDigits:2})} d · impacto ${path.impact.toLocaleString('es-CL',{maximumFractionDigits:2})} d`;})()}</span><span>Brecha: {partida.difference?.toLocaleString('es-CL',{maximumFractionDigits:2}) ?? 'N/D'} unidades / {partida.rate.toLocaleString('es-CL',{maximumFractionDigits:2})} por día</span><span>Término plan: <b className="text-slate-700">{partida.scheduledFinish || 'Sin fecha'}</b></span><span>Venta ganada: <b className="text-slate-700">${partida.ventaAvance.toLocaleString('es-CL')}</b></span><span>Costo imputado: <b className={partida.costGap > 0 ? 'text-rose-700' : 'text-slate-700'}>${partida.costo.toLocaleString('es-CL')}</b></span></div></div>;
                             })}</div>}
                           </div>
-                          <div className="space-y-4"><div className="bg-white p-5 border border-slate-200 rounded-2xl shadow-xs space-y-3"><h4 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-1.5"><AlertTriangle className="w-4 h-4 text-amber-700" />Prioridades de intervención</h4>{criticalPartidas.length === 0 ? <p className="text-xs text-emerald-700 font-semibold bg-emerald-50 border border-emerald-200 rounded-xl p-3">No hay desviaciones relevantes en el alcance y fecha de corte actuales.</p> : <div className="space-y-2 max-h-64 overflow-y-auto pr-1">{criticalPartidas.slice(0, 6).map((partida, idx) => <div key={`alert-partida-${idx}`} className={`p-2.5 rounded-xl border ${partida.status === 'cost' ? 'bg-rose-50 border-rose-200' : 'bg-amber-50 border-amber-200'}`}><p className="text-[10px] font-black text-slate-800 truncate">{partida.partida}</p><p className="text-[10px] mt-0.5 font-semibold text-slate-600">{partida.status === 'cost' ? `Costo supera objetivo del avance por $${Math.abs(partida.costGap).toLocaleString('es-CL')}` : partida.status === 'no-progress' ? 'Tiene avance planificado, pero no registra producción' : `Atraso de ${Math.abs(partida.scheduleGap).toFixed(1)}% frente al plan`}</p></div>)}</div>}</div><div className="bg-white p-5 border border-blue-200 rounded-2xl shadow-xs space-y-3"><div className="flex items-center justify-between"><h4 className="font-extrabold text-blue-950 text-xs uppercase tracking-wider flex items-center gap-1.5"><CalendarDays className="w-4 h-4 text-blue-800" />Partidas prontas a iniciar</h4><span className="text-[9px] font-black bg-blue-100 text-blue-900 px-2 py-0.5 rounded-full">Próx. 14 días</span></div>{upcomingPartidas.length === 0 ? <p className="text-xs text-slate-500 italic bg-slate-50 rounded-xl p-3">No hay partidas programadas para iniciar en los próximos 14 días.</p> : <div className="space-y-2 max-h-52 overflow-y-auto pr-1">{upcomingPartidas.slice(0, 6).map((partida, idx) => <div key={`upcoming-partida-${idx}`} className="p-2.5 rounded-xl border border-blue-100 bg-blue-50/60"><p className="text-[10px] font-black text-slate-800 truncate">{partida.partida}</p><div className="flex justify-between gap-2 mt-1 text-[10px] font-semibold"><span className="text-blue-800">Inicio: {partida.startDate}</span><span className="text-slate-600">{partida.daysUntil === 0 ? 'Hoy' : `en ${partida.daysUntil} día(s) hábiles`}</span></div></div>)}</div>}</div><div className="bg-slate-900 text-white p-5 rounded-2xl shadow-xs space-y-2"><span className="text-[10px] uppercase tracking-wider font-black text-slate-300">Próximo foco de gestión</span><p className="text-sm font-black">{criticalPartidas.length > 0 ? 'Revisar partidas críticas y acordar un plan de recuperación.' : upcomingPartidas.length > 0 ? 'Preparar recursos, cuadrillas y suministros para los próximos inicios.' : 'Mantener control de producción y calidad del registro diario.'}</p><p className="text-[10px] text-slate-300">{partidasSinAvance > 0 ? `${partidasSinAvance} partida(s) planificada(s) aún sin reporte de avance.` : daysToFinish !== null ? `${daysToFinish} día(s) hábiles estimados hasta el término configurado.` : 'Configura fecha de término para habilitar el horizonte de cierre.'}</p></div></div>
+                          <div className="space-y-4"><div className="bg-white p-5 border border-slate-200 rounded-2xl shadow-xs space-y-3"><h4 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-1.5"><AlertTriangle className="w-4 h-4 text-amber-700" />Prioridades de intervención</h4>{criticalPartidas.length === 0 ? <p className="text-xs text-emerald-700 font-semibold bg-emerald-50 border border-emerald-200 rounded-xl p-3">No hay desviaciones relevantes en el alcance y fecha de corte actuales.</p> : <div className="space-y-2 max-h-64 overflow-y-auto pr-1">{criticalPartidas.slice(0, 6).map((partida, idx) => <div key={`alert-partida-${idx}`} className={`p-2.5 rounded-xl border ${partida.status === 'cost' ? 'bg-rose-50 border-rose-200' : 'bg-amber-50 border-amber-200'}`}><p className="text-[10px] font-black text-slate-800 truncate">{partida.partida}</p><p className="text-[10px] mt-0.5 font-semibold text-slate-600">{partida.status === 'cost' ? `Costo supera objetivo del avance por $${Math.abs(partida.costGap).toLocaleString('es-CL')}` : partida.status === 'no-progress' ? 'Tiene avance planificado, pero no registra producción' : `Atraso de ${Math.abs(partida.scheduleGap).toFixed(1)}% frente al plan`}</p></div>)}</div>}</div><div className="bg-white p-5 border border-blue-200 rounded-2xl shadow-xs space-y-3"><div className="flex items-center justify-between"><h4 className="font-extrabold text-primary text-xs uppercase tracking-wider flex items-center gap-1.5"><CalendarDays className="w-4 h-4 text-primary" />Partidas prontas a iniciar</h4><span className="text-[9px] font-black bg-blue-100 text-primary px-2 py-0.5 rounded-full">Próx. 14 días</span></div>{upcomingPartidas.length === 0 ? <p className="text-xs text-slate-500 italic bg-slate-50 rounded-xl p-3">No hay partidas programadas para iniciar en los próximos 14 días.</p> : <div className="space-y-2 max-h-52 overflow-y-auto pr-1">{upcomingPartidas.slice(0, 6).map((partida, idx) => <div key={`upcoming-partida-${idx}`} className="p-2.5 rounded-xl border border-blue-100 bg-blue-50/60"><p className="text-[10px] font-black text-slate-800 truncate">{partida.partida}</p><div className="flex justify-between gap-2 mt-1 text-[10px] font-semibold"><span className="text-primary">Inicio: {partida.startDate}</span><span className="text-slate-600">{partida.daysUntil === 0 ? 'Hoy' : `en ${partida.daysUntil} día(s) hábiles`}</span></div></div>)}</div>}</div><div className="bg-slate-900 text-white p-5 rounded-2xl shadow-xs space-y-2"><span className="text-[10px] uppercase tracking-wider font-black text-slate-300">Próximo foco de gestión</span><p className="text-sm font-black">{criticalPartidas.length > 0 ? 'Revisar partidas críticas y acordar un plan de recuperación.' : upcomingPartidas.length > 0 ? 'Preparar recursos, cuadrillas y suministros para los próximos inicios.' : 'Mantener control de producción y calidad del registro diario.'}</p><p className="text-[10px] text-slate-300">{partidasSinAvance > 0 ? `${partidasSinAvance} partida(s) planificada(s) aún sin reporte de avance.` : daysToFinish !== null ? `${daysToFinish} día(s) hábiles estimados hasta el término configurado.` : 'Configura fecha de término para habilitar el horizonte de cierre.'}</p></div></div>
                         </div>
                       </div>
                     )}
 
-                    {['prediccion','costos','resumen'].includes(estadisticasTab) && <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-xs space-y-2"><p>Margen presupuestado: <b>{validBudgetMargin(budgetMargin)?`${budgetMargin}%`:'Pendiente · configurar en Presupuesto de obra'}</b></p><p>Margen al corte: <b>{marginMetrics.actualMargin?.toFixed(2)??'N/D'}%</b> · Margen proyectado al término: <b>{marginForecast.projectedMargin?.toFixed(2)??'N/D'}%</b></p><p>Diferencia contra el margen objetivo al término: <b>{marginForecast.projectedVariance==null?'Pendiente':`${Math.round(marginForecast.projectedVariance).toLocaleString('es-CL')}`}</b> · Positivo: mayor margen; negativo: consumo del margen.</p></div>}
+                    {['prediccion','costos','resumen'].includes(estadisticasTab) && <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-xs space-y-2"><p>Margen presupuestado: <b>{validBudgetMargin(budgetMargin)?`${budgetMargin}%`:'Pendiente · configurar en Presupuesto de obra'}</b></p><p>Margen al corte: <b>{marginMetrics.actualMargin?.toFixed(2)??'N/D'}%</b> · Margen proyectado al término: <b>{marginForecast.projectedMargin?.toFixed(2)??'N/D'}%</b></p><p>Diferencia contra el margen objetivo al término: <b>{marginForecast.projectedVariance==null?'Pendiente':`${Math.round(marginForecast.projectedVariance).toLocaleString('es-CL')}`}</b> · Positivo: mayor margen; negativo: consumo del margen.</p></div>}
                     {estadisticasTab === 'prediccion' && (
                       <PredictiveScenarioPanel
                         obra={selectedObra}
@@ -5538,7 +5538,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                           <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-1">
                             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Avance Real al Corte</span>
-                            <p className="text-2xl font-black text-blue-900">{pctAvanceGlobal}%</p>
+                            <p className="text-2xl font-black text-primary">{pctAvanceGlobal}%</p>
                             <p className="text-[10px] text-slate-500 font-bold">${avanceMontoAcumulado.toLocaleString('es-CL')} de ${totalVentaPresupuestada.toLocaleString('es-CL')}</p>
                           </div>
 
@@ -5550,8 +5550,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
                           <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-1">
                             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Mayor Avance por Partida</span>
-                            <p className="text-lg font-black text-blue-950 truncate" title={maxPartida?.partida}>{maxPartida ? maxPartida.partida : 'N/A'}</p>
-                            <p className="text-[10px] text-blue-900 font-bold">{maxPartida ? `${maxPartida.pct.toFixed(1)}% completado` : 'Sin datos'}</p>
+                            <p className="text-lg font-black text-primary truncate" title={maxPartida?.partida}>{maxPartida ? maxPartida.partida : 'N/A'}</p>
+                            <p className="text-[10px] text-primary font-bold">{maxPartida ? `${maxPartida.pct.toFixed(1)}% completado` : 'Sin datos'}</p>
                           </div>
 
                           <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-1">
@@ -5569,14 +5569,14 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b pb-3">
                               <div>
                                 <h4 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-2">
-                                  <TrendingUp className="w-4 h-4 text-blue-900" />
+                                  <TrendingUp className="w-4 h-4 text-primary" />
                                   <span>📉 Curva S (Real vs Programado)</span>
                                 </h4>
                                 <p className="text-[11px] text-slate-500 font-medium">Evolución real acumulada vs contractual</p>
                               </div>
                               <div className="flex items-center gap-2 text-[11px] font-bold">
-                                <span className="flex items-center gap-1 text-blue-950 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                                  <span className="w-2.5 h-2.5 bg-blue-900 rounded-full inline-block"></span>
+                                <span className="flex items-center gap-1 text-primary bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                                  <span className="w-2.5 h-2.5 bg-primary rounded-full inline-block"></span>
                                   <span>Real ({pctAvanceGlobal}%)</span>
                                 </span>
                                 <span className="flex items-center gap-1 text-emerald-950 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
@@ -5594,12 +5594,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b pb-3">
                               <div>
                                 <h4 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-2">
-                                  <BarChart3 className="w-4 h-4 text-blue-900" />
+                                  <BarChart3 className="w-4 h-4 text-primary" />
                                   <span>📊 Avance 5 Días Laborales</span>
                                 </h4>
                                 <p className="text-[11px] text-slate-500 font-medium">Producción diaria al corte ({fCorteStr})</p>
                               </div>
-                              <span className="text-[10px] bg-blue-100 text-blue-900 px-2 py-0.5 rounded font-extrabold">Días Hábiles Chile</span>
+                              <span className="text-[10px] bg-blue-100 text-primary px-2 py-0.5 rounded font-extrabold">Días Hábiles Chile</span>
                             </div>
 
                             <div className="h-52 flex items-end justify-around gap-3 pt-6 px-3 bg-slate-50 rounded-xl border border-slate-100">
@@ -5607,11 +5607,11 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                 const pctHeight = max5DaysMonto > 0 ? Math.max(15, Math.round((d.monto / max5DaysMonto) * 100)) : 15;
                                 return (
                                   <div key={`d-${dIdx}`} className="flex-1 flex flex-col items-center gap-1.5 group">
-                                    <span className="text-[10px] font-mono font-bold text-blue-950 opacity-90 group-hover:opacity-100 transition">
+                                    <span className="text-[10px] font-mono font-bold text-primary opacity-90 group-hover:opacity-100 transition">
                                       {d.monto > 0 ? `$${Math.round(d.monto / 1000000)}M` : '$0'}
                                     </span>
                                     <div className="w-full h-32 flex flex-col justify-end items-center">
-                                      <div className="w-full max-w-[42px] bg-gradient-to-t from-blue-950 via-blue-800 to-indigo-600 rounded-t-lg transition-all duration-500 shadow-2xs relative" style={{ height: `${pctHeight}%` }}>
+                                      <div className="w-full max-w-[42px] bg-gradient-to-t from-primary via-primary to-primary rounded-t-lg transition-all duration-500 shadow-2xs relative" style={{ height: `${pctHeight}%` }}>
                                         <div className="absolute inset-0 bg-white/20 opacity-0 group-hover:opacity-100 rounded-t-lg transition"></div>
                                       </div>
                                     </div>
@@ -5639,7 +5639,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                           <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-1">
                             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Horas Hombre Acumuladas</span>
-                            <p className="text-2xl font-black text-indigo-900">{totalHHT.toLocaleString('es-CL')} <span className="text-xs font-normal text-slate-400">HHT</span></p>
+                            <p className="text-2xl font-black text-primary">{totalHHT.toLocaleString('es-CL')} <span className="text-xs font-normal text-slate-400">HHT</span></p>
                             <p className="text-[10px] text-slate-500 font-semibold">{filteredAsistencia.length} marcas de asistencia registradas</p>
                           </div>
 
@@ -5669,11 +5669,11 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-3">
                           <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                             <div><h4 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider">Productividad y carga por especialidad</h4><p className="text-[10px] text-slate-500 mt-0.5">Distribución de HHT y costo diario estimado; el rendimiento global actual es ${valuePerHHT.toLocaleString('es-CL', { maximumFractionDigits: 0 })}/HHT.</p></div>
-                            <span className="text-[10px] font-bold bg-indigo-100 text-indigo-900 px-2 py-1 rounded-lg">{workforceByRole.length} especialidades</span>
+                            <span className="text-[10px] font-bold bg-primary/10 text-primary px-2 py-1 rounded-lg">{workforceByRole.length} especialidades</span>
                           </div>
                           {workforceByRole.length === 0 ? <p className="text-xs text-slate-500 italic p-3 text-center bg-slate-50 rounded-xl">No hay dotación disponible para medir productividad por especialidad.</p> : <div className="grid grid-cols-1 md:grid-cols-2 gap-3">{workforceByRole.map((role, idx) => {
                             const share = totalHHT > 0 ? (role.hht / totalHHT) * 100 : 0;
-                            return <div key={`role-productivity-${idx}`} className="border border-slate-200 bg-slate-50 rounded-xl p-3 space-y-1.5"><div className="flex justify-between gap-2"><span className="text-xs font-bold text-slate-800 truncate">{role.role}</span><span className="text-[10px] font-black text-indigo-900">{role.workers} pers.</span></div><div className="h-2 bg-slate-200 rounded-full overflow-hidden"><div className="h-full bg-indigo-700 rounded-full" style={{ width: `${Math.min(100, share)}%` }}></div></div><div className="flex justify-between text-[10px] text-slate-600 font-semibold"><span>{role.hht.toLocaleString('es-CL')} HHT · {role.attendance} asist.</span><span>${role.dailyCost.toLocaleString('es-CL')}/día</span></div></div>;
+                            return <div key={`role-productivity-${idx}`} className="border border-slate-200 bg-slate-50 rounded-xl p-3 space-y-1.5"><div className="flex justify-between gap-2"><span className="text-xs font-bold text-slate-800 truncate">{role.role}</span><span className="text-[10px] font-black text-primary">{role.workers} pers.</span></div><div className="h-2 bg-slate-200 rounded-full overflow-hidden"><div className="h-full bg-primary rounded-full" style={{ width: `${Math.min(100, share)}%` }}></div></div><div className="flex justify-between text-[10px] text-slate-600 font-semibold"><span>{role.hht.toLocaleString('es-CL')} HHT · {role.attendance} asist.</span><span>${role.dailyCost.toLocaleString('es-CL')}/día</span></div></div>;
                           })}</div>}
                         </div>
 
@@ -5707,7 +5707,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                           {p.cargo || 'Operario'}
                                         </span>
                                       </td>
-                                      <td className="p-2.5 text-center font-mono font-bold text-indigo-900">{pAsistCount} días</td>
+                                      <td className="p-2.5 text-center font-mono font-bold text-primary">{pAsistCount} días</td>
                                       {canViewSalary&&<td className="p-2.5 text-right font-mono font-bold text-emerald-800">${valorDia.toLocaleString('es-CL')} /día</td>}
                                     </tr>
                                   );
@@ -5888,7 +5888,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                           <div className="bg-white p-5 border border-slate-200 rounded-2xl shadow-xs space-y-3">
                             <div className="flex justify-between items-center border-b pb-2">
                               <h4 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
-                                <BarChart3 className="w-4 h-4 text-blue-900" />
+                                <BarChart3 className="w-4 h-4 text-primary" />
                                 <span>📉 Curva S de Avance y Costos (EVM)</span>
                               </h4>
                               <span className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-extrabold">Histórico al Corte</span>
@@ -5896,8 +5896,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
                             {/* Leyenda de Líneas */}
                             <div className="flex flex-wrap items-center justify-center gap-4 text-[10.5px] font-bold py-1">
-                              <span className="flex items-center gap-1 text-blue-900">
-                                <span className="w-3 h-1 bg-blue-900 rounded-full"></span> EV (Venta Real)
+                              <span className="flex items-center gap-1 text-primary">
+                                <span className="w-3 h-1 bg-primary rounded-full"></span> EV (Venta Real)
                               </span>
                               <span className="flex items-center gap-1 text-emerald-800">
                                 <span className="w-3 h-1 bg-emerald-600 rounded-full"></span> PV (Venta Planificada)
@@ -5993,7 +5993,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                 <DollarSign className="w-4 h-4 text-emerald-700" />
                                 <span>📊 Venta de avance vs costo imputado por partida</span>
                               </h4>
-                              <span className="text-[10px] bg-blue-100 text-blue-900 px-2 py-0.5 rounded font-extrabold">Top Partidas</span>
+                              <span className="text-[10px] bg-blue-100 text-primary px-2 py-0.5 rounded font-extrabold">Top Partidas</span>
                             </div>
                             <p className="text-[11px] text-slate-600">Costos registrados y personal imputados hasta {fCorteStr}, incluidos los pendientes de confirmar. Los costos futuros se muestran en la proyección, no como incurridos.</p>
                             {isGlobalStats && <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
@@ -6033,7 +6033,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                       </div>
                                       <div className="space-y-1">
                                         <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden flex">
-                                          <div className="bg-blue-900 h-full rounded-full transition-all duration-500" style={{ width: `${pctVenta}%` }}></div>
+                                          <div className="bg-primary h-full rounded-full transition-all duration-500" style={{ width: `${pctVenta}%` }}></div>
                                         </div>
                                         <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden flex">
                                           <div className={`h-full rounded-full transition-all duration-500 ${p.esSobrecosto ? 'bg-rose-600' : 'bg-emerald-600'}`} style={{ width: `${pctCosto}%` }}></div>
@@ -6053,7 +6053,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                           <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-1">
                             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">EV - Valor Ganado (Venta Real)</span>
-                            <p className="text-2xl font-black text-blue-950">${EV.toLocaleString('es-CL')}</p>
+                            <p className="text-2xl font-black text-primary">${EV.toLocaleString('es-CL')}</p>
                             <p className="text-[10px] text-slate-500 font-semibold">Valor monetario del avance producido</p>
                           </div>
 
@@ -6087,7 +6087,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             </div>
                             <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1">
                               <span className="text-[10px] font-bold text-slate-500 uppercase">EAC - Costo Proyectado al Término</span>
-                              <p className="text-base font-black text-blue-900">{EAC == null ? 'Sin información suficiente' : `${EAC.toLocaleString('es-CL')}`}</p>
+                              <p className="text-base font-black text-primary">{EAC == null ? 'Sin información suficiente' : `${EAC.toLocaleString('es-CL')}`}</p>
                               <p className="text-[9.5px] text-slate-500">Estimación operativa: personal, maquinaria y costos futuros; no es un presupuesto aprobado.</p>
                             </div>
                             <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1">
@@ -6221,7 +6221,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           )}
 
           {/* VISTA DEDICADA 11: PRESUPUESTO DE OBRA */}
-          {obraActiveSubmodule === 'gestion_obra' && <WorkHeaderActions><div className="flex flex-wrap gap-2">{[['presupuesto', 'Presupuesto'], ['planificacion', 'Programación'], ['costos', 'Control de costos'], ['flujo_caja', 'Flujo de caja']].map(([id, label]) => <button key={id} onClick={() => setGestionObraTab(id)} className={`rounded-xl px-3 py-2 text-xs font-black ${gestionObraTab === id ? 'bg-indigo-800 text-white' : 'border border-indigo-200 bg-white text-indigo-900'}`}>{label}</button>)}</div></WorkHeaderActions>}
+          {obraActiveSubmodule === 'gestion_obra' && <WorkHeaderActions><div className="flex flex-wrap gap-2">{[['presupuesto', 'Presupuesto'], ['planificacion', 'Programación'], ['costos', 'Control de costos'], ['flujo_caja', 'Flujo de caja']].map(([id, label]) => <button key={id} onClick={() => setGestionObraTab(id)} className={`rounded-xl px-3 py-2 text-xs font-black ${gestionObraTab === id ? 'bg-primary text-white' : 'border border-primary/20 bg-white text-primary'}`}>{label}</button>)}</div></WorkHeaderActions>}
 
           {obraActiveSubmodule === 'gestion_obra' && canObraGestionView && gestionObraTab === 'presupuesto' && (
             <div className="space-y-6 animate-in fade-in duration-200">
@@ -6240,7 +6240,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   <button
                     onClick={openWorkBudgetImporter}
                     disabled={preparingWorkBudget}
-                    className="bg-blue-700 hover:bg-blue-800 text-white font-black px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 disabled:opacity-60"
+                    className="bg-blue-700 hover:bg-primary-hover text-white font-black px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 disabled:opacity-60"
                   >
                     <FileSpreadsheet className="w-4 h-4" />
                     <span>{preparingWorkBudget ? 'Preparando…' : 'Importar Presto / Excel'}</span>
@@ -6303,10 +6303,10 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 const finalCost = directCost + indirectCost + financialCost;
                 const currency = workBudgetFinancials.currency;
                 return (
-                  <section className="overflow-hidden rounded-2xl border border-indigo-200 bg-white shadow-xs">
-                    <button type="button" onClick={() => setShowWorkCostSummary(value => !value)} className="flex w-full items-center justify-between gap-4 bg-indigo-50/70 p-4 text-left">
-                      <div><p className="text-sm font-black text-indigo-950">Costos generales e indirectos</p><p className="mt-1 text-[11px] text-indigo-800">Resumen completo del presupuesto maestro vinculado a esta obra · Moneda {currency}</p></div>
-                      <span className="text-xs font-black text-indigo-800">{showWorkCostSummary ? 'Ocultar detalle' : 'Ver detalle'}</span>
+                  <section className="overflow-hidden rounded-2xl border border-primary/20 bg-white shadow-xs">
+                    <button type="button" onClick={() => setShowWorkCostSummary(value => !value)} className="flex w-full items-center justify-between gap-4 bg-primary/3 p-4 text-left">
+                      <div><p className="text-sm font-black text-primary">Costos generales e indirectos</p><p className="mt-1 text-[11px] text-primary">Resumen completo del presupuesto maestro vinculado a esta obra · Moneda {currency}</p></div>
+                      <span className="text-xs font-black text-primary">{showWorkCostSummary ? 'Ocultar detalle' : 'Ver detalle'}</span>
                     </button>
                     <div className="grid gap-px bg-slate-200 sm:grid-cols-2 xl:grid-cols-4">
                       {[
@@ -6317,7 +6317,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                       ].map(([label, value, note]) => <div key={label} className="bg-white p-4"><p className="text-[10px] font-black uppercase tracking-wide text-slate-500">{label}</p><p className="mt-1 text-lg font-black text-slate-900">{formatBudgetMoney(value, currency)}</p><p className="mt-1 text-[10px] text-slate-500">{note}</p></div>)}
                     </div>
                     {showWorkCostSummary && <div className="border-t border-slate-200 p-4">
-                      {workBudgetFinancials.loading ? <p className="text-xs text-slate-500">Cargando costos…</p> : workBudgetFinancials.error ? <p className="text-xs font-bold text-rose-700">{workBudgetFinancials.error}</p> : detailedCosts.length ? <div className="space-y-2">{detailedCosts.map(cost => <div key={cost.id} className="flex flex-col justify-between gap-2 rounded-xl border border-slate-200 p-3 sm:flex-row sm:items-center"><div><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-black text-slate-800">{cost.concepto}</p>{cost.origen_importacion === 'PRESTO_BC3' && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[9px] font-black text-blue-800">Importado desde Presto / BC3{cost.codigo_origen ? ` · ${cost.codigo_origen}` : ''}</span>}</div><p className="mt-1 text-[10px] text-slate-500">{String(cost.tipo || '').toLowerCase() === 'porcentaje' ? `${Number(cost.valor) || 0}% sobre el costo directo` : `Monto fijo: ${formatBudgetMoney(cost.valor, currency)}`}{cost.isFinancial ? ' · Costo financiero' : ' · Costo indirecto'}</p></div><p className="text-sm font-black text-emerald-800">{formatBudgetMoney(cost.calculatedAmount, currency)}</p></div>)}</div> : <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">Este presupuesto no tiene costos generales o indirectos registrados.</p>}
+                      {workBudgetFinancials.loading ? <p className="text-xs text-slate-500">Cargando costos…</p> : workBudgetFinancials.error ? <p className="text-xs font-bold text-rose-700">{workBudgetFinancials.error}</p> : detailedCosts.length ? <div className="space-y-2">{detailedCosts.map(cost => <div key={cost.id} className="flex flex-col justify-between gap-2 rounded-xl border border-slate-200 p-3 sm:flex-row sm:items-center"><div><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-black text-slate-800">{cost.concepto}</p>{cost.origen_importacion === 'PRESTO_BC3' && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[9px] font-black text-primary">Importado desde Presto / BC3{cost.codigo_origen ? ` · ${cost.codigo_origen}` : ''}</span>}</div><p className="mt-1 text-[10px] text-slate-500">{String(cost.tipo || '').toLowerCase() === 'porcentaje' ? `${Number(cost.valor) || 0}% sobre el costo directo` : `Monto fijo: ${formatBudgetMoney(cost.valor, currency)}`}{cost.isFinancial ? ' · Costo financiero' : ' · Costo indirecto'}</p></div><p className="text-sm font-black text-emerald-800">{formatBudgetMoney(cost.calculatedAmount, currency)}</p></div>)}</div> : <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">Este presupuesto no tiene costos generales o indirectos registrados.</p>}
                     </div>}
                   </section>
                 );
@@ -6345,7 +6345,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                     <div><p className="text-xs font-bold text-slate-800">Ver importes en</p><p className="mt-1 text-[10px] text-slate-500">Solo cambia la vista. P.U. con 2 decimales; los cálculos conservan la precisión original. Para modificar un precio, usa «Editar partida».</p></div>
                     <div role="group" aria-label="Moneda de visualización" className="inline-flex shrink-0 self-start rounded-xl border border-slate-200 bg-slate-100 p-1">
-                      {[['clp','Pesos (CLP)'],['original','Moneda original']].map(([mode,label])=><button key={mode} type="button" aria-pressed={budgetCurrencyView===mode} onClick={()=>setBudgetCurrencyView(mode)} className={`rounded-lg px-3 py-2 text-xs font-bold transition ${budgetCurrencyView===mode?'bg-blue-900 text-white shadow-sm':'text-slate-600 hover:bg-white'}`}>{label}</button>)}
+                      {[['clp','Pesos (CLP)'],['original','Moneda original']].map(([mode,label])=><button key={mode} type="button" aria-pressed={budgetCurrencyView===mode} onClick={()=>setBudgetCurrencyView(mode)} className={`rounded-lg px-3 py-2 text-xs font-bold transition ${budgetCurrencyView===mode?'bg-primary text-white shadow-sm':'text-slate-600 hover:bg-white'}`}>{label}</button>)}
                     </div>
                   </div>
                   <div className="overflow-x-auto">
@@ -6450,7 +6450,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                             });
                                             setShowPartidaModal(true);
                                           }}
-                                          className="p-1 text-slate-600 hover:text-blue-900 transition cursor-pointer"
+                                          className="p-1 text-slate-600 hover:text-primary transition cursor-pointer"
                                           title="Editar Título"
                                         >
                                           <Edit className="w-3.5 h-3.5" />
@@ -6479,7 +6479,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             <tr className="hover:bg-slate-50">
                               <td className="p-2.5 pl-5 align-middle font-bold leading-snug text-slate-800">
                                 <div className="flex items-start gap-2">
-                                <span className="hidden rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-black text-blue-900">Partida</span>
+                                <span className="hidden rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-black text-primary">Partida</span>
                                 <span className="shrink-0 text-slate-400 text-xs">└─</span>
                                 <span className="min-w-0 break-words">{p.partida}</span>
                                 </div>
@@ -6543,7 +6543,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                       });
                                       setShowPartidaModal(true);
                                     }}
-                                    className="p-1 text-slate-500 hover:text-blue-900 transition cursor-pointer"
+                                    className="p-1 text-slate-500 hover:text-primary transition cursor-pointer"
                                     title="Editar partida"
                                   >
                                     <Edit className="w-3.5 h-3.5" />
@@ -6760,7 +6760,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                       <div>
                         <h3 className="font-extrabold text-slate-800 text-sm flex items-center gap-2">
-                          <CalendarRange className="w-4 h-4 text-indigo-900" />
+                          <CalendarRange className="w-4 h-4 text-primary" />
                           <span>Planificación y Carta Gantt de Obra</span>
                         </h3>
                         <p className="text-[11px] text-slate-500">
@@ -6775,7 +6775,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             setActividadFormData({ nombre: '', fecha_inicio: new Date().toISOString().substring(0, 10), fecha_fin: '', duracion_dias: 10, avance_pct: 0 });
                             setShowActividadModal(true);
                           }}
-                          className="bg-indigo-900 hover:bg-indigo-800 text-white font-bold px-3 py-2 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+                          className="bg-primary hover:bg-primary-hover text-white font-bold px-3 py-2 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>Crear Hito / Tarea Adicional</span>
@@ -6798,13 +6798,13 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
                       <div className="bg-white p-3.5 border border-slate-200 rounded-2xl shadow-2xs space-y-0.5">
                         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Término Programado Proyecto</span>
-                        <span className="text-sm font-black text-indigo-950 font-mono">{projEnd}</span>
+                        <span className="text-sm font-black text-primary font-mono">{projEnd}</span>
                         <span className="text-[9.5px] text-slate-400 block font-semibold">Fecha más tardía de término</span>
                       </div>
 
                       <div className="bg-white p-3.5 border border-slate-200 rounded-2xl shadow-2xs space-y-0.5">
                         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Plazo Total en Días Hábiles</span>
-                        <span className="text-sm font-black text-blue-900 font-mono">{totalProjDays} Días Laborales</span>
+                        <span className="text-sm font-black text-primary font-mono">{totalProjDays} Días Laborales</span>
                         <span className="text-[9.5px] text-slate-400 block font-semibold">Excluye Sábados, Domingos y Feriados Chile</span>
                       </div>
 
@@ -6820,7 +6820,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                       <div className="flex justify-between items-center border-b pb-2">
                         <h4 className="font-bold text-xs uppercase tracking-wider text-slate-800 flex items-center gap-2">
                           <span>📅 Cronograma de Obra por Grupos y Partidas</span>
-                          <span className="text-[9px] bg-indigo-100 text-indigo-900 font-extrabold px-2 py-0.5 rounded">
+                          <span className="text-[9px] bg-primary/10 text-primary font-extrabold px-2 py-0.5 rounded">
                             Días Hábiles Chile
                           </span>
                         </h4>
@@ -6855,7 +6855,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                   <tr className="bg-slate-100 text-slate-800 font-extrabold text-[10.5px]">
                                     <td className="p-3">
                                       <div className="flex items-center gap-2">
-                                        <span className="hidden bg-indigo-600 text-white px-1.5 py-0.5 rounded text-[9px] uppercase tracking-wider font-mono">
+                                        <span className="hidden bg-primary text-white px-1.5 py-0.5 rounded text-[9px] uppercase tracking-wider font-mono">
                                           📂 GRUPO
                                         </span>
                                         <span>{g.partida}</span>
@@ -6899,7 +6899,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                       <tr key={`child-${p.id || pIdx}`} className="hover:bg-slate-50 border-b border-slate-200 bg-white">
                                         <td className="p-3 pl-7 font-bold text-slate-800">
                                           <div className="flex items-center gap-2">
-                                            <span className="hidden text-[9px] font-bold bg-blue-50 text-blue-900 border border-blue-200 px-1.5 py-0.5 rounded">
+                                            <span className="hidden text-[9px] font-bold bg-blue-50 text-primary border border-blue-200 px-1.5 py-0.5 rounded">
                                               📦 Partida
                                             </span>
                                             <span>{p.partida}</span>
@@ -6911,8 +6911,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                           <span className="text-[9.5px] text-slate-400 block font-normal">Rend: {p.rend} {p.unidad}/Día</span>
                                         </td>
 
-                                        <td className="p-3 text-center whitespace-nowrap font-mono font-black text-blue-950 text-xs">
-                                          <span className="whitespace-nowrap inline-flex items-center justify-center gap-1 bg-blue-50 text-blue-950 px-2.5 py-1 rounded-lg border border-blue-200 shadow-2xs font-bold text-[11px]">
+                                        <td className="p-3 text-center whitespace-nowrap font-mono font-black text-primary text-xs">
+                                          <span className="whitespace-nowrap inline-flex items-center justify-center gap-1 bg-blue-50 text-primary px-2.5 py-1 rounded-lg border border-blue-200 shadow-2xs font-bold text-[11px]">
                                             ⏱️ {p.duracionDias} Días Hábiles
                                           </span>
                                         </td>
@@ -6943,7 +6943,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                                   value={p.tipo_relacion || 'FS'}
                                                   disabled={!!p.avance_depende_de}
                                                   onChange={(e) => handleUpdatePartidaDependency(p, p.predecesora, e.target.value, p.desfase_dias || 0)}
-                                                  className="border border-slate-300 rounded px-1 py-0.5 text-[9.5px] font-bold text-indigo-900 bg-indigo-50"
+                                                  className="border border-slate-300 rounded px-1 py-0.5 text-[9.5px] font-bold text-primary bg-primary/5"
                                                 >
                                                   <option value="FS">FS (Fin-Inicio)</option>
                                                   <option value="SS">SS (Inicio-Inicio)</option>
@@ -6972,7 +6972,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                         {/* FECHA DE INICIO (INTERACTIVA SI LIBRE / CALCULADA SI ENLAZADA) */}
                                         <td className="p-3 font-mono font-bold text-slate-900">
                                           {hasPredecessor ? (
-                                            <span className="bg-indigo-50 text-indigo-950 px-2 py-1 rounded-lg border border-indigo-200 text-xs flex items-center gap-1 w-max" title={`Calculado automáticamente en cascada desde la predecesora "${p.predecesora}"`}>
+                                            <span className="bg-primary/5 text-primary px-2 py-1 rounded-lg border border-primary/20 text-xs flex items-center gap-1 w-max" title={`Calculado automáticamente en cascada desde la predecesora "${p.predecesora}"`}>
                                               <span>⚡ {p.fechaInicio}</span>
                                             </span>
                                           ) : (
@@ -6996,7 +6996,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                         <td className="p-3 text-center">
                                           <div className="flex items-center justify-center gap-2">
                                             <div className="w-20 bg-slate-100 h-2 rounded-full overflow-hidden border border-slate-200">
-                                              <div className="bg-blue-900 h-full rounded-full transition-all duration-500" style={{ width: `${p.avancePct}%` }}></div>
+                                              <div className="bg-primary h-full rounded-full transition-all duration-500" style={{ width: `${p.avancePct}%` }}></div>
                                             </div>
                                             <span className="font-mono text-[10px] font-bold text-slate-700">{p.avancePct}%</span>
                                             {isFinalizada ? (
@@ -7004,7 +7004,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                             ) : isPendiente ? (
                                               <span className="text-[9px] bg-amber-100 text-amber-900 font-bold px-1.5 py-0.5 rounded">⏳ Programada</span>
                                             ) : (
-                                              <span className="text-[9px] bg-blue-100 text-blue-900 font-bold px-1.5 py-0.5 rounded">🟢 En Curso</span>
+                                              <span className="text-[9px] bg-blue-100 text-primary font-bold px-1.5 py-0.5 rounded">🟢 En Curso</span>
                                             )}
                                           </div>
                                         </td>
@@ -7017,14 +7017,14 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                               {/* TAREAS / HITOS ADICIONALES DE PLANIFICACIÓN MANUAL */}
                               {planificacionList.length > 0 && (
                                 <>
-                                  <tr className="bg-indigo-950 text-white font-extrabold text-[10.5px]">
-                                    <td colSpan="7" className="p-2.5 bg-indigo-950 text-white border-y border-indigo-900">
+                                  <tr className="bg-primary text-white font-extrabold text-[10.5px]">
+                                    <td colSpan="7" className="p-2.5 bg-primary text-white border-y border-primary">
                                       📌 HITOS Y TAREAS ADICIONALES DE PLANIFICACIÓN ({planificacionList.length})
                                     </td>
                                   </tr>
                                   {planificacionList.map((act, idx) => (
                                     <tr key={`act-${idx}`} className="hover:bg-slate-50 border-b border-slate-200">
-                                      <td className="p-3 font-bold text-indigo-950 pl-7">
+                                      <td className="p-3 font-bold text-primary pl-7">
                                         📌 {act.nombre}
                                       </td>
                                       <td className="p-3 text-slate-500 font-mono text-[10px]">
@@ -7044,7 +7044,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                       </td>
                                       <td className="p-3 text-center">
                                         <div className="flex items-center justify-center gap-2">
-                                          <span className="font-mono text-[10px] font-bold text-indigo-900">{(() => {
+                                          <span className="font-mono text-[10px] font-bold text-primary">{(() => {
                                             const partida = partidasList.find(p => String(p.partida).trim().toLowerCase() === String(act.nombre || act.tarea || '').trim().toLowerCase());
                                             return partida ? reportedProgress(partida, calculatedAdvances).toFixed(1) : (act.avance_pct || 0);
                                           })()}%</span>
@@ -7129,7 +7129,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                           });
                           setShowProyeccionModal(true);
                         }}
-                        className="bg-blue-900 hover:bg-blue-800 text-white font-bold px-3 py-2 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        className="bg-primary hover:bg-primary-hover text-white font-bold px-3 py-2 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Agregar Gasto Partida</span>
@@ -7149,7 +7149,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   </button>
                   <button
                     onClick={() => setCostosSubTab('proyectados')}
-                    className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-2 ${costosSubTab === 'proyectados' ? 'bg-white text-blue-950 shadow-xs border border-slate-200' : 'text-slate-500 hover:text-slate-800'}`}
+                    className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-2 ${costosSubTab === 'proyectados' ? 'bg-white text-primary shadow-xs border border-slate-200' : 'text-slate-500 hover:text-slate-800'}`}
                   >
                     <span>📊 Proyección de Gastos & Análisis Unitario (Tiempos, Rendimientos, Insumos)</span>
                   </button>
@@ -7200,7 +7200,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                       </div>
                       <div className="bg-white p-4 border border-slate-200 rounded-2xl space-y-1 shadow-2xs">
                         <span className="text-[10px] font-bold text-slate-400 uppercase">Saldo Disponible Real</span>
-                        <p className={`text-lg font-black ${saldoReal >= 0 ? 'text-blue-900' : 'text-rose-700'}`}>${saldoReal.toLocaleString('es-CL')}</p>
+                        <p className={`text-lg font-black ${saldoReal >= 0 ? 'text-primary' : 'text-rose-700'}`}>${saldoReal.toLocaleString('es-CL')}</p>
                       </div>
                     </div>
                   );
@@ -7216,9 +7216,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     <div className="bg-white p-4 border border-slate-200 rounded-2xl space-y-1 shadow-2xs">
                       <div className="flex justify-between items-center">
                         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Proyección Total de Gastos (al Corte)</span>
-                        <span className="text-[9px] font-bold text-blue-800 bg-blue-100 px-1.5 py-0.5 rounded">Proyectado</span>
+                        <span className="text-[9px] font-bold text-primary bg-blue-100 px-1.5 py-0.5 rounded">Proyectado</span>
                       </div>
-                      <p className="text-lg font-black text-blue-950">${totalCostoProyectado.toLocaleString('es-CL')}</p>
+                      <p className="text-lg font-black text-primary">${totalCostoProyectado.toLocaleString('es-CL')}</p>
                       <p className="text-[10px] text-slate-500 font-semibold">Partidas: ${totalProyectadoPartidas.toLocaleString('es-CL')} | Personal: ${totalPersonalProyectado.toLocaleString('es-CL')} | Maquinaria: ${totalMaquinariaProyectado.toLocaleString('es-CL')}</p>
                     </div>
                     <div className="bg-white p-4 border border-slate-200 rounded-2xl space-y-1 shadow-2xs">
@@ -7516,7 +7516,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             {!visibleExpenses.length&&!showCostoModal&&<tr><td colSpan={7} className="p-5 text-center">No hay gastos con estos filtros.</td></tr>}
                             {visibleExpenses.map(({c,idx}) => (
                               <tr key={c.id??idx} className="hover:bg-slate-50">
-                                <td className="p-2.5 font-bold text-slate-800">{c.nombre}<span className={'ml-2 inline-block rounded px-2 py-1 text-[10px] '+(sourceOf(c)==='iconstruye_oc'?'bg-blue-50 text-blue-900':sourceOf(c)==='iconstruye_rendicion'?'bg-emerald-50 text-emerald-900':'bg-slate-100 text-slate-600')}>{expenseSources[sourceOf(c)]}</span><span className="mt-1 block text-[10px] font-normal text-indigo-800">{costDate(c)} · {costStateLabel[costState(c,new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'}))]}</span></td>
+                                <td className="p-2.5 font-bold text-slate-800">{c.nombre}<span className={'ml-2 inline-block rounded px-2 py-1 text-[10px] '+(sourceOf(c)==='iconstruye_oc'?'bg-blue-50 text-primary':sourceOf(c)==='iconstruye_rendicion'?'bg-emerald-50 text-emerald-900':'bg-slate-100 text-slate-600')}>{expenseSources[sourceOf(c)]}</span><span className="mt-1 block text-[10px] font-normal text-primary">{costDate(c)} · {costStateLabel[costState(c,new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'}))]}</span></td>
                                 <td className="p-2.5"><span className="block font-semibold">{c.proveedor_nombre || 'Sin proveedor informado'}</span>{c.proveedor_rut && <span className="block font-mono text-slate-500">{c.proveedor_rut}</span>}</td>
                                 <td className="p-2.5">
                                   <span className="inline-block max-w-full whitespace-normal break-words text-[10px] leading-relaxed font-bold uppercase bg-slate-100 text-slate-700 px-2 py-1 rounded border">
@@ -7525,8 +7525,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                 </td>
                                 <td className="p-2.5 font-mono text-slate-700">
                                   {c.asociar_factura === true || c.asociar_factura === 'SI' ? (c.num_factura || 'Factura N/A') : 'Sin Factura'}
-                                  {c.num_oc && <span className="block mt-1 font-semibold text-indigo-800">OC: {c.num_oc}</span>}
-                                  {c.importacion_datos?.rendicion && <span className="block mt-1 text-indigo-800">Rendición: {c.importacion_datos.rendicion}<small className="block">{c.importacion_datos.documento_tipo} {c.importacion_datos.documento_numero} · {c.importacion_datos.responsable}</small></span>}
+                                  {c.num_oc && <span className="block mt-1 font-semibold text-primary">OC: {c.num_oc}</span>}
+                                  {c.importacion_datos?.rendicion && <span className="block mt-1 text-primary">Rendición: {c.importacion_datos.rendicion}<small className="block">{c.importacion_datos.documento_tipo} {c.importacion_datos.documento_numero} · {c.importacion_datos.responsable}</small></span>}
                                 </td>
                                 <td className="p-2.5 font-mono font-bold text-emerald-900">
                                   ${(parseFloat(c.monto) || 0).toLocaleString('es-CL')}
@@ -7573,7 +7573,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                         setCostoFormData({ ...c,asociar_factura:c.asociar_factura===true||c.asociar_factura==='SI'?'SI':'NO',num_factura:c.num_factura||'',proveedor_nombre:c.proveedor_nombre||'',proveedor_rut:c.proveedor_rut||'' });
                                         setShowCostoModal(true);
                                       }}
-                                      className="p-1 text-slate-500 hover:text-blue-900 cursor-pointer"
+                                      className="p-1 text-slate-500 hover:text-primary cursor-pointer"
                                     >
                                       <Edit className="w-3.5 h-3.5" />
                                     </button>
@@ -7732,15 +7732,15 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   {/* BARRA DE FECHA DE CORTE */}
                   <div className="bg-blue-50/80 border border-blue-200 p-4 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                     <div className="space-y-0.5">
-                      <span className="text-xs font-black text-blue-950 flex items-center gap-1.5">
+                      <span className="text-xs font-black text-primary flex items-center gap-1.5">
                         📅 SIMULADOR DE FECHA DE CORTE PARA PROYECCIÓN DE GASTOS
                       </span>
-                      <p className="text-[11px] text-blue-800 font-semibold">
+                      <p className="text-[11px] text-primary font-semibold">
                         Selecciona una fecha intermedia para evaluar la curva de avance teórico transcurrido vs la facturación y nómina real.
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <label className="text-xs font-bold text-blue-950 uppercase">Fecha de Corte:</label>
+                      <label className="text-xs font-bold text-primary uppercase">Fecha de Corte:</label>
                       <input
                         type="date"
                         value={fechaCorteProyeccion}
@@ -7771,7 +7771,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                           });
                           setShowProyeccionModal(true);
                         }}
-                        className="bg-blue-900 hover:bg-blue-800 text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-pointer shadow-xs"
+                        className="bg-primary hover:bg-primary-hover text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-pointer shadow-xs"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Configurar Gasto / Tarifa por Partida</span>
@@ -7861,7 +7861,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                       <div className="flex items-center gap-1.5">
                                         <span>{p.partida}</span>
                                         {projItems.length > 0 && (
-                                          <span className="bg-blue-100 text-blue-900 px-1.5 py-0.5 rounded text-[9px] font-black">
+                                          <span className="bg-blue-100 text-primary px-1.5 py-0.5 rounded text-[9px] font-black">
                                             {projItems.length}
                                           </span>
                                         )}
@@ -7876,7 +7876,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                         </span>
                                       ) : (
                                         <>
-                                          <span className="font-bold text-blue-900">{diasEfectivosCorte.toFixed(1)} / {diasTotalesPartida.toFixed(1)} Días</span>
+                                          <span className="font-bold text-primary">{diasEfectivosCorte.toFixed(1)} / {diasTotalesPartida.toFixed(1)} Días</span>
                                           <span className="text-[9px] text-slate-400 block font-normal">al corte {fechaCorteProyeccion}</span>
                                         </>
                                       )}
@@ -7886,7 +7886,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                         onClick={() => toggleExpandPartida(p.partida)}
                                         className={`px-2 py-1 rounded font-bold cursor-pointer transition text-[10px] flex items-center gap-1 ${
                                           projItems.length > 0 
-                                            ? 'bg-indigo-100 text-indigo-950 hover:bg-indigo-200 border border-indigo-300' 
+                                            ? 'bg-primary/10 text-primary hover:bg-primary/20 border border-primary/30' 
                                             : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                                         }`}
                                       >
@@ -7897,7 +7897,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                       <span className="font-bold text-slate-900 block">${montoPresAlCorte.toLocaleString('es-CL')}</span>
                                       <span className="text-[9px] text-slate-400 block font-normal">(Avance {cantAvanceAlCorte.toLocaleString('es-CL')} {p.unidad} de ${montoPresTotal.toLocaleString('es-CL')})</span>
                                     </td>
-                                    <td className="p-3 font-mono font-black text-blue-950 text-right">${costoProyectado.toLocaleString('es-CL')}</td>
+                                    <td className="p-3 font-mono font-black text-primary text-right">${costoProyectado.toLocaleString('es-CL')}</td>
                                     <td className={`p-3 font-mono font-black text-right ${margenAlCorte >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                                       ${margenAlCorte.toLocaleString('es-CL')} (${pctMargen}%)
                                     </td>
@@ -7916,7 +7916,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                         });
                                         setShowProyeccionModal(true);
                                       }}
-                                      className="bg-blue-900 hover:bg-blue-800 text-white px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition shadow-2xs flex items-center gap-1 mx-auto"
+                                      className="bg-primary hover:bg-primary-hover text-white px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition shadow-2xs flex items-center gap-1 mx-auto"
                                     >
                                       <span>+ Agregar Gasto</span>
                                     </button>
@@ -7931,9 +7931,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                         <div className="flex justify-between items-center border-b border-slate-200 pb-2">
                                           <div className="flex items-center gap-2">
                                             <span className="text-xs font-black text-slate-900">
-                                              📋 Detalle de Gastos Proyectados para: <span className="text-blue-900">{p.partida}</span>
+                                              📋 Detalle de Gastos Proyectados para: <span className="text-primary">{p.partida}</span>
                                             </span>
-                                            <span className="bg-blue-100 text-blue-900 text-[10px] font-black px-2 py-0.5 rounded-full">
+                                            <span className="bg-blue-100 text-primary text-[10px] font-black px-2 py-0.5 rounded-full">
                                               {projItems.length} Gastos Registrados
                                             </span>
                                           </div>
@@ -7994,12 +7994,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                                       <td className="p-2 font-mono font-bold text-slate-400">{itemIdx + 1}</td>
                                                       <td className="p-2 font-extrabold text-slate-900">{item.nombre_item || `Gasto #${itemIdx + 1}`}</td>
                                                       <td className="p-2">
-                                                        <span className={`px-2 py-0.5 rounded text-[9px] font-black ${item.tipo_proyeccion === 'TIEMPO' ? 'bg-blue-100 text-blue-900' : 'bg-amber-100 text-amber-900'}`}>
+                                                        <span className={`px-2 py-0.5 rounded text-[9px] font-black ${item.tipo_proyeccion === 'TIEMPO' ? 'bg-blue-100 text-primary' : 'bg-amber-100 text-amber-900'}`}>
                                                           {item.tipo_proyeccion === 'TIEMPO' ? '⏱️ TIEMPO' : '📦 INSUMO'}
                                                         </span>
                                                       </td>
                                                       <td className="p-2 font-mono text-[10px] text-slate-600">{formulaStr}</td>
-                                                      <td className="p-2 font-mono font-black text-blue-950 text-right">${subtotalItem.toLocaleString('es-CL')}</td>
+                                                      <td className="p-2 font-mono font-black text-primary text-right">${subtotalItem.toLocaleString('es-CL')}</td>
                                                       <td className="p-2 text-center">
                                                         <div className="flex justify-center items-center gap-1.5">
                                                           <button
@@ -8007,7 +8007,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                                               setProyeccionFormData(item);
                                                               setShowProyeccionModal(true);
                                                             }}
-                                                            className="text-[10px] bg-slate-200 hover:bg-blue-900 hover:text-white px-2 py-0.5 rounded font-bold transition cursor-pointer"
+                                                            className="text-[10px] bg-slate-200 hover:bg-primary-hover hover:text-white px-2 py-0.5 rounded font-bold transition cursor-pointer"
                                                           >
                                                             ✏️ Editar
                                                           </button>
@@ -8092,13 +8092,13 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-slate-200 pb-2 cursor-pointer hover:bg-slate-50 p-2 rounded-xl transition"
                           >
                             <div className="flex items-center gap-2.5">
-                              <span className="p-1.5 bg-blue-900 text-white rounded-lg text-xs font-bold shadow-2xs">
+                              <span className="p-1.5 bg-primary text-white rounded-lg text-xs font-bold shadow-2xs">
                                 {isPersonalCollapseOpen ? '▲' : '▼'}
                               </span>
                               <div>
                                 <h4 className="font-extrabold text-slate-800 text-xs flex items-center gap-2">
                                   <span>👥 Costos del Personal Asignado a Faena (Mano de Obra Proyectada)</span>
-                                  <span className="text-[10px] bg-blue-100 text-blue-900 px-2 py-0.5 rounded-full font-black">
+                                  <span className="text-[10px] bg-blue-100 text-primary px-2 py-0.5 rounded-full font-black">
                                     {workersArray.length} Personal Registrado
                                   </span>
                                 </h4>
@@ -8128,7 +8128,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                               <div>
                                 <h5 className="font-extrabold text-slate-900 text-xs flex items-center gap-1.5">
                                   <span>📋 Registro de Asignaciones, Bonos y Viáticos por Períodos</span>
-                                  <span className="text-[9px] bg-indigo-100 text-indigo-900 px-2 py-0.5 rounded font-bold">
+                                  <span className="text-[9px] bg-primary/10 text-primary px-2 py-0.5 rounded font-bold">
                                     {asignacionesPeriodosList.length} Asignaciones Activas
                                   </span>
                                 </h5>
@@ -8146,7 +8146,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                   });
                                   setShowAsignacionPeriodoModal(true);
                                 }}
-                                className="bg-indigo-900 hover:bg-indigo-800 text-white font-bold px-3 py-1.5 rounded-lg text-xs cursor-pointer flex items-center gap-1 shadow-2xs"
+                                className="bg-primary hover:bg-primary-hover text-white font-bold px-3 py-1.5 rounded-lg text-xs cursor-pointer flex items-center gap-1 shadow-2xs"
                               >
                                 <span>+ Crear Asignación por Período</span>
                               </button>
@@ -8178,7 +8178,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                         <tr key={aIdx} className="hover:bg-white transition text-xs font-semibold">
                                           <td className="p-2 font-extrabold text-slate-900">{asig.concepto}</td>
                                           <td className="p-2 text-slate-700">
-                                            <span className="bg-blue-100 text-blue-900 px-2 py-0.5 rounded text-[10px] font-bold">
+                                            <span className="bg-blue-100 text-primary px-2 py-0.5 rounded text-[10px] font-bold">
                                               {asig.destinatario}
                                             </span>
                                           </td>
@@ -8206,7 +8206,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                                   setEditingAsignacionData(asig);
                                                   setShowAsignacionPeriodoModal(true);
                                                 }}
-                                                className="text-[10px] bg-slate-200 hover:bg-blue-900 hover:text-white px-2 py-0.5 rounded font-bold transition cursor-pointer"
+                                                className="text-[10px] bg-slate-200 hover:bg-primary-hover hover:text-white px-2 py-0.5 rounded font-bold transition cursor-pointer"
                                               >
                                                 ✏️ Editar
                                               </button>
@@ -8275,7 +8275,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                         <div className="flex justify-between items-center border-b border-slate-200/60 pb-1.5">
                                           <span className="font-extrabold text-slate-900 text-xs">{w.nombre}</span>
                                           <div className="flex items-center gap-1">
-                                            <span className="text-[9px] font-bold bg-blue-100 text-blue-900 px-2 py-0.5 rounded uppercase">
+                                            <span className="text-[9px] font-bold bg-blue-100 text-primary px-2 py-0.5 rounded uppercase">
                                               {w.cargo}
                                             </span>
                                           </div>
@@ -8289,7 +8289,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                           </div>
                                           <div className="text-right">
                                             <span className="font-bold block text-slate-700">⏱️ Días al Corte ({fechaCorteProyeccion}):</span>
-                                            <span className="font-mono text-indigo-900 font-extrabold">{diasTrabajadosCorte} Días</span>
+                                            <span className="font-mono text-primary font-extrabold">{diasTrabajadosCorte} Días</span>
                                           </div>
                                         </div>
                                         {isPosteriorACorte && (
@@ -8306,7 +8306,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                             <span className="font-semibold">+ Leyes Sociales (25%):</span>
                                             <span className="font-mono font-bold">${Math.round((w.sueldo_base || 1200000) * 0.25).toLocaleString('es-CL')}</span>
                                           </div>
-                                          <div className="flex justify-between items-center text-indigo-900">
+                                          <div className="flex justify-between items-center text-primary">
                                             <span className="font-semibold">+ Horas Extras Proyectadas:</span>
                                             <span className="font-mono font-bold">${(w.horas_extras || 0).toLocaleString('es-CL')}</span>
                                           </div>
@@ -8494,7 +8494,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                         <span className="font-extrabold text-slate-900 text-xs">{m.nombre || m.equipo || m.tipo || `Equipo #${mIdx + 1}`}</span>
                                         <div className="flex items-center gap-1">
                                           {m.isArriendo ? (
-                                            <span className="text-[9px] font-bold bg-purple-100 text-purple-900 px-2 py-0.5 rounded font-mono">
+                                            <span className="text-[9px] font-bold bg-primary/10 text-primary px-2 py-0.5 rounded font-mono">
                                               📜 Arriendo: {m.proveedor}
                                             </span>
                                           ) : (
@@ -8604,7 +8604,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-3">
               <div className="flex items-center gap-2">
-                <div className="p-2 bg-blue-50 text-blue-900 rounded-lg">
+                <div className="p-2 bg-blue-50 text-primary rounded-lg">
                   <UserCheck className="w-4 h-4" />
                 </div>
                 <div>
@@ -8620,7 +8620,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <button
                 type="button"
                 onClick={() => { setAsistenciaMode('qr'); requestUserGPS(selectedObra); }}
-                className={`flex-1 py-2 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer ${asistenciaMode === 'qr' ? 'bg-white text-blue-950 shadow-xs' : 'text-slate-500 hover:text-slate-700'}`}
+                className={`flex-1 py-2 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer ${asistenciaMode === 'qr' ? 'bg-white text-primary shadow-xs' : 'text-slate-500 hover:text-slate-700'}`}
               >
                 <QrCode className="w-3.5 h-3.5" />
                 <span>Escanear QR (GPS)</span>
@@ -8628,7 +8628,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <button
                 type="button"
                 onClick={() => setAsistenciaMode('manual')}
-                className={`flex-1 py-2 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer ${asistenciaMode === 'manual' ? 'bg-white text-blue-950 shadow-xs' : 'text-slate-500 hover:text-slate-700'}`}
+                className={`flex-1 py-2 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer ${asistenciaMode === 'manual' ? 'bg-white text-primary shadow-xs' : 'text-slate-500 hover:text-slate-700'}`}
               >
                 <UserCheck className="w-3.5 h-3.5" />
                 <span>Registro Manual</span>
@@ -8644,14 +8644,14 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     onClick={() => requestUserGPS(selectedObra)}
                     className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition"
                   >
-                    <Navigation className="w-3.5 h-3.5 text-blue-900" />
+                    <Navigation className="w-3.5 h-3.5 text-primary" />
                     <span>Verificar Mi Ubicación GPS en Faena</span>
                   </button>
                 )}
 
                 {gpsUserLoc.status === 'loading' && (
-                  <div className="p-3 bg-blue-50 border border-blue-200 text-blue-900 rounded-xl text-xs flex items-center gap-2 font-medium">
-                    <Navigation className="w-4 h-4 animate-spin text-blue-900 shrink-0" />
+                  <div className="p-3 bg-blue-50 border border-blue-200 text-primary rounded-xl text-xs flex items-center gap-2 font-medium">
+                    <Navigation className="w-4 h-4 animate-spin text-primary shrink-0" />
                     <span>Verificando tu posición GPS en tiempo real respecto a faena...</span>
                   </div>
                 )}
@@ -8706,7 +8706,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             });
                             setShowGPSModal(true);
                           }}
-                          className="text-[10px] bg-blue-900 text-white font-bold px-2 py-1 rounded cursor-pointer shrink-0 ml-2"
+                          className="text-[10px] bg-primary text-white font-bold px-2 py-1 rounded cursor-pointer shrink-0 ml-2"
                         >
                           Fijar GPS Obra
                         </button>
@@ -8723,7 +8723,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
             <form onSubmit={submitAsistencia} className="space-y-4">
               <AttendanceDateField mode={asistenciaMode} value={asistenciaFecha} onChange={date=>{setAsistenciaFecha(date);setAttendanceWorkerIds([]);if(!editingAttendanceRecord)setAsistenciaData(current=>({...current,trabajador:'',rut:''}));}}/>
               {asistenciaMode==='manual'&&<p className="rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-xs text-emerald-950">Al guardar un presente, el costo se carga directamente al centro de gestión de esta obra, con las HE calculadas, sin una segunda confirmación. Si falta centro o información de costeo, o existe más de un marcaje ese día, se revisa en RRHH → Asignaciones y distribución de costos.</p>}
-              {asistenciaMode==='manual' && !editingAttendanceRecord && <label className="flex items-center gap-2 rounded-xl bg-blue-50 p-3 text-xs font-bold text-blue-950"><input type="checkbox" checked={multiAttendance} disabled={modalLoading} onChange={e=>setMultiAttendance(e.target.checked)}/>Registrar varios trabajadores</label>}
+              {asistenciaMode==='manual' && !editingAttendanceRecord && <label className="flex items-center gap-2 rounded-xl bg-blue-50 p-3 text-xs font-bold text-primary"><input type="checkbox" checked={multiAttendance} disabled={modalLoading} onChange={e=>setMultiAttendance(e.target.checked)}/>Registrar varios trabajadores</label>}
               {isBulkAttendance && <AttendanceWorkerPicker workers={attendancePeople} selected={attendanceWorkerIds} onChange={setAttendanceWorkerIds} disabled={modalLoading}/>}
               <div className={isBulkAttendance?'hidden':''}>
                 <AttendancePersonSelect workers={attendancePeople} value={asistenciaData.trabajador} onChange={handleTrabajadorSelect} editing={!!editingAttendanceRecord} disabled={isBulkAttendance||modalLoading}/>
@@ -8789,10 +8789,10 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                       type="checkbox"
                       checked={asistenciaData.colacion === 'SI'}
                       onChange={(e) => setAsistenciaData({ ...asistenciaData, colacion: e.target.checked ? 'SI' : 'NO' })}
-                      className="rounded border-slate-300 text-blue-900 focus:ring-blue-800 cursor-pointer w-4 h-4"
+                      className="rounded border-slate-300 text-primary focus:ring-primary cursor-pointer w-4 h-4"
                     />
                     <div>
-                      <span className="font-bold text-xs text-blue-950">¿Se tomó el descanso de colación / almuerzo?</span>
+                      <span className="font-bold text-xs text-primary">¿Se tomó el descanso de colación / almuerzo?</span>
                       <p className="text-[10px] text-slate-500">{asistenciaDaySchedule?.active && asistenciaDaySchedule?.breakStart ? `Descuenta el descanso configurado de ${asistenciaDaySchedule.breakStart} a ${asistenciaDaySchedule.breakEnd} dentro del marcaje.` : 'Sin un intervalo de colación configurado, esta opción descuenta 1 hora.'}</p>
                     </div>
                   </label>
@@ -8841,7 +8841,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <button
                 type="submit"
                 disabled={modalLoading || (isBulkAttendance && !attendanceWorkerIds.length) || (asistenciaMode === 'qr' && selectedObra?.latitud && selectedObra?.longitud && gpsUserLoc.status === 'success' && !gpsUserLoc.isWithin)}
-                className="w-full bg-blue-900 hover:bg-blue-800 text-white font-semibold py-3 rounded-xl shadow-sm text-xs cursor-pointer disabled:opacity-50 transition"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-semibold py-3 rounded-xl shadow-sm text-xs cursor-pointer disabled:opacity-50 transition"
               >
                 {modalLoading ? 'Guardando Registro...' : isBulkAttendance ? `Registrar ${attendanceWorkerIds.length} trabajadores` : 'Confirmar y Enviar Asistencia'}
               </button>
@@ -8859,7 +8859,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 <h3 className="font-bold text-slate-800 text-sm">Registrar Reporte de Avance</h3>
                 <p className="text-[10px] text-slate-500 font-medium flex items-center gap-1 mt-0.5">
                   <span>Partidas vinculadas desde Presupuesto de Obra</span>
-                  <span className="font-bold text-blue-900 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
+                  <span className="font-bold text-primary bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
                     {partidasList.length} disponibles
                   </span>
                 </p>
@@ -8874,7 +8874,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               
               {/* CAMPO DE DÍA / FECHA DEL REPORTE */}
               <div className="p-3 bg-blue-50/50 border border-blue-200 rounded-xl">
-                <label className="block text-[10px] font-bold uppercase text-blue-900 mb-1">
+                <label className="block text-[10px] font-bold uppercase text-primary mb-1">
                   Día / Fecha del Reporte de Avance <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -8882,7 +8882,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   required
                   value={avanceFecha}
                   onChange={(e) => setAvanceFecha(e.target.value)}
-                  className="w-full border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 font-bold bg-white focus:outline-none focus:border-blue-900"
+                  className="w-full border border-slate-300 rounded-xl p-2.5 text-xs text-slate-800 font-bold bg-white focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -8892,7 +8892,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 {avanceItems.map((item, idx) => (
                   <div key={idx} className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-3 relative">
                     <div className="flex justify-between items-center">
-                      <span className="text-[10px] font-extrabold uppercase text-blue-900 bg-blue-100 px-2 py-0.5 rounded-md">
+                      <span className="text-[10px] font-extrabold uppercase text-primary bg-blue-100 px-2 py-0.5 rounded-md">
                         Partida #{idx + 1}
                       </span>
                       {avanceItems.length > 1 && idx > 0 && (
@@ -8993,7 +8993,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             setAvanceItems(copy);
                           }}
                           placeholder="0.00"
-                          className="w-full border border-slate-200 rounded-lg p-2 text-xs text-slate-800 bg-white font-bold text-blue-900"
+                          className="w-full border border-slate-200 rounded-lg p-2 text-xs text-slate-800 bg-white font-bold text-primary"
                         />
                       </div>
                     </div>
@@ -9029,7 +9029,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 type="button"
                 disabled={modalLoading || (Boolean(editingRecordId) && !canAdvanceCreate)}
                 onClick={() => setAvanceItems([...avanceItems, { frente: avanceItems[0]?.frente || 'Frente Principal', partida_id: null, partida: '', unidad: 'UND', cantidad: '', cuadrilla_id: avanceItems[0]?.cuadrilla_id || '', observaciones: '' }])}
-                className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-blue-900 border border-slate-300 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
+                className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-primary border border-slate-300 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Agregar Otra Partida al Reporte</span>
@@ -9049,7 +9049,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <button
                 type="submit"
                 disabled={modalLoading}
-                className="w-full bg-blue-900 hover:bg-blue-800 text-white font-semibold py-3 rounded-xl shadow-sm text-xs cursor-pointer disabled:opacity-70 transition"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-semibold py-3 rounded-xl shadow-sm text-xs cursor-pointer disabled:opacity-70 transition"
               >
                 {modalLoading ? 'Guardando Reporte...' : editingRecordId ? 'Guardar cambios del reporte' : `Confirmar y Guardar Reporte (${avanceItems.length} Partida/s)`}
               </button>
@@ -9162,7 +9162,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <button
                 type="submit"
                 disabled={modalLoading}
-                className="w-full bg-blue-900 hover:bg-blue-800 text-white font-semibold py-2.5 rounded-lg shadow-sm text-xs cursor-pointer disabled:opacity-70"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-semibold py-2.5 rounded-lg shadow-sm text-xs cursor-pointer disabled:opacity-70"
               >
                 {modalLoading ? 'Enviando...' : 'Enviar Parte de Maquinaria'}
               </button>
@@ -9255,7 +9255,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <button
                 type="submit"
                 disabled={modalLoading}
-                className="w-full bg-blue-900 hover:bg-blue-800 text-white font-semibold py-2.5 rounded-lg shadow-sm text-xs cursor-pointer disabled:opacity-70"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-semibold py-2.5 rounded-lg shadow-sm text-xs cursor-pointer disabled:opacity-70"
               >
                 {modalLoading ? 'Guardando...' : materialEditing ? 'Guardar cambios' : 'Registrar Movimiento'}
               </button>
@@ -9271,7 +9271,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-3">
               <div className="flex items-center gap-2">
-                <div className="p-2 bg-blue-50 text-blue-900 rounded-lg">
+                <div className="p-2 bg-blue-50 text-primary rounded-lg">
                   <MapPin className="w-4 h-4" />
                 </div>
                 <h3 className="font-bold text-slate-800 text-sm">Ubicación GPS y Geocerca de Faena</h3>
@@ -9308,9 +9308,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 <button
                   type="button"
                   onClick={handleCaptureCurrentLocationForObra}
-                  className="w-full bg-slate-100 hover:bg-slate-200 text-blue-950 font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 border border-slate-250 transition cursor-pointer"
+                  className="w-full bg-slate-100 hover:bg-slate-200 text-primary font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 border border-slate-250 transition cursor-pointer"
                 >
-                  <Navigation className="w-3.5 h-3.5 text-blue-900" />
+                  <Navigation className="w-3.5 h-3.5 text-primary" />
                   <span>Capturar mi ubicación GPS actual</span>
                 </button>
               )}
@@ -9367,7 +9367,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                       onClick={() => setGpsConfig(prev => ({ ...prev, radio: p.value }))}
                       className={`px-2.5 py-1 text-xs font-bold rounded-lg transition border cursor-pointer ${
                         gpsConfig.radio === p.value
-                          ? 'bg-blue-900 text-white border-blue-900 shadow-sm'
+                          ? 'bg-primary text-white border-primary shadow-sm'
                           : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 disabled:opacity-50'
                       }`}
                     >
@@ -9391,7 +9391,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 <button
                   type="submit"
                   disabled={modalLoading}
-                  className="w-full bg-blue-900 hover:bg-blue-800 text-white font-semibold py-3 rounded-xl shadow-sm text-xs cursor-pointer disabled:opacity-70 transition"
+                  className="w-full bg-primary hover:bg-primary-hover text-white font-semibold py-3 rounded-xl shadow-sm text-xs cursor-pointer disabled:opacity-70 transition"
                 >
                   {modalLoading ? 'Guardando Coordenadas...' : 'Guardar Coordenadas y Radio GPS'}
                 </button>
@@ -9412,7 +9412,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
             </div>
 
             <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl space-y-3 my-2">
-              <p className="text-xs font-extrabold text-blue-950 uppercase">{selectedObra?.nombre}</p>
+              <p className="text-xs font-extrabold text-primary uppercase">{selectedObra?.nombre}</p>
               <div className="bg-white p-3 rounded-2xl inline-block border border-slate-200 shadow-sm">
                 <img
                   src={`https://quickchart.io/qr?text=${encodeURIComponent(`https://www.obraxis.cl/login?asistencia=${encodeURIComponent(selectedObra?.asistencia_token || '')}`)}&size=300&margin=1`}
@@ -9422,8 +9422,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               </div>
               <p className="text-[10px] text-slate-500 font-medium">Escanea este código desde la App Móvil para registrar tu asistencia en faena.</p>
               {selectedObra?.latitud && selectedObra?.longitud && (
-                <div className="bg-blue-50 text-blue-900 text-[10px] font-bold py-1.5 px-3 rounded-lg flex items-center justify-center gap-1">
-                  <MapPin className="w-3 h-3 text-blue-900" />
+                <div className="bg-blue-50 text-primary text-[10px] font-bold py-1.5 px-3 rounded-lg flex items-center justify-center gap-1">
+                  <MapPin className="w-3 h-3 text-primary" />
                   <span>Radio GPS: {selectedObra.radio_cobertura_m || 200} metros alrededor de faena</span>
                 </div>
               )}
@@ -9440,7 +9440,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="flex-1 bg-blue-900 hover:bg-blue-800 text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-sm transition"
+                className="flex-1 bg-primary hover:bg-primary-hover text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-sm transition"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Imprimir QR</span>
@@ -9652,15 +9652,15 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 bg-indigo-50/70 p-3 rounded-xl border border-indigo-200">
+              <div className="grid grid-cols-2 gap-3 bg-primary/3 p-3 rounded-xl border border-primary/20">
                 <div>
-                  <label className="block text-[10px] font-bold uppercase text-indigo-900 mb-1">Horas Extras Proyectadas ($)</label>
+                  <label className="block text-[10px] font-bold uppercase text-primary mb-1">Horas Extras Proyectadas ($)</label>
                   <input
                     type="number"
                     value={editingWorkerData.horas_extras || ''}
                     onChange={(e) => setEditingWorkerData({ ...editingWorkerData, horas_extras: parseFloat(e.target.value) || 0 })}
                     placeholder="0"
-                    className="w-full border border-indigo-300 rounded-lg p-2 text-xs font-mono font-bold text-slate-800 bg-white"
+                    className="w-full border border-primary/30 rounded-lg p-2 text-xs font-mono font-bold text-slate-800 bg-white"
                   />
                   <span className="text-[9px] text-slate-500 block mt-0.5">Calculado o monto fijo imponible</span>
                 </div>
@@ -9680,7 +9680,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <button
                 type="submit"
                 disabled={modalLoading}
-                className="w-full bg-purple-900 hover:bg-purple-800 text-white font-bold py-2.5 rounded-xl text-xs cursor-pointer shadow-xs transition"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-2.5 rounded-xl text-xs cursor-pointer shadow-xs transition"
               >
                 {modalLoading ? 'Asignando...' : 'Confirmar y Asignar Trabajador'}
               </button>
@@ -9844,7 +9844,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
               <button
                 type="submit"
-                className="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-2.5 rounded-xl text-xs cursor-pointer shadow-xs transition"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-2.5 rounded-xl text-xs cursor-pointer shadow-xs transition"
               >
                 Guardar Arriendo de Equipo
               </button>
@@ -10020,7 +10020,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               </div>
               {/* 1. Datos Principales (Sólo Nombre de la Obra es Obligatorio) */}
               <div className="space-y-3">
-                <h4 className="font-bold text-blue-950 uppercase text-[10px] tracking-wider border-b pb-1">1. Ficha del Proyecto</h4>
+                <h4 className="font-bold text-primary uppercase text-[10px] tracking-wider border-b pb-1">1. Ficha del Proyecto</h4>
                 <div>
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Nombre de la Obra <span className="text-red-500">* (Obligatorio)</span></label>
                   <input
@@ -10082,13 +10082,13 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
               {/* 2. Equipo responsable */}
               <div className="space-y-3 pt-2">
-                <h4 className="font-bold text-blue-950 uppercase text-[10px] tracking-wider border-b pb-1">2. Equipo responsable (opcional)</h4>
+                <h4 className="font-bold text-primary uppercase text-[10px] tracking-wider border-b pb-1">2. Equipo responsable (opcional)</h4>
                 <ProjectResponsibleFields company={user.empresa} form={newObraForm} onChange={setNewObraForm}/>
               </div>
 
               {/* 3. Presupuesto y Planificación */}
               <div className="space-y-3 pt-2">
-                <h4 className="font-bold text-blue-950 uppercase text-[10px] tracking-wider border-b pb-1">3. Presupuesto y Planificación (MS Project)</h4>
+                <h4 className="font-bold text-primary uppercase text-[10px] tracking-wider border-b pb-1">3. Presupuesto y Planificación (MS Project)</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Presupuesto de Obra</label>
@@ -10120,8 +10120,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 </div>
 
                 {newObraForm.planificacion_source === 'import_mpp' && (
-                  <div className="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 space-y-1.5 animate-in fade-in duration-150">
-                    <span className="text-[10px] font-bold uppercase text-indigo-950 block">📁 Seleccionar Archivo MS Project</span>
+                  <div className="bg-primary/3 border border-primary/20 rounded-xl p-3 space-y-1.5 animate-in fade-in duration-150">
+                    <span className="text-[10px] font-bold uppercase text-primary block">📁 Seleccionar Archivo MS Project</span>
                     <input
                       type="file"
                       accept=".xml,.mpp,.xlsx,.csv,.mpx"
@@ -10146,7 +10146,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <button
                 type="submit"
                 disabled={modalLoading}
-                className="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 rounded-xl shadow-xs text-xs cursor-pointer disabled:opacity-70 flex items-center justify-center gap-1.5"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-3 rounded-xl shadow-xs text-xs cursor-pointer disabled:opacity-70 flex items-center justify-center gap-1.5"
               >
                 {modalLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Confirmar y Crear Obra</span>}
               </button>
@@ -10190,8 +10190,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               const importedUnitCost = Number(item.costo_unitario) || 0;
               const isPresto = item.origen_importacion === 'PRESTO_BC3';
               return <div className="mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
-                <div className="shrink-0 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] font-black uppercase tracking-wide text-indigo-800">Análisis de precio unitario</p><p className="mt-1 text-xs font-bold text-slate-700">Los porcentajes se aplican sobre los recursos vinculados a esta partida.</p></div>{isPresto && <span className="rounded-full bg-blue-700 px-2.5 py-1 text-[9px] font-black text-white">Importado desde Presto / BC3{item.codigo_origen ? ` · ${item.codigo_origen}` : ''}</span>}</div>
+                <div className="shrink-0 rounded-2xl border border-primary/20 bg-primary/3 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] font-black uppercase tracking-wide text-primary">Análisis de precio unitario</p><p className="mt-1 text-xs font-bold text-slate-700">Los porcentajes se aplican sobre los recursos vinculados a esta partida.</p></div>{isPresto && <span className="rounded-full bg-blue-700 px-2.5 py-1 text-[9px] font-black text-white">Importado desde Presto / BC3{item.codigo_origen ? ` · ${item.codigo_origen}` : ''}</span>}</div>
                   <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">{[
                     ['Recursos directos', resourceBase, 'Base visible'],
                     ['Leyes sociales', lawsAmount, `${lawsPct}% sobre mano de obra`],
@@ -10489,7 +10489,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200 space-y-4">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <h3 className="font-extrabold text-slate-900 text-sm flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-blue-900" />
+                <Calendar className="w-4 h-4 text-primary" />
                 <span>📅 Configurar Fechas de Obra (Inicio & Término)</span>
               </h3>
               <button onClick={() => setShowFechasObraModal(false)} className="text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer">✕</button>
@@ -10534,7 +10534,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
               <button
                 type="submit"
-                className="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-2.5 rounded-xl shadow-xs text-xs cursor-pointer transition flex items-center justify-center gap-1.5"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-2.5 rounded-xl shadow-xs text-xs cursor-pointer transition flex items-center justify-center gap-1.5"
               >
                 <span>Guardar Fechas de Obra</span>
               </button>
@@ -10608,7 +10608,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
               <div className="grid grid-cols-2 gap-3 bg-blue-50/70 p-3 rounded-xl border border-blue-200">
                 <div>
-                  <label className="block text-[10px] font-bold uppercase text-blue-900 mb-1">Sueldo Base Mensual ($)</label>
+                  <label className="block text-[10px] font-bold uppercase text-primary mb-1">Sueldo Base Mensual ($)</label>
                   <input
                     type="number"
                     value={editingWorkerData.sueldo_base}
@@ -10620,7 +10620,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold uppercase text-blue-900 mb-1">Tarifa Diario ($/Día)</label>
+                  <label className="block text-[10px] font-bold uppercase text-primary mb-1">Tarifa Diario ($/Día)</label>
                   <input
                     type="number"
                     value={editingWorkerData.costo_dia}
@@ -10635,7 +10635,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
               <button
                 type="submit"
-                className="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-2.5 rounded-xl shadow-xs text-xs cursor-pointer transition"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-2.5 rounded-xl shadow-xs text-xs cursor-pointer transition"
               >
                 <span>Guardar Nuevo Sueldo</span>
               </button>
@@ -10720,15 +10720,15 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               }}
               className="space-y-4 text-xs"
             >
-              <div className="bg-indigo-50/70 p-3 rounded-xl border border-indigo-200 space-y-2">
-                <span className="text-[10px] font-bold uppercase text-indigo-950 block">Regla Global de Horas Extras (H.E.)</span>
+              <div className="bg-primary/3 p-3 rounded-xl border border-primary/20 space-y-2">
+                <span className="text-[10px] font-bold uppercase text-primary block">Regla Global de Horas Extras (H.E.)</span>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[10px] font-bold text-slate-600 mb-1">Modo Horas Extras</label>
                     <select
                       value={proyeccionMasivaFormData.he_modo}
                       onChange={(e) => setProyeccionMasivaFormData({ ...proyeccionMasivaFormData, he_modo: e.target.value })}
-                      className="w-full border border-indigo-300 rounded-lg p-2 text-xs font-bold text-slate-800 bg-white"
+                      className="w-full border border-primary/30 rounded-lg p-2 text-xs font-bold text-slate-800 bg-white"
                     >
                       <option value="HORAS">N° Horas Extras por Día (ej. 2 hrs/día)</option>
                       <option value="FIJO">Monto Fijo H.E. Mensual ($)</option>
@@ -10743,7 +10743,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         value={proyeccionMasivaFormData.he_horas_dia}
                         onChange={(e) => setProyeccionMasivaFormData({ ...proyeccionMasivaFormData, he_horas_dia: e.target.value })}
                         placeholder="2"
-                        className="w-full border border-indigo-300 rounded-lg p-2 text-xs font-mono font-bold text-slate-800 bg-white"
+                        className="w-full border border-primary/30 rounded-lg p-2 text-xs font-mono font-bold text-slate-800 bg-white"
                       />
                     </div>
                   ) : (
@@ -10754,7 +10754,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         value={proyeccionMasivaFormData.he_monto_fijo}
                         onChange={(e) => setProyeccionMasivaFormData({ ...proyeccionMasivaFormData, he_monto_fijo: e.target.value })}
                         placeholder="150000"
-                        className="w-full border border-indigo-300 rounded-lg p-2 text-xs font-mono font-bold text-slate-800 bg-white"
+                        className="w-full border border-primary/30 rounded-lg p-2 text-xs font-mono font-bold text-slate-800 bg-white"
                       />
                     </div>
                   )}
@@ -10775,7 +10775,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 </div>
               </div>
 
-              <div className="bg-indigo-950 text-white p-3 rounded-xl space-y-1 text-xs font-bold shadow-2xs">
+              <div className="bg-primary text-white p-3 rounded-xl space-y-1 text-xs font-bold shadow-2xs">
                 <div className="flex justify-between items-center">
                   <span>Personas Afectadas:</span>
                   <span className="font-mono text-emerald-400">{Array.from(new Set([...(personalAsignadoList || []).map(p => p.nombre), ...(asistenciaList || []).map(a => a.trabajador)])).filter(Boolean).length} Trabajadores</span>
@@ -10787,7 +10787,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
               <button
                 type="submit"
-                className="w-full bg-indigo-900 hover:bg-indigo-800 text-white font-bold py-2.5 rounded-xl shadow-xs text-xs cursor-pointer transition flex items-center justify-center gap-1.5"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-2.5 rounded-xl shadow-xs text-xs cursor-pointer transition flex items-center justify-center gap-1.5"
               >
                 <span>⚡ Aplicar Proyección Masiva a Toda la Dotación</span>
               </button>
@@ -10852,25 +10852,25 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 bg-indigo-50/70 p-3 rounded-xl border border-indigo-200">
+              <div className="grid grid-cols-2 gap-3 bg-primary/3 p-3 rounded-xl border border-primary/20">
                 <div>
-                  <label className="block text-[10px] font-bold uppercase text-indigo-900 mb-1">📅 Fecha Inicio Período</label>
+                  <label className="block text-[10px] font-bold uppercase text-primary mb-1">📅 Fecha Inicio Período</label>
                   <input
                     type="date"
                     required
                     value={editingAsignacionData.fecha_inicio}
                     onChange={(e) => setEditingAsignacionData({ ...editingAsignacionData, fecha_inicio: e.target.value })}
-                    className="w-full border border-indigo-300 rounded-lg p-2 text-xs font-mono font-bold text-slate-900 bg-white"
+                    className="w-full border border-primary/30 rounded-lg p-2 text-xs font-mono font-bold text-slate-900 bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold uppercase text-indigo-900 mb-1">🏁 Fecha Término Período</label>
+                  <label className="block text-[10px] font-bold uppercase text-primary mb-1">🏁 Fecha Término Período</label>
                   <input
                     type="date"
                     required
                     value={editingAsignacionData.fecha_termino}
                     onChange={(e) => setEditingAsignacionData({ ...editingAsignacionData, fecha_termino: e.target.value })}
-                    className="w-full border border-indigo-300 rounded-lg p-2 text-xs font-mono font-bold text-slate-900 bg-white"
+                    className="w-full border border-primary/30 rounded-lg p-2 text-xs font-mono font-bold text-slate-900 bg-white"
                   />
                 </div>
               </div>
@@ -10889,7 +10889,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
               <button
                 type="submit"
-                className="w-full bg-indigo-900 hover:bg-indigo-800 text-white font-bold py-2.5 rounded-xl shadow-xs text-xs cursor-pointer transition"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-2.5 rounded-xl shadow-xs text-xs cursor-pointer transition"
               >
                 <span>💾 Guardar Asignación por Período</span>
               </button>
@@ -10904,7 +10904,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           <div className="bg-white rounded-2xl w-full max-w-lg p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200 space-y-4">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <h3 className="font-extrabold text-slate-900 text-sm flex items-center gap-2">
-                <Users className="w-4 h-4 text-indigo-900" />
+                <Users className="w-4 h-4 text-primary" />
                 <span>Configurar Proyección de RRHH (Base + H.E. + Asignaciones)</span>
               </h3>
               <button onClick={() => setShowProyeccionRrhhModal(false)} className="text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer">✕</button>
@@ -10948,41 +10948,41 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 </select>
               </div>
 
-              <div className="grid grid-cols-3 gap-3 bg-indigo-50/50 p-3 rounded-xl border border-indigo-100">
+              <div className="grid grid-cols-3 gap-3 bg-primary/2 p-3 rounded-xl border border-primary/10">
                 <div>
-                  <label className="block text-[10px] font-bold uppercase text-indigo-950 mb-1">Sueldo Base ($)</label>
+                  <label className="block text-[10px] font-bold uppercase text-primary mb-1">Sueldo Base ($)</label>
                   <input
                     type="number"
                     required
                     value={proyeccionRrhhFormData.sueldo_base}
                     onChange={(e) => setProyeccionRrhhFormData({ ...proyeccionRrhhFormData, sueldo_base: e.target.value })}
                     placeholder="600000"
-                    className="w-full border border-indigo-200 rounded-lg p-2 text-xs font-mono font-bold text-slate-800 bg-white"
+                    className="w-full border border-primary/20 rounded-lg p-2 text-xs font-mono font-bold text-slate-800 bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold uppercase text-indigo-950 mb-1">Proyección H.E. ($)</label>
+                  <label className="block text-[10px] font-bold uppercase text-primary mb-1">Proyección H.E. ($)</label>
                   <input
                     type="number"
                     value={proyeccionRrhhFormData.horas_extras}
                     onChange={(e) => setProyeccionRrhhFormData({ ...proyeccionRrhhFormData, horas_extras: e.target.value })}
                     placeholder="150000"
-                    className="w-full border border-indigo-200 rounded-lg p-2 text-xs font-mono font-bold text-slate-800 bg-white"
+                    className="w-full border border-primary/20 rounded-lg p-2 text-xs font-mono font-bold text-slate-800 bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold uppercase text-indigo-950 mb-1">Asignaciones ($)</label>
+                  <label className="block text-[10px] font-bold uppercase text-primary mb-1">Asignaciones ($)</label>
                   <input
                     type="number"
                     value={proyeccionRrhhFormData.asignaciones}
                     onChange={(e) => setProyeccionRrhhFormData({ ...proyeccionRrhhFormData, asignaciones: e.target.value })}
                     placeholder="50000"
-                    className="w-full border border-indigo-200 rounded-lg p-2 text-xs font-mono font-bold text-slate-800 bg-white"
+                    className="w-full border border-primary/20 rounded-lg p-2 text-xs font-mono font-bold text-slate-800 bg-white"
                   />
                 </div>
               </div>
 
-              <div className="bg-indigo-950 text-white p-3 rounded-xl flex justify-between items-center text-xs font-bold shadow-2xs">
+              <div className="bg-primary text-white p-3 rounded-xl flex justify-between items-center text-xs font-bold shadow-2xs">
                 <span>Costo Total Proyectado RRHH:</span>
                 <span className="font-mono text-emerald-400 text-sm">
                   ${(
@@ -10995,7 +10995,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
               <button
                 type="submit"
-                className="w-full bg-indigo-900 hover:bg-indigo-800 text-white font-bold py-2.5 rounded-xl shadow-xs text-xs cursor-pointer transition flex items-center justify-center gap-1.5"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-2.5 rounded-xl shadow-xs text-xs cursor-pointer transition flex items-center justify-center gap-1.5"
               >
                 <span>Guardar Proyección RRHH</span>
               </button>
@@ -11114,7 +11114,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           <div className="bg-white rounded-2xl w-full max-w-lg p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200 max-h-[92vh] overflow-y-auto space-y-4">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <h3 className="font-extrabold text-slate-900 text-sm flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4 text-blue-900" />
+                <FileSpreadsheet className="w-4 h-4 text-primary" />
                 <span>Agregar Gasto Proyectado por Partida</span>
               </h3>
               <button
@@ -11193,7 +11193,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               {proyeccionFormData.tipo_proyeccion === 'TIEMPO' ? (
                 <div className="bg-blue-50/70 p-3.5 rounded-xl border border-blue-200 space-y-3">
                   <div>
-                    <label className="block text-[10px] font-bold uppercase text-blue-900 mb-1">Nombre / Concepto del Costo de Tiempo</label>
+                    <label className="block text-[10px] font-bold uppercase text-primary mb-1">Nombre / Concepto del Costo de Tiempo</label>
                     <input
                       type="text"
                       required
@@ -11204,10 +11204,10 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold uppercase text-blue-900 mb-1">Periodicidad</label>
+                    <label className="block text-[10px] font-bold uppercase text-primary mb-1">Periodicidad</label>
                     <select value={proyeccionFormData.periodicidad || 'Día'} onChange={e => setProyeccionFormData({ ...proyeccionFormData, periodicidad: e.target.value })} className="mb-3 w-full rounded-lg border border-blue-300 p-2 text-xs"><option>Día</option><option>Mes</option></select>
-                    {proyeccionFormData.periodicidad === 'Mes' && <p className="mb-2 text-[10px] text-blue-900">Tarifa mensual ÷ 30, aplicada a los días de duración de cada partida. Son costos proyectados.</p>}
-                    <label className="block text-[10px] font-bold uppercase text-blue-900 mb-1">Tarifa CLP / {proyeccionFormData.periodicidad || 'Día'}</label>
+                    {proyeccionFormData.periodicidad === 'Mes' && <p className="mb-2 text-[10px] text-primary">Tarifa mensual ÷ 30, aplicada a los días de duración de cada partida. Son costos proyectados.</p>}
+                    <label className="block text-[10px] font-bold uppercase text-primary mb-1">Tarifa CLP / {proyeccionFormData.periodicidad || 'Día'}</label>
                     <input
                       type="number"
                       required
@@ -11226,8 +11226,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     const tarifa = dailyTimeRate(proyeccionFormData);
                     const total = Math.round(dias * tarifa);
                     return (
-                      <div className="text-[11px] text-blue-950 font-bold bg-white p-2.5 rounded-lg border border-blue-200 space-y-1">
-                        <p>⏱️ Duración Calculada: <span className="font-mono text-blue-900">{dias.toFixed(1)} Días hábiles</span></p>
+                      <div className="text-[11px] text-primary font-bold bg-white p-2.5 rounded-lg border border-blue-200 space-y-1">
+                        <p>⏱️ Duración Calculada: <span className="font-mono text-primary">{dias.toFixed(1)} Días hábiles</span></p>
                         <p>💰 Costo Proyectado Total: <span className="font-mono text-emerald-800">${total.toLocaleString('es-CL')}</span></p>
                       </div>
                     );
@@ -11306,7 +11306,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
               <button
                 type="submit"
-                className="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-2.5 rounded-xl shadow-xs text-xs cursor-pointer transition flex items-center justify-center gap-1.5"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-2.5 rounded-xl shadow-xs text-xs cursor-pointer transition flex items-center justify-center gap-1.5"
               >
                 <span>Guardar Proyección de Gastos</span>
               </button>
@@ -11359,7 +11359,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   value={actividadFormData.nombre}
                   onChange={(e) => setActividadFormData({ ...actividadFormData, nombre: e.target.value })}
                   placeholder="Ej. Trazados y Montaje de Moldajes"
-                  className="w-full border border-slate-200 rounded-lg p-2.5 text-xs text-slate-800 focus:outline-none focus:border-indigo-900 font-bold"
+                  className="w-full border border-slate-200 rounded-lg p-2.5 text-xs text-slate-800 focus:outline-none focus:border-primary font-bold"
                 />
               </div>
 
@@ -11412,7 +11412,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
               <button
                 type="submit"
-                className="w-full bg-indigo-900 hover:bg-indigo-800 text-white font-bold py-2.5 rounded-xl shadow-xs text-xs cursor-pointer transition flex items-center justify-center gap-1.5"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-2.5 rounded-xl shadow-xs text-xs cursor-pointer transition flex items-center justify-center gap-1.5"
               >
                 <span>Guardar Actividad en Gantt</span>
               </button>
@@ -11427,7 +11427,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200">
             <div className="flex justify-between items-center mb-3 border-b pb-2">
               <h3 className="font-extrabold text-slate-800 text-sm flex items-center gap-2">
-                <FileText className="w-4 h-4 text-blue-900" />
+                <FileText className="w-4 h-4 text-primary" />
                 <span>Agregar Nota / Comentario a la Bitácora</span>
               </h3>
               <button onClick={() => setShowBitacoraNoteModal(false)} className="text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer">✕</button>
@@ -11507,7 +11507,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <button
                 type="submit"
                 disabled={modalLoading}
-                className="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 rounded-xl shadow-xs text-xs cursor-pointer disabled:opacity-70 flex items-center justify-center gap-1.5"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-3 rounded-xl shadow-xs text-xs cursor-pointer disabled:opacity-70 flex items-center justify-center gap-1.5"
               >
                 {modalLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Guardar Nota en Bitácora</span>}
               </button>
@@ -11586,8 +11586,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               </div>
               <form onSubmit={handleSaveUsoEquipo} className="space-y-3 text-xs">
                 <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 flex items-center justify-between">
-                  <span className="font-bold text-blue-900">Lectura anterior</span>
-                  <span className="font-black text-blue-950">{Number(equipo?.horometro_inicial || 0).toLocaleString('es-CL')} {unidadLectura}</span>
+                  <span className="font-bold text-primary">Lectura anterior</span>
+                  <span className="font-black text-primary">{Number(equipo?.horometro_inicial || 0).toLocaleString('es-CL')} {unidadLectura}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
@@ -11613,7 +11613,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Observaciones</label>
                   <textarea rows={3} value={usoEquipoFormData.observaciones} onChange={(e) => setUsoEquipoFormData({ ...usoEquipoFormData, observaciones: e.target.value })} className="w-full border border-slate-200 rounded-lg p-2 text-xs text-slate-800" placeholder="Trabajo realizado, condición del equipo o novedades..." />
                 </div>
-                <button type="submit" className="w-full bg-blue-950 hover:bg-blue-900 text-white font-bold py-2.5 rounded-xl text-xs cursor-pointer shadow-sm">Guardar reporte de uso</button>
+                <button type="submit" className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-2.5 rounded-xl text-xs cursor-pointer shadow-sm">Guardar reporte de uso</button>
               </form>
             </div>
           </div>
