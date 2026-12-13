@@ -883,6 +883,12 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
                     </div>
                   </div>
                   {['select', 'radio', 'checkbox'].includes(field.type) && <div className="space-y-2"><label className="block text-[9.5px] font-bold text-slate-500 uppercase">Alternativas</label>{(field.options || []).map((option, optionIndex) => <div key={optionIndex} className="flex gap-2"><input value={option} onChange={e => handleUpdateOption(field.id, optionIndex, e.target.value)} className="h-9 flex-1 rounded-lg border border-slate-200 px-3 text-xs font-medium"/><button type="button" onClick={() => removeOption(field.id, optionIndex)} className="rounded-lg px-2 text-[10px] font-black text-rose-700 hover:bg-rose-50">Quitar</button></div>)}<button type="button" onClick={() => addOption(field.id)} className="rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-[11px] font-black text-primary">+ Agregar opción</button></div>}
+                  {['radio','checkbox'].includes(field.type) && (
+                    <label className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                      <input type="checkbox" checked={!!field.allowOther} onChange={e => handleUpdateField(field.id, 'allowOther', e.target.checked)} />
+                      Permitir «Otro» con respuesta escrita
+                    </label>
+                  )}
                   {!isProtectedField(field) && formFields.slice(0,index).some(x=>['select','radio','checkbox'].includes(x.type)&&x.options?.length) && <div className="flex flex-wrap gap-2">
                     <label>Mostrar pregunta <select value={field.showWhen?.fieldId ?? ''} onChange={e=>{
                       const parent=formFields.slice(0,index).find(x=>String(x.id)===e.target.value);

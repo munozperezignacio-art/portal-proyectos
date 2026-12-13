@@ -10,6 +10,30 @@ import {
   Send, CheckCircle2, Camera, AlertCircle, Loader2, Plus
 } from 'lucide-react';
 
+function OtherChoice({ field, value, onChange }) {
+  const multiple = field.type === 'checkbox';
+  const values = multiple ? (Array.isArray(value) ? value : []) : [value];
+  const prefix = 'Otro: ';
+  const other = values.find(v => typeof v === 'string' && v.startsWith(prefix) && !field.options?.includes(v));
+  const selected = other !== undefined;
+  const update = text => {
+    const retained = values.filter(v => v !== other);
+    const next = text === null ? [] : [prefix + text];
+    onChange(multiple ? [...retained, ...next] : next[0] || '');
+  };
+  return <div className="space-y-2">
+    <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+      <input type={field.type} name={field.id} checked={selected}
+        onChange={e => update(e.target.checked ? '' : null)} className="text-primary focus:ring-primary" />
+      Otro
+    </label>
+    {selected && <input type="text" required pattern=".*\S.*" title="Escribe una respuesta"
+      aria-label={'Otro: ' + field.label} placeholder="Escribe tu respuesta"
+      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary"
+      value={other.slice(prefix.length)} onChange={e => update(e.target.value)} />}
+  </div>;
+}
+
 export default function PublicFormFiller({ formToken, qrContext = null, specialtyContext = null, workQrContext = null }) {
   const [lockedFields,setLockedFields]=useState([]);
   const [actorContext,setActorContext]=useState(null);
@@ -691,6 +715,7 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
                           <span>{opt}</span>
                         </label>
                       ))}
+                      {f.allowOther && <OtherChoice field={f} value={fillAnswers[f.id]} onChange={value => setFillAnswers(prev => ({ ...prev, [f.id]: value }))} />}
                     </div>
                   )}
 
