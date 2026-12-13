@@ -3269,13 +3269,13 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           <WorkCompletionStatus completion={workCompletion?.obra_id===selectedObra.id?workCompletion:null} period={workChargePeriod?.obra_id===selectedObra.id?workChargePeriod:null} plannedEnd={fechaTerminoEstimada} error={completionError} />
           
           {/* Cabecera */}
-          <header className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:justify-between sm:items-start">
-            <div className="flex min-w-0 items-start gap-3">
+          <header className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs sm:flex-row sm:justify-between sm:items-center">
+            <div className="flex min-w-0 items-center gap-3">
               <button type="button" onClick={handleBackToProjects} className="shrink-0 rounded-xl p-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900" title="Volver a proyectos" aria-label="Volver a proyectos"><ArrowLeft className="h-5 w-5" /></button>
-              <div className="shrink-0 rounded-xl bg-slate-50 p-2.5 text-primary"><Building2 className="h-6 w-6" /></div>
+              <div className="shrink-0 rounded-xl bg-slate-50 p-2 text-primary"><Building2 className="h-5 w-5" /></div>
               <div className="min-w-0">
-              <h2 className="text-lg font-black leading-tight tracking-tight text-slate-900 sm:text-xl">{selectedObra.nombre}</h2>
-              <p className="text-xs text-slate-500 font-medium mt-1">Especialidad: {selectedObra.tipo || 'General'}</p>
+              <h2 className="text-base font-black leading-tight tracking-tight text-slate-900 sm:text-lg">{selectedObra.nombre}</h2>
+              <p className="text-xs text-slate-500 font-medium mt-0.5">Especialidad: {selectedObra.tipo || 'General'}</p>
               {(selectedObra.cliente || selectedObra.ubicacion) && <p className="mt-1 text-xs font-medium text-slate-500">{selectedObra.cliente ? `Mandante: ${selectedObra.cliente}` : ''}{selectedObra.cliente && selectedObra.ubicacion ? ' · ' : ''}{selectedObra.ubicacion || ''}</p>}
               </div>
             </div>
@@ -3657,12 +3657,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
           {/* DENTRO DE UN SUBMÓDULO: BOTÓN PARA VOLVER A LAS TARJETAS */}
           {obraActiveSubmodule !== null && (
-            <header className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs">
+            <header className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 shadow-xs lg:flex-nowrap">
               <button type="button" onClick={()=>setObraActiveSubmodule(null)} aria-label="Volver a Módulos de Operación" className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-primary hover:bg-slate-100"><ArrowLeft className="h-4 w-4"/> Módulos</button>
-              <div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-slate-50 p-2.5 text-primary">{React.createElement(({avance:FileSpreadsheet,equipo:UserCheck,maquinaria:Wrench,materiales:ArrowRightLeft,bitacora:History,libro_obra:BookOpenCheck,estados_pago:ReceiptText,subcontratos:Building2,estadisticas:BarChart3,calidad:ClipboardCheck,prevencion:ShieldCheck,gestion_obra:DollarSign,solicitudes:Send})[obraActiveSubmodule]||Building2,{className:'h-6 w-6','aria-hidden':true})}</span><div>
-              <h2 className="text-lg font-black leading-tight tracking-tight text-slate-900 sm:text-xl">{{avance:'Reportes de avance',equipo:'Equipo de obra',maquinaria:'Maquinaria',materiales:'Materiales y bodega',bitacora:'Bitácora',libro_obra:'Libro de obras digital',estados_pago:'Estados de pago',subcontratos:'Subcontratos',estadisticas:'Estadísticas',calidad:'Calidad',prevencion:'Prevención de riesgos',gestion_obra:'Plan y control de obra',solicitudes:'Solicitudes'}[obraActiveSubmodule]}</h2>
+              <div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-slate-50 p-2 text-primary">{React.createElement(({avance:FileSpreadsheet,equipo:UserCheck,maquinaria:Wrench,materiales:ArrowRightLeft,bitacora:History,libro_obra:BookOpenCheck,estados_pago:ReceiptText,subcontratos:Building2,estadisticas:BarChart3,calidad:ClipboardCheck,prevencion:ShieldCheck,gestion_obra:DollarSign,solicitudes:Send})[obraActiveSubmodule]||Building2,{className:'h-5 w-5','aria-hidden':true})}</span><div>
+              <h2 className="text-base font-black leading-tight tracking-tight text-slate-900 sm:text-lg">{{avance:'Reportes de avance',equipo:'Equipo de obra',maquinaria:'Maquinaria',materiales:'Materiales y bodega',bitacora:'Bitácora',libro_obra:'Libro de obras digital',estados_pago:'Estados de pago',subcontratos:'Subcontratos',estadisticas:'Estadísticas',calidad:'Calidad',prevencion:'Prevención de riesgos',gestion_obra:'Plan y control de obra',solicitudes:'Solicitudes'}[obraActiveSubmodule]}</h2>
               <p className="text-xs text-slate-600">{selectedObra?.nombre}</p></div></div>
-              <div id="obra-module-actions" className="ml-auto flex max-w-full flex-wrap items-center gap-2 [&_button]:whitespace-normal [&_div]:max-w-full [&_div.flex]:flex-wrap"/>
+              <div id="obra-module-actions" className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 lg:min-w-0 lg:flex-1 [&_button]:whitespace-normal [&_div]:max-w-full [&_div.flex]:flex-wrap"/>
             </header>
           )}
 
