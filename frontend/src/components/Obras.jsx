@@ -6,6 +6,7 @@ import {movementDate} from '../utils/workMaterials';
 import {WorkFrontInput} from './WorkFronts';
 import {dependentProgress,resolveWorkDependencies,inheritProgressPlan,linkedWorkPeriod} from '../utils/dependentProgress';
 import ProgressActivities from './ProgressActivities';
+import ModuleHeader from './ModuleHeader';
 import ReportActivitiesAction from './ReportActivitiesAction';
 import { CHILEAN_HOLIDAYS } from '../utils/chileanHolidays';
 import React, { useState, useEffect, useRef } from 'react';
@@ -3182,15 +3183,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       {!selectedObra ? (
         // ================= VISTA DE LISTADO DE OBRAS =================
         <div>
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
-            <div className="flex items-center gap-3">
-              <button onClick={onBack} className="p-1.5 hover:bg-slate-200 rounded-lg transition cursor-pointer">
-                <ArrowLeft className="w-5 h-5 text-slate-600" />
-              </button>
-              <h2 className="text-base font-bold text-slate-800 uppercase tracking-wide">Selecciona un Proyecto / Obra Activa</h2>
-            </div>
-
-            {canCreateObras(user) && (
+          <ModuleHeader className="mb-6" title="Obras" subtitle="Selecciona un proyecto u obra activa para abrir su centro de control." Icon={Building2} onBack={onBack} actions={canCreateObras(user) && (
               <button
                 onClick={() => setShowCreateObraModal(true)}
                 className="bg-primary hover:bg-primary-hover text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition"
@@ -3198,8 +3191,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 <Plus className="w-4 h-4" />
                 <span>Crear Nueva Obra</span>
               </button>
-            )}
-          </div>
+            )} />
 
           <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center">
             <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={obraSearch} onChange={event => setObraSearch(event.target.value)} placeholder="Buscar por obra, cliente o especialidad…" className="w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" /></div>
@@ -3277,18 +3269,15 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           <WorkCompletionStatus completion={workCompletion?.obra_id===selectedObra.id?workCompletion:null} period={workChargePeriod?.obra_id===selectedObra.id?workChargePeriod:null} plannedEnd={fechaTerminoEstimada} error={completionError} />
           
           {/* Cabecera */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-start border-b border-slate-200 pb-4">
-            <div>
-              <button 
-                onClick={handleBackToProjects} 
-                className="text-xs text-primary hover:text-blue-700 font-semibold flex items-center gap-1 mb-2 cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Volver a proyectos</span>
-              </button>
-              <h2 className="text-xl font-bold text-slate-800 leading-tight">{selectedObra.nombre}</h2>
+          <header className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:justify-between sm:items-start">
+            <div className="flex min-w-0 items-start gap-3">
+              <button type="button" onClick={handleBackToProjects} className="shrink-0 rounded-xl p-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900" title="Volver a proyectos" aria-label="Volver a proyectos"><ArrowLeft className="h-5 w-5" /></button>
+              <div className="shrink-0 rounded-xl bg-slate-50 p-2.5 text-primary"><Building2 className="h-6 w-6" /></div>
+              <div className="min-w-0">
+              <h2 className="text-lg font-black leading-tight tracking-tight text-slate-900 sm:text-xl">{selectedObra.nombre}</h2>
               <p className="text-xs text-slate-500 font-medium mt-1">Especialidad: {selectedObra.tipo || 'General'}</p>
               {(selectedObra.cliente || selectedObra.ubicacion) && <p className="mt-1 text-xs font-medium text-slate-500">{selectedObra.cliente ? `Mandante: ${selectedObra.cliente}` : ''}{selectedObra.cliente && selectedObra.ubicacion ? ' · ' : ''}{selectedObra.ubicacion || ''}</p>}
+              </div>
             </div>
             
             <div className="flex flex-wrap gap-2">
@@ -3359,7 +3348,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               )}
               </>}
             </div>
-          </div>
+          </header>
 
           {/* Tarjetas de Métricas Rápidas */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -3668,10 +3657,10 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
           {/* DENTRO DE UN SUBMÓDULO: BOTÓN PARA VOLVER A LAS TARJETAS */}
           {obraActiveSubmodule !== null && (
-            <header className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+            <header className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs">
               <button type="button" onClick={()=>setObraActiveSubmodule(null)} aria-label="Volver a Módulos de Operación" className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-primary hover:bg-slate-100"><ArrowLeft className="h-4 w-4"/> Módulos</button>
-              <div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-blue-50 p-2 text-primary">{React.createElement(({avance:FileSpreadsheet,equipo:UserCheck,maquinaria:Wrench,materiales:ArrowRightLeft,bitacora:History,libro_obra:BookOpenCheck,estados_pago:ReceiptText,subcontratos:Building2,estadisticas:BarChart3,calidad:ClipboardCheck,prevencion:ShieldCheck,gestion_obra:DollarSign,solicitudes:Send})[obraActiveSubmodule]||Building2,{className:'h-6 w-6','aria-hidden':true})}</span><div>
-              <h2 className="text-xl font-extrabold leading-tight sm:text-2xl text-slate-900">{{avance:'Reportes de avance',equipo:'Equipo de obra',maquinaria:'Maquinaria',materiales:'Materiales y bodega',bitacora:'Bitácora',libro_obra:'Libro de obras digital',estados_pago:'Estados de pago',subcontratos:'Subcontratos',estadisticas:'Estadísticas',calidad:'Calidad',prevencion:'Prevención de riesgos',gestion_obra:'Plan y control de obra',solicitudes:'Solicitudes'}[obraActiveSubmodule]}</h2>
+              <div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-slate-50 p-2.5 text-primary">{React.createElement(({avance:FileSpreadsheet,equipo:UserCheck,maquinaria:Wrench,materiales:ArrowRightLeft,bitacora:History,libro_obra:BookOpenCheck,estados_pago:ReceiptText,subcontratos:Building2,estadisticas:BarChart3,calidad:ClipboardCheck,prevencion:ShieldCheck,gestion_obra:DollarSign,solicitudes:Send})[obraActiveSubmodule]||Building2,{className:'h-6 w-6','aria-hidden':true})}</span><div>
+              <h2 className="text-lg font-black leading-tight tracking-tight text-slate-900 sm:text-xl">{{avance:'Reportes de avance',equipo:'Equipo de obra',maquinaria:'Maquinaria',materiales:'Materiales y bodega',bitacora:'Bitácora',libro_obra:'Libro de obras digital',estados_pago:'Estados de pago',subcontratos:'Subcontratos',estadisticas:'Estadísticas',calidad:'Calidad',prevencion:'Prevención de riesgos',gestion_obra:'Plan y control de obra',solicitudes:'Solicitudes'}[obraActiveSubmodule]}</h2>
               <p className="text-xs text-slate-600">{selectedObra?.nombre}</p></div></div>
               <div id="obra-module-actions" className="ml-auto flex max-w-full flex-wrap items-center gap-2 [&_button]:whitespace-normal [&_div]:max-w-full [&_div.flex]:flex-wrap"/>
             </header>
