@@ -48,7 +48,10 @@ export default function CalidadObras({ user, onBack, obraInicial = '', embedded 
   const [tab, setTab] = useState('resumen');
   const [obras, setObras] = useState([]);
   const [partidas, setPartidas] = useState([]);
-  const [obraNombre, setObraNombre] = useState('');
+  const [selectedWork, setObraNombre] = useState('');
+  const obraNombre = obraInicial || selectedWork || obras[0]?.nombre || '';
+  const requestId = React.useRef(0);
+  const [receptionReady, setReceptionReady] = useState(null);
   const [pacs, setPacs] = useState([]);
   const [rdis, setRdis] = useState([]);
   const [ncs, setNcs] = useState([]);
@@ -103,48 +106,86 @@ export default function CalidadObras({ user, onBack, obraInicial = '', embedded 
   const clientPhone = obraActiva?.cliente_telefono || '';
 
   const load = useCallback(async () => {
+    const id = ++requestId.current;
     setLoading(true);
     setMessage('');
+    setReceptionReady(null);
     try {
-      const [{ data: obrasData, error: obrasError }, { data: procedimientosData, error: procedimientosError }] = await Promise.all([
-        supabase.from('obras').select('id, nombre, cliente, cliente_email, cliente_telefono, admin_contrato').eq('empresa', empresa).order('nombre'),
-        supabase.from('prevencion_procedimientos').select('*').eq('empresa', empresa).order('codigo')
-      ]);
-      if (obrasError) throw obrasError;
-      if (procedimientosError) throw procedimientosError;
-      setProcedimientosEmpresa(procedimientosData || []);
-      const nextObras = obrasData || [];
+      const {data, error} = await supabase.from('obras')
+        .select('id, nombre, cliente, cliente_email, cliente_telefono, admin_contrato')
+        .eq('empresa', empresa).order('nombre');
+      if (id !== requestId.current) return;
+      if (error) throw error;
+      const nextObras = data || [];
       setObras(nextObras);
-      const target = obraInicial || obraNombre || nextObras[0]?.nombre || '';
-      const targetWork = nextObras.find(item => item.nombre === target);
-      if (!obraNombre && target) setObraNombre(target);
-      if (!target) { setPacs([]); setRdis([]); setNcs([]); setRecepciones([]); setReceptionControls([]); setPartidas([]); return; }
-      const partidasQuery = targetWork?.id
-        ? supabase.from('partidas_obra').select('id, partida, unidad, es_titulo').eq('empresa', empresa).eq('obra_id', targetWork.id)
-        : supabase.from('partidas_obra').select('id, partida, unidad, es_titulo').eq('empresa', empresa).eq('obra_nombre', target);
-      const [partidasRes, pacRes, rdiRes, ncRes, receptionRes, controlsRes] = await Promise.all([
-        partidasQuery,
-        supabase.from('calidad_pac').select('*').eq('empresa', empresa).eq('obra_nombre', target).order('created_at', { ascending: false }),
-        supabase.from('calidad_rdi').select('*').eq('empresa', empresa).eq('obra_nombre', target).order('created_at', { ascending: false }),
-        supabase.from('calidad_no_conformidades').select('*').eq('empresa', empresa).eq('obra_nombre', target).order('created_at', { ascending: false }),
-        supabase.from('calidad_recepciones_partidas').select('*').eq('empresa', empresa).eq('obra_nombre', target).order('created_at', { ascending: false }),
-        supabase.from('calidad_recepcion_controles').select('*').order('created_at'),
+      const target = obraInicial || selectedWork || nextObras[0]?.nombre;
+      if (!target) return;
+      const work = nextObras.find(o => o.nombre === target);
+      const parts = supabase.from('partidas_obra').select('id, partida, unidad, es_titulo').eq('empresa', empresa);
+      const byWork = table => supabase.from(table).select('*').eq('empresa', empresa)
+        .eq('obra_nombre', target).order('created_at', {ascending:false});
+      const results = await Promise.all([
+        work?.id ? parts.eq('obra_id',work.id) : parts.eq('obra_nombre',target),
+        byWork('calidad_pac'), byWork('calidad_rdi'), byWork('calidad_no_conformidades')
       ]);
-      if (partidasRes.error) throw partidasRes.error;
-      if (pacRes.error || rdiRes.error || ncRes.error || receptionRes.error) throw (pacRes.error || rdiRes.error || ncRes.error || receptionRes.error);
-      const missingProtocolTable = controlsRes.error?.message?.includes('calidad_recepcion_controles');
-      if (controlsRes.error && !missingProtocolTable) throw controlsRes.error;
-      setProtocolAvailable(!missingProtocolTable);
-      const nextReceptions = receptionRes.data || [];
-      const receptionIds = new Set(nextReceptions.map(item => item.id));
-      setPartidas(partidasRes.data || []); setPacs(pacRes.data || []); setRdis(rdiRes.data || []); setNcs(ncRes.data || []); setRecepciones(nextReceptions); setReceptionControls((controlsRes.data || []).filter(control => receptionIds.has(control.recepcion_id)));
+      if (id !== requestId.current) return;
+      const failed = results.find(r => r.error);
+      if (failed) throw failed.error;
+      const [partsData,pacData,rdiData,ncData] = results.map(r => r.data || []);
+      setPartidas(partsData); setPacs(pacData); setRdis(rdiData); setNcs(ncData);
     } catch (error) {
-      setMessage(error.message?.includes('calidad_') ? 'Calidad no está habilitada correctamente para esta empresa. Solicita al administrador revisar la configuración de Supabase.' : `No fue posible cargar Calidad: ${error.message}`);
-    } finally { setLoading(false); }
-  }, [empresa, obraInicial, obraNombre]);
+      if (id !== requestId.current) return;
+      setPartidas([]); setPacs([]); setRdis([]); setNcs([]);
+      setMessage('No fue posible cargar Calidad: ' + error.message);
+    } finally { if (id === requestId.current) setLoading(false); }
+  }, [empresa, obraInicial, selectedWork]);
 
-  useEffect(() => { load(); }, [load]);
-  useEffect(() => { if (obraInicial && obraInicial !== obraNombre) setObraNombre(obraInicial); }, [obraInicial, obraNombre]);
+  useEffect(() => { load(); return () => { requestId.current++; }; }, [load]);
+
+  useEffect(() => {
+    if (tab !== 'pac' || loading) return;
+    let active = true;
+    setProcedimientosEmpresa([]);
+    supabase.from('prevencion_procedimientos').select('codigo,nombre').eq('empresa',empresa).order('codigo')
+      .then(({data,error}) => {
+        if (!active) return;
+        if (error) setMessage('No se pudieron cargar las sugerencias de procedimientos.');
+        else setProcedimientosEmpresa(data || []);
+      });
+    return () => { active = false; };
+  }, [empresa, tab, loading]);
+
+  useEffect(() => {
+    if (tab !== 'recepciones' || loading || !obraNombre) return;
+    setReceptionReady(null);
+    let active = true;
+    async function fetchReceptions() {
+      const {data,error} = await supabase.from('calidad_recepciones_partidas').select('*')
+        .eq('empresa',empresa).eq('obra_nombre',obraNombre).order('created_at',{ascending:false});
+      if (!active) return;
+      if (error) throw error;
+      const rows = data || [];
+      const controls = [];
+      let available = true;
+      // Probe schema compatibility without downloading unrelated controls on an empty work.
+      for (let i=0; i<Math.max(rows.length,1); i+=50) {
+        const query = supabase.from('calidad_recepcion_controles').select('*').order('created_at');
+        const result = await (rows.length ? query.in('recepcion_id',rows.slice(i,i+50).map(r=>r.id)) : query.limit(0));
+        if (!active) return;
+        if (['42P01','PGRST205'].includes(result.error?.code)) { available=false; break; }
+        if (result.error) throw result.error;
+        controls.push(...(result.data || []));
+      }
+      setProtocolAvailable(available); setRecepciones(rows); setReceptionControls(controls);
+      setReceptionReady(obraNombre);
+    }
+    fetchReceptions().catch(error => {
+      if (!active) return;
+      setReceptionReady(false);
+      setMessage('No fue posible cargar recepciones: '+error.message);
+    });
+    return () => { active = false; };
+  }, [empresa, obraNombre, tab, loading]);
   useEffect(() => {
     if (obraActiva && !rdiForm.inspector) setRdiForm(current => ({ ...current, inspector: obraActiva.admin_contrato || obraActiva.cliente || '' }));
   }, [obraActiva, rdiForm.inspector]);
@@ -350,7 +391,8 @@ export default function CalidadObras({ user, onBack, obraInicial = '', embedded 
       {tab === 'pac' && <div className="grid gap-4 xl:grid-cols-[390px_1fr]"><form onSubmit={savePac} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5"><h3 className="flex items-center gap-2 text-sm font-black text-slate-800"><Plus className="h-4 w-4 text-emerald-700" />Crear PAC / ITP</h3><SelectPartida value={pacForm.partida} onChange={v => setPacForm({...pacForm,partida:v})} partidas={partidasEjecutables} /><input required list="procedimientos-empresa" placeholder="No aplica o selecciona un PTS de Prevención" value={pacForm.procedimiento} onChange={e=>setPacForm({...pacForm,procedimiento:e.target.value})} className={input}/><datalist id="procedimientos-empresa"><option value="No aplica" />{procedimientosEmpresa.map(pts=>{ const label = pts.codigo ? `${pts.codigo} · ${pts.nombre}` : pts.nombre; return <option key={pts.codigo || pts.nombre} value={label} />; })}</datalist><p className="-mt-2 text-[10px] text-slate-500">También puedes escribir un procedimiento específico.</p><textarea required placeholder="Criterios de aceptación" value={pacForm.criterios} onChange={e=>setPacForm({...pacForm,criterios:e.target.value})} className={input}/><textarea placeholder="Puntos de inspección (separados por línea)" value={pacForm.puntos_inspeccion} onChange={e=>setPacForm({...pacForm,puntos_inspeccion:e.target.value})} className={input}/><textarea placeholder="Puntos de espera / liberación" value={pacForm.puntos_espera} onChange={e=>setPacForm({...pacForm,puntos_espera:e.target.value})} className={input}/><input placeholder="Responsable de calidad" value={pacForm.responsable} onChange={e=>setPacForm({...pacForm,responsable:e.target.value})} className={input}/><button className="w-full rounded-xl bg-emerald-700 py-2.5 text-xs font-black text-white">Guardar PAC</button></form><section className="space-y-3">{pacs.length ? pacs.map(p => <div key={p.id} className="rounded-2xl border border-slate-200 bg-white p-5"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm font-black text-slate-800">{p.partida}</p><p className="mt-1 text-xs font-semibold text-emerald-800">{p.procedimiento}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-black ${statusClass(p.estado)}`}>{p.estado}</span></div><div className="mt-3 grid gap-3 text-xs text-slate-600 md:grid-cols-3"><Info label="Criterios" value={p.criterios} /><Info label="Inspección" value={p.puntos_inspeccion || 'Sin definir'} /><Info label="Puntos de espera" value={p.puntos_espera || 'Sin definir'} /></div></div>) : <Empty text="Aún no hay PAC creados. Crea uno por cada partida o actividad crítica." />}</section></div>}
       {tab === 'rdi' && <div className="grid gap-4 xl:grid-cols-[390px_1fr]"><form onSubmit={saveRdi} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5"><h3 className="flex items-center gap-2 text-sm font-black text-slate-800"><Plus className="h-4 w-4 text-blue-700" />Nueva Solicitud RDI</h3><SelectPartida value={rdiForm.partida} onChange={v => setRdiForm({...rdiForm,partida:v,pac_id:pacPorPartida.get(v)?.id || ''})} partidas={partidasEjecutables}/><select required value={rdiForm.pac_id} onChange={e=>setRdiForm({...rdiForm,pac_id:e.target.value})} className={input}><option value="">PAC asociado</option>{pacs.filter(p=>!rdiForm.partida || p.partida===rdiForm.partida).map(p=><option key={p.id} value={p.id}>{p.procedimiento}</option>)}</select><input required placeholder="Sector / ubicación" value={rdiForm.sector} onChange={e=>setRdiForm({...rdiForm,sector:e.target.value})} className={input}/><div className="grid grid-cols-2 gap-2"><input type="number" min="0" step="any" placeholder="Cantidad" value={rdiForm.cantidad} onChange={e=>setRdiForm({...rdiForm,cantidad:e.target.value})} className={input}/><input placeholder="Unidad" value={rdiForm.unidad} onChange={e=>setRdiForm({...rdiForm,unidad:e.target.value})} className={input}/></div><input required placeholder="Solicitado por" value={rdiForm.solicitado_por} onChange={e=>setRdiForm({...rdiForm,solicitado_por:e.target.value})} className={input}/><textarea placeholder="Observaciones y evidencias disponibles" value={rdiForm.observaciones} onChange={e=>setRdiForm({...rdiForm,observaciones:e.target.value})} className={input}/><QualityFileInput files={rdiFiles} onChange={event=>selectFiles(event,setRdiFiles)} /><button disabled={uploadingFiles} className="w-full rounded-xl bg-blue-800 py-2.5 text-xs font-black text-white disabled:opacity-50">{uploadingFiles ? 'Subiendo antecedentes…' : 'Enviar RDI a inspección'}</button></form><section className="space-y-2">{rdis.length ? rdis.map(r => <RdiRow key={r.id} rdi={r} onStatus={updateStatus} full onOpenAttachment={openAttachment} onDeleteAttachment={attachment=>deleteAttachment('calidad_rdi',r,attachment)} canDeleteAttachment={canEdit} />) : <Empty text="No hay solicitudes RDI registradas." />}</section></div>}
       {tab === 'nc' && <div className="grid gap-4 xl:grid-cols-[390px_1fr]"><form onSubmit={saveNc} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5"><h3 className="flex items-center gap-2 text-sm font-black text-slate-800"><Plus className="h-4 w-4 text-rose-700" />Registrar no conformidad</h3><SelectPartida value={ncForm.partida} onChange={v => setNcForm({...ncForm,partida:v})} partidas={partidasEjecutables}/><select value={ncForm.rdi_id} onChange={e=>setNcForm({...ncForm,rdi_id:e.target.value})} className={input}><option value="">RDI relacionada (opcional)</option>{rdis.map(r=><option key={r.id} value={r.id}>{r.codigo} · {r.partida}</option>)}</select><textarea required placeholder="Descripción objetiva de la desviación" value={ncForm.descripcion} onChange={e=>setNcForm({...ncForm,descripcion:e.target.value})} className={input}/><div className="grid grid-cols-2 gap-2"><select value={ncForm.clasificacion} onChange={e=>setNcForm({...ncForm,clasificacion:e.target.value})} className={input}><option>Menor</option><option>Mayor</option><option>Crítica</option></select><select value={ncForm.origen} onChange={e=>setNcForm({...ncForm,origen:e.target.value})} className={input}>{NC_ORIGENES.map(x=><option key={x}>{x}</option>)}</select></div><select value={ncForm.impacto} onChange={e=>setNcForm({...ncForm,impacto:e.target.value})} className={input}>{NC_IMPACTOS.map(x=><option key={x}>{x}</option>)}</select><input required placeholder="Responsable de corrección" value={ncForm.responsable} onChange={e=>setNcForm({...ncForm,responsable:e.target.value})} className={input}/><input type="date" value={ncForm.fecha_compromiso} onChange={e=>setNcForm({...ncForm,fecha_compromiso:e.target.value})} className={input}/><textarea required placeholder="Corrección o contención inmediata" value={ncForm.correccion_inmediata} onChange={e=>setNcForm({...ncForm,correccion_inmediata:e.target.value})} className={input}/><div className="grid grid-cols-2 gap-2"><select value={ncForm.metodo_causa_raiz} onChange={e=>setNcForm({...ncForm,metodo_causa_raiz:e.target.value})} className={input}><option>5 Porqués</option><option>Ishikawa</option><option>Árbol de causas</option><option>Análisis de barreras</option><option>Otro</option></select><select value={ncForm.causa_categoria} onChange={e=>setNcForm({...ncForm,causa_categoria:e.target.value})} className={input}>{CAUSA_CATEGORIAS.map(x=><option key={x}>{x}</option>)}</select></div><textarea placeholder="Causa raíz (puede completarse durante el análisis)" value={ncForm.causa_raiz} onChange={e=>setNcForm({...ncForm,causa_raiz:e.target.value})} className={input}/><textarea placeholder="Acción correctiva para evitar recurrencia" value={ncForm.accion_correctiva} onChange={e=>setNcForm({...ncForm,accion_correctiva:e.target.value})} className={input}/><button className="w-full rounded-xl bg-rose-700 py-2.5 text-xs font-black text-white">Abrir no conformidad</button></form><section className="space-y-3">{ncs.length ? ncs.map(n => <NcRow key={n.id} nc={n} onStatus={updateStatus} onUpdate={updateNcDetails} full />) : <Empty text="No hay no conformidades registradas." />}</section></div>}
-      {tab === 'recepciones' && <div className="grid gap-4 xl:grid-cols-[390px_1fr]">
+      {tab === 'recepciones' && receptionReady !== obraNombre && <p role="status">{receptionReady === false ? 'Pulsa Actualizar para reintentar.' : 'Cargando recepciones…'}</p>}
+      {tab === 'recepciones' && receptionReady === obraNombre && <div className="grid gap-4 xl:grid-cols-[390px_1fr]">
         <form onSubmit={saveReception} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
           <h3 className="flex items-center gap-2 text-sm font-black text-slate-800"><ClipboardCheck className="h-4 w-4 text-emerald-700" />Entrega y protocolo de recepción</h3>
           <SelectPartida value={receptionForm.partida} onChange={v => setReceptionForm({ ...receptionForm, partida: v })} partidas={partidasEjecutables}/>
