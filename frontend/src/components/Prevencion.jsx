@@ -7,6 +7,7 @@ import {filterLegacyRoleEmails} from '../utils/roleNotificationEmails';
 import useUserPermissions from '../utils/useUserPermissions';
 import { can } from '../utils/permissionsCatalog';
 import {navigationSubmenuEnabled} from '../utils/roleNavigation';
+import { BRANDING_COLUMNS, companyLogoSrc, withLegacyLogo } from '../utils/companyLogo';
 import {loadPreventionHistory, loadPreventionDetail, preventionLoads, preventionLoadError} from '../utils/preventionLoading';
 import { 
   ShieldAlert, Plus, Save, Trash2, FileText, CheckCircle2,
@@ -311,11 +312,11 @@ export default function Prevencion({ user, onBack, companyBranding }) {
     try {
       const { data, error } = await supabase
         .from('config_empresa')
-        .select('logo_base64, color_primario, color_secundario')
+        .select(BRANDING_COLUMNS)
         .eq('empresa', empresaName)
         .maybeSingle();
       if (error) throw error;
-      setFormCompanyBranding(data || null);
+      setFormCompanyBranding(await withLegacyLogo(supabase, empresaName, data) || null);
     } catch (err) {
       console.error('Error al cargar branding de la empresa:', err.message);
       setFormCompanyBranding(null);
@@ -1478,7 +1479,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
             metadata: fillMetadata,
             answers: finalAnswers,
             mainSignature: mainSignatureDataUrl,
-            companyLogo: formCompanyBranding?.logo_base64
+            companyLogo: companyLogoSrc(formCompanyBranding)
           });
 
           const legacyRecipients=await filterLegacyRoleEmails(user.empresa,'prevencion_registro_recibido',{to:String(destinationEmails||'').split(',').map(x=>x.trim()).filter(Boolean),cc:[]});
@@ -2290,9 +2291,9 @@ export default function Prevencion({ user, onBack, companyBranding }) {
               <div className="border border-slate-300 rounded-2xl overflow-hidden grid grid-cols-1 sm:grid-cols-12 mb-6">
                 {/* Logo Empresa */}
                 <div className="sm:col-span-3 flex items-center justify-center p-4 border-b sm:border-b-0 sm:border-r border-slate-300 bg-white">
-                  {formCompanyBranding?.logo_base64 ? (
+                  {companyLogoSrc(formCompanyBranding) ? (
                     <img 
-                      src={formCompanyBranding.logo_base64} 
+                      src={companyLogoSrc(formCompanyBranding)} 
                       className="max-h-12 max-w-full object-contain" 
                       alt="Logo Empresa" 
                     />

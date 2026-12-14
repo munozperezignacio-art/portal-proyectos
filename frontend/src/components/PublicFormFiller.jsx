@@ -1,4 +1,5 @@
 import EquipmentFormHeader from './EquipmentFormHeader';
+import { companyLogoSrc } from '../utils/companyLogo';
 import { actorField } from '../../../supabase/functions/_shared/formActor.mjs';
 import React, { useCallback, useState, useEffect, useRef } from 'react';
 import { groupQuestions } from './questionMatrixRows.mjs';
@@ -417,9 +418,9 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
         <div className="border border-slate-300 rounded-2xl overflow-hidden grid grid-cols-1 sm:grid-cols-12">
           {/* Logo Empresa */}
           <div className="sm:col-span-3 flex items-center justify-center p-4 border-b sm:border-b-0 sm:border-r border-slate-300 bg-white">
-            {formCompanyBranding?.logo_base64 ? (
+            {companyLogoSrc(formCompanyBranding) ? (
               <img 
-                src={formCompanyBranding.logo_base64} 
+                src={companyLogoSrc(formCompanyBranding)} 
                 className="max-h-12 max-w-full object-contain" 
                 alt="Logo Empresa" 
               />

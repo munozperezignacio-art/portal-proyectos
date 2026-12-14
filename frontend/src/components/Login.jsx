@@ -3,6 +3,7 @@ import { supabase, isSessionRemembered, setSessionPersistence } from '../supabas
 import { Eye, EyeOff, Lock, Building2, User, AlertCircle, Loader2, QrCode, Navigation, RotateCcw, CheckCircle2, AlertTriangle, Mail, KeyRound } from 'lucide-react';
 import { getAuthenticatedProfile } from '../utils/auth';
 import { formatRut, validateRut } from '../utils/rutUtils';
+import { companyLogoSrc } from '../utils/companyLogo';
 
 function Login({ onLoginSuccess, onBackHome }) {
   const [username, setUsername] = useState('');
@@ -287,7 +288,7 @@ function Login({ onLoginSuccess, onBackHome }) {
       try {
         const { data, error } = await supabase
           .from('config_empresa')
-          .select('empresa, logo_base64, color_primario, color_secundario')
+          .select('empresa, logo_url, color_primario, color_secundario')
           .order('empresa', { ascending: true });
 
         if (error) throw error;
@@ -349,7 +350,7 @@ function Login({ onLoginSuccess, onBackHome }) {
         
         {/* Encabezado y Logo */}
         <div className="text-center mb-6">
-          <img src={selectedBranding?.logo_base64 || obraxisLogo} className="mx-auto max-h-24 object-contain mb-3" alt="Obraxis Logo" />
+          <img src={companyLogoSrc(selectedBranding) || obraxisLogo} className="mx-auto max-h-24 object-contain mb-3" alt="Obraxis Logo" />
           <h2 className="text-xl font-bold text-slate-800">Portal de Proyectos</h2>
           <p className="text-xs text-slate-500 mt-1 font-medium">Control Operativo Centralizado</p>
         </div>

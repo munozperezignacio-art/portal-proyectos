@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {loadCompanyBranding,publicBranding} from "../_shared/companyBranding.mjs";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -64,7 +65,7 @@ Deno.serve(async req => {
       if (p.libro_obra) result.libro_obra = (await supabase.from("libro_obra_digital").select("id,folio,fecha,tipo,asunto,detalle,emisor,destinatario,estado,respuesta,fecha_respuesta,flujo_estado").eq("empresa", portal.empresa).eq("obra_nombre", access.obra_nombre).order("folio", { ascending: false }).limit(40)).data || [];
       return result;
     }));
-    const { data: branding } = await supabase.from("config_empresa").select("empresa,razon_social,logo_base64,color_primario,color_secundario").eq("empresa", portal.empresa).maybeSingle();
+    const branding = publicBranding(await loadCompanyBranding(supabase, portal.empresa, "empresa,razon_social,logo_url,color_primario,color_secundario").catch(() => null));
     await supabase.from("clientes_portales").update({ ultimo_acceso: new Date().toISOString() }).eq("id", portal.id);
     await supabase.from("clientes_portal_eventos").insert({ portal_id: portal.id, empresa: portal.empresa, accion: "Acceso al portal", actor: portal.contacto_nombre });
     return json({ portal: { cliente_nombre: portal.cliente_nombre, contacto_nombre: portal.contacto_nombre }, branding, obras });

@@ -1782,6 +1782,7 @@ export type Database = {
           giro: string | null
           id: number
           logo_base64: string | null
+          logo_url: string | null
           modulos_activos: string | null
           moneda: string
           notificaciones_automaticas: boolean
@@ -1810,6 +1811,7 @@ export type Database = {
           giro?: string | null
           id?: number
           logo_base64?: string | null
+          logo_url?: string | null
           modulos_activos?: string | null
           moneda?: string
           notificaciones_automaticas?: boolean
@@ -1838,6 +1840,7 @@ export type Database = {
           giro?: string | null
           id?: number
           logo_base64?: string | null
+          logo_url?: string | null
           modulos_activos?: string | null
           moneda?: string
           notificaciones_automaticas?: boolean

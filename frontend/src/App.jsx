@@ -13,6 +13,7 @@ import useUserPermissions from './utils/useUserPermissions';
 import RoleExplorer from './components/RoleExplorer';
 import {moduleHasViewAccess} from './utils/companyPermissions';
 import {ENEX_PENDING_PATH, isEnexPendingDestination, canOpenPersonalFuel} from './utils/enexNavigation';
+import { BRANDING_COLUMNS, companyLogoSrc, withLegacyLogo } from './utils/companyLogo';
 
 // Cada módulo operativo se descarga solo cuando el usuario lo abre. Esto acelera el ingreso al portal y al dashboard.
 // Si Vercel publica una versión nueva mientras el portal está abierto, los archivos con hash de la versión anterior pueden dejar de existir.
@@ -243,28 +244,16 @@ function App() {
     let active = true;
     async function fetchBranding() {
       try {
-        let data = null;
+        // El logo se lee como URL de Storage; `logo_base64` sólo se consulta
+        // mientras la empresa no tenga su logo trasladado.
         const { data: brandData, error: brandErr } = await supabase
           .from('config_empresa')
-          .select('logo_base64, color_primario, color_secundario, modulos_activos, submenus_activos')
+          .select(`${BRANDING_COLUMNS}, modulos_activos, submenus_activos`)
           .eq('empresa', company)
           .maybeSingle();
+        if (brandErr) throw brandErr;
+        const data = await withLegacyLogo(supabase, company, brandData);
 
-        if (brandErr && brandErr.message.includes('column')) {
-          // Fallback en caso de que no existan las columnas de IA en la tabla config_empresa
-          const { data: fallbackData, error: fallbackErr } = await supabase
-            .from('config_empresa')
-            .select('logo_base64, color_primario, color_secundario, modulos_activos, submenus_activos')
-            .eq('empresa', company)
-            .maybeSingle();
-          if (fallbackErr) throw fallbackErr;
-          data = fallbackData;
-        } else if (brandErr) {
-          throw brandErr;
-        } else {
-          data = brandData;
-        }
-        
         if (!active) return;
         if (data) {
           setCompanyBranding(data);
@@ -612,7 +601,7 @@ function App() {
         <div className="p-4 border-b border-slate-100 flex items-center justify-between gap-2 min-h-[73px]">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <img 
-              src={companyBranding?.logo_base64 || '/brand/obraxis-primary.png'}
+              src={companyLogoSrc(companyBranding) || '/brand/obraxis-primary.png'}
               className="w-10 h-10 object-contain shrink-0" 
               alt="Obraxis Icon" 
             />
@@ -770,7 +759,7 @@ function App() {
               <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <img 
-                    src={companyBranding?.logo_base64 || '/brand/obraxis-primary.png'}
+                    src={companyLogoSrc(companyBranding) || '/brand/obraxis-primary.png'}
                     className="w-8 h-8 object-contain shrink-0" 
                     alt="Obraxis Icon" 
                   />

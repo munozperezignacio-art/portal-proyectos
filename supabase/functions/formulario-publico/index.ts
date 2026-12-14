@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {loadCompanyBranding,publicBranding} from "../_shared/companyBranding.mjs";
 import { workCatalog, responsibleCatalog, removeHiddenAnswers, validateFormAnswers } from "../_shared/formFields.mjs";
 import { normalizeRut, checklistCandidates } from '../_shared/equipmentQr.mjs';
 import {signMobileForm,verifyMobileForm,mobileFormPermission,mobileWorkAllowed} from '../_shared/mobileForms.mjs';
@@ -171,7 +172,7 @@ Deno.serve(async(req)=>{
       await log(true);return json({catalogos:Object.fromEntries(entries)});
     }
     if(action==="cargar"){
-      const {data:branding}=await db.from("config_empresa").select("logo_base64,color_primario,color_secundario").eq("empresa",form.empresa).maybeSingle();
+      const branding=publicBranding(await loadCompanyBranding(db,form.empresa,"logo_url,color_primario,color_secundario").catch(()=>null));
       const {data:allCenters,error:centerError}=await db.rpc("formulario_centros_gestion",{p_token:token});
       if(centerError)throw centerError;
       const centers=workQr?(allCenters||[]).filter((c:any)=>Number(c.obra_id)===Number(workQr.work.id)):allCenters;

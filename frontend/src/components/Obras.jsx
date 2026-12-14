@@ -1,4 +1,5 @@
 import WorkFleetStatistics from './WorkFleetStatistics';
+import { companyLogoSrc } from '../utils/companyLogo';
 import WorkFormsQr from './WorkFormsQr';
 import WorkMaterialsHistory from './WorkMaterialsHistory';
 import {FORM_SUMMARY, RESPONSE_SUMMARY, allChecklistPages, summaryForm, summaryResponse, historicalPreventionForm, loadChecklistDetail} from '../utils/checklistHistory';
@@ -1754,7 +1755,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     if (!form) return;
     const normalizedForm = { ...form, campos: getPrevencionFormFields(form) };
     const { generateFormPdf } = await import('../utils/pdfGenerator');
-    const base64 = await generateFormPdf({ form: normalizedForm, metadata: { proyecto_nombre: response.proyecto_nombre || selectedObra?.nombre || '', inspector: response.inspector || '' }, answers: response.respuestas || {}, mainSignature: response.firma_url, companyLogo: companyBranding?.logo_base64 });
+    const base64 = await generateFormPdf({ form: normalizedForm, metadata: { proyecto_nombre: response.proyecto_nombre || selectedObra?.nombre || '', inspector: response.inspector || '' }, answers: response.respuestas || {}, mainSignature: response.firma_url, companyLogo: companyLogoSrc(companyBranding) });
     const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     const link = document.createElement('a');
@@ -2939,7 +2940,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       todos: 'Todos', notas: 'Notas y comentarios', libro_obra: 'Libro de Obra', avances: 'Avances', asistencia: 'Asistencia', calidad: 'Calidad y RDI', prevencion: 'Prevención', estados_pago: 'Estados de Pago'
     };
     const selectedFilters = bitacoraFilters.includes('todos') ? 'Todos los registros' : bitacoraFilters.map((item) => filterLabels[item] || item).join(', ');
-    const logo = companyBranding?.logo_base64 || companyBranding?.logo_url || '';
+    const logo = companyLogoSrc(companyBranding);
     const rows = events.length ? events.map((item) => `
       <article class="event">
         <div class="event-head"><span class="date">${escapeHtml(item.dateStr)}</span><span class="badge">${escapeHtml(item.badge)}</span></div>

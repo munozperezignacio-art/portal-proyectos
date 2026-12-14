@@ -1,14 +1,16 @@
 import {renderFormAlertEmail} from '../_shared/formAlertEmail.mjs';
+import {loadCompanyBranding} from '../_shared/companyBranding.mjs';
 
 export async function processFormAlerts(db:any) {
  const {data:jobs,error}=await db.rpc('collect_form_alert_mail');if(error)throw error;
  if(!jobs?.length)return {formAlertEmails:0};
  const {data:sender,error:senderError}=await db.from('config_empresa').select('email_sender').eq('empresa','Obraxis').maybeSingle();
  let accepted=0;
+ const brandingCache=new Map();
  for(const job of jobs){
   try{
    if(senderError)throw senderError;
-   const {data:branding,error:brandError}=await db.from('config_empresa').select('logo_base64').eq('empresa',job.payload.company).maybeSingle();if(brandError)throw brandError;
+   const branding=await loadCompanyBranding(db,job.payload.company,'logo_url',brandingCache);
    const content=renderFormAlertEmail(job.payload,branding);
    if(!content){await db.rpc('form_alert_mail_result',{p_id:job.id,p_state:'omitted',p_detail:'Sin alertas'});continue;}
    const key=Deno.env.get('RESEND_API_KEY');if(!key)throw Error('Correo no configurado');

@@ -3,6 +3,7 @@ import { supabase } from '../supabaseClient';
 import { sendSystemEmail } from '../utils/emailService';
 import { generateInitialPassword, escapeCredentialText } from '../utils/initialPassword';
 import { formatRut } from '../utils/rutUtils';
+import { BRANDING_COLUMNS, companyLogoSrc, uploadCompanyLogo, validateCompanyLogoFile, withLegacyLogo } from '../utils/companyLogo';
 import PermissionsGovernancePanel from './PermissionsGovernancePanel';
 import UserRoleAccess from './UserRoleAccess';
 import {deriveRoleNavigation,inheritsRoleAccess,userNavigationPayload} from '../utils/roleNavigation';
@@ -50,7 +51,10 @@ function ConfigCorreos({ user, onBack }) {
   });
 
   // NUEVO: Estados de Branding
+  // Vista previa del logo (URL de Storage, data URL heredado o archivo local recién elegido).
   const [logoBase64, setLogoBase64] = useState('');
+  const [logoFile, setLogoFile] = useState(null);
+  const [companyLogoFile, setCompanyLogoFile] = useState(null);
   const [primaryColor, setPrimaryColor] = useState('#1e3a8a');
   const [secondaryColor, setSecondaryColor] = useState('#1d4ed8');
   const [activeTab, setActiveTab] = useState('notificaciones');
@@ -92,7 +96,7 @@ function ConfigCorreos({ user, onBack }) {
     telefono: '',
     administrador: '',
     correo_administrador: '',
-    logo_base64: '',
+    logo_url: '',
     color_primario: '#1e3a8a',
     color_secundario: '#1d4ed8',
     modulos_activos: [],
@@ -196,16 +200,18 @@ function ConfigCorreos({ user, onBack }) {
     setBrandingSuccess('');
     setBrandingError('');
     try {
-      const { data, error } = await supabase
+      const { data: brandData, error } = await supabase
         .from('config_empresa')
-        .select('*')
+        .select(BRANDING_COLUMNS)
         .eq('empresa', user.empresa)
         .maybeSingle();
 
       if (error) throw error;
+      const data = await withLegacyLogo(supabase, user.empresa, brandData);
 
       if (data) {
-        setLogoBase64(data.logo_base64 || '');
+        setLogoFile(null);
+        setLogoBase64(companyLogoSrc(data));
         setPrimaryColor(data.color_primario || '#1e3a8a');
         setSecondaryColor(data.color_secundario || '#1d4ed8');
       }
@@ -224,18 +230,25 @@ function ConfigCorreos({ user, onBack }) {
     setBrandingError('');
 
     try {
+      const branding = {
+        empresa: user.empresa,
+        color_primario: primaryColor,
+        color_secundario: secondaryColor
+      };
+      // El logo nuevo va a Storage; la tabla guarda sólo su URL pública.
+      if (logoFile) {
+        branding.logo_url = await uploadCompanyLogo(supabase, user.empresa, logoFile);
+        branding.logo_base64 = null;
+      }
       const { error } = await supabase
         .from('config_empresa')
-        .upsert([
-          {
-            empresa: user.empresa,
-            logo_base64: logoBase64,
-            color_primario: primaryColor,
-            color_secundario: secondaryColor
-          }
-        ], { onConflict: 'empresa' });
+        .upsert([branding], { onConflict: 'empresa' });
 
       if (error) throw error;
+      if (logoFile) {
+        setLogoFile(null);
+        setLogoBase64(branding.logo_url);
+      }
 
       document.documentElement.style.setProperty('--primary-color', primaryColor);
       document.documentElement.style.setProperty('--primary-color-hover', secondaryColor);
@@ -256,16 +269,14 @@ function ConfigCorreos({ user, onBack }) {
     const file = e.target.files[0];
     if (!file) return;
 
-    if (file.size > 2 * 1024 * 1024) {
-      alert("El logotipo no debe superar los 2MB de tamaño.");
+    const invalid = validateCompanyLogoFile(file);
+    if (invalid) {
+      alert(invalid);
       return;
     }
 
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setLogoBase64(reader.result);
-    };
-    reader.readAsDataURL(file);
+    setLogoFile(file);
+    setLogoBase64(URL.createObjectURL(file));
   };
 
   // --- CRUD DE USUARIOS ---
@@ -682,9 +693,10 @@ function ConfigCorreos({ user, onBack }) {
     }
     setLoading(true);
     try {
+      // Todas las columnas menos `logo_base64`, que puede pesar varios MB por empresa.
       const { data, error } = await supabase
         .from('config_empresa')
-        .select('*')
+        .select('id, empresa, razon_social, rut, giro, direccion, comuna, telefono, administrador, correo_administrador, logo_url, color_primario, color_secundario, modulos_activos, submenus_activos, email_sender, pais, zona_horaria, moneda, configuracion_completa, created_at, updated_at, email_notificaciones, email_notificaciones_cc, notificaciones_automaticas, correos_contextuales')
         .order('empresa', { ascending: true });
       if (error) throw error;
       setAllCompaniesList(data || []);
@@ -713,7 +725,7 @@ function ConfigCorreos({ user, onBack }) {
       telefono: '',
       administrador: '',
       correo_administrador: '',
-      logo_base64: '',
+      logo_url: '',
       color_primario: '#1e3a8a',
       color_secundario: '#1d4ed8',
       modulos_activos: Array.from(new Set(['admin', ...defaultModules])),
@@ -722,6 +734,7 @@ function ConfigCorreos({ user, onBack }) {
     });
     setSuccessMsg('');
     setErrorMsg('');
+    setCompanyLogoFile(null);
     setCompanyModalOpen(true);
   };
 
@@ -741,7 +754,7 @@ function ConfigCorreos({ user, onBack }) {
       telefono: comp.telefono || '',
       administrador: comp.administrador || '',
       correo_administrador: comp.correo_administrador || '',
-      logo_base64: comp.logo_base64 || '',
+      logo_url: comp.logo_url || '',
       color_primario: comp.color_primario || '#1e3a8a',
       color_secundario: comp.color_secundario || '#1d4ed8',
       modulos_activos: comp.modulos_activos ? comp.modulos_activos.split(',').map(m => m.trim()) : [],
@@ -750,6 +763,7 @@ function ConfigCorreos({ user, onBack }) {
     });
     setSuccessMsg('');
     setErrorMsg('');
+    setCompanyLogoFile(null);
     setCompanyModalOpen(true);
   };
 
@@ -757,16 +771,14 @@ function ConfigCorreos({ user, onBack }) {
     const file = e.target.files[0];
     if (!file) return;
 
-    if (file.size > 2 * 1024 * 1024) {
-      alert("El logotipo no debe superar los 2MB.");
+    const invalid = validateCompanyLogoFile(file);
+    if (invalid) {
+      alert(invalid);
       return;
     }
 
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setCompanyFormData({ ...companyFormData, logo_base64: reader.result });
-    };
-    reader.readAsDataURL(file);
+    setCompanyLogoFile(file);
+    setCompanyFormData({ ...companyFormData, logo_preview: URL.createObjectURL(file) });
   };
 
   const handleSubmitCompany = async (e) => {
@@ -801,7 +813,7 @@ function ConfigCorreos({ user, onBack }) {
       telefono: companyFormData.telefono ? companyFormData.telefono.trim() : '',
       administrador: companyFormData.administrador ? companyFormData.administrador.trim() : '',
       correo_administrador: companyFormData.correo_administrador ? companyFormData.correo_administrador.trim() : '',
-      logo_base64: companyFormData.logo_base64,
+      logo_url: companyFormData.logo_url || null,
       color_primario: companyFormData.color_primario,
       color_secundario: companyFormData.color_secundario,
       modulos_activos: activeModules.join(','),
@@ -815,6 +827,11 @@ function ConfigCorreos({ user, onBack }) {
     };
 
     try {
+      // El logo nuevo se sube a Storage antes de guardar la empresa.
+      if (companyLogoFile) {
+        dataToSave.logo_url = await uploadCompanyLogo(supabase, dataToSave.empresa, companyLogoFile);
+        dataToSave.logo_base64 = null;
+      }
       if (companyEditing) {
         const oldName = companyEditing.empresa;
         const newName = companyFormData.empresa.trim();
@@ -1536,7 +1553,7 @@ function ConfigCorreos({ user, onBack }) {
             <form onSubmit={handleSaveBranding} className="space-y-5">
               
               <div>
-                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-2">Logotipo de la Empresa (Máx 2MB)</label>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-2">Logotipo de la Empresa (Máx 5MB)</label>
                 <div className="flex items-center gap-4">
                   {logoBase64 ? (
                     <div className="border border-slate-200 p-2 rounded-xl bg-slate-50 flex items-center justify-center h-20 w-36 overflow-hidden">
@@ -1772,8 +1789,8 @@ function ConfigCorreos({ user, onBack }) {
                 >
                   <div className="flex justify-between items-center">
                     <div className="flex items-center gap-4">
-                      {comp.logo_base64 ? (
-                        <img src={comp.logo_base64} className="h-10 max-w-[120px] object-contain border border-slate-100 p-1 rounded" alt="Logo" />
+                      {companyLogoSrc(comp) ? (
+                        <img src={companyLogoSrc(comp)} className="h-10 max-w-[120px] object-contain border border-slate-100 p-1 rounded" alt="Logo" />
                       ) : (
                         <div className="h-10 w-16 bg-slate-100 flex items-center justify-center rounded text-[10px] text-slate-400 font-bold uppercase">No Logo</div>
                       )}
@@ -2279,9 +2296,9 @@ function ConfigCorreos({ user, onBack }) {
               <div>
                 <label className="block text-[10px] font-bold uppercase text-slate-500 mb-2">Logotipo</label>
                 <div className="flex items-center gap-4">
-                  {companyFormData.logo_base64 ? (
+                  {(companyFormData.logo_preview || companyLogoSrc(companyFormData)) ? (
                     <div className="border border-slate-200 p-2 rounded-xl bg-slate-50 flex items-center justify-center h-16 w-28 overflow-hidden">
-                      <img src={companyFormData.logo_base64} className="max-h-full max-w-full object-contain" alt="Preview Logo" />
+                      <img src={companyFormData.logo_preview || companyLogoSrc(companyFormData)} className="max-h-full max-w-full object-contain" alt="Preview Logo" />
                     </div>
                   ) : (
                     <div className="border border-dashed border-slate-350 rounded-xl flex items-center justify-center h-16 w-28 bg-slate-50 text-[10px] text-slate-400 font-bold uppercase p-2 text-center">Sin Logo</div>

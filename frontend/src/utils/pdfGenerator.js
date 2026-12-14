@@ -1,4 +1,5 @@
 import { loadPdfEngine } from '../services/documentEngines';
+import { companyLogoForPdf } from './companyLogo';
 import { groupQuestions } from '../components/questionMatrixRows.mjs';
 import { visibleFormFields } from '../../../supabase/functions/_shared/formFields.mjs';
 
@@ -6,8 +7,10 @@ import { visibleFormFields } from '../../../supabase/functions/_shared/formField
  * Genera un archivo PDF a partir del formulario y las respuestas dadas.
  * Retorna la representación en string Base64 del archivo PDF generado.
  */
-export async function generateFormPdf({ form, metadata, answers, mainSignature, companyLogo }) {
+export async function generateFormPdf({ form, metadata, answers, mainSignature, companyLogo: logoSource }) {
   const jsPDF = await loadPdfEngine();
+  // Acepta el logo como URL de Storage, data URL o bytes.
+  const companyLogo = await companyLogoForPdf(logoSource);
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',

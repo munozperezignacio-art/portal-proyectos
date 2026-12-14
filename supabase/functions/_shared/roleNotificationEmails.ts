@@ -1,5 +1,6 @@
 import {notificationRecipient} from './notificationRecipients.mjs';
 import {renderEnexPendingEmail} from './enexPendingEmail.mjs';
+import {loadCompanyBranding} from './companyBranding.mjs';
 const escape=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 export async function dispatchRoleEmails(db:any){
  const {data:rows,error}=await db.from('notificaciones_entregas').select('id,empresa,evento_codigo,obra_nombre,destinatario,asunto,payload').eq('canal','Correo').eq('estado','Pendiente').not('role_route_key','is',null).order('id').limit(100);if(error)throw error;
@@ -18,10 +19,7 @@ export async function dispatchRoleEmails(db:any){
    const key=Deno.env.get('RESEND_API_KEY');if(!key)throw Error('Correo no configurado');
    let content={subject:row.asunto,html:'<div style="font-family:Arial;max-width:680px;margin:auto"><div style="background:#20387d;color:white;padding:24px"><h2>OBRAXIS</h2></div><div style="padding:24px;border:1px solid #dde3ed"><h3>'+escape(row.asunto)+'</h3><p>'+escape(row.empresa)+(row.obra_nombre?' · '+escape(row.obra_nombre):'')+'</p><p>Tienes un nuevo aviso. Consulta el detalle en Obraxis con tus permisos habituales.</p><a href="https://www.obraxis.cl">Abrir Obraxis</a></div></div>'};
    if(row.evento_codigo==='enex_pendiente'){
-    if(!brandingCache.has(row.empresa)){
-     const {data:branding,error:brandingError}=await db.from('config_empresa').select('logo_base64').eq('empresa',row.empresa).maybeSingle();if(brandingError)throw brandingError;
-     brandingCache.set(row.empresa,branding);
-    }
+    await loadCompanyBranding(db,row.empresa,'logo_url',brandingCache);
     const {data:summary,error:summaryError}=await db.rpc('enex_claim_pending_email',{p_delivery:row.id});if(summaryError)throw summaryError;
     if(!summary){const skipped=await db.from('notificaciones_entregas').update({estado:'Omitida',error_detalle:'Sin pendientes vigentes, fuera de la mañana o límite diario alcanzado.'}).eq('id',row.id);if(skipped.error)throw skipped.error;continue;}
     content=renderEnexPendingEmail(summary,brandingCache.get(row.empresa));
