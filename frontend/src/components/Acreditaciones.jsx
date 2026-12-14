@@ -936,7 +936,7 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
           {/* Tarjeta 1: Acreditarme (Personal Propio) */}
           <div
             onClick={() => { setActiveSection('acreditarme'); setAcreditarmeSubTab('enviar'); }}
-            className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
+            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
           >
             <div className="flex items-start justify-between">
               <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300">
@@ -957,7 +957,7 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
           {/* Tarjeta 2: Acreditación Subcontrato */}
           <div
             onClick={() => setActiveSection('subcontratos')}
-            className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
+            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-blue-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
           >
             <div className="flex items-start justify-between">
               <div className="p-4 bg-blue-50 text-blue-600 rounded-2xl group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
@@ -978,7 +978,7 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
           {/* Tarjeta 3: Configurar Documentos Obligatorios */}
           <div
             onClick={() => setActiveSection('config_docs')}
-            className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
+            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-emerald-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
           >
             <div className="flex items-start justify-between">
               <div className="p-4 bg-emerald-50 text-emerald-600 rounded-2xl group-hover:bg-emerald-600 group-hover:text-white transition-all duration-300">
@@ -1000,7 +1000,7 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
           {/* Tarjeta 4: Acreditación Proveedores */}
           <div
             onClick={() => setActiveSection('proveedores')}
-            className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-amber-500 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
+            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-amber-500 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
           >
             <div className="flex items-start justify-between">
               <div className="p-4 bg-amber-50 text-amber-600 rounded-2xl group-hover:bg-amber-600 group-hover:text-white transition-all duration-300">

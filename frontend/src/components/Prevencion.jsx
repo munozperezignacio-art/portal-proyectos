@@ -1569,13 +1569,13 @@ export default function Prevencion({ user, onBack, companyBranding }) {
           {isSubmenuEnabled('prevencion_formularios') && (
             <div 
               onClick={() => { setActiveSection('completar'); setErrorMsg(''); setSuccessMsg(''); }}
-              className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
+              className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-blue-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
             >
-              <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300 w-fit">
+              <div className="p-4 bg-blue-50 text-blue-600 rounded-2xl group-hover:bg-blue-600 group-hover:text-white transition-all duration-300 w-fit">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <div className="space-y-1 mt-4">
-                <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-primary transition">
+                <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-blue-600 transition">
                   Completar en Terreno
                 </h3>
                 <p className="text-xs text-slate-500 leading-normal">
@@ -1593,13 +1593,13 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                 setErrorMsg(''); 
                 setSuccessMsg(''); 
               }}
-              className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
+              className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-emerald-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
             >
-              <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300 w-fit">
+              <div className="p-4 bg-emerald-50 text-emerald-600 rounded-2xl group-hover:bg-emerald-600 group-hover:text-white transition-all duration-300 w-fit">
                 <FileSpreadsheet className="w-6 h-6" />
               </div>
               <div className="space-y-1 mt-4">
-                <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-primary transition">
+                <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-emerald-600 transition">
                   Cumplimiento de Seguridad y Prevención
                 </h3>
                 <p className="text-xs text-slate-500 leading-normal">
@@ -1611,13 +1611,13 @@ export default function Prevencion({ user, onBack, companyBranding }) {
           {/* Card 8: Matriz de Riesgos */}
           <div 
             onClick={() => { setActiveSection('matriz_riesgos'); setErrorMsg(''); setSuccessMsg(''); }}
-            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
+            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-rose-700 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
           >
             <div className="p-4 bg-rose-50 text-rose-700 rounded-2xl group-hover:bg-rose-700 group-hover:text-white transition-all duration-300 w-fit">
               <AlertTriangle className="w-6 h-6" />
             </div>
             <div className="space-y-1 mt-4">
-              <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-primary transition">
+              <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-rose-700 transition">
                 Matriz de Riesgos
               </h3>
               <p className="text-xs text-slate-500 leading-normal">
@@ -1629,13 +1629,13 @@ export default function Prevencion({ user, onBack, companyBranding }) {
           {/* Card 9: Procedimientos de Empresa (PTS) */}
           <div 
             onClick={() => { setActiveSection('procedimientos'); setErrorMsg(''); setSuccessMsg(''); }}
-            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
+            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-amber-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
           >
-            <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300 w-fit">
+            <div className="p-4 bg-amber-50 text-amber-600 rounded-2xl group-hover:bg-amber-600 group-hover:text-white transition-all duration-300 w-fit">
               <BookOpen className="w-6 h-6" />
             </div>
             <div className="space-y-1 mt-4">
-              <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-primary transition">
+              <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-amber-600 transition">
                 Procedimientos (PTS)
               </h3>
               <p className="text-xs text-slate-500 leading-normal">
