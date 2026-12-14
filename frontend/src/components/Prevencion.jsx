@@ -83,6 +83,14 @@ export default function Prevencion({ user, onBack, companyBranding }) {
     });
     setShowPtsModal(mode);
   }
+  // El archivo de una versión anterior se descarga solo al pedirlo: el historial lista nombres, no documentos.
+  async function downloadPtsVersion(version) {
+    const {data,error} = await supabase.from('pts_versiones').select('archivo_base64').eq('id',version.id).single();
+    if (error || !data?.archivo_base64) return alert('No se pudo descargar esa versión.');
+    const link = document.createElement('a');
+    link.href = data.archivo_base64; link.download = version.archivo_nombre || `PTS-${version.version}`;
+    document.body.appendChild(link); link.click(); link.remove();
+  }
   const [newPtsForm, setNewPtsForm] = useState({
     codigo: 'PTS-OBR-001',
     nombre: '',
@@ -4397,7 +4405,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
 
             <button
               disabled={!canCreate} onClick={() => openPts()}
-              className="bg-primary hover:bg-primary/90 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+              className="bg-primary hover:bg-primary/90 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Plus className="w-4 h-4" />
               <span>Registrar PTS</span>
@@ -4459,13 +4467,14 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                               <button className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-bold text-primary" onClick={() => openPts(pts,'edit')}>Editar</button>
                               <button className="rounded-lg bg-primary/10 px-2 py-1 text-xs font-bold text-primary" onClick={() => openPts(pts,'revision')}>Nueva versión</button>
                             </>}
-                            <button className="text-xs font-bold text-slate-600" onClick={async () => {
-                              const {data,error} = await supabase.from('pts_versiones').select('version,archivo_nombre,archivo_base64').eq('empresa',pts.empresa).eq('procedimiento_id',pts.id).order('id',{ascending:false});
+                            <button className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-bold text-slate-600" onClick={async () => {
+                              if (ptsHistory[pts.id]) return setPtsHistory({});
+                              const {data,error} = await supabase.from('pts_versiones').select('id,version,archivo_nombre').eq('empresa',pts.empresa).eq('procedimiento_id',pts.id).order('id',{ascending:false});
                               if(error) return alert('No se pudo consultar el historial.');
                               setPtsHistory({[pts.id]:data});
                             }}>Historial</button>
-                            {ptsHistory[pts.id]?.length === 0 && <span>Sin versiones anteriores</span>}
-                            {ptsHistory[pts.id]?.map(v => <a key={v.version} href={v.archivo_base64 || undefined} download={v.archivo_nombre} className="text-xs text-primary">Versión {v.version} · {v.archivo_nombre || 'Sin adjunto'}</a>)}
+                            {ptsHistory[pts.id]?.length === 0 && <span className="basis-full text-xs text-slate-500">Sin versiones anteriores</span>}
+                            {ptsHistory[pts.id]?.map(v => <button key={v.id} type="button" disabled={!v.archivo_nombre} className="basis-full text-xs font-semibold text-primary hover:underline disabled:text-slate-400 disabled:no-underline" onClick={() => downloadPtsVersion(v)}>Versión {v.version} · {v.archivo_nombre || 'Sin adjunto'}</button>)}
                           </div>
                           <button disabled={!canDelete}
                             onClick={async () => {
@@ -4474,7 +4483,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                               if (error) return alert(`No fue posible eliminar el procedimiento: ${error.message}`);
                               setProcedimientosList(prev => prev.filter(item => item.id !== pts.id));
                             }}
-                            className="text-[10px] bg-slate-100 hover:bg-red-50 hover:text-red-700 text-slate-700 font-bold px-2 py-1 rounded cursor-pointer transition"
+                            className="text-[10px] bg-slate-100 hover:bg-red-50 hover:text-red-700 text-slate-700 font-bold px-2 py-1 rounded cursor-pointer transition mt-2 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Eliminar
                           </button>
@@ -4594,7 +4603,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
               </div>
 
               {/* Adjuntar Documento del PTS (Máx 25 MB) */}
-              {showPtsModal === 'edit' ? <p>El documento se conserva. Para reemplazarlo, usa «Nueva versión».</p> : <div className="bg-slate-50 border border-dashed border-slate-300 rounded-xl p-3 space-y-1.5">
+              {showPtsModal === 'edit' ? <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">El documento se conserva. Para reemplazarlo, usa «Nueva versión».</p> : <div className="bg-slate-50 border border-dashed border-slate-300 rounded-xl p-3 space-y-1.5">
                 <label className="block text-[10px] font-bold uppercase text-slate-700">
                   📁 Adjuntar Documento Oficial PTS <span className="text-slate-400 font-normal">(Máximo 25 MB)</span>
                 </label>
@@ -4639,7 +4648,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
 
               <button disabled={ptsBusy}
                 type="submit"
-                className="w-full bg-primary hover:bg-primary/90 text-white font-bold py-2.5 rounded-xl shadow-xs text-xs cursor-pointer"
+                className="w-full bg-primary hover:bg-primary/90 text-white font-bold py-2.5 rounded-xl shadow-xs text-xs cursor-pointer disabled:cursor-wait disabled:opacity-60"
               >
                 {ptsBusy ? 'Procesando…' : showPtsModal === 'edit' ? 'Guardar cambios' : showPtsModal === 'revision' ? 'Guardar nueva versión' : 'Guardar en Biblioteca PTS'}
               </button>

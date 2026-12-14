@@ -1,0 +1,43 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="fixture"></div><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';
+import Prevencion from '../../src/components/Prevencion.jsx';
+import {supabase} from '../../src/supabaseClient.js';
+import '../../src/index.css';
+// Base en memoria que imita la tabla de PTS y el trigger de supabase/schema/pts-versiones.sql.
+const readonly=location.search.includes('readonly');
+const permisos={'prevencion.registros.ver':true,'prevencion.registros.crear':!readonly,'prevencion.registros.editar':!readonly,'prevencion.registros.eliminar':!readonly};
+const user={id:999,empresa:'PRUEBA',rol:'Prevención',permisos,modulos:'prevencion',submenus:''};
+let clock=0;const stamp=()=>`2026-12-14T10:00:${String(++clock).padStart(2,'0')}.000000+00:00`;
+const db={prevencion_procedimientos:[{id:1,empresa:'PRUEBA',codigo:'PTS-OBR-001',nombre:'Excavación',area:'Construcción',version:'v1.0',obra_nombre:'Sin Asignar (Biblioteca Corporativa)',archivo_nombre:'excavacion-v1.pdf',archivo_base64:'data:application/pdf;base64,djE=',archivo_tamano:'0.1 MB',fecha:'2026-12-01',updated_at:stamp()}],pts_versiones:[]};
+window.db=db;window.calls=[];window.staleNext=false;
+supabase.from=table=>{
+ const call={table,op:'select',filters:[]};window.calls.push(call);
+ const run=()=>{
+  if(table==='roles')return {data:{nombre:'Prevención',permisos}};
+  if(table==='usuarios')return {data:user};
+  const rows=db[table];if(!rows)return {data:[]};
+  const match=row=>call.filters.every(([key,value])=>String(row[key])===String(value));
+  if(call.op==='insert'){const row={id:rows.length+1,updated_at:stamp(),...call.payload};rows.push(row);return {data:row};}
+  if(call.op==='update'){
+   if(window.staleNext){window.staleNext=false;return {error:{code:'PGRST116',message:'0 rows'}};}
+   const row=rows.find(match);if(!row)return {error:{code:'PGRST116',message:'0 rows'}};
+   const next={...row,...call.payload};
+   if(next.version!==row.version){
+    if(db.pts_versiones.some(h=>h.procedimiento_id===row.id&&h.version.trim().toLowerCase()===next.version.trim().toLowerCase()))return {error:{code:'23505',message:'Versión repetida'}};
+    db.pts_versiones.push({id:db.pts_versiones.length+1,procedimiento_id:row.id,empresa:row.empresa,version:row.version,archivo_nombre:row.archivo_nombre,archivo_base64:row.archivo_base64});
+   }else if(next.archivo_base64!==row.archivo_base64)return {error:{code:'P0001',message:'Usa Nueva versión'}};
+   Object.assign(row,next,{updated_at:stamp()});return {data:{...row}};
+  }
+  if(call.op==='delete'){db[table]=rows.filter(row=>!match(row));return {data:null};}
+  const pick=row=>call.fields&&call.fields!=='*'?Object.fromEntries(call.fields.split(',').map(key=>[key,row[key]])):{...row};
+  const found=rows.filter(match).map(pick);if(call.desc)found.reverse();
+  return {data:call.single?found[0]??null:found,error:call.single&&!found.length?{code:'PGRST116'}:null};
+ };
+ const query={select(fields){if(call.op==='select')call.fields=fields;return this;},insert(payload){call.op='insert';call.payload=payload;return this;},update(payload){call.op='update';call.payload=payload;return this;},delete(){call.op='delete';return this;},
+  eq(...args){call.filters.push(args);return this;},order(_,options){call.desc=options?.ascending===false;return this;},range(){return this;},in(){return this;},limit(){return this;},single(){call.single=true;return this;},maybeSingle(){call.single=true;return this;},
+  then(resolve,reject){return Promise.resolve().then(run).then(resolve,reject);}};
+ return query;
+};
+supabase.rpc=()=>Promise.resolve({data:[]});
+createRoot(document.getElementById('fixture')).render(React.createElement(Prevencion,{user,onBack:()=>{}}));
+</script></body></html>
