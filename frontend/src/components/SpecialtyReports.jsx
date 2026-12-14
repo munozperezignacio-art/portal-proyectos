@@ -160,7 +160,20 @@ function PendingReports({workId,reports=[],sessions,config,elements,call,refresh
  differences.filter(([,n])=>-n>=Number(r.cantidad)&&n<0).map(([f])=><button type="button" key={r.id+':'+f} className={button} onClick={()=>correct(r,f)}>Cambiar reporte #{r.id} a {f}</button>))}
  </div>}
  <QuickPilePicker number={number} setNumber={setNumber} elements={elements} items={items} full={items.length>=total} add={e=>{setItems(prev=>prev.length>=total||prev.some(i=>i.element_id===e.id)?prev:[...prev,{element_id:e.id,terminada:true,paladas:'',volumen:'',longitud:''}]);setNumber('');}}/>
- {items.map(i=><div key={i.element_id} className="flex flex-wrap gap-2 items-end"><strong>Pila {elements.find(e=>e.id===i.element_id)?.numero} · {elements.find(e=>e.id===i.element_id)?.frente??"Frente Principal"}</strong>{executionFields.filter(([k])=>['paladas','volumen','longitud'].includes(k)).map(([k,label])=><label key={k}>{label}<input className={field} type="number" readOnly={k==='volumen'} min="0" step="any" value={k==='volumen'?displayVolume(i[k]):i[k]} onChange={e=>change(i.element_id,k,e.target.value)}/></label>)}<button type="button" onClick={()=>setItems(items.filter(x=>x!==i))}>Quitar</button></div>)}
+ {items.map(i=>{
+  const pile=elements.find(e=>e.id===i.element_id);
+  return <div key={i.element_id} className="grid min-w-0 grid-cols-3 items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 md:grid-cols-[1.3fr_repeat(3,minmax(0,1fr))_auto] md:gap-3">
+   <div className="col-span-2 min-w-0 self-center md:col-span-1">
+    <strong className="block text-sm text-slate-900">Pila {pile?.numero}</strong>
+    <span className="block break-words text-xs text-slate-600">{pile?.frente??'Frente Principal'}</span>
+   </div>
+   <button type="button" aria-label={'Quitar pila '+pile?.numero} className="justify-self-end rounded-lg border border-rose-200 px-2 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 md:order-last" onClick={()=>setItems(items.filter(x=>x!==i))}>Quitar</button>
+   {executionFields.filter(([k])=>['paladas','volumen','longitud'].includes(k)).map(([k,label])=>
+    <label className="min-w-0 text-xs font-semibold text-slate-600" key={k}>{label}
+     <input className={field+' mt-1 block min-w-0 font-normal text-slate-900 read-only:bg-slate-50'} type="number" readOnly={k==='volumen'} min="0" step="any" value={k==='volumen'?displayVolume(i[k]):i[k]} onChange={e=>change(i.element_id,k,e.target.value)}/>
+    </label>)}
+  </div>;
+ })}
  <button type="button" className={button} disabled={differences.length>0||!items.length||items.length!==total} onClick={async()=>{setBusy(true);setError('');try{await call('reconcile',{id:crypto.randomUUID(),fecha:date,partida_id:config.partida_id,revision:0,report_ids:day.map(r=>r.id),datos:{pilas:items,observaciones:'Conciliación de avance por cantidad en Calidad.'},request_id:crypto.randomUUID()});setItems([]);setDate('');await refresh();}catch(e){setError(e.message);}finally{setBusy(false);}}}>Conciliar sin sumar avance</button>{error&&<p role="alert">{error}</p>}</>}</fieldset>;
 }
 const missing=v=>v==null||String(v).trim()==='';
