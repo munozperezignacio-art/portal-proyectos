@@ -39,5 +39,13 @@ supabase.from=table=>{
  return query;
 };
 supabase.rpc=()=>Promise.resolve({data:[]});
+// Storage en memoria: los documentos nuevos se suben al bucket y la fila guarda la referencia.
+window.storedFiles={};
+Object.defineProperty(supabase,'storage',{configurable:true,value:{from:bucket=>({
+ async upload(path,file){window.storedFiles[`${bucket}/${path}`]=file;return {data:{path},error:null};},
+ async remove(paths){paths.forEach(path=>delete window.storedFiles[`${bucket}/${path}`]);return {error:null};},
+ async createSignedUrl(path){const file=window.storedFiles[`${bucket}/${path}`];return file?{data:{signedUrl:URL.createObjectURL(file)},error:null}:{data:null,error:{message:'not found'}};},
+ async createSignedUrls(paths){return {data:paths.map(path=>({signedUrl:window.storedFiles[`${bucket}/${path}`]?URL.createObjectURL(window.storedFiles[`${bucket}/${path}`]):null})),error:null};},
+})}});
 createRoot(document.getElementById('fixture')).render(React.createElement(Prevencion,{user,onBack:()=>{}}));
 </script></body></html>
