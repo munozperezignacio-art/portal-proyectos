@@ -129,6 +129,19 @@ export async function generateFormPdf({ form, metadata, answers, mainSignature, 
 
   let lastSection='',sectionCount=0;
   groupQuestions(visibleFormFields(form.campos || [],answers)).forEach(({field,rows,title}) => {
+    if (!rows && field.type==='instructions') {
+      checkPage(16);
+      doc.setTextColor(30,41,59);
+      for (const [text,style] of [[field.label,'bold'],[field.instructions,'normal']]) {
+        if (!text) continue;
+        doc.setFont('helvetica',style); doc.setFontSize(10);
+        for (const line of doc.splitTextToSize(text,contentWidth)) {
+          checkPage(6); doc.text(line,margin,y); y+=5;
+        }
+        y+=2;
+      }
+      return;
+    }
     const parts=String(rows?title:field.label||'').split(' · ');
     const section=parts.length>1?parts.shift():'Registro';
     if(section!==lastSection){

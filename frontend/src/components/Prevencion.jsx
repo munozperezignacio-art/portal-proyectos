@@ -2363,6 +2363,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
               {/* PREGUNTAS Y BLOQUES REPETIBLES */}
               <div className="space-y-6">
                 {(selectedFormToFill.campos || []).map((f, index) => {
+                  if (f.type==='instructions') return <section key={f.id} className="space-y-2 break-words"><h3 className="font-bold">{f.label}</h3><p className="whitespace-pre-wrap">{f.instructions}</p></section>;
                   const isRepeater = f.type === 'repeater';
 
                   if (isRepeater) {
