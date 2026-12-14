@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../supabaseClient';
 import ModuleHeader from './ModuleHeader';
+import CornerNotice from './CornerNotice';
 import ImpactManual from './ImpactManual';
 import { sendSystemEmail } from '../utils/emailService';
 import {filterLegacyRoleEmails} from '../utils/roleNotificationEmails';
@@ -1539,8 +1540,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
       <ModuleHeader title="Prevención de Riesgos" subtitle="Gestión de inspecciones de terreno, análisis seguro de trabajo, matriz de riesgos y auditorías." Icon={ShieldAlert} onBack={handleHeaderBack} />
 
       {/* Alertas */}
-      {successMsg && <div className="bg-emerald-50 text-emerald-700 p-3.5 rounded-xl text-xs font-semibold border border-emerald-250 animate-in fade-in duration-150">{successMsg}</div>}
-      {errorMsg && <div className="bg-red-50 text-red-700 p-3.5 rounded-xl text-xs font-semibold border border-red-250 animate-in fade-in duration-150">{errorMsg}</div>}
+      <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />
       {historyError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{historyError} <button type="button" onClick={fetchRespuestas} disabled={loadingRespuestas} className="ml-3 font-bold underline">Reintentar</button></div>}
 
       {/* ================= VISTA PRINCIPAL: RECTÁNGULOS ================= */}

@@ -5,6 +5,7 @@ import {MatrixList,newMatrixRows} from './QuestionMatrixDesigner';
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
 import ModuleHeader from './ModuleHeader';
+import CornerNotice from './CornerNotice';
 import useUserPermissions from '../utils/useUserPermissions';
 import { can } from '../utils/permissionsCatalog';
 import { ACTOR_COLUMNS } from '../../../supabase/functions/_shared/formActor.mjs';
@@ -594,8 +595,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
       <ModuleHeader className="mb-6" title="Formularios y Capacitaciones" subtitle="Crea formularios, listas de chequeo y capacitaciones asignables a los módulos de la empresa." Icon={ClipboardCheck} onBack={() => { if (activeTab !== 'menu') { setActiveTab('menu'); setSuccessMsg(''); setErrorMsg(''); } else { onBack(); } }} />
 
       {/* Alertas Estándar */}
-      {successMsg && <div className="mb-6 bg-emerald-50 text-emerald-700 p-3.5 rounded-xl text-xs font-semibold border border-emerald-250 animate-in fade-in duration-150">{successMsg}</div>}
-      {errorMsg && <div className="mb-6 bg-red-50 text-red-700 p-3.5 rounded-xl text-xs font-semibold border border-red-250 animate-in fade-in duration-150">{errorMsg}</div>}
+      <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />
 
       {/* TAB 1: MENU PRINCIPAL DE TARJETAS (ESTILO ESTÁNDAR OBRAXIS) */}
       {activeTab === 'menu' && (
