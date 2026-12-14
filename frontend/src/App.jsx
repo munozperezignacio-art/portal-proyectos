@@ -900,17 +900,17 @@ function App() {
                     onClick={m.action}
                     className="group bg-white border border-slate-250 rounded-2xl p-5 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer relative overflow-hidden flex items-start gap-4 min-h-[110px]"
                   >
-                    {/* Dot Indicador (Azul) */}
+                    {/* Favorito: el título reserva espacio para el botón. */}
                     <button onClick={event => toggleFavorite(event, m.id)} title={favorites.includes(m.id) ? 'Quitar de favoritos' : 'Agregar a favoritos'} className={`absolute right-3 top-3 rounded-xl p-1.5 transition ${favorites.includes(m.id) ? 'bg-amber-100 text-amber-600' : 'text-slate-300 hover:bg-slate-100 hover:text-amber-500'}`}><Star className={`h-4 w-4 ${favorites.includes(m.id) ? 'fill-current' : ''}`} /></button>
                     
                     {/* Icono del Módulo */}
-                    <div className="p-3.5 bg-primary/10 text-primary rounded-xl group-hover:bg-primary group-hover:text-white transition-all duration-300 mt-1">
+                    <div className="shrink-0 p-3.5 bg-primary/10 text-primary rounded-xl group-hover:bg-primary group-hover:text-white transition-all duration-300 mt-1">
                       {m.icon}
                     </div>
 
                     {/* Info del Módulo */}
-                    <div className="flex-1 space-y-1 pl-1">
-                      <h3 className="font-extrabold text-slate-800 text-xs tracking-wide leading-snug group-hover:text-primary transition uppercase">
+                    <div className="min-w-0 flex-1 space-y-1 pl-1">
+                      <h3 className="pr-8 text-balance break-words font-extrabold text-slate-800 text-xs tracking-wide leading-snug group-hover:text-primary transition uppercase">
                         {m.title}
                       </h3>
                       <p className="text-xs text-slate-500 leading-normal">
