@@ -50,7 +50,8 @@ export function DesignerField({field, children}) {
   return <>
     <button type="button" aria-label={`Editar ${field.label}`} aria-pressed={selected===field.id} disabled={preview} onClick={()=>setSelected(field.id)} className={`w-full rounded-xl border p-4 text-left ${selected===field.id&&!preview?'border-primary bg-primary/5':'border-slate-200 bg-white'}`}>
       <span className="block text-sm font-bold">{field.label}{field.required?' *':''}</span>
-      <span className="mt-3 block text-sm text-slate-400">{['radio','checkbox'].includes(field.type)?(field.options||[]).map(o=>`${field.type==='radio'?'○':'□'} ${o}`).join('     '):field.type==='data_lookup'?'Seleccionar datos vinculados ▾':field.type==='signature'?'Espacio para firma':field.type==='repeater'?'Grupo de registros repetibles':field.type==='select'?'Seleccionar una opción ▾':field.type==='rating'?'☆ ☆ ☆ ☆ ☆':'________________________'}</span>
+      {field.type==='instructions'?<span className="mt-2 block whitespace-pre-wrap break-words text-sm text-slate-700">{field.instructions}</span>:
+      <span className="mt-3 block text-sm text-slate-400">{['radio','checkbox'].includes(field.type)?(field.options||[]).map(o=>`${field.type==='radio'?'○':'□'} ${o}`).join('     '):field.type==='data_lookup'?'Seleccionar datos vinculados ▾':field.type==='signature'?'Espacio para firma':field.type==='repeater'?'Grupo de registros repetibles':field.type==='select'?'Seleccionar una opción ▾':field.type==='rating'?'☆ ☆ ☆ ☆ ☆':'________________________'}</span>}
       {field.showWhen&&<span className="mt-2 block text-xs text-amber-700">Pregunta condicional</span>}
     </button>
     {selected===field.id&&!preview&&panel?createPortal(<div className="space-y-3">{children}</div>,panel):null}

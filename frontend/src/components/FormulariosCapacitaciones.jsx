@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 
 const FIELD_TYPE_LABELS = {
+  instructions: 'Título e instrucciones',
   text: 'Texto corto', textarea: 'Texto largo', date: 'Fecha', time: 'Hora',
   select: 'Lista desplegable', radio: 'Selección múltiple · una respuesta',
   checkbox: 'Checkbox · varias respuestas', rating: 'Nivel de valoración',
@@ -201,7 +202,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
       {
         id: Date.now(),
         type,
-        label: `Nuevo campo (${type})`,
+        label: type === 'instructions' ? 'Instrucciones' : `Nuevo campo (${type})`,
         required: false,
         maxRating: type === 'rating' ? 5 : undefined,
         options: type === 'select' || type === 'radio' || type === 'checkbox' ? ['Opción 1', 'Opción 2'] : []
@@ -546,6 +547,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
   };
 
   const renderResponseAnswer = (field, response) => {
+    if (field.type === 'instructions') return <p className="whitespace-pre-wrap break-words">{field.instructions}</p>;
     const value = response.respuestas?.[field.id] || (field.type === 'signature' ? response.firma_url : null);
     if (field.type === 'repeater') {
       if (!Array.isArray(value) || !value.length) return <p className="mt-1 text-sm text-slate-500">Sin registros</p>;
@@ -801,10 +803,9 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
               <label className="block text-xs font-extrabold uppercase text-slate-700">Diseño de Campos y Preguntas</label>
               <p className="text-[11px] text-slate-500">Las respuestas se guardan en este formulario. La obra solo se registra cuando corresponda.</p>
               <div className="flex flex-wrap gap-2">
-                {[['text','Texto corto'],['textarea','Texto largo'],['date','Fecha'],['time','Hora'],['select','Lista desplegable'],['radio','Selección múltiple · una respuesta'],['checkbox','Checkbox · varias respuestas'],['rating','Nivel de valoración'],['photo','Subir imágenes'],['signature','Dibujar firma'],['repeater','Grupo repetible']].map(([type,label]) => <button key={type} type="button" onClick={() => handleAddField(type)} className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">+ {label}</button>)}
+                {[['instructions','Título e instrucciones'],['text','Texto corto'],['textarea','Texto largo'],['date','Fecha'],['time','Hora'],['select','Lista desplegable'],['radio','Selección múltiple · una respuesta'],['checkbox','Checkbox · varias respuestas'],['rating','Nivel de valoración'],['photo','Subir imágenes'],['signature','Dibujar firma'],['repeater','Grupo repetible']].map(([type,label]) => <button key={type} type="button" onClick={() => handleAddField(type)} className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">+ {label}</button>)}
                 <button type="button" onClick={() => addLinkedDataField('risk_matrix')} className="rounded-xl bg-rose-50 px-3.5 py-2 text-xs font-black text-rose-800 hover:bg-rose-100">+ Usar matriz de riesgo</button>
                 <button type="button" onClick={()=>setFormFields(current=>[...current,...newMatrixRows()])} className="rounded-xl bg-primary/10 px-3.5 py-2 text-xs font-black text-primary">+ Matriz de preguntas y respuestas</button>
-                <QuestionMatrixBuilder onAdd={items => setFormFields(current => [...current, ...items])} />
                 {[['number','Número'],['email','Correo electrónico'],['tel','Teléfono'],['attachments','Adjuntar varias imágenes']].map(([type,label]) => <button key={type} type="button" onClick={() => handleAddField(type)} className="rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-700">+ {label}</button>)}
                 <button type="button" onClick={() => addLinkedDataField('machinery')} className="rounded-xl bg-blue-50 px-3.5 py-2 text-xs font-black text-blue-800 hover:bg-blue-100">+ Usar datos de maquinaria</button>
                 <button type="button" onClick={() => addLinkedDataField('responsibles')} className="rounded-xl bg-blue-50 px-3.5 py-2 text-xs font-black text-blue-800 hover:bg-blue-100">+ Responsable por cargo</button>
@@ -857,7 +858,11 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
                   <DesignerField field={field}>
                   {field.type==='text'&&!isProtectedField(field)&&<label className="block text-xs font-bold text-slate-700">Completar automáticamente<select value={field.autoSource||''} onChange={e=>handleUpdateField(field.id,'autoSource',e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5"><option value="">Ingreso manual</option><option value="actor.nombre">Automático: quien realiza · Nombre</option><option value="actor.rut">Automático: quien realiza · RUT</option><option value="actor.cargo">Automático: quien realiza · Cargo</option><option value="work.ubicacion">Obra · Dirección / ubicación</option><option value="work.cliente">Obra · Mandante</option><option value="work.administrador">Ficha de obra · Administrador</option><option value="work.oficina_tecnica">Ficha de obra · Oficina técnica</option><option value="work.prevencionista">Ficha de obra · Prevencionista</option></select><span className="mt-1 block font-normal text-slate-500">Quien realiza se identifica por sesión o RUT. La obra se identifica por su QR. No reemplaza firmas ni concede permisos.</span></label>}
                   {['select','radio','checkbox'].includes(field.type) && <NotifiableAnswers options={field.options} selected={field.notifyAnswers} onChange={values=>handleUpdateField(field.id,'notifyAnswers',values)}/>}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {field.type === 'instructions' ? <>
+                    <label className="block text-sm font-bold">Título<input className="mt-1 w-full rounded-xl border border-slate-300 p-3" value={field.label} onChange={e=>handleUpdateField(field.id,'label',e.target.value)}/></label>
+                    <label className="block text-sm font-bold">Texto de instrucciones<textarea rows={9} placeholder="Escribe aquí las indicaciones. Puedes separar los párrafos con Enter." className="mt-1 w-full rounded-xl border border-slate-300 p-3 font-normal" value={field.instructions||''} onChange={e=>handleUpdateField(field.id,'instructions',e.target.value)}/></label>
+                    <p className="text-xs text-slate-500">Solo lectura. No solicita respuesta.</p>
+                  </> : (<div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div className="md:col-span-2 space-y-1">
                       <label className="block text-[9.5px] font-bold text-slate-500 uppercase">Etiqueta de la Pregunta</label>
                       <input
@@ -881,7 +886,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
                         <span>Obligatorio</span>
                       </label>
                     </div>
-                  </div>
+                  </div>)}
                   {['select', 'radio', 'checkbox'].includes(field.type) && <div className="space-y-2"><label className="block text-[9.5px] font-bold text-slate-500 uppercase">Alternativas</label>{(field.options || []).map((option, optionIndex) => <div key={optionIndex} className="flex gap-2"><input value={option} onChange={e => handleUpdateOption(field.id, optionIndex, e.target.value)} className="h-9 flex-1 rounded-lg border border-slate-200 px-3 text-xs font-medium"/><button type="button" onClick={() => removeOption(field.id, optionIndex)} className="rounded-lg px-2 text-[10px] font-black text-rose-700 hover:bg-rose-50">Quitar</button></div>)}<button type="button" onClick={() => addOption(field.id)} className="rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-[11px] font-black text-primary">+ Agregar opción</button></div>}
                   {['radio','checkbox'].includes(field.type) && (
                     <label className="flex items-center gap-2 text-xs font-bold text-slate-700">
@@ -1124,4 +1129,3 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
     </div>
   );
 }
-import QuestionMatrixBuilder from './QuestionMatrixBuilder';
