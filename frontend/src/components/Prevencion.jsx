@@ -68,6 +68,21 @@ export default function Prevencion({ user, onBack, companyBranding }) {
   // ESTADOS DE PROCEDIMIENTOS DE TRABAJO SEGURO (PTS)
   const [procedimientosList, setProcedimientosList] = useState([]);
   const [showPtsModal, setShowPtsModal] = useState(false);
+  const [ptsSource, setPtsSource] = useState(null);
+  const [ptsBusy, setPtsBusy] = useState(false);
+  const [ptsHistory, setPtsHistory] = useState({});
+  function openPts(source = null, mode = 'create') {
+    if (mode === 'create' ? !canCreate : !canEdit) return;
+    setPtsSource(source);
+    setNewPtsForm({
+      codigo: source?.codigo ?? 'PTS-OBR-' + String(procedimientosList.length + 1).padStart(3, '0'),
+      nombre: source?.nombre ?? '', area: source?.area ?? 'Construcción',
+      obra_nombre: source?.obra_nombre ?? 'Sin Asignar (Biblioteca Corporativa)',
+      version: mode === 'revision' ? source.version.replace(/\d+$/, n => String(Number(n)+1).padStart(n.length,'0')) : source?.version ?? 'v1.0',
+      archivo_nombre: '', archivo_base64: '', archivo_tamano: ''
+    });
+    setShowPtsModal(mode);
+  }
   const [newPtsForm, setNewPtsForm] = useState({
     codigo: 'PTS-OBR-001',
     nombre: '',
@@ -4381,7 +4396,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
             </div>
 
             <button
-              onClick={() => setShowPtsModal(true)}
+              disabled={!canCreate} onClick={() => openPts()}
               className="bg-primary hover:bg-primary/90 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
             >
               <Plus className="w-4 h-4" />
@@ -4394,7 +4409,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
               <div className="p-8 text-center bg-slate-50 border border-dashed border-slate-200 rounded-2xl space-y-2">
                 <BookOpen className="w-8 h-8 text-slate-300 mx-auto" />
                 <p className="text-xs text-slate-600 font-semibold">No hay Procedimientos de Trabajo Seguro (PTS) registrados en la empresa aún.</p>
-                <button onClick={() => setShowPtsModal(true)} className="text-xs text-primary font-bold hover:underline cursor-pointer">
+                <button disabled={!canCreate} onClick={() => openPts()} className="text-xs text-primary font-bold hover:underline cursor-pointer">
                   + Registrar el primer procedimiento (PTS)
                 </button>
               </div>
@@ -4439,7 +4454,20 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                           </span>
                         </td>
                         <td className="p-3 text-center">
-                          <button
+                          <div className="flex flex-wrap justify-center gap-2">
+                            {canEdit && <>
+                              <button className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-bold text-primary" onClick={() => openPts(pts,'edit')}>Editar</button>
+                              <button className="rounded-lg bg-primary/10 px-2 py-1 text-xs font-bold text-primary" onClick={() => openPts(pts,'revision')}>Nueva versión</button>
+                            </>}
+                            <button className="text-xs font-bold text-slate-600" onClick={async () => {
+                              const {data,error} = await supabase.from('pts_versiones').select('version,archivo_nombre,archivo_base64').eq('empresa',pts.empresa).eq('procedimiento_id',pts.id).order('id',{ascending:false});
+                              if(error) return alert('No se pudo consultar el historial.');
+                              setPtsHistory({[pts.id]:data});
+                            }}>Historial</button>
+                            {ptsHistory[pts.id]?.length === 0 && <span>Sin versiones anteriores</span>}
+                            {ptsHistory[pts.id]?.map(v => <a key={v.version} href={v.archivo_base64 || undefined} download={v.archivo_nombre} className="text-xs text-primary">Versión {v.version} · {v.archivo_nombre || 'Sin adjunto'}</a>)}
+                          </div>
+                          <button disabled={!canDelete}
                             onClick={async () => {
                               if (!window.confirm(`¿Eliminar el procedimiento ${pts.codigo}?`)) return;
                               const { error } = await supabase.from('prevencion_procedimientos').delete().eq('id', pts.id);
@@ -4466,22 +4494,28 @@ export default function Prevencion({ user, onBack, companyBranding }) {
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200">
             <div className="flex justify-between items-center mb-3 border-b pb-2">
-              <h3 className="font-extrabold text-slate-800 text-sm">Registrar PTS en Biblioteca Corporativa</h3>
-              <button onClick={() => setShowPtsModal(false)} className="text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer">✕</button>
+              <h3 className="font-extrabold text-slate-800 text-sm">{showPtsModal === 'edit' ? 'Editar PTS' : showPtsModal === 'revision' ? 'Nueva versión de PTS' : 'Registrar PTS en Biblioteca Corporativa'}</h3>
+              <button disabled={ptsBusy} onClick={() => setShowPtsModal(false)} className="text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                if (!newPtsForm.nombre.trim()) return;
-                const payload = {
-                  ...newPtsForm,
-                  empresa: user?.empresa || 'Obraxis',
-                  fecha: new Date().toISOString().slice(0, 10)
-                };
-                const { data, error } = await supabase.from('prevencion_procedimientos').insert(payload).select().single();
-                if (error) return alert(`No fue posible guardar el procedimiento: ${error.message}`);
-                setProcedimientosList(prev => [...prev, data]);
+                if (ptsBusy || !newPtsForm.nombre.trim() || !(ptsSource ? canEdit : canCreate)) return;
+                const {codigo,nombre,area,obra_nombre,version} = newPtsForm;
+                const metadata = {codigo:codigo.trim(),nombre:nombre.trim(),area,obra_nombre};
+                if (!metadata.codigo || !version.trim()) return alert('Indica código y versión.');
+                if (showPtsModal === 'revision' && (!newPtsForm.archivo_base64 || version.trim().toLowerCase() === ptsSource.version.trim().toLowerCase())) return alert('Indica una versión diferente y adjunta el documento actualizado.');
+                setPtsBusy(true);
+                try {
+                  const table = supabase.from('prevencion_procedimientos');
+                  const payload = showPtsModal === 'edit' ? metadata : {...newPtsForm,...metadata,version:version.trim(),fecha:new Date().toISOString().slice(0,10)};
+                  const query = ptsSource ? table.update(payload).eq('id',ptsSource.id).eq('empresa',ptsSource.empresa).eq('updated_at',ptsSource.updated_at) : table.insert({...payload,empresa:user?.empresa || 'Obraxis'});
+                  const {data,error} = await query.select().single();
+                  if (error) return alert(error.code === '23505' ? 'Código o versión ya registrado.' : 'No se pudo guardar. Actualiza la biblioteca y revisa los permisos.');
+                  setProcedimientosList(prev => ptsSource ? prev.map(p => p.id === data.id ? data : p) : [...prev,data]);
+                  setPtsHistory({});
+                } finally { setPtsBusy(false); }
                 setShowPtsModal(false);
                 setNewPtsForm({
                   codigo: 'PTS-OBR-' + String(procedimientosList.length + 2).padStart(3, '0'),
@@ -4503,14 +4537,15 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                   <input
                     type="text"
                     required
+                    readOnly={showPtsModal === 'revision'}
                     value={newPtsForm.codigo}
                     onChange={(e) => setNewPtsForm({ ...newPtsForm, codigo: e.target.value })}
                     className="w-full border border-slate-200 rounded-lg p-2 text-xs font-mono font-bold text-slate-800"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Versión Inicial</label>
-                  <input
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Versión</label>
+                  <input readOnly={showPtsModal === 'edit'}
                     type="text"
                     required
                     value={newPtsForm.version}
@@ -4559,7 +4594,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
               </div>
 
               {/* Adjuntar Documento del PTS (Máx 25 MB) */}
-              <div className="bg-slate-50 border border-dashed border-slate-300 rounded-xl p-3 space-y-1.5">
+              {showPtsModal === 'edit' ? <p>El documento se conserva. Para reemplazarlo, usa «Nueva versión».</p> : <div className="bg-slate-50 border border-dashed border-slate-300 rounded-xl p-3 space-y-1.5">
                 <label className="block text-[10px] font-bold uppercase text-slate-700">
                   📁 Adjuntar Documento Oficial PTS <span className="text-slate-400 font-normal">(Máximo 25 MB)</span>
                 </label>
@@ -4568,6 +4603,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                   accept=".pdf,.doc,.docx,.xlsx,.png,.jpg"
                   onChange={(e) => {
                     const file = e.target.files[0];
+                    setNewPtsForm(prev => ({...prev, archivo_nombre:'',archivo_base64:'',archivo_tamano:''}));
                     if (!file) return;
 
                     const maxBytes = 25 * 1024 * 1024; // 25 MB
@@ -4579,6 +4615,9 @@ export default function Prevencion({ user, onBack, companyBranding }) {
 
                     const sizeMB = (file.size / (1024 * 1024)).toFixed(1) + ' MB';
                     const reader = new FileReader();
+                    setPtsBusy(true);
+                    reader.onloadend = () => setPtsBusy(false);
+                    reader.onerror = () => alert('No se pudo leer el archivo.');
                     reader.onload = (event) => {
                       setNewPtsForm(prev => ({
                         ...prev,
@@ -4596,13 +4635,13 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                     <span>✓ Archivo listo: {newPtsForm.archivo_nombre} ({newPtsForm.archivo_tamano})</span>
                   </p>
                 )}
-              </div>
+              </div>}
 
-              <button
+              <button disabled={ptsBusy}
                 type="submit"
                 className="w-full bg-primary hover:bg-primary/90 text-white font-bold py-2.5 rounded-xl shadow-xs text-xs cursor-pointer"
               >
-                Guardar en Biblioteca PTS
+                {ptsBusy ? 'Procesando…' : showPtsModal === 'edit' ? 'Guardar cambios' : showPtsModal === 'revision' ? 'Guardar nueva versión' : 'Guardar en Biblioteca PTS'}
               </button>
             </form>
           </div>
