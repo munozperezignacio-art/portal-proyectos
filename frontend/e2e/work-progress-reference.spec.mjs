@@ -8,7 +8,7 @@ test('create and edit work-local reference, proportional duration, cancel and pe
  await expect(page.getByLabel('Avance de la partida')).toBeEnabled();
  await expect(page.getByText('Vincula primero el presupuesto a esta obra.')).toHaveCount(0);
  await page.getByLabel('Avance de la partida').selectOption('2');
- await expect(page.getByRole('status')).toContainText('Duración: 10 días · Rendimiento: 50 M2 / día');
+ await expect(page.getByRole('status').filter({hasText:'Duración'})).toContainText('Duración: 10 días · Rendimiento: 50 M2 / día');
  await expect(page.locator('form').getByText('Rendimiento Estimado',{exact:true})).not.toBeVisible();
  await page.getByRole('button',{name:'Guardar Partida de Obra',exact:true}).click();
  await expect.poll(()=>page.evaluate(()=>window.partSaves.length)).toBe(1);
@@ -26,7 +26,7 @@ test('create and edit work-local reference, proportional duration, cancel and pe
  // Quantity is the first numeric input in the creation form.
  const form=page.locator('form').filter({has:page.getByLabel('Avance de la partida')});
  await form.locator('input[type=number]').first().fill('500');
- await expect(page.getByRole('status')).toContainText('Duración: 10 días');
+ await expect(page.getByRole('status').filter({hasText:'Duración'})).toContainText('Duración: 10 días');
  await page.getByRole('button',{name:'Guardar Partida de Obra',exact:true}).click();
  await expect.poll(()=>page.evaluate(()=>window.partSaves.length)).toBe(2);
  expect(await page.evaluate(()=>window.partSaves[1].avance_depende_de)).toBe(2);

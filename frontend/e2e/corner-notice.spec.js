@@ -7,8 +7,13 @@ test('el aviso aparece en la esquina, el éxito se cierra solo y el error espera
   await expect(ok).toHaveText(/Registro guardado/);
   const viewport = page.viewportSize();
   const box = await ok.boundingBox();
-  expect(box.y + box.height).toBeGreaterThan(viewport.height - 40);
-  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+  if (viewport.width >= 1024) {
+    expect(box.y + box.height).toBeGreaterThan(viewport.height - 40);
+    expect(box.x + box.width).toBeGreaterThan(viewport.width - 40);
+  } else {
+    // En pantallas angostas va arriba para no tapar los botones de guardar.
+    expect(box.y).toBeLessThan(40);
+  }
   expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
   await page.getByRole('button', { name: 'Fallar' }).click();
   const error = page.getByRole('alert');

@@ -7,6 +7,7 @@ import {useMachineryCharge} from '../utils/useMachineryCharge';
 import {useReportDateConfirmation} from '../utils/useReportDateConfirmation';
 import ModuleHeader from './ModuleHeader';
 import CornerNotice from './CornerNotice';
+import { isSuccessNotice } from '../utils/noticeTone';
 const MACHINERY_SECTION_TITLES={inventario:'Maquinarias y Equipos',estadisticas:'Estadísticas y confiabilidad',asignaciones:'Asignación de Equipos',uso:'Uso de Equipos',reservas:'Reserva y Disponibilidad',arriendos:'Arriendos a Terceros',enex:'Combustible Enex'};
 import { 
   Truck, Search, Plus, Edit, Trash2, QrCode,
@@ -116,6 +117,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
   const [selectedEstadoFilter, setSelectedEstadoFilter] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const notify = (message) => { const ok = isSuccessNotice(message); setSuccessMsg(ok ? String(message) : ''); setErrorMsg(ok ? '' : String(message ?? '')); };
   const [machineryAIEnabled, setMachineryAIEnabled] = useState(false);
 
   // 1. Estados Modal Registro / Edición Equipo
@@ -432,7 +434,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
       setSuccessMsg('Equipo eliminado.');
       fetchData();
     } catch (err) {
-      alert(`Error al eliminar: ${err.message}`);
+      notify(`Error al eliminar: ${err.message}`);
     }
   };
 
@@ -537,7 +539,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
     e.preventDefault();
     if (!allowed('uso','crear')) { setErrorMsg('Tu perfil no está autorizado para registrar uso de equipos.'); return; }
     if (!usoForm.equipo_id) {
-      alert('Seleccione un equipo.');
+      notify('Seleccione un equipo.');
       return;
     }
 
@@ -589,7 +591,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
     e.preventDefault();
     if (!allowed('reservas',editingReserva?'editar':'crear')) { setErrorMsg('Tu perfil no está autorizado para guardar reservas.'); return; }
     if (!reservaForm.equipo_id || !reservaForm.obra_destino_custom.trim()) {
-      alert('Por favor especifique la obra futura o proyecto en licitación.');
+      notify('Por favor especifique la obra futura o proyecto en licitación.');
       return;
     }
     if (!reservaForm.fecha_inicio || !reservaForm.fecha_fin || reservaForm.fecha_fin < reservaForm.fecha_inicio) {
@@ -654,7 +656,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
       setReservasList(updated);
       setSuccessMsg('Reserva eliminada.');
     } catch (e) {
-      alert('Error al eliminar reserva: ' + e.message);
+      notify('Error al eliminar reserva: ' + e.message);
     }
   };
 
@@ -721,13 +723,13 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
     e.preventDefault();
     if (!allowed('arriendos',editingArriendo?'editar':'crear')) { setErrorMsg('Tu perfil no está autorizado para guardar arriendos.'); return; }
     if (!arriendoForm.equipo_id || !arriendoForm.empresa_arrendataria.trim()) {
-      alert('Por favor complete los campos obligatorios del contrato de arriendo.');
+      notify('Por favor complete los campos obligatorios del contrato de arriendo.');
       return;
     }
 
     const eq = maquinaria.find(m => m.id.toString() === arriendoForm.equipo_id.toString());
     if (!eq) {
-      alert('Equipo no encontrado.');
+      notify('Equipo no encontrado.');
       return;
     }
 
@@ -735,7 +737,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
     const aFin = new Date(arriendoForm.fecha_fin);
 
     if (aFin < aInicio) {
-      alert('La fecha de término del arriendo no puede ser anterior a la fecha de inicio.');
+      notify('La fecha de término del arriendo no puede ser anterior a la fecha de inicio.');
       return;
     }
 
@@ -743,7 +745,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
     if (eq.obra_nombre && eq.obra_nombre.trim() !== '') {
       const hastaEst = eq.fecha_hasta_estimada ? new Date(eq.fecha_hasta_estimada) : null;
       if (!hastaEst || hastaEst >= aInicio) {
-        alert(`❌ NO DISPONIBLE: El equipo ${eq.tipo} (${eq.patente}) está actualmente ASIGNADO a la obra "${eq.obra_nombre}"${eq.fecha_hasta_estimada ? ` hasta el ${eq.fecha_hasta_estimada}` : ''}. Debes desasignarlo o modificar las fechas del arriendo.`);
+        notify(`❌ NO DISPONIBLE: El equipo ${eq.tipo} (${eq.patente}) está actualmente ASIGNADO a la obra "${eq.obra_nombre}"${eq.fecha_hasta_estimada ? ` hasta el ${eq.fecha_hasta_estimada}` : ''}. Debes desasignarlo o modificar las fechas del arriendo.`);
         return;
       }
     }
@@ -757,7 +759,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
     });
 
     if (conflictoReserva) {
-      alert(`❌ SOLAPAMIENTO DE RESERVA: El equipo ${eq.tipo} (${eq.patente}) ya posee una RESERVA AGENDADA para la obra "${conflictoReserva.obra_destino}" desde el ${conflictoReserva.fecha_inicio} hasta el ${conflictoReserva.fecha_fin}.`);
+      notify(`❌ SOLAPAMIENTO DE RESERVA: El equipo ${eq.tipo} (${eq.patente}) ya posee una RESERVA AGENDADA para la obra "${conflictoReserva.obra_destino}" desde el ${conflictoReserva.fecha_inicio} hasta el ${conflictoReserva.fecha_fin}.`);
       return;
     }
 
@@ -770,7 +772,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
     });
 
     if (conflictoArriendo) {
-      alert(`❌ SOLAPAMIENTO DE ARRIENDO: El equipo ya posee un contrato de arriendo activo con "${conflictoArriendo.empresa_arrendataria}" entre el ${conflictoArriendo.fecha_inicio} y el ${conflictoArriendo.fecha_fin}.`);
+      notify(`❌ SOLAPAMIENTO DE ARRIENDO: El equipo ya posee un contrato de arriendo activo con "${conflictoArriendo.empresa_arrendataria}" entre el ${conflictoArriendo.fecha_inicio} y el ${conflictoArriendo.fecha_fin}.`);
       return;
     }
 
@@ -829,7 +831,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
     const iniArr = new Date(extenderArriendo.fecha_inicio);
 
     if (nFin <= iniArr) {
-      alert('La nueva fecha de término debe ser posterior a la fecha de inicio del arriendo.');
+      notify('La nueva fecha de término debe ser posterior a la fecha de inicio del arriendo.');
       return;
     }
 
@@ -860,7 +862,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
       setSuccessMsg(`Contrato de ${extenderArriendo.empresa_arrendataria} extendido hasta el ${nuevaFechaFin}.`);
       fetchArriendosLogs();
     } catch (err) {
-      alert('Error al extender contrato: ' + err.message);
+      notify('Error al extender contrato: ' + err.message);
     } finally {
       setExtenderModalOpen(false);
       setExtenderArriendo(null);
@@ -1906,7 +1908,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                   <button
                     type="button"
                     onClick={() => {
-                      alert(`📧 ESTADO DE PAGO N° ${numEstadoPago} ENVIADO: Se ha despachado la valuación por $${total.toLocaleString('es-CL')} (Periodo del ${fDesde} al ${fHasta}) al correo "${arr.contacto_email || arr.contacto_telefono || 'contacto@empresa.cl'}" para facturación.`);
+                      notify(`📧 ESTADO DE PAGO N° ${numEstadoPago} ENVIADO: Se ha despachado la valuación por $${total.toLocaleString('es-CL')} (Periodo del ${fDesde} al ${fHasta}) al correo "${arr.contacto_email || arr.contacto_telefono || 'contacto@empresa.cl'}" para facturación.`);
                     }}
                     className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer flex items-center gap-1.5 shadow-sm"
                   >
@@ -2263,7 +2265,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                   type="button"
                   onClick={() => {
                     navigator.clipboard.writeText(qrTargetUrl);
-                    alert('📋 ¡Enlace del formulario público de reporte diario copiado al portapapeles!');
+                    notify('📋 ¡Enlace del formulario público de reporte diario copiado al portapapeles!');
                   }}
                   className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 transition cursor-pointer"
                 >

@@ -3,9 +3,11 @@ import { createPortal } from 'react-dom';
 import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
 
 // Aviso único de los módulos: aparece en la esquina inferior derecha, sobre
-// cualquier ventana. Los avisos de éxito se cierran solos; los errores quedan
+// cualquier ventana. En pantallas angostas va arriba para no tapar los botones
+// de guardar, que quedan abajo. Los avisos de éxito se cierran solos (más lento si el texto es largo); los errores quedan
 // visibles hasta que la persona los cierra.
 const SUCCESS_MS = 6000;
+const MS_PER_CHARACTER = 70;
 
 function Notice({ tone, text, onDismiss }) {
   const ok = tone === 'success';
@@ -20,13 +22,13 @@ function Notice({ tone, text, onDismiss }) {
 export default function CornerNotice({ success, error, onDismissSuccess, onDismissError }) {
   useEffect(() => {
     if (!success || !onDismissSuccess) return undefined;
-    const timer = setTimeout(onDismissSuccess, SUCCESS_MS);
+    const timer = setTimeout(onDismissSuccess, Math.max(SUCCESS_MS, String(success).length * MS_PER_CHARACTER));
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [success]);
   if (!success && !error) return null;
   return createPortal(
-    <div className="pointer-events-none fixed inset-x-4 bottom-4 z-[200] flex flex-col gap-2 sm:left-auto sm:right-4 sm:w-96">
+    <div className="pointer-events-none fixed inset-x-4 top-4 z-[200] flex flex-col gap-2 lg:inset-x-auto lg:top-auto lg:bottom-4 lg:right-4 lg:w-96">
       {success && <Notice tone="success" text={success} onDismiss={onDismissSuccess} />}
       {error && <Notice tone="error" text={error} onDismiss={onDismissError} />}
     </div>,
