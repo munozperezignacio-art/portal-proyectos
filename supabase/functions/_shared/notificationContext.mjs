@@ -1,3 +1,6 @@
+import {isDataUrl,isFileRef} from './storedFiles.mjs';
+// Fotos y firmas no se muestran como texto en el detalle de la notificación.
+const noFiles=value=>isDataUrl(value)||isFileRef(value)?'Archivo adjunto':Array.isArray(value)?value.map(noFiles):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([k,v])=>[k,noFiles(v)])):value;
 const id=value=>/^\d+$/.test(String(value||''))&&Number.isSafeInteger(Number(value))&&Number(value)>0?String(value):null;
 const specs={
  obra_reporte_maquinaria:{table:'maquinaria_uso_diario',permission:'maquinaria.uso.ver',fields:'id,empresa,obra_nombre,equipo_id,equipo_patente,equipo_tipo,fecha,horometro_inicial,horometro_final,horas_trabajadas,combustible_cargado,operador,observaciones'},
@@ -52,7 +55,7 @@ export async function readNotificationRecord(db,delivery,profile,mayRead){
  const labels={obra_nombre:'Obra',proyecto_nombre:'Obra',equipo_patente:'Código / patente',equipo_tipo:'Equipo',fecha:'Fecha',created_at:'Registrado el',horometro_inicial:'Horómetro inicial',horometro_final:'Horómetro final',horas_trabajadas:'Horas trabajadas',combustible_cargado:'Combustible (L)',operador:'Operador',observaciones:'Observaciones',tipo:'Tipo',horometro:'Horómetro',descripcion:'Descripción',proveedor:'Proveedor',responsable:'Responsable',severidad:'Severidad',detuvo_equipo:'Detuvo el equipo',horas_fuera_servicio:'Horas fuera de servicio',causa:'Causa',solucion:'Solución',supervisor:'Supervisor',frente:'Frente',partida:'Partida',unidad:'Unidad',cantidad:'Cantidad',guia:'Guía',tipo_movimiento:'Movimiento',material:'Material',inspector:'Informante'};
  const records=data.map(row=>{
   const fields=Object.entries(row).filter(([key,value])=>labels[key]&&value!==null).map(([key,value])=>({label:labels[key],value}));
-  if(row.prevencion_formularios){const form=row.prevencion_formularios;fields.unshift({label:'Formulario',value:form.titulo});const definitions=Array.isArray(form.campos)?form.campos:form.campos?.items||[];for(const field of definitions){if(row.respuestas?.[field.id]!==undefined)fields.push({label:field.label,value:row.respuestas[field.id]});}}
+  if(row.prevencion_formularios){const form=row.prevencion_formularios;fields.unshift({label:'Formulario',value:form.titulo});const definitions=Array.isArray(form.campos)?form.campos:form.campos?.items||[];for(const field of definitions){if(row.respuestas?.[field.id]!==undefined)fields.push({label:field.label,value:noFiles(row.respuestas[field.id])});}}
   return {id:row.id,fields};
  });
  return {type:ref.table,records};

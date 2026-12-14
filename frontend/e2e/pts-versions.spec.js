@@ -40,6 +40,8 @@ test('nueva versión exige documento y versión distinta, y deja la anterior en 
   const state=await page.evaluate(()=>({row:window.db.prevencion_procedimientos[0],history:window.db.pts_versiones}));
   expect([state.row.version,state.row.archivo_nombre]).toEqual(['v1.1','excavacion-v2.pdf']);
   expect(state.history.map(item=>[item.version,item.archivo_nombre])).toEqual([['v1.0','excavacion-v1.pdf']]);
+  expect(state.row.archivo_base64).toMatch(/^storage:\/\/archivos-empresa\/PRUEBA\/procedimientos\/[0-9a-f-]{36}\.pdf$/);
+  expect(await page.evaluate(()=>Object.keys(window.storedFiles).length)).toBe(1);
 
   await page.getByRole('button',{name:'Historial'}).click();
   const old=page.getByRole('button',{name:'Versión v1.0 · excavacion-v1.pdf'});

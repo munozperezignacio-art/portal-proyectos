@@ -1,13 +1,22 @@
 import { loadPdfEngine } from '../services/documentEngines';
+import { companyLogoForPdf } from './companyLogo';
 import { groupQuestions } from '../components/questionMatrixRows.mjs';
 import { visibleFormFields } from '../../../supabase/functions/_shared/formFields.mjs';
+import { inlineFileValues, collectFileRefs } from './storedFiles';
 
 /**
  * Genera un archivo PDF a partir del formulario y las respuestas dadas.
  * Retorna la representación en string Base64 del archivo PDF generado.
  */
-export async function generateFormPdf({ form, metadata, answers, mainSignature, companyLogo }) {
+export async function generateFormPdf({ form, metadata, answers: answerSource, mainSignature: signatureSource, companyLogo: logoSource }) {
+  // Fotos y firmas en Storage llegan como referencia o URL firmada: jsPDF necesita el contenido.
+  const needsStorage = collectFileRefs([answerSource, signatureSource]).size > 0 || /\/storage\/v1\/object\//.test(JSON.stringify([answerSource ?? null, signatureSource ?? null]));
+  const supabase = needsStorage ? (await import('../supabaseClient')).supabase : null;
+  const answers = needsStorage ? await inlineFileValues(supabase, answerSource || {}) : (answerSource || {});
+  const mainSignature = needsStorage ? await inlineFileValues(supabase, signatureSource) : signatureSource;
   const jsPDF = await loadPdfEngine();
+  // Acepta el logo como URL de Storage, data URL o bytes.
+  const companyLogo = await companyLogoForPdf(logoSource);
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',

@@ -1,4 +1,5 @@
 import {loadPdfEngine} from '../services/documentEngines.js';
+import {companyLogoForPdf,companyLogoSrc,withLegacyLogo} from './companyLogo.js';
 import geometry from './protocolTemplateGeometry.json' with {type:'json'};
 // Original Excel printouts, stripped of previous values, signatures and logos.
 const assets={ejecucion:[new URL('../assets/protocols/ejecucion-1.png',import.meta.url),new URL('../assets/protocols/ejecucion-2.png',import.meta.url)],topografia:[new URL('../assets/protocols/topografia-1.png',import.meta.url),new URL('../assets/protocols/topografia-2.png',import.meta.url)]};
@@ -84,8 +85,9 @@ export async function createSpecialtyProtocolPdf(protocol,companyLogo=null,backg
 }
 export async function loadSpecialtyProtocolPdf(protocol){
  const {supabase}=await import('../supabaseClient');
- const {data,error}=await supabase.from('config_empresa').select('logo_base64').eq('empresa',protocol.snapshot.empresa).maybeSingle();if(error)throw error;
+ const {data,error}=await supabase.from('config_empresa').select('logo_url').eq('empresa',protocol.snapshot.empresa).maybeSingle();if(error)throw error;
+ const logo=await companyLogoForPdf(companyLogoSrc(await withLegacyLogo(supabase,protocol.snapshot.empresa,data)));
  const backgrounds=await Promise.all(assets[protocol.tipo].map(async url=>{const r=await fetch(url);if(!r.ok)throw new Error('No se pudo cargar la plantilla original');return new Uint8Array(await r.arrayBuffer());}));
- return createSpecialtyProtocolPdf(protocol,data?.logo_base64,backgrounds);
+ return createSpecialtyProtocolPdf(protocol,logo,backgrounds);
 }
 export async function downloadSpecialtyProtocol(protocol){const doc=await loadSpecialtyProtocolPdf(protocol);doc.save(`Protocolo-${protocol.correlativo.replace(/[^a-z0-9_-]/gi,'_')}.pdf`);}

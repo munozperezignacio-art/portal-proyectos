@@ -1,4 +1,5 @@
 import FormDesignerWorkspace, {DesignerField} from './FormDesignerWorkspace';
+import { companyLogoSrc } from '../utils/companyLogo';
 import FormResponses from './FormResponses';
 import NotifiableAnswers from './NotifiableAnswers';
 import {MatrixList,newMatrixRows} from './QuestionMatrixDesigner';
@@ -10,6 +11,7 @@ import useUserPermissions from '../utils/useUserPermissions';
 import { can } from '../utils/permissionsCatalog';
 import { ACTOR_COLUMNS } from '../../../supabase/functions/_shared/formActor.mjs';
 import { WORK_COLUMNS, RESPONSIBLE_COLUMNS } from '../../../supabase/functions/_shared/formFields.mjs';
+import { signFileRefs } from '../utils/storedFiles';
 import { 
   ChevronRight, ClipboardCheck, Plus, FileText,
   Trash2, Share2, Download, Eye, GripVertical, ArrowUp, ArrowDown,
@@ -492,7 +494,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
     const fallbackFields = Object.entries(response.respuestas || {}).map(([id, value]) => ({
       id,
       label: id.replace(/_/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase()),
-      type: typeof value === 'string' && value.startsWith('data:image') ? 'photo' : 'text'
+      type: typeof value === 'string' && (value.startsWith('data:image') || value.includes('/storage/v1/object/sign/')) ? 'photo' : 'text'
     }));
     return { ...form, campos: configuredFields.length ? configuredFields : fallbackFields, codigo: control.codigo || form.codigo, revision: control.revision || form.revision, fecha_revision: control.fecha_revision || form.fecha_revision };
   };
@@ -503,6 +505,8 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
       if(error)throw error;
       response=data;
     }
+    // Fotos y firmas en Storage: URL firmadas sólo para ver y para el PDF.
+    response={...response,respuestas:await signFileRefs(supabase,response.respuestas),firma_url:await signFileRefs(supabase,response.firma_url)};
     if (response.respuestas?._mobile && response.respuestas?._qr_formulario) return { ...response, prevencion_formularios: response.respuestas._qr_formulario };
     if (response.prevencion_formularios?.campos) return response;
     if (!response.formulario_id) return response;
@@ -541,7 +545,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
     const resolved = await resolveResponseForm(response);
     const form = responseForm(resolved);
     const { generateFormPdf } = await import('../utils/pdfGenerator');
-    const base64 = await generateFormPdf({ form, metadata: { proyecto_nombre: resolved.proyecto_nombre || '', inspector: resolved.inspector || '' }, answers: resolved.respuestas || {}, mainSignature: resolved.firma_url, companyLogo: companyBranding?.logo_base64 });
+    const base64 = await generateFormPdf({ form, metadata: { proyecto_nombre: resolved.proyecto_nombre || '', inspector: resolved.inspector || '' }, answers: resolved.respuestas || {}, mainSignature: resolved.firma_url, companyLogo: companyLogoSrc(companyBranding) });
     const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     const link = document.createElement('a'); link.href = url; link.download = `${(form.titulo || 'Formulario').replace(/[^a-zA-Z0-9]/g, '_')}_${new Date(response.created_at || Date.now()).toISOString().slice(0, 10)}.pdf`; link.click(); URL.revokeObjectURL(url);
@@ -583,7 +587,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
       const previewForm = savedForm ? { ...savedForm, ...control, campos: fields } : { titulo: formTitle || 'Formulario', empresa: user.empresa, codigo: formCodigo, revision: formRevision, fecha_revision: formFechaRevision, campos: fields };
       const sample = field => field.type === 'data_lookup' ? Object.fromEntries([field.selectorKey, ...(field.autofillKeys || [])].map(key => [key, `[${field.sourceColumns?.find(c => c.key === key)?.label || key}]`])) : field.type === 'repeater' ? [Object.fromEntries((field.subFields || []).map(child => [child.id, sample(child)]))] : field.type === 'date' ? '2026-10-28' : field.type === 'time' ? '08:30' : field.type === 'checkbox' ? (field.options || []).slice(0, 2) : ['select', 'radio'].includes(field.type) ? field.options?.[0] || '' : field.type === 'rating' ? 3 : ['photo', 'signature'].includes(field.type) ? '' : '[Respuesta de ejemplo]';
       const { generateFormPdf } = await import('../utils/pdfGenerator');
-      const base64 = await generateFormPdf({ form: previewForm, metadata: { inspector: 'VISTA PREVIA · Datos de ejemplo', proyecto_nombre: '[Obra seleccionada]' }, answers: Object.fromEntries(fields.map(field => [field.id, sample(field)])), companyLogo: companyBranding?.logo_base64 });
+      const base64 = await generateFormPdf({ form: previewForm, metadata: { inspector: 'VISTA PREVIA · Datos de ejemplo', proyecto_nombre: '[Obra seleccionada]' }, answers: Object.fromEntries(fields.map(field => [field.id, sample(field)])), companyLogo: companyLogoSrc(companyBranding) });
       setPdfPreview(URL.createObjectURL(new Blob([Uint8Array.from(atob(base64), c => c.charCodeAt(0))], { type: 'application/pdf' })));
     } catch (error) { setErrorMsg(`No se pudo generar la vista previa: ${error.message}`); }
     finally { setPreviewLoading(false); }

@@ -1,5 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {loadCompanyBranding,publicBranding} from "../_shared/companyBranding.mjs";
+import {storeDataUrlsDeep,removeUploaded,isDataUrl} from "../_shared/storedFiles.mjs";
 import { workCatalog, responsibleCatalog, removeHiddenAnswers, validateFormAnswers } from "../_shared/formFields.mjs";
 import { normalizeRut, checklistCandidates } from '../_shared/equipmentQr.mjs';
 import {signMobileForm,verifyMobileForm,mobileFormPermission,mobileWorkAllowed} from '../_shared/mobileForms.mjs';
@@ -171,7 +173,7 @@ Deno.serve(async(req)=>{
       await log(true);return json({catalogos:Object.fromEntries(entries)});
     }
     if(action==="cargar"){
-      const {data:branding}=await db.from("config_empresa").select("logo_base64,color_primario,color_secundario").eq("empresa",form.empresa).maybeSingle();
+      const branding=publicBranding(await loadCompanyBranding(db,form.empresa,"logo_url,color_primario,color_secundario").catch(()=>null));
       const {data:allCenters,error:centerError}=await db.rpc("formulario_centros_gestion",{p_token:token});
       if(centerError)throw centerError;
       const centers=workQr?(allCenters||[]).filter((c:any)=>Number(c.obra_id)===Number(workQr.work.id)):allCenters;
@@ -285,7 +287,13 @@ Deno.serve(async(req)=>{
     }
     if(mobileActor&&mobileSnapshot){answers._mobile={request_id:body.mobile_request_id,user_id:mobileActor.auth_user_id};answers._qr_formulario=mobileSnapshot;}
     if(specialtyContext)answers._especialidad=specialtyContext;
-    const {data:saved,error:saveError}=await db.from("prevencion_respuestas").insert({formulario_id:form.id,centro_gestion_id:centerId,obra_id:workId,proyecto_nombre:workName,inspector,respuestas:answers,firma_url:signature}).select("id").single();
+    // Fotos, firmas y adjuntos van a Storage; la fila guarda sólo la referencia.
+    const uploaded:string[]=[],fileOptions={empresa:form.empresa,modulo:"checklists",cache:new Map()};
+    let storedAnswers:any,storedSignature:any;
+    try{storedAnswers=await storeDataUrlsDeep(db,fileOptions,answers,uploaded);storedSignature=isDataUrl(signature)?await storeDataUrlsDeep(db,fileOptions,signature,uploaded):signature;}
+    catch(error){await removeUploaded(db,uploaded);await log(false);throw error;}
+    const {data:saved,error:saveError}=await db.from("prevencion_respuestas").insert({formulario_id:form.id,centro_gestion_id:centerId,obra_id:workId,proyecto_nombre:workName,inspector,respuestas:storedAnswers,firma_url:storedSignature}).select("id").single();
+    if(saveError)await removeUploaded(db,uploaded);
     if(saveError?.code==='23505'&&mobileActor){const previous=await db.from('prevencion_respuestas').select('id').eq('formulario_id',form.id).eq('respuestas->_mobile->>request_id',body.mobile_request_id).eq('respuestas->_mobile->>user_id',mobileActor.auth_user_id).maybeSingle();if(previous.data)return json({id:previous.data.id,replayed:true});}
     if(saveError){await log(false);throw saveError;}
     if(control.tipo_registro==="maquinaria_uso"){

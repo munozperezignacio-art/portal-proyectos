@@ -9,6 +9,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { Badge, Card, Empty, ErrorBox, Header, Loading, Progress, Screen, Segments, SearchField } from '@/components/ui';
 import { useSupabaseList } from '@/hooks/useSupabaseList';
 import { supabase } from '@/lib/supabase';
+import { isFileRef, signedFileUrl } from '@/lib/storedFiles.mjs';
 
 import { can } from '@/lib/types';
 
@@ -42,7 +43,7 @@ export default function Forms(){
   const assignments=useMemo(()=>data.assignments.map((x:Row)=>({...x,form:formById.get(Number(x.formulario_id)),completed:data.logs.some((log:Row)=>Number(log.asignacion_id)===Number(x.id)&&log.estado==='Cumple'&&inCurrentPeriod(x,log.fecha_cumplimiento)),optional:x.frecuencia==='Diario'&&[0,6].includes(new Date().getDay())})),[data.assignments,data.logs,formById]);
   const mandatory=assignments.filter((x:Row)=>!x.optional),completed=mandatory.filter((x:Row)=>x.completed),pending=mandatory.filter((x:Row)=>!x.completed),percent=mandatory.length?completed.length/mandatory.length*100:0;
   const filtered=useMemo(()=>data.forms.filter((x:Row)=>`${x.titulo} ${x.codigo} ${x.categoria}`.toLowerCase().includes(q.toLowerCase())),[q,data.forms]);
-  const openProcedure=async(item:Row)=>{const{data:document,error}=await supabase.from('prevencion_procedimientos').select('archivo_base64').eq('id',item.id).eq('empresa',profile!.empresa).maybeSingle();if(error)return Alert.alert('No fue posible cargarlo',error.message);const source=document?.archivo_base64;if(!source)return Alert.alert('Documento no adjunto','Este procedimiento solo tiene su ficha registrada.');try{await Linking.openURL(source.startsWith('data:')||source.startsWith('http')?source:`data:application/pdf;base64,${source}`)}catch{Alert.alert('No fue posible abrirlo','El archivo debe volver a cargarse desde la plataforma web.')}};
+  const openProcedure=async(item:Row)=>{const{data:document,error}=await supabase.from('prevencion_procedimientos').select('archivo_base64').eq('id',item.id).eq('empresa',profile!.empresa).maybeSingle();if(error)return Alert.alert('No fue posible cargarlo',error.message);const source=document?.archivo_base64;if(!source)return Alert.alert('Documento no adjunto','Este procedimiento solo tiene su ficha registrada.');try{const url=isFileRef(source)?await signedFileUrl(supabase,source,{expiresIn:600}):source.startsWith('data:')||source.startsWith('http')?source:`data:application/pdf;base64,${source}`;await Linking.openURL(url)}catch{Alert.alert('No fue posible abrirlo','El archivo debe volver a cargarse desde la plataforma web.')}};
   const openAssignment=(x:Row)=>router.push({pathname:'/formulario/[id]',params:{id:String(x.formulario_id),asignacionId:String(x.id)}});
 
   if(!canView)return <Screen><Header title="Prevención y formularios" subtitle="Acceso restringido" icon="shield-checkmark-outline"/><Empty text="Tu rol no tiene permiso para consultar formularios."/></Screen>;

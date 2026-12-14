@@ -8,6 +8,8 @@ import {filterLegacyRoleEmails} from '../utils/roleNotificationEmails';
 import useUserPermissions from '../utils/useUserPermissions';
 import { can } from '../utils/permissionsCatalog';
 import {navigationSubmenuEnabled} from '../utils/roleNavigation';
+import { BRANDING_COLUMNS, companyLogoSrc, withLegacyLogo } from '../utils/companyLogo';
+import { storeDataUrlsDeep, removeUploaded, uploadFile, openStoredFile, parseFileRef, fileMime } from '../utils/storedFiles';
 import {loadPreventionHistory, loadPreventionDetail, preventionLoads, preventionLoadError} from '../utils/preventionLoading';
 import { 
   ShieldAlert, Plus, Save, Trash2, FileText, CheckCircle2,
@@ -88,9 +90,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
   async function downloadPtsVersion(version) {
     const {data,error} = await supabase.from('pts_versiones').select('archivo_base64').eq('id',version.id).single();
     if (error || !data?.archivo_base64) return alert('No se pudo descargar esa versión.');
-    const link = document.createElement('a');
-    link.href = data.archivo_base64; link.download = version.archivo_nombre || `PTS-${version.version}`;
-    document.body.appendChild(link); link.click(); link.remove();
+    await openStoredFile(supabase, data.archivo_base64, version.archivo_nombre || `PTS-${version.version}`).catch(() => alert('No se pudo descargar esa versión.'));
   }
   const [newPtsForm, setNewPtsForm] = useState({
     codigo: 'PTS-OBR-001',
@@ -312,11 +312,11 @@ export default function Prevencion({ user, onBack, companyBranding }) {
     try {
       const { data, error } = await supabase
         .from('config_empresa')
-        .select('logo_base64, color_primario, color_secundario')
+        .select(BRANDING_COLUMNS)
         .eq('empresa', empresaName)
         .maybeSingle();
       if (error) throw error;
-      setFormCompanyBranding(data || null);
+      setFormCompanyBranding(await withLegacyLogo(supabase, empresaName, data) || null);
     } catch (err) {
       console.error('Error al cargar branding de la empresa:', err.message);
       setFormCompanyBranding(null);
@@ -1356,6 +1356,11 @@ export default function Prevencion({ user, onBack, companyBranding }) {
         }
       });
 
+      // Firmas e imágenes van a Storage; la fila guarda sólo la referencia.
+      const uploaded = [];
+      const fileOptions = { empresa: selectedFormToFill.empresa || user?.empresa, modulo: 'checklists', cache: new Map() };
+      const storedAnswers = await storeDataUrlsDeep(supabase, fileOptions, finalAnswers, uploaded);
+      const storedSignature = await storeDataUrlsDeep(supabase, fileOptions, mainSignatureDataUrl, uploaded);
       const { error } = await supabase
         .from('prevencion_respuestas')
         .insert([
@@ -1363,12 +1368,12 @@ export default function Prevencion({ user, onBack, companyBranding }) {
             formulario_id: selectedFormToFill.id,
             proyecto_nombre: fillMetadata.proyecto_nombre.trim() || 'General / Terreno',
             inspector: fillMetadata.inspector.trim() || 'Anónimo',
-            respuestas: finalAnswers,
-            firma_url: mainSignatureDataUrl
+            respuestas: storedAnswers,
+            firma_url: storedSignature
           }
         ]);
 
-      if (error) throw error;
+      if (error) { await removeUploaded(supabase, uploaded); throw error; }
 
       // --- Despachar Reporte de Prevención y Seguridad por Correo ---
       try {
@@ -1479,7 +1484,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
             metadata: fillMetadata,
             answers: finalAnswers,
             mainSignature: mainSignatureDataUrl,
-            companyLogo: formCompanyBranding?.logo_base64
+            companyLogo: companyLogoSrc(formCompanyBranding)
           });
 
           const legacyRecipients=await filterLegacyRoleEmails(user.empresa,'prevencion_registro_recibido',{to:String(destinationEmails||'').split(',').map(x=>x.trim()).filter(Boolean),cc:[]});
@@ -2290,9 +2295,9 @@ export default function Prevencion({ user, onBack, companyBranding }) {
               <div className="border border-slate-300 rounded-2xl overflow-hidden grid grid-cols-1 sm:grid-cols-12 mb-6">
                 {/* Logo Empresa */}
                 <div className="sm:col-span-3 flex items-center justify-center p-4 border-b sm:border-b-0 sm:border-r border-slate-300 bg-white">
-                  {formCompanyBranding?.logo_base64 ? (
+                  {companyLogoSrc(formCompanyBranding) ? (
                     <img 
-                      src={formCompanyBranding.logo_base64} 
+                      src={companyLogoSrc(formCompanyBranding)} 
                       className="max-h-12 max-w-full object-contain" 
                       alt="Logo Empresa" 
                     />
@@ -2688,7 +2693,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                     <div key={idx} className="pt-2 first:pt-0">
                       <span className="text-[10px] text-slate-400 font-bold uppercase block">Pregunta ({fieldId}):</span>
                       <span className="text-xs font-bold text-slate-800 whitespace-pre-wrap">
-                        {Array.isArray(val) ? JSON.stringify(val, null, 2) : String(val)}
+                        {typeof val === 'string' && (val.startsWith('data:image') || val.includes('/storage/v1/object/sign/')) ? <img src={val} alt={fieldId} className="max-h-48 rounded-lg border border-slate-200" /> : Array.isArray(val) ? JSON.stringify(val, null, 2) : String(val)}
                       </span>
                     </div>
                   ))}
@@ -4445,14 +4450,14 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                         <td className="p-3 font-bold text-blue-900">{pts.version || 'v1.0'}</td>
                         <td className="p-3 font-mono text-slate-700">
                           {pts.archivo_base64 ? (
-                            <a
-                              href={pts.archivo_base64}
-                              download={pts.archivo_nombre || `${pts.codigo}.pdf`}
+                            <button
+                              type="button"
+                              onClick={() => openStoredFile(supabase, pts.archivo_base64, pts.archivo_nombre || `${pts.codigo}.pdf`).catch(() => alert('No se pudo abrir el documento.'))}
                               className="text-[10px] bg-rose-50 hover:bg-rose-100 text-rose-900 font-bold px-2.5 py-1 rounded-lg border border-rose-200 inline-flex items-center gap-1 cursor-pointer"
                             >
                               <span>📄 {pts.archivo_nombre || 'Ver PTS'}</span>
                               {pts.archivo_tamano && <span className="text-[9px] text-rose-700">({pts.archivo_tamano})</span>}
-                            </a>
+                            </button>
                           ) : (
                             <span className="text-[10px] text-slate-400 italic">Sin archivo adjunto</span>
                           )}
@@ -4515,16 +4520,27 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                 const {codigo,nombre,area,obra_nombre,version} = newPtsForm;
                 const metadata = {codigo:codigo.trim(),nombre:nombre.trim(),area,obra_nombre};
                 if (!metadata.codigo || !version.trim()) return alert('Indica código y versión.');
-                if (showPtsModal === 'revision' && (!newPtsForm.archivo_base64 || version.trim().toLowerCase() === ptsSource.version.trim().toLowerCase())) return alert('Indica una versión diferente y adjunta el documento actualizado.');
+                if (showPtsModal === 'revision' && ((!newPtsForm.archivo_file && !newPtsForm.archivo_base64) || version.trim().toLowerCase() === ptsSource.version.trim().toLowerCase())) return alert('Indica una versión diferente y adjunta el documento actualizado.');
                 setPtsBusy(true);
+                const uploaded = [];
                 try {
                   const table = supabase.from('prevencion_procedimientos');
-                  const payload = showPtsModal === 'edit' ? metadata : {...newPtsForm,...metadata,version:version.trim(),fecha:new Date().toISOString().slice(0,10)};
+                  // El documento va a Storage; la fila guarda sólo la referencia.
+                  const { archivo_file, ...formValues } = newPtsForm;
+                  if (showPtsModal !== 'edit' && archivo_file) {
+                    formValues.archivo_base64 = await uploadFile(supabase, ptsSource?.empresa || user?.empresa || 'Obraxis', 'procedimientos', archivo_file);
+                    uploaded.push(parseFileRef(formValues.archivo_base64).path);
+                  }
+                  const payload = showPtsModal === 'edit' ? metadata : {...formValues,...metadata,version:version.trim(),fecha:new Date().toISOString().slice(0,10)};
                   const query = ptsSource ? table.update(payload).eq('id',ptsSource.id).eq('empresa',ptsSource.empresa).eq('updated_at',ptsSource.updated_at) : table.insert({...payload,empresa:user?.empresa || 'Obraxis'});
                   const {data,error} = await query.select().single();
+                  if (error) await removeUploaded(supabase, uploaded);
                   if (error) return alert(error.code === '23505' ? 'Código o versión ya registrado.' : 'No se pudo guardar. Actualiza la biblioteca y revisa los permisos.');
                   setProcedimientosList(prev => ptsSource ? prev.map(p => p.id === data.id ? data : p) : [...prev,data]);
                   setPtsHistory({});
+                } catch {
+                  await removeUploaded(supabase, uploaded);
+                  return alert('No se pudo subir el documento. Revisa tu conexión e inténtalo de nuevo.');
                 } finally { setPtsBusy(false); }
                 setShowPtsModal(false);
                 setNewPtsForm({
@@ -4613,7 +4629,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                   accept=".pdf,.doc,.docx,.xlsx,.png,.jpg"
                   onChange={(e) => {
                     const file = e.target.files[0];
-                    setNewPtsForm(prev => ({...prev, archivo_nombre:'',archivo_base64:'',archivo_tamano:''}));
+                    setNewPtsForm(prev => ({...prev, archivo_nombre:'',archivo_base64:'',archivo_tamano:'',archivo_file:null}));
                     if (!file) return;
 
                     const maxBytes = 25 * 1024 * 1024; // 25 MB
@@ -4623,20 +4639,20 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                       return;
                     }
 
+                    if (!fileMime(file)) {
+                      alert('El documento debe ser PDF, Word, Excel, PNG o JPG.');
+                      e.target.value = null;
+                      return;
+                    }
                     const sizeMB = (file.size / (1024 * 1024)).toFixed(1) + ' MB';
-                    const reader = new FileReader();
-                    setPtsBusy(true);
-                    reader.onloadend = () => setPtsBusy(false);
-                    reader.onerror = () => alert('No se pudo leer el archivo.');
-                    reader.onload = (event) => {
-                      setNewPtsForm(prev => ({
-                        ...prev,
-                        archivo_nombre: file.name,
-                        archivo_base64: event.target.result,
-                        archivo_tamano: sizeMB
-                      }));
-                    };
-                    reader.readAsDataURL(file);
+                    // Se sube a Storage al guardar, no al elegirlo.
+                    setNewPtsForm(prev => ({
+                      ...prev,
+                      archivo_nombre: file.name,
+                      archivo_base64: '',
+                      archivo_file: file,
+                      archivo_tamano: sizeMB
+                    }));
                   }}
                   className="w-full text-xs text-slate-700 cursor-pointer"
                 />

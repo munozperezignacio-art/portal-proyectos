@@ -1,4 +1,6 @@
 import WorkFleetStatistics from './WorkFleetStatistics';
+import { companyLogoSrc } from '../utils/companyLogo';
+import { uploadFile, uploadDataUrl, removeUploaded, parseFileRef, signFileRefs, isDataUrl, fileMime } from '../utils/storedFiles';
 import WorkFormsQr from './WorkFormsQr';
 import WorkMaterialsHistory from './WorkMaterialsHistory';
 import {FORM_SUMMARY, RESPONSE_SUMMARY, allChecklistPages, summaryForm, summaryResponse, historicalPreventionForm, loadChecklistDetail} from '../utils/checklistHistory';
@@ -371,24 +373,27 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       return;
     }
 
-    const reader = new FileReader();
-    reader.onloadend = async () => {
-      const base64 = reader.result;
-      try {
-        const { error } = await supabase
-          .from('obras')
-          .update({ imagen_base64: base64 })
-          .eq('id', selectedObra.id);
-        
-        if (error) throw error;
-        
-        setSelectedObra({ ...selectedObra, imagen_base64: base64 });
-        alert("¡Imagen de portada del proyecto actualizada con éxito!");
-      } catch (err) {
-        alert("Error al actualizar la imagen: " + err.message);
-      }
-    };
-    reader.readAsDataURL(file);
+    if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(fileMime(file))) {
+      alert("La imagen de portada debe ser PNG, JPG, WEBP o GIF.");
+      return;
+    }
+    // La imagen va a Storage; la obra guarda sólo la referencia.
+    let ref = '';
+    try {
+      ref = await uploadFile(supabase, selectedObra.empresa || user.empresa, 'obras', file);
+      const { error } = await supabase
+        .from('obras')
+        .update({ imagen_base64: ref })
+        .eq('id', selectedObra.id);
+      if (error) throw error;
+      const imagen_src = URL.createObjectURL(file);
+      setSelectedObra({ ...selectedObra, imagen_base64: ref, imagen_src });
+      setObras(prev => prev.map(o => o.id === selectedObra.id ? { ...o, imagen_base64: ref, imagen_src } : o));
+      alert("¡Imagen de portada del proyecto actualizada con éxito!");
+    } catch (err) {
+      if (ref) await removeUploaded(supabase, [parseFileRef(ref).path]);
+      alert("Error al actualizar la imagen: " + err.message);
+    }
   };
 
   const [favorites, setFavorites] = useState(() => {
@@ -452,7 +457,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
         setFavorites(current=>[...new Set(current.map(name=>name===selectedObra.nombre?updated.nombre:name))]);
         onProjectRenamed?.({empresa:selectedObra.empresa,previous:selectedObra.nombre,next:updated.nombre});
       }
-      setSelectedObra(updated); setObras(current => current.map(obra => obra.id === updated.id ? updated : obra)); setShowObraDetails(false); setSuccessMsg(isClosed ? 'Obra cerrada y enviada al historial.' : 'Ficha de obra actualizada.');
+      setSelectedObra({...updated, imagen_src: selectedObra.imagen_src}); setObras(current => current.map(obra => obra.id === updated.id ? {...updated, imagen_src: obra.imagen_src} : obra)); setShowObraDetails(false); setSuccessMsg(isClosed ? 'Obra cerrada y enviada al historial.' : 'Ficha de obra actualizada.');
     } catch (error) { setErrorMsg(error.message?.includes('column') ? 'El ciclo de vida de obras no está habilitado correctamente. Solicita al administrador revisar la configuración de Supabase.' : `No se pudo actualizar la ficha de obra: ${error.message}`); }
     finally { savingProfile.current=false; setModalLoading(false); }
   };
@@ -1725,15 +1730,19 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       setErrorMsg('Para cerrar el caso, todas las acciones deben estar verificadas y su eficacia evaluada.');
       return;
     }
+    // Se relee la fila: las respuestas en pantalla traen URL firmadas que vencen,
+    // y la base debe conservar las referencias de Storage.
+    const {data:storedRow,error:storedError}=await supabase.from('prevencion_respuestas').select('respuestas').eq('id',selectedPrevencionResponse.id).single();
+    if (storedError) { setErrorMsg(`No se pudo actualizar el seguimiento: ${storedError.message}`); return; }
     const nextAnswers = {
-      ...(selectedPrevencionResponse.respuestas || {}),
+      ...(storedRow.respuestas || {}),
       __seguimiento_accidente: { ...incidentFollowUpForm, dias_perdidos: Math.max(0, Number(incidentFollowUpForm.dias_perdidos) || 0), actualizado_en: new Date().toISOString(), actualizado_por: user?.nombre || user?.email || 'Prevención' }
     };
     setModalLoading(true);
     try {
       const { error } = await supabase.from('prevencion_respuestas').update({ respuestas: nextAnswers }).eq('id', selectedPrevencionResponse.id);
       if (error) throw error;
-      setSelectedPrevencionResponse(current => ({ ...current, respuestas: nextAnswers }));
+      setSelectedPrevencionResponse(current => ({ ...current, respuestas: { ...(current.respuestas || {}), __seguimiento_accidente: nextAnswers.__seguimiento_accidente } }));
       setShowIncidentFollowUp(false);
       await fetchPrevencionObra(selectedObra?.nombre);
       await registrarEventoBitacora({ empresa: user?.empresa, obraNombre: selectedObra?.nombre, categoria: 'Prevención', accion: 'Seguimiento de accidente/incidente actualizado', detalle: `Estado: ${incidentFollowUpForm.estado_caso || 'Abierto'} · ${Math.max(0, Number(incidentFollowUpForm.dias_perdidos) || 0)} día(s) perdidos.`, actor: user?.nombre || user?.email || 'Prevención de riesgos', fecha: new Date().toISOString().slice(0, 10) });
@@ -1755,7 +1764,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     if (!form) return;
     const normalizedForm = { ...form, campos: getPrevencionFormFields(form) };
     const { generateFormPdf } = await import('../utils/pdfGenerator');
-    const base64 = await generateFormPdf({ form: normalizedForm, metadata: { proyecto_nombre: response.proyecto_nombre || selectedObra?.nombre || '', inspector: response.inspector || '' }, answers: response.respuestas || {}, mainSignature: response.firma_url, companyLogo: companyBranding?.logo_base64 });
+    const base64 = await generateFormPdf({ form: normalizedForm, metadata: { proyecto_nombre: response.proyecto_nombre || selectedObra?.nombre || '', inspector: response.inspector || '' }, answers: response.respuestas || {}, mainSignature: response.firma_url, companyLogo: companyLogoSrc(companyBranding) });
     const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     const link = document.createElement('a');
@@ -1785,7 +1794,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
         return esTodas || obrasPermitidasArr.includes(o.nombre.toString().trim().toLowerCase());
       });
 
-      setObras(filtradas);
+      // Portadas en Storage: se piden URL firmadas para todas de una vez.
+      const covers = await signFileRefs(supabase, filtradas.map(o => o.imagen_base64 || ''), 6 * 3600);
+      setObras(filtradas.map((o, i) => covers[i] && covers[i] !== o.imagen_base64 ? { ...o, imagen_src: covers[i] } : o));
 
       // Cargar lista general de personal desde Recursos Humanos
       const { data: staffData } = await supabase
@@ -2105,6 +2116,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       const { data: asist2 } = await supabase.from('asistencia').select('*');
       const combinedAsist = [...(asist1 || []).map(a=>({...a,_sourceTable:'asistencia_personal'})), ...(asist2 || []).map(a=>({...a,_sourceTable:'asistencia'}))];
       fullAsist = sortAttendanceRecords(combinedAsist.filter(a => isMatchObra(a.obra_nombre, obraNombre)).map(a=>({...a,fecha:attendanceDay(a)})));
+      // Firmas en Storage: URL firmadas para mostrarlas e imprimirlas.
+      const firmas = await signFileRefs(supabase, fullAsist.map(a => a.firma_base64 || ''), 6 * 3600);
+      fullAsist = fullAsist.map((a, i) => firmas[i] !== a.firma_base64 ? { ...a, firma_src: firmas[i] } : a);
       setAsistenciaList(fullAsist);
     } catch {}
 
@@ -2270,10 +2284,16 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
         batch=buildManualAttendanceBatch(payload,workers,existing);
         if(!window.confirm(`¿Registrar ${batch.length} trabajadores para el ${fechaMarcacion.split('-').reverse().join('/')} con el mismo estado, horario y colación? No se copiará ninguna firma personal.`))return;
       }
+      // La firma va a Storage; la fila guarda sólo la referencia.
+      const uploadedSignatures=[];
+      if (!isBulkAttendance && payload.firma_base64) {
+        payload.firma_base64 = await uploadDataUrl(supabase, payload.empresa, 'asistencia', payload.firma_base64);
+        uploadedSignatures.push(parseFileRef(payload.firma_base64).path);
+      }
       const { data: savedRows, error } = editingAttendanceRecord
         ? await supabase.from('asistencia_personal').update(payload).eq('id',editingAttendanceRecord.id).eq('empresa',selectedObra.empresa || user.empresa).eq('obra_id',selectedObra.id).select('id')
         : await supabase.from('asistencia_personal').insert(batch).select('id');
-      if (error) throw error;
+      if (error) { await removeUploaded(supabase, uploadedSignatures); throw error; }
       if (!savedRows?.length) throw new Error('No se guardó el marcaje; revisa tus permisos y actualiza la vista.');
 
       const warning=await notifyWorkRecord('asistencia_registrada',`${editingAttendanceRecord?'Actualización':'Registro'} de asistencia del ${fechaMarcacion}: ${savedRows.length} trabajador(es). Estado: ${asistenciaData.asistencia}. Horario: ${payload.ingreso||'—'} a ${payload.salida||'—'}.`);
@@ -2789,7 +2809,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       : filteredRecords.map((a) => {
           const fechaStr = attendanceDateLabel(a);
           const firmaImg = a.firma_base64
-            ? `<div style="display:flex; flex-direction:column; align-items:center;"><img src="${a.firma_base64}" style="height:36px; max-width:110px; object-fit:contain; border:1px solid #cbd5e1; border-radius:4px; padding:2px; background:#fff;" /><span style="font-size:8px; color:#065f46; font-weight:bold; margin-top:2px;">✓ Digital (QR)</span></div>`
+            ? `<div style="display:flex; flex-direction:column; align-items:center;"><img src="${a.firma_src || a.firma_base64}" style="height:36px; max-width:110px; object-fit:contain; border:1px solid #cbd5e1; border-radius:4px; padding:2px; background:#fff;" /><span style="font-size:8px; color:#065f46; font-weight:bold; margin-top:2px;">✓ Digital (QR)</span></div>`
             : `<span style="font-size:9px; background:#ecfdf5; color:#065f46; padding:3px 8px; border-radius:4px; font-weight:bold; border:1px solid #a7f3d0;">✓ Digital (QR)</span>`;
           
           return `
@@ -2940,7 +2960,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       todos: 'Todos', notas: 'Notas y comentarios', libro_obra: 'Libro de Obra', avances: 'Avances', asistencia: 'Asistencia', calidad: 'Calidad y RDI', prevencion: 'Prevención', estados_pago: 'Estados de Pago'
     };
     const selectedFilters = bitacoraFilters.includes('todos') ? 'Todos los registros' : bitacoraFilters.map((item) => filterLabels[item] || item).join(', ');
-    const logo = companyBranding?.logo_base64 || companyBranding?.logo_url || '';
+    const logo = companyLogoSrc(companyBranding);
     const rows = events.length ? events.map((item) => `
       <article class="event">
         <div class="event-head"><span class="date">${escapeHtml(item.dateStr)}</span><span class="badge">${escapeHtml(item.badge)}</span></div>
@@ -3213,7 +3233,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
             <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
               {filteredObras.map((o, idx) => {
-                const cover = o.imagen_base64 || defaultCovers[idx % defaultCovers.length];
+                const cover = o.imagen_src || (isDataUrl(o.imagen_base64) ? o.imagen_base64 : '') || defaultCovers[idx % defaultCovers.length];
                 const isFav = favorites.includes(o.nombre);
                 return (
                   <div
@@ -4189,7 +4209,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                   <td className="p-2 text-center border-r">
                                     {a.firma_base64 ? (
                                       <div className="flex flex-col items-center justify-center py-0.5">
-                                        <img src={a.firma_base64} alt="Firma" className="h-7 max-w-[90px] object-contain border border-slate-200 rounded-md p-0.5 bg-white shadow-2xs" />
+                                        <img src={a.firma_src || a.firma_base64} alt="Firma" className="h-7 max-w-[90px] object-contain border border-slate-200 rounded-md p-0.5 bg-white shadow-2xs" />
                                         <span className="text-xs text-emerald-800 font-bold mt-0.5">✓ Firma Digital</span>
                                       </div>
                                     ) : (
@@ -4200,7 +4220,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                   <td className="p-2 text-center border-r">
                                     {a.firma_base64 ? (
                                       <div className="flex flex-col items-center justify-center py-0.5">
-                                        <img src={a.firma_base64} alt="Firma" className="h-7 max-w-[90px] object-contain border border-slate-200 rounded-md p-0.5 bg-white shadow-2xs" />
+                                        <img src={a.firma_src || a.firma_base64} alt="Firma" className="h-7 max-w-[90px] object-contain border border-slate-200 rounded-md p-0.5 bg-white shadow-2xs" />
                                         <span className="text-xs text-emerald-800 font-bold mt-0.5">✓ Firma Digital</span>
                                       </div>
                                     ) : (

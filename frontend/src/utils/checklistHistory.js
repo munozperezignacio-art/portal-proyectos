@@ -1,3 +1,4 @@
+import {signFileRefs} from './storedFiles.js';
 // List metadata only: snapshots, signatures and attachments are loaded on demand.
 export const FORM_SUMMARY = 'id,titulo,descripcion,categoria,empresa,codigo,revision,fecha_revision,publico_token,created_at,control:campos->control_documental';
 export const RESPONSE_SUMMARY = 'id,formulario_id,proyecto_nombre,inspector,created_at,identidad:respuestas->_qr_identidad,tipo:respuestas->>tipo,descripcion:respuestas->>descripcion,seguimiento:respuestas->__seguimiento_accidente';
@@ -23,5 +24,8 @@ export async function loadChecklistDetail(db, row, company) {
     .eq('id',row.id).eq('prevencion_formularios.empresa',company).eq('proyecto_nombre',row.proyecto_nombre).single();
   if(error)throw new Error(`No se pudo abrir el registro: ${error.message}`);
   if(!data)throw new Error('Registro no disponible o sin acceso.');
-  return {...data,kind:row.kind,date:row.date,formulario:data.respuestas?._qr_formulario||data.prevencion_formularios};
+  // Fotos y firmas en Storage se muestran con URL firmadas. No guardes de vuelta
+  // estas respuestas: vuelve a leer la fila antes de actualizarla.
+  const [respuestas,firma_url]=await Promise.all([signFileRefs(db,data.respuestas),signFileRefs(db,data.firma_url)]);
+  return {...data,respuestas,firma_url,kind:row.kind,date:row.date,formulario:data.respuestas?._qr_formulario||data.prevencion_formularios};
 }

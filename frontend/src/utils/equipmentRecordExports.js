@@ -1,4 +1,5 @@
 import { readAllMachineryRows, readMachineryExport, createMachineryPdf } from './machineryExports';
+import { companyLogoSrc } from './companyLogo';
 import { generateFormPdf } from './pdfGenerator';
 import {allChecklistPages, RESPONSE_SUMMARY, summaryResponse, loadChecklistDetail} from './checklistHistory';
 
@@ -31,7 +32,7 @@ export async function readEquipmentRecords(db,{company,equipmentId,workName,canR
 }
 const safe = value=>String(value||'equipo').replace(/[^\p{L}\p{N}_.-]+/gu,'_').slice(0,80);
 export async function equipmentRecordPdf(db, record, {company,equipment,workName,companyBranding}) {
-  const companyLogo=companyBranding?.logo_base64||companyBranding?.logo_url;
+  const companyLogo=companyLogoSrc(companyBranding);
   if(record.kind==='Reporte'){
     const data=await readMachineryExport(db,{company,equipmentId:equipment.id,workName,reportId:record.id});
     const doc=await createMachineryPdf({...data,companyLogo});

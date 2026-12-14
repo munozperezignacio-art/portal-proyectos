@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { rutKey, lookupWorker } from "./workerLookup.mjs";
+import { storeDataUrl, removeUploaded } from "../_shared/storedFiles.mjs";
 
 const origins = new Set(["https://obraxis.cl", "https://www.obraxis.cl"]);
 const cors = (origin: string | null) => ({
@@ -103,6 +104,9 @@ Deno.serve(async (request: Request) => {
     let type = "INGRESO";
 
     if (existing?.ingreso && existing?.salida) return reply({ error: "El ingreso y la salida de hoy ya fueron registrados" }, 409, origin);
+    // La firma va a Storage; la fila guarda sólo la referencia.
+    const uploaded: string[] = [];
+    const storedSignature = await storeDataUrl(db, { empresa: work.empresa, modulo: "asistencia" }, signature, uploaded);
     if (existing?.ingreso && !existing?.salida) {
       type = "SALIDA";
       const [entryHour, entryMinute] = String(existing.ingreso).split(":").map(Number);
@@ -112,7 +116,7 @@ Deno.serve(async (request: Request) => {
       const extraHours = Math.max(0, Number((workedHours - 9).toFixed(2)));
       const { error } = await db.from("asistencia_personal").update({
         salida: now,
-        firma_salida_base64: signature,
+        firma_salida_base64: storedSignature,
         latitud_salida: lat,
         longitud_salida: lng,
         distancia_salida_obra_m: workDistance,
@@ -121,7 +125,7 @@ Deno.serve(async (request: Request) => {
         horas_extras_auto: extraHours,
         verificado_qr: true,
       }).eq("id", existing.id);
-      if (error) throw error;
+      if (error) { await removeUploaded(db, uploaded); throw error; }
     } else {
       const { error } = await db.from("asistencia_personal").insert({
         empresa: work.empresa,
@@ -137,14 +141,14 @@ Deno.serve(async (request: Request) => {
         salida: null,
         colacion: "SI",
         horas_ordinarias: 0,
-        firma_base64: signature,
+        firma_base64: storedSignature,
         latitud: lat,
         longitud: lng,
         distancia_obra_m: workDistance,
         precision_gps_ingreso_m: accuracy,
         verificado_qr: true,
       });
-      if (error) throw error;
+      if (error) { await removeUploaded(db, uploaded); throw error; }
     }
     await log(true);
     return reply({ ok: true, tipo: type, trabajador: worker.nombre, obra: work.nombre, hora: now }, 200, origin);

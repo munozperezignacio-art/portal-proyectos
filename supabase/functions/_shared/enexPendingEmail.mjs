@@ -4,6 +4,11 @@ const date = value => String(value ?? '').slice(0,10).split('-').reverse().join(
 // Same company branding / inline attachment contract as advance report emails.
 // Do not put base64 data URLs in HTML: common email clients refuse them.
 function companyHeader(company, branding) {
+ // Logo en Storage: se enlaza por URL pública, sin adjuntar bytes al correo.
+ if (/^https:\/\//i.test(branding?.logo_url || '')) return {
+  header:`<img src="${esc(branding.logo_url)}" alt="${esc(company)}" style="max-width:220px;max-height:80px;object-fit:contain;display:inline-block" />`,
+  attachments:[]
+ };
  const embedded = String(branding?.logo_base64 || '').match(/^data:image\/(png|jpe?g|gif|webp);base64,([a-z0-9+/=\s]+)$/i);
  if (!embedded) return {header:`<span style="font-size:20px;font-weight:bold;color:#17335f">${esc(company)}</span>`,attachments:[]};
  return {
