@@ -7,7 +7,7 @@ const reply=(b:unknown,s=200,o:string|null=null)=>new Response(JSON.stringify(b)
 const clean=(v:unknown,m=500)=>String(v??"").trim().slice(0,m);
 const hash=async(v:string)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v.trim().toUpperCase())))).map(x=>x.toString(16).padStart(2,"0")).join("");
 const audit=(action:string,state:string,note:string,identity:any)=>({accion:action,estado:state,comentario:note||null,nombre:clean(identity?.nombre,180)||"Usuario externo",rut:clean(identity?.rut,20)||"No informado",cargo:clean(identity?.cargo,120)||"Usuario externo",empresa:clean(identity?.empresa,180)||"No informada",medio:"Sistema Obraxis",fecha_hora:new Date().toISOString()});
-const safe=(row:any)=>{const copy={...row};delete copy.clave_revision_hash;delete copy.clave_aprobacion_hash;delete copy.clave_cliente_hash;delete copy.token_revision;delete copy.token_aprobacion;delete copy.token_cliente;return copy;};
+const safe=(row:any)=>{const copy={...row};delete copy.clave_revision_hash;delete copy.clave_aprobacion_hash;delete copy.clave_cliente_hash;delete copy.token_revision;delete copy.token_aprobacion;delete copy.token_cliente;delete copy.factura_archivo_base64;return copy;};
 
 Deno.serve(async(req:Request)=>{
  const origin=req.headers.get("Origin"); if(req.method==="OPTIONS")return new Response("ok",{headers:cors(origin)}); if(req.method!=="POST")return reply({error:"Método no permitido"},405,origin);

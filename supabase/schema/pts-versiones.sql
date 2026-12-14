@@ -20,7 +20,12 @@ begin
    if exists(select 1 from public.pts_versiones h where h.procedimiento_id=old.id and h.empresa=old.empresa and lower(btrim(h.version))=lower(btrim(new.version))) then
      raise exception 'Versión repetida' using errcode='23505';
    end if;
- elsif new.archivo_base64 is distinct from old.archivo_base64 then raise exception 'Usa Nueva versión';
+ elsif new.archivo_base64 is distinct from old.archivo_base64
+   -- Excepción única: el traslado a Storage (service role) cambia un data URL
+   -- antiguo por la referencia del mismo archivo. Los usuarios siguen usando Nueva versión.
+   and not (coalesce(nullif(current_setting('request.jwt.claim.role', true), ''), nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'role', '') = 'service_role'
+            and old.archivo_base64 like 'data:%'
+            and new.archivo_base64 like 'storage://archivos-empresa/%') then raise exception 'Usa Nueva versión';
  end if;
  new.updated_at=clock_timestamp();
  return new;

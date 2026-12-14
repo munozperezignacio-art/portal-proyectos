@@ -36,6 +36,17 @@ test('detail loads exactly the selected record and preserves stored answers', as
   assert.equal(await loadPreventionDetail(db,2,'EMINSG'),original);
   assert.deepEqual(filters,[['id',2],['prevencion_formularios.empresa','EMINSG']]);
 });
+test('detail signs files stored in Storage for display only', async () => {
+  const ref='storage://archivos-empresa/EMINSG/checklists/a.png';
+  const original={id:3,respuestas:{photo:ref,text:'ok'},firma_url:ref};
+  const db={from(){return {select(){return this;},eq(){return this;},async single(){return {data:original};}};},
+    storage:{from(bucket){return {async createSignedUrls(paths){return {data:paths.map(p=>({signedUrl:`https://x/sign/${bucket}/${p}`})),error:null};}};}}};
+  const detail=await loadPreventionDetail(db,3,'EMINSG');
+  assert.equal(detail.respuestas.photo,'https://x/sign/archivos-empresa/EMINSG/checklists/a.png');
+  assert.equal(detail.firma_url,'https://x/sign/archivos-empresa/EMINSG/checklists/a.png');
+  assert.equal(detail.respuestas.text,'ok');
+  assert.equal(original.respuestas.photo,ref);
+});
 test('denied access is actionable and never reported as empty history', async () => {
   const error={code:'42501',message:'permission denied'};
   assert.match(preventionLoadError(error),/sesión/);

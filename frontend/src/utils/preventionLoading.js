@@ -1,4 +1,5 @@
 import { allChecklistPages } from './checklistHistory.js';
+import { signFileRefs, collectFileRefs } from './storedFiles.js';
 
 // The history and compliance calendar do not need images, signatures or snapshots.
 export const PREVENTION_HISTORY_FIELDS = 'id,formulario_id,proyecto_nombre,inspector,created_at,prevencion_formularios!inner(titulo,categoria,empresa)';
@@ -16,7 +17,10 @@ export async function loadPreventionDetail(db, id, company) {
     .eq('id', id).eq('prevencion_formularios.empresa', company).single();
   if (error) throw error;
   if (!data) throw new Error('Registro no disponible o sin acceso.');
-  return data;
+  // Fotos y firmas en Storage se muestran con URL firmadas (sólo para ver).
+  if (!collectFileRefs([data.respuestas, data.firma_url]).size) return data;
+  const [respuestas, firma_url] = await Promise.all([signFileRefs(db, data.respuestas), signFileRefs(db, data.firma_url)]);
+  return {...data, respuestas, firma_url};
 }
 
 export function preventionLoads(section, {ready, canView, canCreate, canConfigure, compliance}) {

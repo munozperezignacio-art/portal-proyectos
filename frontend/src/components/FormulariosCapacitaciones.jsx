@@ -10,6 +10,7 @@ import useUserPermissions from '../utils/useUserPermissions';
 import { can } from '../utils/permissionsCatalog';
 import { ACTOR_COLUMNS } from '../../../supabase/functions/_shared/formActor.mjs';
 import { WORK_COLUMNS, RESPONSIBLE_COLUMNS } from '../../../supabase/functions/_shared/formFields.mjs';
+import { signFileRefs } from '../utils/storedFiles';
 import { 
   ChevronRight, ClipboardCheck, Plus, FileText,
   Trash2, Share2, Download, Eye, GripVertical, ArrowUp, ArrowDown,
@@ -492,7 +493,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
     const fallbackFields = Object.entries(response.respuestas || {}).map(([id, value]) => ({
       id,
       label: id.replace(/_/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase()),
-      type: typeof value === 'string' && value.startsWith('data:image') ? 'photo' : 'text'
+      type: typeof value === 'string' && (value.startsWith('data:image') || value.includes('/storage/v1/object/sign/')) ? 'photo' : 'text'
     }));
     return { ...form, campos: configuredFields.length ? configuredFields : fallbackFields, codigo: control.codigo || form.codigo, revision: control.revision || form.revision, fecha_revision: control.fecha_revision || form.fecha_revision };
   };
@@ -503,6 +504,8 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
       if(error)throw error;
       response=data;
     }
+    // Fotos y firmas en Storage: URL firmadas sólo para ver y para el PDF.
+    response={...response,respuestas:await signFileRefs(supabase,response.respuestas),firma_url:await signFileRefs(supabase,response.firma_url)};
     if (response.respuestas?._mobile && response.respuestas?._qr_formulario) return { ...response, prevencion_formularios: response.respuestas._qr_formulario };
     if (response.prevencion_formularios?.campos) return response;
     if (!response.formulario_id) return response;

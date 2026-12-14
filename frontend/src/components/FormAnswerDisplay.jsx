@@ -7,7 +7,8 @@ const textValue = value => {
   return String(value);
 };
 
-const isImage = (field, value) => (field?.type === 'photo' || field?.type === 'signature') && typeof value === 'string' && value.startsWith('data:image');
+// data URL antiguo o URL firmada de Storage (ver loadChecklistDetail).
+const isImage = (field, value) => (field?.type === 'photo' || field?.type === 'signature') && typeof value === 'string' && (value.startsWith('data:image') || value.startsWith('https://'));
 
 export default function FormAnswerDisplay({ field, value }) {
   if(field?.type==='attachments' && Array.isArray(value)) return <div>{value.map((a,i)=><figure key={i}><img src={a.data} alt={a.name} className="max-h-64"/><figcaption>{a.name}</figcaption></figure>)}</div>;
