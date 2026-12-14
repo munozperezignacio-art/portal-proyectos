@@ -3,6 +3,7 @@ import { useHistoryState } from '../utils/moduleHistory';
 import { supabase } from '../supabaseClient';
 import ModuleHeader from './ModuleHeader';
 import CornerNotice from './CornerNotice';
+import { isSuccessNotice } from '../utils/noticeTone';
 import ImpactManual from './ImpactManual';
 import { sendSystemEmail } from '../utils/emailService';
 import {filterLegacyRoleEmails} from '../utils/roleNotificationEmails';
@@ -90,8 +91,8 @@ export default function Prevencion({ user, onBack, companyBranding }) {
   // El archivo de una versión anterior se descarga solo al pedirlo: el historial lista nombres, no documentos.
   async function downloadPtsVersion(version) {
     const {data,error} = await supabase.from('pts_versiones').select('archivo_base64').eq('id',version.id).single();
-    if (error || !data?.archivo_base64) return alert('No se pudo descargar esa versión.');
-    await openStoredFile(supabase, data.archivo_base64, version.archivo_nombre || `PTS-${version.version}`).catch(() => alert('No se pudo descargar esa versión.'));
+    if (error || !data?.archivo_base64) return notify('No se pudo descargar esa versión.');
+    await openStoredFile(supabase, data.archivo_base64, version.archivo_nombre || `PTS-${version.version}`).catch(() => notify('No se pudo descargar esa versión.'));
   }
   const [newPtsForm, setNewPtsForm] = useState({
     codigo: 'PTS-OBR-001',
@@ -175,6 +176,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
   const [selectedResponseDetail, setSelectedResponseDetail] = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const notify = (message) => { const ok = isSuccessNotice(message); setSuccessMsg(ok ? String(message) : ''); setErrorMsg(ok ? '' : String(message ?? '')); };
 
   // --- SUBMÓDULO CUMPLIMIENTO DE SEGURIDAD Y PREVENCIÓN ---
   const [personalMaestro, setPersonalMaestro] = useState([]);
@@ -391,7 +393,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
       setSuccessMsg('Registro de inspección eliminado con éxito');
       setTimeout(() => setSuccessMsg(''), 4000);
     } catch (err) {
-      alert('Error al eliminar inspección: ' + err.message);
+      notify('Error al eliminar inspección: ' + err.message);
     }
   };
 
@@ -411,7 +413,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
       setSuccessMsg('Se ha vaciado el historial completo de inspecciones');
       setTimeout(() => setSuccessMsg(''), 4000);
     } catch (err) {
-      alert('Error al vaciar historial: ' + err.message);
+      notify('Error al vaciar historial: ' + err.message);
     }
   };
 
@@ -564,10 +566,10 @@ export default function Prevencion({ user, onBack, companyBranding }) {
           .insert([payload]);
         if (error) throw error;
       }
-      alert('Configuración de envío mensual guardada con éxito.');
+      notify('Configuración de envío mensual guardada con éxito.');
     } catch (err) {
       console.error('Error al guardar configuración:', err.message);
-      alert('Error al guardar: ' + err.message);
+      notify('Error al guardar: ' + err.message);
     } finally {
       setLoadingSchedule(false);
     }
@@ -740,7 +742,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
       doc.save(`Consolidado_Cumplimiento_${user?.empresa || 'Obraxis'}_${formatDateYYYYMMDD(currentWeekStart)}.pdf`);
     } catch (pdfErr) {
       console.error('Error al generar PDF de cumplimiento:', pdfErr);
-      alert('Error al exportar PDF: ' + pdfErr.message);
+      notify('Error al exportar PDF: ' + pdfErr.message);
     }
   };
   const handleSaveAsignacion = async () => {
@@ -1162,11 +1164,11 @@ export default function Prevencion({ user, onBack, companyBranding }) {
   const handleSaveForm = async () => {
     if (editingFormId ? !canEdit : !canCreate) { setErrorMsg('Tu perfil no está autorizado para guardar formularios preventivos.'); return; }
     if (!formMeta.titulo.trim()) {
-      alert('Por favor, ingresa un título para el formulario.');
+      notify('Por favor, ingresa un título para el formulario.');
       return;
     }
     if (formFields.length === 0) {
-      alert('Añade al menos un campo o pregunta al formulario.');
+      notify('Añade al menos un campo o pregunta al formulario.');
       return;
     }
 
@@ -1505,7 +1507,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
         }
       } catch (errMail) {
         console.error('Error al despachar correo de prevención:', errMail.toString());
-        alert('Error al enviar correo: ' + errMail.toString());
+        notify('Error al enviar correo: ' + errMail.toString());
       }
 
       setSuccessMsg(`Inspección "${selectedFormToFill.titulo}" guardada correctamente.`);
@@ -1870,11 +1872,11 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                         const email = newEmailInput.trim().toLowerCase();
                         if (!email) return;
                         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.includes('..')) {
-                          alert("Por favor ingrese un correo válido sin puntos consecutivos.");
+                          notify("Por favor ingrese un correo válido sin puntos consecutivos.");
                           return;
                         }
                         if (emailsList.includes(email)) {
-                          alert("Este correo ya está agregado.");
+                          notify("Este correo ya está agregado.");
                           return;
                         }
                         const updatedEmails = [...emailsList, email].join(', ');
@@ -4085,7 +4087,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                               type="button"
                                               onClick={() => {
                                                 if (log.autoGenerated) {
-                                                  alert("Este registro se marcó de forma automática al completar el formulario.");
+                                                  notify("Este registro se marcó de forma automática al completar el formulario.");
                                                   return;
                                                 }
                                                 setSelectedAsigForLog(a);
@@ -4363,7 +4365,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                 </div>
 
                 <button
-                  onClick={() => alert('Código QR Operacional generado con éxito. Listo para imprimir o descargar.')}
+                  onClick={() => notify('Código QR Operacional generado con éxito. Listo para imprimir o descargar.')}
                   className="w-full bg-primary hover:bg-primary/90 text-white font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer"
                 >
                   <QrCode className="w-4 h-4" />
@@ -4453,7 +4455,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                           {pts.archivo_base64 ? (
                             <button
                               type="button"
-                              onClick={() => openStoredFile(supabase, pts.archivo_base64, pts.archivo_nombre || `${pts.codigo}.pdf`).catch(() => alert('No se pudo abrir el documento.'))}
+                              onClick={() => openStoredFile(supabase, pts.archivo_base64, pts.archivo_nombre || `${pts.codigo}.pdf`).catch(() => notify('No se pudo abrir el documento.'))}
                               className="text-[10px] bg-rose-50 hover:bg-rose-100 text-rose-900 font-bold px-2.5 py-1 rounded-lg border border-rose-200 inline-flex items-center gap-1 cursor-pointer"
                             >
                               <span>📄 {pts.archivo_nombre || 'Ver PTS'}</span>
@@ -4477,7 +4479,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                             <button className="rounded-xl border border-slate-200 px-2 py-1 text-xs font-bold text-slate-600" onClick={async () => {
                               if (ptsHistory[pts.id]) return setPtsHistory({});
                               const {data,error} = await supabase.from('pts_versiones').select('id,version,archivo_nombre').eq('empresa',pts.empresa).eq('procedimiento_id',pts.id).order('id',{ascending:false});
-                              if(error) return alert('No se pudo consultar el historial.');
+                              if(error) return notify('No se pudo consultar el historial.');
                               setPtsHistory({[pts.id]:data});
                             }}>Historial</button>
                             {ptsHistory[pts.id]?.length === 0 && <span className="basis-full text-xs text-slate-500">Sin versiones anteriores</span>}
@@ -4487,7 +4489,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                             onClick={async () => {
                               if (!window.confirm(`¿Eliminar el procedimiento ${pts.codigo}?`)) return;
                               const { error } = await supabase.from('prevencion_procedimientos').delete().eq('id', pts.id);
-                              if (error) return alert(`No fue posible eliminar el procedimiento: ${error.message}`);
+                              if (error) return notify(`No fue posible eliminar el procedimiento: ${error.message}`);
                               setProcedimientosList(prev => prev.filter(item => item.id !== pts.id));
                             }}
                             className="text-[10px] bg-slate-100 hover:bg-red-50 hover:text-red-700 text-slate-700 font-bold px-2 py-1 rounded-md cursor-pointer transition mt-2 disabled:cursor-not-allowed disabled:opacity-50"
@@ -4520,8 +4522,8 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                 if (ptsBusy || !newPtsForm.nombre.trim() || !(ptsSource ? canEdit : canCreate)) return;
                 const {codigo,nombre,area,obra_nombre,version} = newPtsForm;
                 const metadata = {codigo:codigo.trim(),nombre:nombre.trim(),area,obra_nombre};
-                if (!metadata.codigo || !version.trim()) return alert('Indica código y versión.');
-                if (showPtsModal === 'revision' && ((!newPtsForm.archivo_file && !newPtsForm.archivo_base64) || version.trim().toLowerCase() === ptsSource.version.trim().toLowerCase())) return alert('Indica una versión diferente y adjunta el documento actualizado.');
+                if (!metadata.codigo || !version.trim()) return notify('Indica código y versión.');
+                if (showPtsModal === 'revision' && ((!newPtsForm.archivo_file && !newPtsForm.archivo_base64) || version.trim().toLowerCase() === ptsSource.version.trim().toLowerCase())) return notify('Indica una versión diferente y adjunta el documento actualizado.');
                 setPtsBusy(true);
                 const uploaded = [];
                 try {
@@ -4536,12 +4538,12 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                   const query = ptsSource ? table.update(payload).eq('id',ptsSource.id).eq('empresa',ptsSource.empresa).eq('updated_at',ptsSource.updated_at) : table.insert({...payload,empresa:user?.empresa || 'Obraxis'});
                   const {data,error} = await query.select().single();
                   if (error) await removeUploaded(supabase, uploaded);
-                  if (error) return alert(error.code === '23505' ? 'Código o versión ya registrado.' : 'No se pudo guardar. Actualiza la biblioteca y revisa los permisos.');
+                  if (error) return notify(error.code === '23505' ? 'Código o versión ya registrado.' : 'No se pudo guardar. Actualiza la biblioteca y revisa los permisos.');
                   setProcedimientosList(prev => ptsSource ? prev.map(p => p.id === data.id ? data : p) : [...prev,data]);
                   setPtsHistory({});
                 } catch {
                   await removeUploaded(supabase, uploaded);
-                  return alert('No se pudo subir el documento. Revisa tu conexión e inténtalo de nuevo.');
+                  return notify('No se pudo subir el documento. Revisa tu conexión e inténtalo de nuevo.');
                 } finally { setPtsBusy(false); }
                 setShowPtsModal(false);
                 setNewPtsForm({
@@ -4554,7 +4556,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                   archivo_base64: '',
                   archivo_tamano: ''
                 });
-                alert('Procedimiento de Trabajo Seguro guardado con éxito en la Biblioteca Corporativa.');
+                notify('Procedimiento de Trabajo Seguro guardado con éxito en la Biblioteca Corporativa.');
               }}
               className="space-y-3 text-xs"
             >
@@ -4635,13 +4637,13 @@ export default function Prevencion({ user, onBack, companyBranding }) {
 
                     const maxBytes = 25 * 1024 * 1024; // 25 MB
                     if (file.size > maxBytes) {
-                      alert(`⚠️ El documento "${file.name}" supera el tamaño máximo permitido de 25 MB (${(file.size / (1024 * 1024)).toFixed(1)} MB). Por favor selecciona un archivo más ligero.`);
+                      notify(`⚠️ El documento "${file.name}" supera el tamaño máximo permitido de 25 MB (${(file.size / (1024 * 1024)).toFixed(1)} MB). Por favor selecciona un archivo más ligero.`);
                       e.target.value = null;
                       return;
                     }
 
                     if (!fileMime(file)) {
-                      alert('El documento debe ser PDF, Word, Excel, PNG o JPG.');
+                      notify('El documento debe ser PDF, Word, Excel, PNG o JPG.');
                       e.target.value = null;
                       return;
                     }

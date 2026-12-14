@@ -10,6 +10,7 @@ import {dependentProgress,resolveWorkDependencies,inheritProgressPlan,linkedWork
 import ProgressActivities from './ProgressActivities';
 import ModuleHeader from './ModuleHeader';
 import CornerNotice from './CornerNotice';
+import { isSuccessNotice } from '../utils/noticeTone';
 import ObraSubmoduleHeader from './ObraSubmoduleHeader';
 import ReportActivitiesAction from './ReportActivitiesAction';
 import { CHILEAN_HOLIDAYS } from '../utils/chileanHolidays';
@@ -390,12 +391,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     if (!file) return;
 
     if (file.size > 2 * 1024 * 1024) {
-      alert("La imagen de portada no debe superar los 2MB de tamaño.");
+      notify("La imagen de portada no debe superar los 2MB de tamaño.");
       return;
     }
 
     if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(fileMime(file))) {
-      alert("La imagen de portada debe ser PNG, JPG, WEBP o GIF.");
+      notify("La imagen de portada debe ser PNG, JPG, WEBP o GIF.");
       return;
     }
     // La imagen va a Storage; la obra guarda sólo la referencia.
@@ -410,10 +411,10 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       const imagen_src = URL.createObjectURL(file);
       setSelectedObra({ ...selectedObra, imagen_base64: ref, imagen_src });
       setObras(prev => prev.map(o => o.id === selectedObra.id ? { ...o, imagen_base64: ref, imagen_src } : o));
-      alert("¡Imagen de portada del proyecto actualizada con éxito!");
+      notify("¡Imagen de portada del proyecto actualizada con éxito!");
     } catch (err) {
       if (ref) await removeUploaded(supabase, [parseFileRef(ref).path]);
-      alert("Error al actualizar la imagen: " + err.message);
+      notify("Error al actualizar la imagen: " + err.message);
     }
   };
 
@@ -494,6 +495,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const [modalLoading, setModalLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const notify = (message) => { const ok = isSuccessNotice(message); setSuccessMsg(ok ? String(message) : ''); setErrorMsg(ok ? '' : String(message ?? '')); };
 
   // Submódulo activo de la Obra (null = Vista Principal de Tarjetas / Rectángulos)
   const [obraActiveSubmodule, setObraActiveSubmodule] = useHistoryState('obras', 'seccion', null); // incluye subcontratos
@@ -893,7 +895,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
 
   const handleUpdatePartidaFechaInicio = async (partidaObj, newStartDate) => {
-    if (partidaObj.avance_depende_de) { alert('La fecha sigue automáticamente a la partida de referencia. Modifica esa partida.'); return; }
+    if (partidaObj.avance_depende_de) { notify('La fecha sigue automáticamente a la partida de referencia. Modifica esa partida.'); return; }
     if (!newStartDate) return;
 
     const updatedPartidas = partidasList.map(p => {
@@ -941,7 +943,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   };
 
   const handleUpdatePartidaDependency = async (partidaObj, predecesora, tipoRelacion, desfaseDias) => {
-    if (partidaObj.avance_depende_de) { alert('La programación sigue automáticamente a la partida de referencia. Modifica esa partida.'); return; }
+    if (partidaObj.avance_depende_de) { notify('La programación sigue automáticamente a la partida de referencia. Modifica esa partida.'); return; }
     const updatedPartidas = partidasList.map(p => {
       if (p.partida === partidaObj.partida || (p.id && String(p.id) === String(partidaObj.id))) {
         return {
@@ -1088,7 +1090,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     await registrarEventoBitacora({ empresa: user?.empresa, obraNombre: newAcc.obra_nombre, categoria: 'Prevención', accion: `${newAcc.tipo} registrado`, detalle: `${newAcc.trabajador || 'Sin trabajador informado'} · ${newAcc.dias_perdidos} día(s) perdidos. ${newAcc.descripcion || ''}`, actor: user?.nombre || user?.email || 'Prevención de riesgos', fecha: newAcc.fecha });
     setShowAccidenteModal(false);
     const warning=await notifyWorkRecord('incidente_accidente',`Se registró un evento HSE para el ${newAcc.fecha}. Consulta el detalle en el módulo de prevención según tus permisos.`);
-    alert('Incidente / Accidente registrado con éxito.'+warning);
+    notify('Incidente / Accidente registrado con éxito.'+warning);
   };
 
   // Estado para Libro de Asistencia Digital
@@ -2399,7 +2401,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
   const handleCaptureCurrentLocationForObra = () => {
     if (!navigator.geolocation) {
-      alert('Geolocalización GPS no soportada.');
+      notify('Geolocalización GPS no soportada.');
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -2411,7 +2413,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
         });
       },
       (err) => {
-        alert('Error al obtener ubicación GPS: ' + err.message);
+        notify('Error al obtener ubicación GPS: ' + err.message);
       },
       { enableHighAccuracy: true }
     );
@@ -2608,7 +2610,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const handleSaveWorkerToObra = async (e) => {
     e.preventDefault();
     if (!newWorkerData.nombre.trim() || !newWorkerData.rut.trim()) {
-      alert('Debes ingresar Nombre completo y RUT del trabajador.');
+      notify('Debes ingresar Nombre completo y RUT del trabajador.');
       return;
     }
     setModalLoading(true);
@@ -2633,7 +2635,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
         setNewWorkerData({ nombre: '', rut: '', cargo: 'Operario', fono: '', email: '' });
       }, 1200);
     } catch(err) {
-      alert('Error asignando trabajador: ' + err.message);
+      notify('Error asignando trabajador: ' + err.message);
     } finally {
       setModalLoading(false);
     }
@@ -2643,7 +2645,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
   // 1. Eliminar Reporte de Avance
   const handleDeleteAvanceReport = async (reportId, linkedSession) => {
-    if (!canAdvanceDelete) return alert('No tienes permisos para eliminar este registro.');
+    if (!canAdvanceDelete) return notify('No tienes permisos para eliminar este registro.');
     try {
       if (linkedSession?.estado === 'historica') {
         const others = linkedSession.report_ids.filter(id => String(id)!==String(reportId));
@@ -2665,43 +2667,43 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       }
       setReportesAvanceList(prev => prev.filter(r => r.id !== reportId));
       await fetchObraDetails(selectedObra.nombre);
-      alert('Reporte de avance eliminado con éxito.');
+      notify('Reporte de avance eliminado con éxito.');
     } catch(err) {
-      alert('Error al eliminar el reporte: ' + err.message);
+      notify('Error al eliminar el reporte: ' + err.message);
     }
   };
 
   // 2. Eliminar Registro de Asistencia
   const handleDeleteAsistenciaRecord = async (asistId) => {
-    if (!canPersonnelDelete) return alert('No tienes permisos para eliminar este registro.');
+    if (!canPersonnelDelete) return notify('No tienes permisos para eliminar este registro.');
     if (!window.confirm('¿Estás seguro de que deseas eliminar este registro de asistencia?')) return;
     try {
       const { error } = await supabase.from('asistencia_personal').delete().eq('id', asistId);
       if (error) throw error;
       setAsistenciaList(prev => prev.filter(a => a.id !== asistId));
-      alert('Registro de asistencia eliminado con éxito.');
+      notify('Registro de asistencia eliminado con éxito.');
     } catch(err) {
-      alert('Error al eliminar el registro: ' + err.message);
+      notify('Error al eliminar el registro: ' + err.message);
     }
   };
 
   // 3. Eliminar Trabajador de la Obra (RRHH)
   const handleDeleteWorkerFromObra = async (workerNombre) => {
-    if (!canPersonnelDelete) return alert('No tienes permiso para eliminar trabajadores.');
+    if (!canPersonnelDelete) return notify('No tienes permiso para eliminar trabajadores.');
     if (!window.confirm(`¿Estás seguro de desasignar/eliminar a ${workerNombre} de la obra?`)) return;
     try {
       const { error } = await supabase.from('maestro_personal').delete().eq('obra_nombre', selectedObra.nombre).eq('nombre', workerNombre);
       if (error) throw error;
       setPersonalList(prev => prev.filter(p => p.nombre !== workerNombre));
-      alert('Trabajador eliminado/desasignado de la obra con éxito.');
+      notify('Trabajador eliminado/desasignado de la obra con éxito.');
     } catch(err) {
-      alert('Error al eliminar trabajador: ' + err.message);
+      notify('Error al eliminar trabajador: ' + err.message);
     }
   };
 
   // 4. Eliminar Cuadrilla de Trabajo
   const handleDeleteCuadrilla = async (cuadrillaId) => {
-    if (!canPersonnelDelete) return alert('No tienes permiso para eliminar cuadrillas.');
+    if (!canPersonnelDelete) return notify('No tienes permiso para eliminar cuadrillas.');
     if (!window.confirm('¿Estás seguro de eliminar esta cuadrilla de trabajo?')) return;
     const { error } = await supabase.from('obra_cuadrillas').delete().eq('id', cuadrillaId);
     if (error) return setErrorMsg(`No fue posible eliminar la cuadrilla: ${error.message}`);
@@ -2710,7 +2712,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
   // --- HANDLERS DE EDICIÓN ---
   const handleEditAvanceReport = (r) => {
-    if (!canAdvanceEdit) return alert('No tienes permisos para editar este registro.');
+    if (!canAdvanceEdit) return notify('No tienes permisos para editar este registro.');
     setEditingRecordId(r.id);
     setAvanceFecha(r.created_at ? r.created_at.substring(0, 10) : '');
     setAvanceItems([{ frente: r.frente || 'Frente Principal', partida_id: r.partida_id || null, partida: r.partida, unidad: r.unidad || 'UND', cantidad: r.cantidad, cuadrilla_id: r.cuadrilla_id || '', observaciones: r.observaciones || '' }]);
@@ -2720,8 +2722,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   };
 
   const handleEditAsistenciaRecord = (a) => {
-    if (!canPersonnelEdit) return alert('No tienes permisos para editar este registro.');
-    if (a._sourceTable === 'asistencia') return alert('Este marcaje pertenece al registro antiguo. Debe revisarse desde su módulo de origen.');
+    if (!canPersonnelEdit) return notify('No tienes permisos para editar este registro.');
+    if (a._sourceTable === 'asistencia') return notify('Este marcaje pertenece al registro antiguo. Debe revisarse desde su módulo de origen.');
     setEditingAttendanceRecord({id:a.id,trabajador:a.trabajador,rut:a.rut||'',fecha:attendanceDay(a),applied:a.jornada_aplicada,hours:a.jornada_ordinaria_horas ?? 9});
     setEditingRecordId(a.id);
     setAsistenciaFecha(attendanceDay(a) || chileanAttendanceToday());
@@ -2741,7 +2743,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   };
 
   const handleEditWorkerFromObra = (p) => {
-    if (!canPersonnelEdit) return alert('No tienes permiso para editar trabajadores.');
+    if (!canPersonnelEdit) return notify('No tienes permiso para editar trabajadores.');
     setEditingRecordId(p.id || p.nombre);
     setNewWorkerData({
       id: p.id,
@@ -2755,7 +2757,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   };
 
   const handleEditCuadrilla = (c) => {
-    if (!canPersonnelEdit) return alert('No tienes permiso para editar cuadrillas.');
+    if (!canPersonnelEdit) return notify('No tienes permiso para editar cuadrillas.');
     setEditingRecordId(c.id);
     setCrewError('');setCrewReason('');setCrewFrom(new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'}));
     setCuadrillaData({
@@ -2774,7 +2776,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   };
 
   const handleEditArriendo = (a) => {
-    if (!canEquipmentEdit) return alert('No tienes permiso para editar arriendos.');
+    if (!canEquipmentEdit) return notify('No tienes permiso para editar arriendos.');
     setEditingRecordId(a.id);
     setArriendoData({
       id: a.id,
@@ -2796,7 +2798,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   };
 
   const handleDeleteArriendo = async (arriendoId) => {
-    if (!canEquipmentDelete) return alert('No tienes permiso para eliminar arriendos.');
+    if (!canEquipmentDelete) return notify('No tienes permiso para eliminar arriendos.');
     if (!window.confirm('¿Estás seguro de eliminar este registro de arriendo?')) return;
 
     try {
@@ -2814,7 +2816,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const handleDownloadLibroAsistencia = () => {
     const printWindow = window.open('', '_blank', 'width=1000,height=850');
     if (!printWindow) {
-      alert('Por favor permite las ventanas emergentes en tu navegador para generar y descargar el documento del Libro de Asistencia.');
+      notify('Por favor permite las ventanas emergentes en tu navegador para generar y descargar el documento del Libro de Asistencia.');
       return;
     }
 
@@ -2915,7 +2917,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const handlePrintBitacora = () => {
     const printWindow = window.open('', '_blank', 'width=1000,height=850');
     if (!printWindow) {
-      alert('Permite las ventanas emergentes para generar el PDF de la Bitácora de Obra.');
+      notify('Permite las ventanas emergentes para generar el PDF de la Bitácora de Obra.');
       return;
     }
 
@@ -3043,7 +3045,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const handleSaveArriendo = async (e) => {
     e.preventDefault();
     if (!arriendoData.equipo.trim() || !arriendoData.proveedor.trim()) {
-      alert('Debes ingresar el Nombre del Equipo y el Proveedor Arrendador (Empresa Arrendadora).');
+      notify('Debes ingresar el Nombre del Equipo y el Proveedor Arrendador (Empresa Arrendadora).');
       return;
     }
 
@@ -3051,7 +3053,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
     let currencyFields;
     try { currencyFields = rentalCurrency(arriendoData); }
-    catch (error) { alert(error.message); return; }
+    catch (error) { notify(error.message); return; }
     const newArriendo = {
       id: targetId,
       equipo: arriendoData.equipo.trim(),
@@ -3218,6 +3220,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
   return (
     <div className="space-y-4">
+      <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />
       {machineryCharge.dialog}
       {reportDateConfirmation.dialog}
       {selectedObra&&machineryChargeError&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{machineryChargeError}</p>}
@@ -6486,7 +6489,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                             if (!confirm(`¿Eliminar el grupo "${p.partida}"?`)) return;
                                             try {
                                               await deleteWorkBudgetItem(p, true);
-                                            } catch (err) { alert('Error: ' + err.message); }
+                                            } catch (err) { notify('Error: ' + err.message); }
                                           }}
                                           className="p-1 text-slate-600 hover:text-red-700 transition cursor-pointer"
                                           title="Eliminar Grupo"
@@ -6581,7 +6584,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                         await deleteWorkBudgetItem(p, false);
                                       } catch (err) {
                                         console.error('Error al eliminar partida:', err);
-                                        alert('Error al eliminar la partida de la base de datos: ' + err.message);
+                                        notify('Error al eliminar la partida de la base de datos: ' + err.message);
                                       }
                                     }}
                                     className="p-1 text-slate-500 hover:text-red-700 transition cursor-pointer"
@@ -8744,7 +8747,6 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               </div>
             )}
 
-            <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />
 
             <form onSubmit={submitAsistencia} className="space-y-4">
               <AttendanceDateField mode={asistenciaMode} value={asistenciaFecha} onChange={date=>{setAsistenciaFecha(date);setAttendanceWorkerIds([]);if(!editingAttendanceRecord)setAsistenciaData(current=>({...current,trabajador:'',rut:''}));}}/>
@@ -8893,7 +8895,6 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <button onClick={() => setActiveModal(null)} className="text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
-            <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />
 
             <form onSubmit={submitAvance} className="space-y-4">
               
@@ -9092,7 +9093,6 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <button onClick={() => setActiveModal(null)} className="text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
-            <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />
 
             <form onSubmit={submitMaquinaria} className="space-y-4">
               <div>
@@ -9204,7 +9204,6 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <button onClick={() => setActiveModal(null)} className="text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
-            <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />
 
             <form id="material-movement" onSubmit={submitMateriales} className="space-y-4">
               <label className="block text-xs font-bold text-slate-600">Fecha del ingreso / movimiento
@@ -9313,7 +9312,6 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               </div>
             )}
 
-            <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />
 
             <form onSubmit={handleSaveObraGPS} className="space-y-4">
               
@@ -9454,7 +9452,6 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   Configura primero la ubicación GPS de la obra. Sin coordenadas, el servidor rechazará el marcaje.
                 </div>
               )}
-              <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />
             </div>
 
             <div className="flex flex-wrap gap-2 pt-2">
@@ -9975,11 +9972,11 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   setShowCreateObraModal(false);
                   fetchObras();
                   if (createdObra) setSelectedObra(createdObra);
-                  alert('Obra creada con éxito.');
+                  notify('Obra creada con éxito.');
                 } catch (err) {
                   const duplicateName = err?.code === '23505'
                     && ['obras_nombre_key', 'obras_empresa_nombre_key'].some(constraint => String(err?.message || '').includes(constraint));
-                  alert(duplicateName
+                  notify(duplicateName
                     ? `Ya existe una obra llamada "${newObraForm.nombre.trim()}" en esta empresa. Usa un nombre diferente.`
                     : 'Error al crear obra: ' + err.message);
                 } finally {
@@ -10155,7 +10152,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             { id: Date.now() + 3, nombre: 'Hormigonado de Cimientos', fecha_inicio: '2026-03-26', fecha_fin: '2026-04-15', duracion_dias: 20, avance_pct: 30 }
                           ];
                           setPlanificacionList(prev => [...prev, ...mockTasks]);
-                          alert(`¡Archivo MS Project "${file.name}" cargado! Se importaron ${mockTasks.length} tareas a la nueva obra.`);
+                          notify(`¡Archivo MS Project "${file.name}" cargado! Se importaron ${mockTasks.length} tareas a la nueva obra.`);
                         }
                       }}
                       className="w-full text-xs text-slate-800 cursor-pointer"
@@ -10375,9 +10372,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
                   setShowPartidaModal(false);
                   await fetchObraDetails(selectedObra.nombre);
-                  alert('Partida guardada con éxito en la obra.');
+                  notify('Partida guardada con éxito en la obra.');
                 } catch (err) {
-                  alert('Error al guardar partida: ' + err.message);
+                  notify('Error al guardar partida: ' + err.message);
                 } finally {
                   setModalLoading(false);
                 }
@@ -10525,7 +10522,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   return setErrorMsg(`No fue posible guardar las fechas: ${error.message}`);
                 }
                 setShowFechasObraModal(false);
-                alert('Fechas de Inicio Real y Hito: Fecha de Término de Obra guardadas con éxito.');
+                notify('Fechas de Inicio Real y Hito: Fecha de Término de Obra guardadas con éxito.');
               }}
               className="space-y-4 text-xs"
             >
@@ -10602,7 +10599,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 });
 
                 setShowEditSueldoModal(false);
-                alert(`Remuneración y asignaciones de ${editingWorkerData.nombre} actualizadas con éxito.`);
+                notify(`Remuneración y asignaciones de ${editingWorkerData.nombre} actualizadas con éxito.`);
               }}
               className="space-y-4 text-xs"
             >
@@ -10737,7 +10734,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 });
 
                 setShowProyeccionMasivaRrhhModal(false);
-                alert(`Proyección masiva aplicada exitosamente. Se ha actualizado la nómina y el Costo Empresa para ${allWorkerNames.length} trabajadores.`);
+                notify(`Proyección masiva aplicada exitosamente. Se ha actualizado la nómina y el Costo Empresa para ${allWorkerNames.length} trabajadores.`);
               }}
               className="space-y-4 text-xs"
             >
@@ -10843,7 +10840,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   return updated;
                 });
                 setShowAsignacionPeriodoModal(false);
-                alert(`Asignación "${editingAsignacionData.concepto}" guardada con éxito para el período configurado.`);
+                notify(`Asignación "${editingAsignacionData.concepto}" guardada con éxito para el período configurado.`);
               }}
               className="space-y-4 text-xs"
             >
@@ -11368,7 +11365,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 }
 
                 setShowActividadModal(false);
-                alert('Actividad guardada con éxito en la planificación.');
+                notify('Actividad guardada con éxito en la planificación.');
               }}
               className="space-y-3 text-xs"
             >
@@ -11458,7 +11455,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               onSubmit={async (e) => {
                 e.preventDefault();
                 if (!bitacoraNoteFormData.comentario.trim()) {
-                  alert('Debes ingresar el contenido del comentario o información.');
+                  notify('Debes ingresar el contenido del comentario o información.');
                   return;
                 }
                 setModalLoading(true);
@@ -11482,9 +11479,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
                   setBitacoraNotasList(prev => [...prev, insData ? insData[0] : payload]);
                   setShowBitacoraNoteModal(false);
-                  alert('¡Nota / Comentario agregado a la Bitácora con éxito!');
+                  notify('¡Nota / Comentario agregado a la Bitácora con éxito!');
                 } catch (err) {
-                  alert('Error al guardar nota de bitácora: ' + err.message);
+                  notify('Error al guardar nota de bitácora: ' + err.message);
                 } finally {
                   setModalLoading(false);
                 }

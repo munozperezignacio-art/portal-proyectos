@@ -4,6 +4,7 @@ import { supabase } from '../supabaseClient';
 import {loadEconomicIndicator} from '../utils/economicIndicatorsCache';
 import ModuleHeader from './ModuleHeader';
 import CornerNotice from './CornerNotice';
+import { isSuccessNotice } from '../utils/noticeTone';
 import { formatRut } from '../utils/rutUtils';
 import useUserPermissions from '../utils/useUserPermissions';
 import { can } from '../utils/permissionsCatalog';
@@ -118,6 +119,7 @@ function Personal({ user, onBack }) {
   const [editingWorker, setEditingWorker] = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const notify = (message) => { const ok = isSuccessNotice(message); setSuccessMsg(ok ? String(message) : ''); setErrorMsg(ok ? '' : String(message ?? '')); };
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [rrhhAIEnabled, setRrhhAIEnabled] = useState(false);
 
@@ -316,7 +318,7 @@ function Personal({ user, onBack }) {
     if (!window.confirm(`¿Eliminar el formato “${template.titulo}”?`)) return;
     if (!template.created_at) { setPlantillasContrato(current => current.filter(item => item.id !== template.id)); return; }
     const { error } = await supabase.from('rrhh_formatos_documentos').delete().eq('id', template.id);
-    if (error) { alert(`No fue posible eliminar el formato: ${error.message}`); return; }
+    if (error) { notify(`No fue posible eliminar el formato: ${error.message}`); return; }
     await fetchContractTemplates();
   };
 
@@ -362,7 +364,7 @@ function Personal({ user, onBack }) {
     const rows = (items, totalLabel, total) => `${items.filter(item => item[1] !== 0 || item[2]).map(item => `<tr><td>${escape(item[0])}</td><td class="amount">${item[3] ? '-' : ''}${money(item[1])}</td></tr>`).join('')}<tr class="total"><td>${totalLabel}</td><td class="amount">${totalLabel.includes('DESCUENTOS') ? '-' : ''}${money(total)}</td></tr>`;
     const employerRut = user?.empresa_rut || user?.rut_empresa || 'No informado';
     const printWindow = window.open('', '_blank', 'noopener,noreferrer');
-    if (!printWindow) { alert('El navegador bloqueó la ventana de impresión. Habilita las ventanas emergentes para Obraxis.'); return; }
+    if (!printWindow) { notify('El navegador bloqueó la ventana de impresión. Habilita las ventanas emergentes para Obraxis.'); return; }
     printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Liquidación ${escape(worker.nombre)} · ${escape(period)}</title><style>
       @page{size:letter portrait;margin:12mm}*{box-sizing:border-box}body{margin:0;color:#172033;font-family:Arial,Helvetica,sans-serif;font-size:10.5px;line-height:1.35}.sheet{width:100%;max-width:190mm;margin:auto}.top{display:grid;grid-template-columns:1.3fr .7fr;border:1.4px solid #172033}.brand{padding:14px}.brand h1{margin:0;font-size:17px;text-transform:uppercase;letter-spacing:.5px}.brand p{margin:4px 0 0;color:#536176}.control{border-left:1px solid #172033;padding:12px}.control div{display:flex;justify-content:space-between;gap:8px;margin:3px 0}.title{text-align:center;font-weight:800;font-size:15px;letter-spacing:1px;margin:18px 0 10px;text-transform:uppercase}.worker{width:100%;border-collapse:collapse;border:1px solid #9aa5b5;margin-bottom:14px}.worker th{width:18%;background:#eef1f5;text-align:left;color:#39465b}.worker th,.worker td{border:1px solid #c8ced8;padding:6px 8px}.columns{display:grid;grid-template-columns:1fr 1fr;gap:12px}.block{border:1px solid #9aa5b5}.block h2{margin:0;padding:7px 9px;background:#172033;color:white;font-size:10px;letter-spacing:.4px;text-transform:uppercase}.block table{width:100%;border-collapse:collapse}.block td{padding:6px 9px;border-bottom:1px solid #e2e6eb}.amount{text-align:right;font-family:'Courier New',monospace;font-weight:700;white-space:nowrap}.total td{border-top:1.5px solid #172033;border-bottom:0;background:#eef1f5;font-weight:800}.bases{display:flex;gap:18px;margin:12px 0;padding:7px 9px;border:1px solid #c8ced8;background:#f7f8fa}.bases b{margin-right:4px}.net{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:12px 14px;border:2px solid #172033}.net span{font-size:12px;font-weight:800;text-transform:uppercase}.net strong{font-family:'Courier New',monospace;font-size:20px}.legal{margin-top:10px;color:#536176;font-size:9px;text-align:justify}.signatures{display:grid;grid-template-columns:1fr 1fr;gap:65px;margin-top:60px}.signature{border-top:1px solid #172033;text-align:center;padding-top:6px;font-weight:700}.signature small{display:block;color:#68758a;font-weight:400;margin-top:2px}.footer{display:flex;justify-content:space-between;border-top:1px solid #c8ced8;margin-top:22px;padding-top:6px;color:#68758a;font-size:8.5px}.actions{text-align:center;margin:18px}.actions button{background:#172033;color:white;border:0;border-radius:7px;padding:11px 20px;font-weight:700;cursor:pointer}@media print{.actions{display:none}.sheet{max-width:none}}
     </style></head><body><div class="sheet"><section class="top"><div class="brand"><h1>${escape(user?.empresa || 'Empresa')}</h1><p>RUT empresa: ${escape(employerRut)}</p></div><div class="control"><div><b>Documento</b><span>Liquidación de remuneraciones</span></div><div><b>Período</b><span>${escape(period)}</span></div><div><b>Folio</b><span>LIQ-${escape(periodValue)}-${escape(worker.id || worker.rut || '')}</span></div></div></section><div class="title">Liquidación de sueldo</div>
@@ -562,13 +564,13 @@ function Personal({ user, onBack }) {
       setPersonal(prev => prev.map(p => p.id === assignModalData.workerId ? { ...p, ...payload } : p));
       setShowAssignObraModal(false);
     } catch (err) {
-      alert('Error asignando trabajador a obra: ' + err.message);
+      notify('Error asignando trabajador a obra: ' + err.message);
     }
   };
 
   const handleDownloadAssignmentHistory = async () => {
-    if (!assignmentReport.desde || !assignmentReport.hasta) return alert('Selecciona el inicio y término del período.');
-    if (assignmentReport.desde > assignmentReport.hasta) return alert('La fecha de inicio no puede ser posterior a la fecha de término.');
+    if (!assignmentReport.desde || !assignmentReport.hasta) return notify('Selecciona el inicio y término del período.');
+    if (assignmentReport.desde > assignmentReport.hasta) return notify('La fecha de inicio no puede ser posterior a la fecha de término.');
     setDownloadingAssignments(true);
     try {
       let query = supabase
@@ -582,7 +584,7 @@ function Personal({ user, onBack }) {
       if (assignmentReport.trabajadorId) query = query.eq('trabajador_id', Number(assignmentReport.trabajadorId));
       const { data, error } = await query;
       if (error) throw error;
-      if (!data?.length) return alert('No existen asignaciones dentro del período seleccionado.');
+      if (!data?.length) return notify('No existen asignaciones dentro del período seleccionado.');
 
       const reportStart = new Date(`${assignmentReport.desde}T12:00:00`);
       const reportEnd = new Date(`${assignmentReport.hasta}T12:00:00`);
@@ -630,7 +632,7 @@ function Personal({ user, onBack }) {
       const safeCompany = String(user?.empresa || 'Obraxis').replace(/[^a-z0-9]+/gi, '_');
       XLSX.writeFile(workbook, `Historial_Asignaciones_${safeCompany}_${assignmentReport.desde}_${assignmentReport.hasta}.xlsx`);
     } catch (err) {
-      alert(`No fue posible generar el historial: ${err.message}`);
+      notify(`No fue posible generar el historial: ${err.message}`);
     } finally {
       setDownloadingAssignments(false);
     }
@@ -737,10 +739,10 @@ function Personal({ user, onBack }) {
 
       setIndicadores(updated);
       localStorage.setItem('indicadores_previsionales_chile', JSON.stringify(updated));
-      alert(`Indicadores recuperados del respaldo central:\n\n• UF (${uf.date}): $${ufVal.toLocaleString('es-CL')}\n• UTM (${utm.date.slice(0,7)}): $${utmVal.toLocaleString('es-CL')}\nLos demás parámetros legales conservan su configuración.`);
+      notify(`Indicadores recuperados del respaldo central:\n\n• UF (${uf.date}): $${ufVal.toLocaleString('es-CL')}\n• UTM (${utm.date.slice(0,7)}): $${utmVal.toLocaleString('es-CL')}\nLos demás parámetros legales conservan su configuración.`);
     } catch (e) {
       console.warn("Error en actualización de indicadores:", e);
-      alert('No se pudieron recuperar UF y UTM. Se conservan los parámetros anteriores; no se presentan como actualizados.');
+      notify('No se pudieron recuperar UF y UTM. Se conservan los parámetros anteriores; no se presentan como actualizados.');
     } finally {
       setUpdatingIndicadores(false);
     }
@@ -760,6 +762,7 @@ function Personal({ user, onBack }) {
   if (!canView) return <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center text-sm font-bold text-amber-900">Tu perfil no tiene permiso para ver Recursos Humanos.</div>;
   return (
     <div className="space-y-6">
+      <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />
       {canDownloadStatistics&&showMonthlyReport&&<MonthlyWorkerAssignments key={user.empresa} company={user.empresa} workers={personal} initialSelected={selectedWorkerIds} onClose={()=>setShowMonthlyReport(false)}/>}
       {canDelete&&exitWorker&&<WorkerExitReview key={exitWorker.id} worker={exitWorker} company={user.empresa} centers={centrosGestion} canRead={can(user,permissions,'rrhh.imputaciones.ver')} canApprove={can(user,permissions,'rrhh.imputaciones.aprobar')} onClose={()=>setExitWorker(null)} onDone={()=>{setExitWorker(null);fetchData();}}/>}
       {canEdit&&centerWorkerIds.length>0&&<WorkerCenterAssignments company={user.empresa} workers={personal.filter(worker=>worker.empresa===user.empresa&&centerWorkerIds.includes(String(worker.id)))} centers={centrosGestion} assignments={workerCenterLinks} obras={obras} onClose={()=>setCenterWorkerIds([])} onPrimaryAssigned={async result=>{const refreshed=await fetchData();setAssignmentNotice(`${result.asignados} obras principales actualizadas · ${result.omitidos} sin cambios. Historial y centros adicionales conservados.${refreshed?'':' Recarga el listado para ver los cambios.'}`);}} onSaved={async result=>{const refreshed=await fetchData();setAssignmentNotice(`${result.agregados} vínculos agregados · ${result.omitidos} ya existían · ${result.finalizados} finalizados. El centro principal y los costos se conservaron.${refreshed?'':' No se pudo refrescar el listado; recarga la pantalla.'}`);}}/>}
@@ -1462,8 +1465,8 @@ function Personal({ user, onBack }) {
 
                   <button
                     onClick={() => {
-                      if (!generatedContractText) { alert('Por favor selecciona un trabajador y una plantilla para emitir.'); return; }
-                      alert('Contrato generado y listo para guardar en la Ficha del Trabajador.');
+                      if (!generatedContractText) { notify('Por favor selecciona un trabajador y una plantilla para emitir.'); return; }
+                      notify('Contrato generado y listo para guardar en la Ficha del Trabajador.');
                     }}
                     className="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
                   >
@@ -1583,7 +1586,7 @@ function Personal({ user, onBack }) {
               </div>
 
               <button
-                onClick={() => { alert('Documento subido y adjuntado con éxito a la ficha del trabajador.'); setShowDocModal(false); }}
+                onClick={() => { notify('Documento subido y adjuntado con éxito a la ficha del trabajador.'); setShowDocModal(false); }}
                 className="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
@@ -1605,7 +1608,6 @@ function Personal({ user, onBack }) {
               <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
-            <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />
 
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               
@@ -2199,7 +2201,7 @@ function Personal({ user, onBack }) {
                 setIndicadores(updated);
                 localStorage.setItem('indicadores_previsionales_chile', JSON.stringify(updated));
                 setShowEditIndicadoresModal(false);
-                alert('¡Indicadores previsionales guardados con éxito!');
+                notify('¡Indicadores previsionales guardados con éxito!');
               }}
               className="space-y-3 text-xs"
             >

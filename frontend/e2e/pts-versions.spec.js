@@ -32,7 +32,7 @@ test('nueva versión exige documento y versión distinta, y deja la anterior en 
   const version=page.locator('input[value="v1.1"]');
   await expect(version).toHaveCount(1);
   await page.getByRole('button',{name:'Guardar nueva versión'}).click();
-  expect(alerts.at(-1)).toContain('adjunta el documento actualizado');
+  await expect(page.getByRole('alert')).toContainText('adjunta el documento actualizado');
   await page.locator('input[type=file]').setInputFiles(pdf('excavacion-v2.pdf'));
   await expect(page.getByText('Archivo listo: excavacion-v2.pdf')).toBeVisible();
   await page.getByRole('button',{name:'Guardar nueva versión'}).click();
@@ -59,7 +59,7 @@ test('si otra persona guardó antes, no se pisa su cambio',async({page})=>{
   await page.getByRole('button',{name:'Editar',exact:true}).click();
   await page.evaluate(()=>{window.staleNext=true;});
   await page.getByRole('button',{name:'Guardar cambios'}).click();
-  await expect.poll(()=>alerts.at(-1)).toContain('No se pudo guardar');
+  await expect(page.getByRole('alert')).toContainText('No se pudo guardar');
   await expect(page.getByRole('heading',{name:'Editar PTS'})).toBeVisible();
 });
 
