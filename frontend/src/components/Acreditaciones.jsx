@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useHistoryState } from '../utils/moduleHistory';
 import { supabase } from '../supabaseClient';
 import ModuleHeader from './ModuleHeader';
 import { formatRut } from '../utils/rutUtils';
@@ -23,7 +24,7 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
   const canApprove = can(user, permissions, 'acreditaciones.subcontratos.aprobar');
   const canConfigure = can(user, permissions, 'acreditaciones.subcontratos.configurar');
   // Apartado activo del módulo: '' (Menú Principal), 'acreditarme', 'subcontratos', 'config_docs'
-  const [activeSection, setActiveSection] = useState('');
+  const [activeSection, setActiveSection] = useHistoryState('acreditaciones', 'seccion', '');
 
   // Sub-pestañas internas dentro de "Acreditarme"
   const [acreditarmeSubTab, setAcreditarmeSubTab] = useState('enviar'); // 'enviar' | 'docs_personal' | 'historial'

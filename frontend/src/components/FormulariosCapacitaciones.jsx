@@ -4,6 +4,7 @@ import FormResponses from './FormResponses';
 import NotifiableAnswers from './NotifiableAnswers';
 import {MatrixList,newMatrixRows} from './QuestionMatrixDesigner';
 import React, { useState, useEffect } from 'react';
+import { useHistoryState } from '../utils/moduleHistory';
 import { supabase } from '../supabaseClient';
 import ModuleHeader from './ModuleHeader';
 import CornerNotice from './CornerNotice';
@@ -46,7 +47,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
   const canSend = can(user, permissions, 'formularios.formularios.enviar');
   const canReview = can(user, permissions, 'formularios.formularios.revisar');
   const canDownload = can(user, permissions, 'formularios.formularios.descargar');
-  const [activeTab, setActiveTab] = useState('menu'); // menu, designer, forms_list, capacitaciones, respuestas
+  const [activeTab, setActiveTab] = useHistoryState('formularios_capacitaciones', 'seccion', 'menu'); // menu, designer, forms_list, capacitaciones, respuestas
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);

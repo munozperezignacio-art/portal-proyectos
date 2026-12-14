@@ -13,7 +13,7 @@ import useUserPermissions from './utils/useUserPermissions';
 import RoleExplorer from './components/RoleExplorer';
 import {moduleHasViewAccess} from './utils/companyPermissions';
 import {ENEX_PENDING_PATH, canOpenPersonalFuel} from './utils/enexNavigation';
-import {moduleFromSearch, moduleUrl, nextModuleEntry, isDashboardPath} from './utils/moduleHistory';
+import {moduleFromSearch, moduleUrl, moduleState, nextModuleEntry, isDashboardPath} from './utils/moduleHistory';
 import { BRANDING_COLUMNS, companyLogoSrc, withLegacyLogo } from './utils/companyLogo';
 
 // Cada módulo operativo se descarga solo cuando el usuario lo abre. Esto acelera el ingreso al portal y al dashboard.
@@ -155,7 +155,7 @@ function App() {
   useEffect(() => {
     if (!user) return;
     const entry = nextModuleEntry(currentModule, window.location);
-    if (entry) window.history.pushState({}, '', entry);
+    if (entry) window.history.pushState(moduleState(currentModule), '', entry);
   }, [currentModule, path, user]);
   const [notificationDetail, setNotificationDetail] = useState(null);
   const [notificationRecord,setNotificationRecord]=useState(null);
