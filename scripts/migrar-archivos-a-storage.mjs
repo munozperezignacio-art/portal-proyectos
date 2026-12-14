@@ -3,7 +3,7 @@
 // de Postgres (logos, imágenes de obras, PDF de procedimientos y PTS, facturas,
 // firmas de asistencia y fotos/firmas de checklists).
 //
-// Requiere la migración 20261214190000_archivos_en_storage.sql ya aplicada.
+// Requiere la migración 20261214194911_archivos_en_storage.sql ya aplicada.
 //
 //   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/migrar-archivos-a-storage.mjs           # sólo cuenta
 //   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/migrar-archivos-a-storage.mjs --apply   # traslada
