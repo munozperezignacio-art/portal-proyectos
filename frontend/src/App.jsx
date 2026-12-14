@@ -626,7 +626,7 @@ function App() {
           <button
             onClick={() => setDesktopSidebarOpen(false)}
             title="Ocultar menú lateral"
-            className="p-1.5 hover:bg-slate-200 rounded-lg text-slate-400 hover:text-slate-600 transition cursor-pointer shrink-0"
+            className="p-1.5 hover:bg-slate-200 rounded-xl text-slate-400 hover:text-slate-600 transition cursor-pointer shrink-0"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -668,7 +668,7 @@ function App() {
         </div>
 
         {/* Menu Navigation Links */}
-        {personalFuelAccess&&<button className="mx-4 my-2 rounded-lg border p-2 text-sm font-bold" onClick={()=>{setCurrentModule('combustibles');navigateTo(ENEX_PENDING_PATH);}}>Mis combustibles</button>}
+        {personalFuelAccess&&<button className="mx-4 my-2 rounded-xl border p-2 text-sm font-bold" onClick={()=>{setCurrentModule('combustibles');navigateTo(ENEX_PENDING_PATH);}}>Mis combustibles</button>}
         <RoleExplorer key={user.id+':'+user.empresa} user={user} name={preview?.role.nombre||''} onChange={switchRole}/>
         <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto">
           {/* Dashboard/Inicio */}
@@ -745,7 +745,7 @@ function App() {
           <div className="flex items-center gap-3">
             <button 
               onClick={() => setSidebarOpen(true)}
-              className="p-1 hover:bg-white/10 rounded-lg cursor-pointer transition"
+              className="p-1 hover:bg-white/10 rounded-xl cursor-pointer transition"
             >
               <Menu className="w-6 h-6 text-white" />
             </button>
@@ -781,7 +781,7 @@ function App() {
                     </span>
                   </div>
                 </div>
-                <button onClick={() => setSidebarOpen(false)} className="p-1 hover:bg-slate-200 rounded-lg cursor-pointer">
+                <button onClick={() => setSidebarOpen(false)} className="p-1 hover:bg-slate-200 rounded-xl cursor-pointer">
                   <X className="w-5 h-5 text-slate-500" />
                 </button>
               </div>
@@ -881,7 +881,7 @@ function App() {
 
         {/* MAIN PANEL CONTENT (Desktop & Mobile) */}
         <main className="p-3 sm:p-5 lg:p-8 flex-1 max-w-7xl w-full mx-auto space-y-5 sm:space-y-6">
-          {preview&&<div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><div><strong>Ver como {preview.role.nombre} · Solo lectura</strong><p className="mt-1 text-xs">Esta vista no permite crear, editar, eliminar ni enviar registros. Tu sesión sigue siendo la de administrador.</p></div><button type="button" onClick={()=>switchRole(null)} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-bold">Volver a mi rol</button></div>}
+          {preview&&<div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><div><strong>Ver como {preview.role.nombre} · Solo lectura</strong><p className="mt-1 text-xs">Esta vista no permite crear, editar, eliminar ni enviar registros. Tu sesión sigue siendo la de administrador.</p></div><button type="button" onClick={()=>switchRole(null)} className="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-bold">Volver a mi rol</button></div>}
           <React.Suspense fallback={<ModuleLoader />}>
           {currentModule!=='dashboard' && modulePermissionsLoading ? <ModuleLoader/> : !canAccessCurrentModule ? <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950">Este módulo no está habilitado para tu empresa o perfil. <button type="button" onClick={()=>setCurrentModule('dashboard')} className="ml-2 font-bold underline">Volver al inicio</button></div> : currentModule === 'dashboard' ? (
             <div className="space-y-6">
@@ -912,7 +912,7 @@ function App() {
                     className="group bg-white border border-slate-250 rounded-2xl p-5 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer relative overflow-hidden flex items-start gap-4 min-h-[110px]"
                   >
                     {/* Dot Indicador (Azul) */}
-                    <button onClick={event => toggleFavorite(event, m.id)} title={favorites.includes(m.id) ? 'Quitar de favoritos' : 'Agregar a favoritos'} className={`absolute right-3 top-3 rounded-lg p-1.5 transition ${favorites.includes(m.id) ? 'bg-amber-100 text-amber-600' : 'text-slate-300 hover:bg-slate-100 hover:text-amber-500'}`}><Star className={`h-4 w-4 ${favorites.includes(m.id) ? 'fill-current' : ''}`} /></button>
+                    <button onClick={event => toggleFavorite(event, m.id)} title={favorites.includes(m.id) ? 'Quitar de favoritos' : 'Agregar a favoritos'} className={`absolute right-3 top-3 rounded-xl p-1.5 transition ${favorites.includes(m.id) ? 'bg-amber-100 text-amber-600' : 'text-slate-300 hover:bg-slate-100 hover:text-amber-500'}`}><Star className={`h-4 w-4 ${favorites.includes(m.id) ? 'fill-current' : ''}`} /></button>
                     
                     {/* Icono del Módulo */}
                     <div className="p-3.5 bg-primary/10 text-primary rounded-xl group-hover:bg-primary group-hover:text-white transition-all duration-300 mt-1">

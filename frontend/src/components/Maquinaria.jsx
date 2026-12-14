@@ -1018,7 +1018,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
             {/* Tarjeta 1: Maquinarias y Equipos */}
             <div 
               onClick={() => allowed('inventario','ver') && setActiveSection('inventario')} aria-disabled={!allowed('inventario','ver')}
-              className="group bg-white border border-slate-200 rounded-3xl p-5 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]"
+              className="group bg-white border border-slate-200 rounded-2xl p-5 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]"
             >
               <div className="flex items-start justify-between">
                 <div className="p-3.5 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300">
@@ -1040,7 +1040,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
               </div>
             </div>
 
-            <div onClick={() => allowed('estadisticas','ver') && setActiveSection('estadisticas')} aria-disabled={!allowed('estadisticas','ver')} className="group bg-white border border-slate-200 rounded-3xl p-5 shadow-xs hover:shadow-md hover:border-cyan-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]">
+            <div onClick={() => allowed('estadisticas','ver') && setActiveSection('estadisticas')} aria-disabled={!allowed('estadisticas','ver')} className="group bg-white border border-slate-200 rounded-2xl p-5 shadow-xs hover:shadow-md hover:border-cyan-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]">
               <div className="flex items-start justify-between"><div className="p-3.5 bg-cyan-50 text-cyan-700 rounded-2xl group-hover:bg-cyan-700 group-hover:text-white transition"><BarChart3 className="w-5 h-5" /></div><span className="text-[9px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 uppercase">{fallasList.length} fallas</span></div>
               <div className="space-y-1 mt-3"><h3 className="font-extrabold text-slate-850 text-xs uppercase tracking-wider group-hover:text-cyan-700">Estadísticas y confiabilidad</h3><p className="text-[11px] text-slate-500 leading-snug">Utilización, consumo, mantenciones, fallas, detenciones y desempeño por equipo.</p></div>
               <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] font-extrabold text-cyan-700"><span>Analizar Flota</span><ChevronRight className="w-3.5 h-3.5" /></div>
@@ -1049,7 +1049,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
             {/* Tarjeta 2: Asignación de Equipos */}
             <div 
               onClick={() => allowed('asignaciones','ver') && setActiveSection('asignaciones')} aria-disabled={!allowed('asignaciones','ver')}
-              className="group bg-white border border-slate-200 rounded-3xl p-5 shadow-xs hover:shadow-md hover:border-blue-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]"
+              className="group bg-white border border-slate-200 rounded-2xl p-5 shadow-xs hover:shadow-md hover:border-blue-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]"
             >
               <div className="flex items-start justify-between">
                 <div className="p-3.5 bg-blue-50 text-blue-600 rounded-2xl group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
@@ -1074,7 +1074,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
             {/* Tarjeta 3: Uso de Equipos */}
             <div 
               onClick={() => allowed('uso','ver') && setActiveSection('uso')} aria-disabled={!allowed('uso','ver')}
-              className="group bg-white border border-slate-200 rounded-3xl p-5 shadow-xs hover:shadow-md hover:border-emerald-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]"
+              className="group bg-white border border-slate-200 rounded-2xl p-5 shadow-xs hover:shadow-md hover:border-emerald-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]"
             >
               <div className="flex items-start justify-between">
                 <div className="p-3.5 bg-emerald-50 text-emerald-600 rounded-2xl group-hover:bg-emerald-600 group-hover:text-white transition-all duration-300">
@@ -1099,7 +1099,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
             {/* Tarjeta 4: Reserva y Disponibilidad */}
             <div 
               onClick={() => allowed('reservas','ver') && setActiveSection('reservas')} aria-disabled={!allowed('reservas','ver')}
-              className="group bg-white border border-slate-200 rounded-3xl p-5 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]"
+              className="group bg-white border border-slate-200 rounded-2xl p-5 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]"
             >
               <div className="flex items-start justify-between">
                 <div className="p-3.5 bg-primary/5 text-primary rounded-2xl group-hover:bg-primary-hover group-hover:text-white transition-all duration-300">
@@ -1124,7 +1124,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
             {/* Tarjeta 5: Arriendos a Terceros */}
             <div 
               onClick={() => allowed('arriendos','ver') && setActiveSection('arriendos')} aria-disabled={!allowed('arriendos','ver')}
-              className="group bg-white border border-slate-200 rounded-3xl p-5 shadow-xs hover:shadow-md hover:border-amber-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]"
+              className="group bg-white border border-slate-200 rounded-2xl p-5 shadow-xs hover:shadow-md hover:border-amber-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[190px]"
             >
               <div className="flex items-start justify-between">
                 <div className="p-3.5 bg-amber-50 text-amber-600 rounded-2xl group-hover:bg-amber-600 group-hover:text-white transition-all duration-300">
@@ -1145,7 +1145,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                 <ChevronRight className="w-3.5 h-3.5 text-amber-600 group-hover:translate-x-1 transition-transform shrink-0" />
               </div>
             </div>
-            {permissions['maquinaria.enex.ver'] === true && <button type="button" onClick={() => setActiveSection('enex')} className="group text-left bg-white border border-slate-200 rounded-3xl p-5 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-primary transition-all duration-300 flex flex-col justify-between min-h-[190px]">
+            {permissions['maquinaria.enex.ver'] === true && <button type="button" onClick={() => setActiveSection('enex')} className="group text-left bg-white border border-slate-200 rounded-2xl p-5 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-primary transition-all duration-300 flex flex-col justify-between min-h-[190px]">
               <div className="flex items-start justify-between"><div className="p-3.5 bg-primary/5 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition"><Fuel className="w-5 h-5" /></div><span className="text-[9px] font-extrabold px-2.5 py-0.5 rounded-full bg-primary/5 text-primary uppercase">Enex</span></div>
               <div className="space-y-1 mt-3"><h3 className="font-extrabold text-slate-850 text-xs uppercase tracking-wider group-hover:text-primary">Combustible Enex</h3><p className="text-[11px] text-slate-500 leading-snug">Cargas, consumo y asignaciones a obras o centros de gestión.</p></div>
               <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] font-extrabold text-primary"><span>Gestionar combustible</span><ChevronRight className="w-3.5 h-3.5" /></div>
@@ -1173,7 +1173,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
       {/* 5. SUBMÓDULO 3: USO DE EQUIPOS */}
       {activeSection === 'uso' && allowed('uso','ver') && (
-        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-6">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-6">
           <div className="flex justify-between items-center border-b border-slate-100 pb-3">
             <div>
               <h3 className="text-sm font-extrabold text-slate-850 uppercase tracking-wider">Registro Operacional de Horómetros y Combustible</h3>
@@ -1246,7 +1246,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
       {activeSection === 'estadisticas' && allowed('estadisticas','ver') && (
         <div className="space-y-5 animate-in fade-in duration-200">
-          <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
+          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div><h3 className="text-sm font-extrabold text-slate-900 uppercase tracking-wider">Estadísticas y confiabilidad de flota</h3><p className="text-xs text-slate-500">Indicadores de uso, consumo, mantenibilidad y disponibilidad operacional.</p></div>
               <div className="flex flex-wrap gap-2">
@@ -1262,27 +1262,27 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
             {statsUso.some(log=>log.tarifa_uf&&log.tarifa_diaria_aplicada==null&&!ufValues.some(q=>q.fecha===log.fecha))&&<p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 xl:col-span-2">Costo parcial: hay reportes en UF pendientes de la cotización exacta de su fecha. No se han incluido en los totales.</p>}
-            <div className="rounded-3xl border border-slate-200 bg-white p-5"><div className="flex items-start justify-between gap-3"><div><h4 className="text-xs font-black uppercase text-slate-900">Plan preventivo</h4><p className="mt-1 text-[10px] text-slate-500">Próximas mantenciones calculadas desde el plan y la última lectura disponible.</p></div><span className={`rounded-lg px-2 py-1 text-[10px] font-black ${urgentMaintenance.length ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'}`}>{urgentMaintenance.length} requieren atención</span></div><div className="mt-4 space-y-2">{maintenanceForecast.length ? maintenanceForecast.slice(0, 10).map((item, index) => <div key={`${item.equipment.id}-${item.plan.id || index}`} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3"><div><p className="text-xs font-bold text-slate-800">{item.equipment.patente} · {item.plan.nombre}</p><p className="mt-0.5 text-[10px] text-slate-500">Próxima referencia: {item.dueLabel}</p></div><span className={`rounded-lg px-2 py-1 text-[10px] font-black ${item.status === 'Vencida' ? 'bg-rose-100 text-rose-800' : item.status === 'Próxima' ? 'bg-amber-100 text-amber-900' : 'bg-blue-50 text-blue-700'}`}>{item.status}</span></div>) : <p className="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">No hay planes de mantención configurados para este alcance.</p>}</div></div>
-            <div className="rounded-3xl border border-slate-200 bg-white p-5"><div className="flex items-start justify-between gap-3"><div><h4 className="text-xs font-black uppercase text-slate-900">Control de lecturas</h4><p className="mt-1 text-[10px] text-slate-500">Discontinuidades y variaciones atípicas detectadas en los registros.</p></div><span className={`rounded-lg px-2 py-1 text-[10px] font-black ${readingAnomalies.length ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}`}>{readingAnomalies.length} alertas</span></div><div className="mt-4 space-y-2">{readingAnomalies.length ? readingAnomalies.slice(0, 10).map((item, index) => <div key={`${item.equipment.id}-${item.log.id || index}`} className="rounded-xl border border-rose-100 bg-rose-50/60 p-3"><p className="text-xs font-bold text-slate-800">{item.equipment.patente} · {item.log.fecha || 'Sin fecha'}</p>{item.reasons.map(reason => <p key={reason} className="mt-1 text-[10px] text-rose-800">• {reason}</p>)}</div>) : <p className="rounded-xl bg-emerald-50 p-4 text-center text-xs font-semibold text-emerald-800">Las lecturas del alcance mantienen continuidad.</p>}</div></div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5"><div className="flex items-start justify-between gap-3"><div><h4 className="text-xs font-black uppercase text-slate-900">Plan preventivo</h4><p className="mt-1 text-[10px] text-slate-500">Próximas mantenciones calculadas desde el plan y la última lectura disponible.</p></div><span className={`rounded-lg px-2 py-1 text-[10px] font-black ${urgentMaintenance.length ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'}`}>{urgentMaintenance.length} requieren atención</span></div><div className="mt-4 space-y-2">{maintenanceForecast.length ? maintenanceForecast.slice(0, 10).map((item, index) => <div key={`${item.equipment.id}-${item.plan.id || index}`} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3"><div><p className="text-xs font-bold text-slate-800">{item.equipment.patente} · {item.plan.nombre}</p><p className="mt-0.5 text-[10px] text-slate-500">Próxima referencia: {item.dueLabel}</p></div><span className={`rounded-lg px-2 py-1 text-[10px] font-black ${item.status === 'Vencida' ? 'bg-rose-100 text-rose-800' : item.status === 'Próxima' ? 'bg-amber-100 text-amber-900' : 'bg-blue-50 text-blue-700'}`}>{item.status}</span></div>) : <p className="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">No hay planes de mantención configurados para este alcance.</p>}</div></div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5"><div className="flex items-start justify-between gap-3"><div><h4 className="text-xs font-black uppercase text-slate-900">Control de lecturas</h4><p className="mt-1 text-[10px] text-slate-500">Discontinuidades y variaciones atípicas detectadas en los registros.</p></div><span className={`rounded-lg px-2 py-1 text-[10px] font-black ${readingAnomalies.length ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}`}>{readingAnomalies.length} alertas</span></div><div className="mt-4 space-y-2">{readingAnomalies.length ? readingAnomalies.slice(0, 10).map((item, index) => <div key={`${item.equipment.id}-${item.log.id || index}`} className="rounded-xl border border-rose-100 bg-rose-50/60 p-3"><p className="text-xs font-bold text-slate-800">{item.equipment.patente} · {item.log.fecha || 'Sin fecha'}</p>{item.reasons.map(reason => <p key={reason} className="mt-1 text-[10px] text-rose-800">• {reason}</p>)}</div>) : <p className="rounded-xl bg-emerald-50 p-4 text-center text-xs font-semibold text-emerald-800">Las lecturas del alcance mantienen continuidad.</p>}</div></div>
           </div>
 
-          <div className="rounded-3xl border border-primary/20 bg-primary/3 p-5"><h4 className="text-xs font-black uppercase text-primary">Lectura económica de la flota</h4><div className="mt-3 grid gap-3 sm:grid-cols-3"><div className="rounded-2xl bg-white p-4"><p className="text-[10px] font-black uppercase text-slate-500">Costo operacional imputable</p><p className="mt-1 text-lg font-black text-slate-900">${Math.round(operatingCost).toLocaleString('es-CL')}</p></div><div className="rounded-2xl bg-white p-4"><p className="text-[10px] font-black uppercase text-slate-500">Mantenciones ejecutadas</p><p className="mt-1 text-lg font-black text-slate-900">${Math.round(maintenanceCost).toLocaleString('es-CL')}</p></div><div className="rounded-2xl bg-white p-4"><p className="text-[10px] font-black uppercase text-slate-500">Costo total / hora</p><p className="mt-1 text-lg font-black text-primary">${Math.round(costPerHour).toLocaleString('es-CL')}</p></div></div><p className="mt-3 text-[10px] text-primary">El costo operacional utiliza la tarifa interna configurada por equipo y los días u horas efectivamente registrados. No incluye combustible mientras no exista un precio unitario validado.</p></div>
+          <div className="rounded-2xl border border-primary/20 bg-primary/3 p-5"><h4 className="text-xs font-black uppercase text-primary">Lectura económica de la flota</h4><div className="mt-3 grid gap-3 sm:grid-cols-3"><div className="rounded-2xl bg-white p-4"><p className="text-[10px] font-black uppercase text-slate-500">Costo operacional imputable</p><p className="mt-1 text-lg font-black text-slate-900">${Math.round(operatingCost).toLocaleString('es-CL')}</p></div><div className="rounded-2xl bg-white p-4"><p className="text-[10px] font-black uppercase text-slate-500">Mantenciones ejecutadas</p><p className="mt-1 text-lg font-black text-slate-900">${Math.round(maintenanceCost).toLocaleString('es-CL')}</p></div><div className="rounded-2xl bg-white p-4"><p className="text-[10px] font-black uppercase text-slate-500">Costo total / hora</p><p className="mt-1 text-lg font-black text-primary">${Math.round(costPerHour).toLocaleString('es-CL')}</p></div></div><p className="mt-3 text-[10px] text-primary">El costo operacional utiliza la tarifa interna configurada por equipo y los días u horas efectivamente registrados. No incluye combustible mientras no exista un precio unitario validado.</p></div>
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-            <div className="bg-white p-5 rounded-3xl border border-slate-200"><h4 className="text-xs font-black uppercase text-slate-900">Uso acumulado por equipo</h4><p className="text-[10px] text-slate-500 mb-4">Horas registradas en terreno.</p><div className="space-y-3 max-h-[390px] overflow-y-auto">{usageByEquipment.map(item => <div key={item.equipment.id}><div className="flex justify-between text-[10px] font-bold mb-1"><span>{item.equipment.tipo} · {item.equipment.patente}</span><span>{item.hours.toLocaleString('es-CL')} h</span></div><div className="h-3 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${Math.max(item.hours > 0 ? 3 : 0, (item.hours / maxUsageHours) * 100)}%`, backgroundColor: item.color }} /></div></div>)}</div></div>
-            <div className="bg-white p-5 rounded-3xl border border-slate-200"><h4 className="text-xs font-black uppercase text-slate-900">Confiabilidad por equipo</h4><p className="text-[10px] text-slate-500 mb-4">Cantidad de fallas registradas y horas de operación.</p><div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr className="text-left uppercase text-[9px] text-slate-500 border-b"><th className="py-2">Equipo</th><th>Uso</th><th>Fallas</th><th>Índice / 1.000 h</th></tr></thead><tbody>{usageByEquipment.map(item => <tr key={item.equipment.id} className="border-b border-slate-100"><td className="py-3 font-bold">{item.equipment.patente}</td><td>{item.hours.toFixed(1)} h</td><td className={item.failures ? 'font-black text-rose-700' : 'text-emerald-700'}>{item.failures}</td><td>{item.hours ? ((item.failures / item.hours) * 1000).toFixed(2) : '—'}</td></tr>)}</tbody></table></div></div>
+            <div className="bg-white p-5 rounded-2xl border border-slate-200"><h4 className="text-xs font-black uppercase text-slate-900">Uso acumulado por equipo</h4><p className="text-[10px] text-slate-500 mb-4">Horas registradas en terreno.</p><div className="space-y-3 max-h-[390px] overflow-y-auto">{usageByEquipment.map(item => <div key={item.equipment.id}><div className="flex justify-between text-[10px] font-bold mb-1"><span>{item.equipment.tipo} · {item.equipment.patente}</span><span>{item.hours.toLocaleString('es-CL')} h</span></div><div className="h-3 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${Math.max(item.hours > 0 ? 3 : 0, (item.hours / maxUsageHours) * 100)}%`, backgroundColor: item.color }} /></div></div>)}</div></div>
+            <div className="bg-white p-5 rounded-2xl border border-slate-200"><h4 className="text-xs font-black uppercase text-slate-900">Confiabilidad por equipo</h4><p className="text-[10px] text-slate-500 mb-4">Cantidad de fallas registradas y horas de operación.</p><div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr className="text-left uppercase text-[9px] text-slate-500 border-b"><th className="py-2">Equipo</th><th>Uso</th><th>Fallas</th><th>Índice / 1.000 h</th></tr></thead><tbody>{usageByEquipment.map(item => <tr key={item.equipment.id} className="border-b border-slate-100"><td className="py-3 font-bold">{item.equipment.patente}</td><td>{item.hours.toFixed(1)} h</td><td className={item.failures ? 'font-black text-rose-700' : 'text-emerald-700'}>{item.failures}</td><td>{item.hours ? ((item.failures / item.hours) * 1000).toFixed(2) : '—'}</td></tr>)}</tbody></table></div></div>
           </div>
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-            <div className="bg-white p-5 rounded-3xl border border-slate-200"><h4 className="text-xs font-black uppercase text-slate-900 mb-3">Historial de mantenciones</h4>{statsMantenciones.length === 0 ? <p className="text-xs text-slate-400 py-6">Aún no existen mantenciones ejecutadas.</p> : <div className="space-y-2">{statsMantenciones.map(item => <div key={item.id} className="rounded-xl bg-slate-50 border border-slate-200 p-3"><div className="flex justify-between"><b className="text-xs">{item.equipo_tipo} · {item.equipo_patente}</b><span className="text-[10px] font-bold text-primary">{item.tipo}</span></div><p className="text-[11px] text-slate-600 mt-1">{item.fecha} · {item.descripcion}</p><p className="text-[10px] text-slate-400">{item.horometro ? `${item.horometro} h · ` : ''}{item.proveedor || item.responsable || 'Sin responsable informado'}</p></div>)}</div>}</div>
-            <div className="bg-white p-5 rounded-3xl border border-slate-200"><h4 className="text-xs font-black uppercase text-slate-900 mb-3">Historial de fallas</h4>{statsFallas.length === 0 ? <p className="text-xs text-slate-400 py-6">No hay fallas registradas en el alcance.</p> : <div className="space-y-2">{statsFallas.map(item => <div key={item.id} className="rounded-xl bg-rose-50/60 border border-rose-200 p-3"><div className="flex justify-between"><b className="text-xs">{item.equipo_tipo} · {item.equipo_patente}</b><span className="text-[10px] font-black text-rose-700">{item.severidad}</span></div><p className="text-[11px] text-slate-700 mt-1">{item.fecha} · {item.descripcion}</p><p className="text-[10px] text-slate-500">{item.horas_fuera_servicio || 0} h fuera de servicio · {item.detuvo_equipo ? 'Con detención' : 'Sin detención'}</p>{item.causa && <p className="text-[10px] text-slate-500 mt-1">Causa: {item.causa}</p>}</div>)}</div>}</div>
+            <div className="bg-white p-5 rounded-2xl border border-slate-200"><h4 className="text-xs font-black uppercase text-slate-900 mb-3">Historial de mantenciones</h4>{statsMantenciones.length === 0 ? <p className="text-xs text-slate-400 py-6">Aún no existen mantenciones ejecutadas.</p> : <div className="space-y-2">{statsMantenciones.map(item => <div key={item.id} className="rounded-xl bg-slate-50 border border-slate-200 p-3"><div className="flex justify-between"><b className="text-xs">{item.equipo_tipo} · {item.equipo_patente}</b><span className="text-[10px] font-bold text-primary">{item.tipo}</span></div><p className="text-[11px] text-slate-600 mt-1">{item.fecha} · {item.descripcion}</p><p className="text-[10px] text-slate-400">{item.horometro ? `${item.horometro} h · ` : ''}{item.proveedor || item.responsable || 'Sin responsable informado'}</p></div>)}</div>}</div>
+            <div className="bg-white p-5 rounded-2xl border border-slate-200"><h4 className="text-xs font-black uppercase text-slate-900 mb-3">Historial de fallas</h4>{statsFallas.length === 0 ? <p className="text-xs text-slate-400 py-6">No hay fallas registradas en el alcance.</p> : <div className="space-y-2">{statsFallas.map(item => <div key={item.id} className="rounded-xl bg-rose-50/60 border border-rose-200 p-3"><div className="flex justify-between"><b className="text-xs">{item.equipo_tipo} · {item.equipo_patente}</b><span className="text-[10px] font-black text-rose-700">{item.severidad}</span></div><p className="text-[11px] text-slate-700 mt-1">{item.fecha} · {item.descripcion}</p><p className="text-[10px] text-slate-500">{item.horas_fuera_servicio || 0} h fuera de servicio · {item.detuvo_equipo ? 'Con detención' : 'Sin detención'}</p>{item.causa && <p className="text-[10px] text-slate-500 mt-1">Causa: {item.causa}</p>}</div>)}</div>}</div>
           </div>
         </div>
       )}
 
       {/* 6. SUBMÓDULO 4: RESERVA Y DISPONIBILIDAD (TABLA Y MATRIZ ESCALABLE PARA GRANDES VOLÚMENES) */}
       {activeSection === 'reservas' && allowed('reservas','ver') && (
-        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-6">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-6">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-3">
             <div>
               <h3 className="text-sm font-extrabold text-slate-850 uppercase tracking-wider">Agenda de Reservas y Disponibilidad de Flota</h3>
@@ -1293,21 +1293,21 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
               <div className="bg-slate-100 p-1 rounded-xl flex text-xs font-bold border border-slate-200">
                 <button
                   onClick={() => setReservaViewMode('calendario')}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${reservaViewMode === 'calendario' ? 'bg-white text-primary shadow-2xs font-extrabold' : 'text-slate-600 hover:text-slate-900'}`}
+                  className={`px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1 ${reservaViewMode === 'calendario' ? 'bg-white text-primary shadow-2xs font-extrabold' : 'text-slate-600 hover:text-slate-900'}`}
                 >
                   <CalendarDays className="w-3.5 h-3.5" />
                   <span>Calendario</span>
                 </button>
                 <button
                   onClick={() => setReservaViewMode('tabla')}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${reservaViewMode === 'tabla' ? 'bg-white text-primary shadow-2xs font-extrabold' : 'text-slate-600 hover:text-slate-900'}`}
+                  className={`px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1 ${reservaViewMode === 'tabla' ? 'bg-white text-primary shadow-2xs font-extrabold' : 'text-slate-600 hover:text-slate-900'}`}
                 >
                   <List className="w-3.5 h-3.5" />
                   <span>Tabla Consolidada</span>
                 </button>
                 <button
                   onClick={() => setReservaViewMode('matriz')}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${reservaViewMode === 'matriz' ? 'bg-white text-primary shadow-2xs font-extrabold' : 'text-slate-600 hover:text-slate-900'}`}
+                  className={`px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1 ${reservaViewMode === 'matriz' ? 'bg-white text-primary shadow-2xs font-extrabold' : 'text-slate-600 hover:text-slate-900'}`}
                 >
                   <Grid className="w-3.5 h-3.5" />
                   <span>Matriz de Estados</span>
@@ -1342,9 +1342,9 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                 <div className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-xs">
                   <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-slate-200 bg-slate-50">
                     <div className="flex items-center gap-2">
-                      <button onClick={() => setCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))} className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100" title="Mes anterior"><ChevronLeft className="w-4 h-4" /></button>
-                      <button onClick={() => setCalendarMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))} className="px-3 py-2 rounded-lg border border-slate-200 bg-white text-[11px] font-black">Hoy</button>
-                      <button onClick={() => setCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))} className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100" title="Mes siguiente"><ChevronRight className="w-4 h-4" /></button>
+                      <button onClick={() => setCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))} className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100" title="Mes anterior"><ChevronLeft className="w-4 h-4" /></button>
+                      <button onClick={() => setCalendarMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))} className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-[11px] font-black">Hoy</button>
+                      <button onClick={() => setCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))} className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100" title="Mes siguiente"><ChevronRight className="w-4 h-4" /></button>
                     </div>
                     <h4 className="text-sm font-black text-slate-900 capitalize">{calendarMonth.toLocaleDateString('es-CL', { month: 'long', year: 'numeric' })}</h4>
                     <p className="text-[10px] font-semibold text-slate-500">Haz clic en inicio y término para crear una reserva</p>
@@ -1367,7 +1367,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                               const equipmentIndex = maquinaria.findIndex(m => String(m.id) === String(res.equipo_id));
                               const equipment = maquinaria[equipmentIndex];
                               const color = colorForEquipment(equipment, equipmentIndex < 0 ? index : equipmentIndex);
-                              return <div key={`${res.id || res.created_at}-${iso}`} className="rounded px-1.5 py-1 text-[9px] leading-tight font-extrabold text-white truncate shadow-xs" style={{ backgroundColor: color }} title={`${res.equipo_tipo} ${res.equipo_patente} · ${res.obra_destino} · ${res.fecha_inicio} al ${res.fecha_fin}`}>{res.equipo_patente} · {res.obra_destino}</div>;
+                              return <div key={`${res.id || res.created_at}-${iso}`} className="rounded-md px-1.5 py-1 text-[9px] leading-tight font-extrabold text-white truncate shadow-xs" style={{ backgroundColor: color }} title={`${res.equipo_tipo} ${res.equipo_patente} · ${res.obra_destino} · ${res.fecha_inicio} al ${res.fecha_fin}`}>{res.equipo_patente} · {res.obra_destino}</div>;
                             })}
                             {dayReservations.length > 3 && <span className="block text-[9px] font-bold text-slate-500 px-1">+{dayReservations.length - 3} reservas</span>}
                           </div>
@@ -1501,14 +1501,14 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                                     });
                                     setReservaModalOpen(true);
                                   }}
-                                  className="px-2 py-1 rounded bg-slate-200 hover:bg-slate-300 font-bold text-[10px] text-slate-700 transition"
+                                  className="px-2 py-1 rounded-md bg-slate-200 hover:bg-slate-300 font-bold text-[10px] text-slate-700 transition"
                                   title="Editar Reserva"
                                 >
                                   ✏️ Editar
                                 </button>
                                 <button disabled={!allowed('reservas','eliminar')}
                                   onClick={() => handleDeleteReserva(res)}
-                                  className="px-2 py-1 rounded bg-red-100 hover:bg-red-200 font-bold text-[10px] text-red-700 transition"
+                                  className="px-2 py-1 rounded-md bg-red-100 hover:bg-red-200 font-bold text-[10px] text-red-700 transition"
                                   title="Cancelar Reserva"
                                 >
                                   🗑️ Cancelar
@@ -1530,7 +1530,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               
               {/* ESTADO 1: EN USO */}
-              <div className="bg-amber-50/50 border border-amber-200 rounded-3xl p-5 space-y-3">
+              <div className="bg-amber-50/50 border border-amber-200 rounded-2xl p-5 space-y-3">
                 <div className="flex items-center justify-between border-b border-amber-200/60 pb-2">
                   <span className="text-xs font-black text-amber-900 uppercase flex items-center gap-1.5">
                     <Building2 className="w-4 h-4 text-amber-700" />
@@ -1546,7 +1546,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                     <div key={m.id} className="bg-white p-3.5 rounded-2xl border border-amber-200/80 shadow-2xs space-y-1">
                       <div className="flex justify-between items-center">
                         <span className="font-extrabold text-xs text-slate-850 uppercase">{m.tipo} ({m.patente})</span>
-                        <span className="text-[9px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded">EN FAENA</span>
+                        <span className="text-[9px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">EN FAENA</span>
                       </div>
                       <p className="text-[11px] text-amber-900 font-bold">Obra: {m.obra_nombre}</p>
                       {m.fecha_hasta_estimada && <p className="text-[10px] text-slate-500">Hasta: {m.fecha_hasta_estimada}</p>}
@@ -1556,7 +1556,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
               </div>
 
               {/* ESTADO 2: RESERVADO */}
-              <div className="bg-blue-50/50 border border-blue-200 rounded-3xl p-5 space-y-3">
+              <div className="bg-blue-50/50 border border-blue-200 rounded-2xl p-5 space-y-3">
                 <div className="flex items-center justify-between border-b border-blue-200/60 pb-2">
                   <span className="text-xs font-black text-primary uppercase flex items-center gap-1.5">
                     <CalendarDays className="w-4 h-4 text-blue-700" />
@@ -1597,7 +1597,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
               </div>
 
               {/* ESTADO 3: DISPONIBLE / SIN RESERVA */}
-              <div className="bg-emerald-50/50 border border-emerald-200 rounded-3xl p-5 space-y-3">
+              <div className="bg-emerald-50/50 border border-emerald-200 rounded-2xl p-5 space-y-3">
                 <div className="flex items-center justify-between border-b border-emerald-200/60 pb-2">
                   <span className="text-xs font-black text-emerald-900 uppercase flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-700" />
@@ -1615,7 +1615,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                       <div key={m.id} className="bg-white p-3.5 rounded-2xl border border-emerald-200/80 shadow-2xs space-y-1">
                         <div className="flex justify-between items-center">
                           <span className="font-extrabold text-xs text-slate-850 uppercase">{m.tipo} ({m.patente})</span>
-                          <span className="text-[9px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded">LIBRE</span>
+                          <span className="text-[9px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md">LIBRE</span>
                         </div>
                         <p className="text-[10px] text-slate-500">Ubicación: Bodega Central</p>
                       </div>
@@ -1630,7 +1630,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
       {/* 7. SUBMÓDULO 5: ARRIENDOS A TERCEROS */}
       {activeSection === 'arriendos' && allowed('arriendos','ver') && (
-        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-6">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-6">
           <div className="flex justify-between items-center border-b border-slate-100 pb-3">
             <div>
               <h3 className="text-sm font-extrabold text-slate-850 uppercase tracking-wider">Gestión de Arriendos a Terceros y Subcontratos</h3>
@@ -1675,7 +1675,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {arriendosList.map((arr, idx) => (
-                <div key={idx} className="p-5 rounded-3xl border border-amber-200 bg-amber-50/30 space-y-3 shadow-xs flex flex-col justify-between">
+                <div key={idx} className="p-5 rounded-2xl border border-amber-200 bg-amber-50/30 space-y-3 shadow-xs flex flex-col justify-between">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[9.5px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200 uppercase">
@@ -1698,7 +1698,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                           ${parseFloat(arr.tarifa_monto || arr.tarifa_diaria || 0).toLocaleString('es-CL')} ${arr.unidad_tarifa || '$/día'}
                         </span>
                         {arr.aplica_tarifa_minima && (
-                          <span className="text-[9px] font-extrabold text-amber-900 bg-amber-100 px-2 py-0.5 rounded mt-1 inline-block">
+                          <span className="text-[9px] font-extrabold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md mt-1 inline-block">
                             Mín: ${arr.monto_tarifa_minima} ${arr.unidad_tarifa_minima}
                           </span>
                         )}
@@ -2523,7 +2523,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                     id="chk_tarifa_minima"
                     checked={arriendoForm.aplica_tarifa_minima}
                     onChange={(e) => setArriendoForm(prev => ({ ...prev, aplica_tarifa_minima: e.target.checked }))}
-                    className="w-4 h-4 text-amber-600 rounded focus:ring-amber-500 cursor-pointer"
+                    className="w-4 h-4 text-amber-600 rounded-md focus:ring-amber-500 cursor-pointer"
                   />
                   <label htmlFor="chk_tarifa_minima" className="font-extrabold text-amber-950 text-xs cursor-pointer">
                     Considerar Tarifa Mínima Garantizada (Mínimo de Cobro)
@@ -2893,7 +2893,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
               <details className="rounded-2xl border border-primary/20 bg-primary/3 p-3.5">
                 <summary className="cursor-pointer text-[10.5px] font-extrabold uppercase tracking-wider text-primary">⚙️ Planes de mantención</summary>
-                <div className="mt-3 space-y-2"><div className="grid grid-cols-2 gap-2"><input placeholder="Mantención (ej. cambio de aceite)" value={maintenanceDraft.nombre} onChange={e=>setMaintenanceDraft(prev=>({...prev,nombre:e.target.value}))} className="rounded-lg border border-primary/20 p-2 text-xs"/><input type="number" min="0" placeholder="Cada X" value={maintenanceDraft.intervalo} onChange={e=>setMaintenanceDraft(prev=>({...prev,intervalo:e.target.value}))} className="rounded-lg border border-primary/20 p-2 text-xs"/><select value={maintenanceDraft.unidad} onChange={e=>setMaintenanceDraft(prev=>({...prev,unidad:e.target.value}))} className="rounded-lg border border-primary/20 p-2 text-xs"><option value="horas">Horómetro</option><option value="dias">Días</option><option value="kilometros">Kilómetros</option><option value="ciclos">Ciclos</option></select><input type="date" value={maintenanceDraft.ultima_fecha} onChange={e=>setMaintenanceDraft(prev=>({...prev,ultima_fecha:e.target.value}))} className="rounded-lg border border-primary/20 p-2 text-xs"/></div><button type="button" onClick={addMaintenancePlan} className="rounded-lg bg-primary px-3 py-2 text-[11px] font-black text-white">+ Agregar plan</button>{(formData.planes_mantencion || []).map(plan=><div key={plan.id} className="flex items-center justify-between rounded-lg bg-white p-2 text-xs"><span><b>{plan.nombre}</b> · cada {plan.intervalo} {plan.unidad}</span><button type="button" onClick={()=>removeMaintenancePlan(plan.id)} className="font-black text-rose-700">Quitar</button></div>)}</div>
+                <div className="mt-3 space-y-2"><div className="grid grid-cols-2 gap-2"><input placeholder="Mantención (ej. cambio de aceite)" value={maintenanceDraft.nombre} onChange={e=>setMaintenanceDraft(prev=>({...prev,nombre:e.target.value}))} className="rounded-lg border border-primary/20 p-2 text-xs"/><input type="number" min="0" placeholder="Cada X" value={maintenanceDraft.intervalo} onChange={e=>setMaintenanceDraft(prev=>({...prev,intervalo:e.target.value}))} className="rounded-lg border border-primary/20 p-2 text-xs"/><select value={maintenanceDraft.unidad} onChange={e=>setMaintenanceDraft(prev=>({...prev,unidad:e.target.value}))} className="rounded-lg border border-primary/20 p-2 text-xs"><option value="horas">Horómetro</option><option value="dias">Días</option><option value="kilometros">Kilómetros</option><option value="ciclos">Ciclos</option></select><input type="date" value={maintenanceDraft.ultima_fecha} onChange={e=>setMaintenanceDraft(prev=>({...prev,ultima_fecha:e.target.value}))} className="rounded-lg border border-primary/20 p-2 text-xs"/></div><button type="button" onClick={addMaintenancePlan} className="rounded-xl bg-primary px-3 py-2 text-[11px] font-black text-white">+ Agregar plan</button>{(formData.planes_mantencion || []).map(plan=><div key={plan.id} className="flex items-center justify-between rounded-lg bg-white p-2 text-xs"><span><b>{plan.nombre}</b> · cada {plan.intervalo} {plan.unidad}</span><button type="button" onClick={()=>removeMaintenancePlan(plan.id)} className="font-black text-rose-700">Quitar</button></div>)}</div>
               </details>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">

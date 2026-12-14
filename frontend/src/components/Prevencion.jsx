@@ -1550,7 +1550,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
           {/* Card 1: Inspecciones de Terreno */}
           <div 
             onClick={() => { setActiveSection('respuestas'); setErrorMsg(''); setSuccessMsg(''); }}
-            className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
+            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
           >
             <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300 w-fit">
               <Layers className="w-6 h-6" />
@@ -1569,7 +1569,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
           {isSubmenuEnabled('prevencion_formularios') && (
             <div 
               onClick={() => { setActiveSection('completar'); setErrorMsg(''); setSuccessMsg(''); }}
-              className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
+              className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
             >
               <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300 w-fit">
                 <CheckCircle2 className="w-6 h-6" />
@@ -1593,7 +1593,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                 setErrorMsg(''); 
                 setSuccessMsg(''); 
               }}
-              className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
+              className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
             >
               <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300 w-fit">
                 <FileSpreadsheet className="w-6 h-6" />
@@ -1611,7 +1611,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
           {/* Card 8: Matriz de Riesgos */}
           <div 
             onClick={() => { setActiveSection('matriz_riesgos'); setErrorMsg(''); setSuccessMsg(''); }}
-            className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
+            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
           >
             <div className="p-4 bg-rose-50 text-rose-700 rounded-2xl group-hover:bg-rose-700 group-hover:text-white transition-all duration-300 w-fit">
               <AlertTriangle className="w-6 h-6" />
@@ -1629,7 +1629,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
           {/* Card 9: Procedimientos de Empresa (PTS) */}
           <div 
             onClick={() => { setActiveSection('procedimientos'); setErrorMsg(''); setSuccessMsg(''); }}
-            className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
+            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[160px]"
           >
             <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300 w-fit">
               <BookOpen className="w-6 h-6" />
@@ -1664,14 +1664,14 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                 <button
                   type="button"
                   onClick={() => setBuilderTab('edit')}
-                  className={`px-3 py-1.5 rounded-lg transition ${builderTab === 'edit' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500'}`}
+                  className={`px-3 py-1.5 rounded-xl transition ${builderTab === 'edit' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500'}`}
                 >
                   Diseñar Formulario
                 </button>
                 <button
                   type="button"
                   onClick={() => setBuilderTab('preview')}
-                  className={`px-3 py-1.5 rounded-lg transition ${builderTab === 'preview' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500'}`}
+                  className={`px-3 py-1.5 rounded-xl transition ${builderTab === 'preview' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500'}`}
                 >
                   Vista Previa (Live)
                 </button>
@@ -1692,7 +1692,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
               <button
                 type="button"
                 onClick={() => setCumplimientoSubTab('seguimiento')}
-                className={`px-3 py-1.5 rounded-lg transition ${cumplimientoSubTab === 'seguimiento' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500'}`}
+                className={`px-3 py-1.5 rounded-xl transition ${cumplimientoSubTab === 'seguimiento' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500'}`}
               >
                 Seguimiento de Cumplimiento
               </button>
@@ -1700,7 +1700,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                 <button
                   type="button"
                   onClick={() => setCumplimientoSubTab('estadisticas')}
-                  className={`px-3 py-1.5 rounded-lg transition ${cumplimientoSubTab === 'estadisticas' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500'}`}
+                  className={`px-3 py-1.5 rounded-xl transition ${cumplimientoSubTab === 'estadisticas' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500'}`}
                 >
                   Estadísticas y Reportes
                 </button>
@@ -1708,7 +1708,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
               <button
                 type="button"
                 onClick={() => setCumplimientoSubTab('asignar')}
-                className={`px-3 py-1.5 rounded-lg transition ${cumplimientoSubTab === 'asignar' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500'}`}
+                className={`px-3 py-1.5 rounded-xl transition ${cumplimientoSubTab === 'asignar' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500'}`}
               >
                 Asignar Registro Operacional
               </button>
@@ -1725,7 +1725,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               
               {/* PALETA IZQUIERDA DE ELEMENTOS */}
-              <div className="lg:col-span-4 bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-4">
+              <div className="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
                 <div>
                   <h3 className="font-extrabold text-xs uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
                     <Sparkles className="w-4 h-4 text-primary" />
@@ -1759,7 +1759,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
               <div className="lg:col-span-8 space-y-6">
                 
                 {/* Meta del Formulario */}
-                <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs space-y-4">
+                <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="sm:col-span-3">
                       <label className="block text-[9px] font-bold uppercase text-slate-450 mb-1">Título del Formulario *</label>
@@ -1843,7 +1843,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                   }
                                   setFormMeta({ ...formMeta, cargos_obligados: updated.join(', ') });
                                 }}
-                                className="w-3.5 h-3.5 rounded text-primary focus:ring-primary border-slate-350"
+                                className="w-3.5 h-3.5 rounded-md text-primary focus:ring-primary border-slate-350"
                               />
                               <span>{cargo}</span>
                             </label>
@@ -1933,14 +1933,14 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                 </div>
 
                 {/* LIENZO DE CAMPOS Y BLOQUES */}
-                <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs space-y-4">
+                <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
                   <div className="flex justify-between items-center border-b border-slate-100 pb-3">
                     <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">Estructura del Formulario ({formFields.length})</span>
                     <span className="text-[10px] text-slate-450 font-bold uppercase">Configura cada pregunta o bloque</span>
                   </div>
 
                   {formFields.length === 0 ? (
-                    <div className="p-12 border-2 border-dashed border-slate-200 rounded-3xl text-center space-y-2">
+                    <div className="p-12 border-2 border-dashed border-slate-200 rounded-2xl text-center space-y-2">
                       <Sparkles className="w-8 h-8 text-slate-300 mx-auto" />
                       <p className="text-xs font-bold text-slate-600 uppercase">Formulario en blanco</p>
                       <p className="text-xs text-slate-450 max-w-sm mx-auto">
@@ -2003,7 +2003,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                       type="checkbox"
                                       checked={field.required}
                                       onChange={(e) => handleUpdateField(field.id, 'required', e.target.checked)}
-                                      className="rounded text-primary focus:ring-primary"
+                                      className="rounded-md text-primary focus:ring-primary"
                                     />
                                     <span>Obligatorio</span>
                                   </label>
@@ -2011,7 +2011,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteField(field.id)}
-                                  className="p-1 text-red-650 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                                  className="p-1 text-red-650 hover:bg-red-50 rounded-xl transition cursor-pointer"
                                   title="Eliminar elemento"
                                 >
                                   <Trash2 className="w-4 h-4" />
@@ -2081,7 +2081,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                         <button
                                           type="button"
                                           onClick={() => handleDeleteSubField(field.id, sub.id)}
-                                          className="text-red-500 hover:bg-red-50 p-1 rounded"
+                                          className="text-red-500 hover:bg-red-50 p-1 rounded-md"
                                         >
                                           ✕
                                         </button>
@@ -2182,7 +2182,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
       {/* ================= APARTADO 2: MIS FORMULARIOS ================= */}
       {activeSection === 'mis_formularios' && (
         <div className="space-y-4 animate-in fade-in duration-200">
-          <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
               <h3 className="font-extrabold text-xs uppercase tracking-wider text-slate-800">Banco de Plantillas ({formularios.length})</h3>
               <button
@@ -2226,7 +2226,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                             setShareFormItem(f);
                             setShowShareModal(true);
                           }}
-                          className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer"
+                          className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-xl transition cursor-pointer"
                           title="Compartir Enlace Público / QR"
                         >
                           <Share2 className="w-4 h-4" />
@@ -2234,7 +2234,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
 
                         <button
                           onClick={() => handleEditForm(f)}
-                          className="p-1.5 text-slate-650 hover:bg-slate-200 rounded-lg transition cursor-pointer"
+                          className="p-1.5 text-slate-650 hover:bg-slate-200 rounded-xl transition cursor-pointer"
                           title="Editar plantilla"
                         >
                           <Edit className="w-4 h-4" />
@@ -2247,7 +2247,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                               fetchFormularios();
                             }
                           }}
-                          className="p-1.5 text-red-650 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                          className="p-1.5 text-red-650 hover:bg-red-50 rounded-xl transition cursor-pointer"
                           title="Eliminar"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -2267,7 +2267,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
         <div className="space-y-6 animate-in fade-in duration-200">
           
           {!selectedFormToFill ? (
-            <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs space-y-4">
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
               <h3 className="font-extrabold text-xs uppercase tracking-wider text-slate-800 border-b border-slate-100 pb-3">
                 Selecciona la inspección a realizar en terreno
               </h3>
@@ -2369,7 +2369,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                     const instances = fillAnswers[f.id] || [{}];
 
                     return (
-                      <div key={f.id} className="space-y-4 border-2 border-amber-200 rounded-3xl p-5 bg-amber-50/20">
+                      <div key={f.id} className="space-y-4 border-2 border-amber-200 rounded-2xl p-5 bg-amber-50/20">
                         <div className="flex justify-between items-center border-b border-amber-200 pb-2">
                           <h4 className="text-xs font-black text-amber-900 uppercase">{index + 1}. {f.label}</h4>
                           <span className="text-[10px] font-bold text-amber-700 uppercase bg-amber-100 px-2 py-0.5 rounded-full">
@@ -2387,7 +2387,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteRepeaterInstance(f.id, instIdx)}
-                                  className="text-red-500 hover:bg-red-50 text-[10px] font-bold px-2 py-0.5 rounded"
+                                  className="text-red-500 hover:bg-red-50 text-[10px] font-bold px-2 py-0.5 rounded-md"
                                 >
                                   Eliminar
                                 </button>
@@ -2417,7 +2417,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                         key={st}
                                         type="button"
                                         onClick={() => handleUpdateRepeaterAnswer(f.id, instIdx, sub.id, st)}
-                                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
+                                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
                                           inst[sub.id] === st
                                             ? st === 'Cumple' ? 'bg-emerald-600 text-white' :
                                               st === 'No Cumple' ? 'bg-red-650 text-white' : 'bg-slate-700 text-white'
@@ -2571,7 +2571,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
 
       {activeSection === 'respuestas' && (
         <div className="space-y-4 animate-in fade-in duration-200">
-          <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
               <h3 className="font-extrabold text-xs uppercase tracking-wider text-slate-800">
                 Historial de Inspecciones Enviadas ({respuestas.length})
@@ -2579,7 +2579,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
               {respuestas.length > 0 && (
                 <button
                   onClick={handleClearAllRespuestas}
-                  className="bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition border border-rose-200 cursor-pointer"
+                  className="bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 transition border border-rose-200 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Vaciar Historial</span>
@@ -2633,14 +2633,14 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                             <button
                               onClick={() => openResponseDetail(r)}
                               disabled={openingResponse !== null}
-                              className="p-1.5 text-primary hover:bg-primary/10 rounded-lg transition cursor-pointer"
+                              className="p-1.5 text-primary hover:bg-primary/10 rounded-xl transition cursor-pointer"
                               title="Ver detalle completo"
                             >
                               {openingResponse === r.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
                             </button>
                             <button
                               onClick={() => handleDeleteRespuesta(r.id)}
-                              className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                              className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
                               title="Eliminar registro"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -2789,11 +2789,11 @@ export default function Prevencion({ user, onBack, companyBranding }) {
             {capacitaciones.map((cap) => {
               const cantPreguntas = Array.isArray(cap.preguntas) ? cap.preguntas.length : 0;
               return (
-                <div key={cap.id} className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs flex flex-col justify-between space-y-4">
+                <div key={cap.id} className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex flex-col justify-between space-y-4">
                   <div className="space-y-2">
                     <div className="flex justify-between items-start gap-2">
                       <h4 className="font-black text-slate-850 text-xs uppercase tracking-wider line-clamp-1">{cap.titulo}</h4>
-                      <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-500 shrink-0">
+                      <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 shrink-0">
                         {cantPreguntas} {cantPreguntas === 1 ? 'Pregunta' : 'Preguntas'}
                       </span>
                     </div>
@@ -2856,7 +2856,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
             })}
 
             {capacitaciones.length === 0 && (
-              <div className="md:col-span-3 bg-white border border-dashed border-slate-300 rounded-3xl p-12 text-center text-xs text-slate-500 font-bold uppercase">
+              <div className="md:col-span-3 bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center text-xs text-slate-500 font-bold uppercase">
                 No tienes capacitaciones creadas aún. Presiona "Nueva Capacitación" arriba para empezar.
               </div>
             )}
@@ -2867,7 +2867,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
       {/* ================= APARTADO: RESULTADOS DE EVALUACIONES ================= */}
       {activeSection === 'evaluaciones' && (
         <div className="space-y-4 animate-in fade-in duration-200">
-          <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
             <h3 className="font-extrabold text-xs uppercase tracking-wider text-slate-800 border-b border-slate-100 pb-3 mb-4">
               Historial de Evaluaciones y Calificaciones ({intentosEvaluaciones.length})
             </h3>
@@ -3050,7 +3050,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                 <div key={idx} className="bg-slate-50 border rounded-2xl p-4 space-y-3 relative">
                   <button 
                     onClick={() => setQuizQuestions(quizQuestions.filter((_, i) => i !== idx))}
-                    className="absolute top-2.5 right-2.5 text-red-500 hover:bg-red-50 p-1.5 rounded-lg cursor-pointer transition"
+                    className="absolute top-2.5 right-2.5 text-red-500 hover:bg-red-50 p-1.5 rounded-xl cursor-pointer transition"
                     title="Eliminar pregunta"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -3096,7 +3096,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                           updated[idx].opciones = [...(updated[idx].opciones || []), ''];
                           setQuizQuestions(updated);
                         }}
-                        className="text-[8px] bg-slate-200 hover:bg-slate-300 text-slate-700 px-1.5 py-0.5 rounded cursor-pointer transition font-black uppercase"
+                        className="text-[8px] bg-slate-200 hover:bg-slate-300 text-slate-700 px-1.5 py-0.5 rounded-md cursor-pointer transition font-black uppercase"
                       >
                         + Agregar Opción
                       </button>
@@ -3138,7 +3138,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                               }
                               setQuizQuestions(updated);
                             }}
-                            className="text-red-500 hover:bg-red-50 p-1.5 rounded-lg cursor-pointer transition disabled:opacity-30 disabled:hover:bg-transparent"
+                            className="text-red-500 hover:bg-red-50 p-1.5 rounded-xl cursor-pointer transition disabled:opacity-30 disabled:hover:bg-transparent"
                           >
                             ✕
                           </button>
@@ -3150,7 +3150,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
               ))}
 
               {quizQuestions.length === 0 && (
-                <div className="p-8 text-center text-xs text-slate-550 font-bold uppercase border border-dashed rounded-3xl bg-slate-50">
+                <div className="p-8 text-center text-xs text-slate-550 font-bold uppercase border border-dashed rounded-2xl bg-slate-50">
                   No hay preguntas en este cuestionario. Haz clic en "Agregar Pregunta" abajo.
                 </div>
               )}
@@ -3339,7 +3339,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
       {/* ================= APARTADO: CUMPLIMIENTO DE SEGURIDAD Y PREVENCIÓN ================= */}
       {activeSection === 'cumplimiento' && (
         <div className="space-y-4 animate-in fade-in duration-200">
-          <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
             <h3 className="font-extrabold text-xs uppercase tracking-wider text-slate-800 border-b border-slate-100 pb-3 mb-4">
               Cumplimiento de Seguridad y Prevención ({asignacionesCumplimiento.length})
             </h3>
@@ -3370,7 +3370,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                           {status.completed ? 'Completado' : status.optional ? 'Opcional' : 'Pendiente'}
                         </span>
                       </div>
-                      {status.form?.publico_token ? <button type="button" onClick={() => window.location.assign(getFormPublicUrl(status.form))} className="mt-3 w-full rounded-lg bg-primary px-3 py-2 text-[10px] font-black text-white hover:bg-primary-hover">
+                      {status.form?.publico_token ? <button type="button" onClick={() => window.location.assign(getFormPublicUrl(status.form))} className="mt-3 w-full rounded-xl bg-primary px-3 py-2 text-[10px] font-black text-white hover:bg-primary-hover">
                         {status.completed ? 'Realizar nuevamente' : 'Realizar ahora'}
                       </button> : <p className="mt-3 text-[9px] font-bold text-rose-600">El formulario todavía no está publicado.</p>}
                     </div>;
@@ -3515,7 +3515,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                 </td>
                                 <td className="p-3 uppercase text-slate-800">{a.registro_nombre}</td>
                                 <td className="p-3">
-                                  <span className="text-[9px] font-black uppercase bg-slate-100 text-slate-550 px-2 py-0.5 rounded">
+                                  <span className="text-[9px] font-black uppercase bg-slate-100 text-slate-550 px-2 py-0.5 rounded-md">
                                     {a.frecuencia}
                                   </span>
                                   <span className="mt-1 block text-[9px] text-slate-500">
@@ -3525,7 +3525,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                 <td className="p-3 text-center">
                                   <button
                                     onClick={() => handleDeleteAsignacion(a.id)}
-                                    className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                                    className="p-1.5 text-red-600 hover:bg-red-50 rounded-xl transition cursor-pointer"
                                     title="Eliminar asignación"
                                   >
                                     <Trash2 className="w-4 h-4" />
@@ -3670,7 +3670,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                       {/* VISTA RESUMEN GLOBAL */}
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                         {/* Gauge Tasa Cumplimiento */}
-                        <div className="bg-slate-50 border border-slate-200 rounded-3xl p-5 flex items-center gap-4">
+                        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 flex items-center gap-4">
                           <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
                             <svg className="w-full h-full transform -rotate-90">
                               <circle cx="32" cy="32" r="28" className="text-slate-200" strokeWidth="6" fill="transparent" />
@@ -3692,7 +3692,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                         </div>
 
                         {/* Asignaciones Totales */}
-                        <div className="bg-slate-50 border border-slate-200 rounded-3xl p-5 flex items-center gap-4">
+                        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 flex items-center gap-4">
                           <div className="p-3.5 bg-slate-200/50 rounded-2xl text-slate-700 shrink-0">
                             <Layers className="w-6 h-6" />
                           </div>
@@ -3706,7 +3706,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                         </div>
 
                         {/* Total respuestas recibidas */}
-                        <div className="bg-slate-50 border border-slate-200 rounded-3xl p-5 flex items-center gap-4">
+                        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 flex items-center gap-4">
                           <div className="p-3.5 bg-emerald-100 text-emerald-700 rounded-2xl shrink-0">
                             <CheckCircle2 className="w-6 h-6" />
                           </div>
@@ -3756,7 +3756,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                           </div>
 
                           {/* CONFIGURACIÓN DE ENVÍO PROGRAMADO */}
-                          <div className="bg-slate-50 border border-slate-200 rounded-3xl p-5 space-y-4">
+                          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4">
                             <span className="text-[10px] font-black uppercase text-slate-450 tracking-wider block">Programar Informe Mensual</span>
                             <p className="text-[10px] text-slate-500 leading-relaxed font-bold">
                               Configura el envío automático del informe consolidado de cumplimiento mensual el primer día de cada mes.
@@ -3778,7 +3778,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                 type="checkbox"
                                 checked={isScheduledActive}
                                 onChange={(e) => setIsScheduledActive(e.target.checked)}
-                                className="w-4 h-4 rounded text-primary focus:ring-primary border-slate-300"
+                                className="w-4 h-4 rounded-md text-primary focus:ring-primary border-slate-300"
                               />
                               <span className="text-xs font-bold text-slate-700">Activar Envío Programado</span>
                             </label>
@@ -3808,7 +3808,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                             <h4 className="font-extrabold text-[10px] text-slate-500 uppercase">Detalle de Cumplimiento</h4>
                           </div>
 
-                          <div className="bg-white border border-slate-200 rounded-3xl p-5 space-y-4 shadow-3xs">
+                          <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-3xs">
                             <div className="border-b border-slate-100 pb-2">
                               <h3 className="font-black text-sm text-slate-800 uppercase leading-snug">{selectedWorkerData?.nombre}</h3>
                               <span className="text-[10px] text-slate-450 font-mono block mt-0.5">{selectedWorkerData?.rut}</span>
@@ -3820,7 +3820,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                   <div>
                                     <span className="block font-black text-xs text-slate-800 uppercase">{r.registro_nombre}</span>
                                     <div className="flex gap-2 items-center mt-1">
-                                      <span className="inline-block text-[8px] font-black uppercase bg-slate-150 text-slate-550 px-1.5 py-0.5 rounded">
+                                      <span className="inline-block text-[8px] font-black uppercase bg-slate-150 text-slate-550 px-1.5 py-0.5 rounded-md">
                                         {r.frecuencia}
                                       </span>
                                       <span className="text-[10px] font-bold text-slate-500">
@@ -3873,7 +3873,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                         prev.setDate(prev.getDate() - 7);
                         setCurrentWeekStart(prev);
                       }}
-                      className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 transition cursor-pointer"
+                      className="p-1.5 hover:bg-slate-100 rounded-xl text-slate-500 transition cursor-pointer"
                       title="Semana anterior"
                     >
                       <ChevronLeft className="w-4 h-4" />
@@ -3888,7 +3888,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                         next.setDate(next.getDate() + 7);
                         setCurrentWeekStart(next);
                       }}
-                      className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 transition cursor-pointer"
+                      className="p-1.5 hover:bg-slate-100 rounded-xl text-slate-500 transition cursor-pointer"
                       title="Semana siguiente"
                     >
                       <ChevronRight className="w-4 h-4" />
@@ -3903,7 +3903,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                         monday.setHours(0,0,0,0);
                         setCurrentWeekStart(monday);
                       }}
-                      className="px-2.5 py-1.5 hover:bg-slate-100 rounded-lg text-primary text-[9px] font-black uppercase transition cursor-pointer border border-primary/20"
+                      className="px-2.5 py-1.5 hover:bg-slate-100 rounded-xl text-primary text-[9px] font-black uppercase transition cursor-pointer border border-primary/20"
                       title="Volver a la semana actual"
                     >
                       Hoy
@@ -3928,7 +3928,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                 </div>
 
                 {asignacionesCumplimiento.length === 0 ? (
-                  <div className="p-12 text-center text-xs text-slate-400 italic bg-white border border-dashed rounded-3xl">
+                  <div className="p-12 text-center text-xs text-slate-400 italic bg-white border border-dashed rounded-2xl">
                     No tienes asignaciones de registros. Ve a la pestaña "Asignar Registro Operacional" para empezar.
                   </div>
                 ) : asignacionesCumplimiento.filter(a => {
@@ -3936,11 +3936,11 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                   if (!term) return true;
                   return (a.trabajador_nombre || '').toLowerCase().includes(term) || (a.trabajador_rut || '').toLowerCase().includes(term);
                 }).length === 0 ? (
-                  <div className="p-12 text-center text-xs text-slate-400 italic bg-white border border-dashed rounded-3xl">
+                  <div className="p-12 text-center text-xs text-slate-400 italic bg-white border border-dashed rounded-2xl">
                     No se encontraron trabajadores que coincidan con el término de búsqueda.
                   </div>
                 ) : (
-                  <div className="border border-slate-200 rounded-3xl overflow-x-auto bg-white">
+                  <div className="border border-slate-200 rounded-2xl overflow-x-auto bg-white">
                     <table className="w-full text-left text-xs border-collapse min-w-[900px]">
                       <thead>
                         <tr className="bg-slate-50 border-b border-slate-200 text-slate-655 font-bold text-[9px] uppercase tracking-wider select-none">
@@ -3995,7 +3995,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                     <span className="block uppercase text-slate-850 truncate leading-snug max-w-[170px]" title={a.registro_nombre}>
                                       {a.registro_nombre}
                                     </span>
-                                    <span className="inline-block text-[8px] font-black uppercase bg-slate-100 text-slate-550 px-1.5 py-0.5 rounded mt-1">
+                                    <span className="inline-block text-[8px] font-black uppercase bg-slate-100 text-slate-550 px-1.5 py-0.5 rounded-md mt-1">
                                       {a.frecuencia}
                                     </span>
                                   </td>
@@ -4153,7 +4153,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                         setShowHistoryModal(true);
                                       }}
                                       title="Ver historial completo"
-                                      className="p-1.5 hover:bg-slate-100 rounded-lg text-primary transition cursor-pointer inline-flex items-center justify-center"
+                                      className="p-1.5 hover:bg-slate-100 rounded-xl text-primary transition cursor-pointer inline-flex items-center justify-center"
                                     >
                                       <Eye className="w-4 h-4" />
                                     </button>
@@ -4321,7 +4321,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
       {/* ================= APARTADO: GENERAR QR OPERACIONAL ================= */}
       {activeSection === 'generar_qr' && (
         <div className="space-y-6 animate-in fade-in duration-200">
-          <div className="bg-white p-6 border border-slate-200 rounded-3xl shadow-xs space-y-3">
+          <div className="bg-white p-6 border border-slate-200 rounded-2xl shadow-xs space-y-3">
             <h3 className="font-extrabold text-slate-800 text-sm flex items-center gap-2">
               <QrCode className="w-5 h-5 text-primary" />
               <span>Generación de Códigos QR Operacionales</span>
@@ -4331,7 +4331,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
             </p>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs space-y-6">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               
               <div className="space-y-4">
@@ -4392,7 +4392,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
       {activeSection === 'procedimientos' && (
         <div className="space-y-6 animate-in fade-in duration-200">
           <ImpactManual />
-          <div className="bg-white p-6 border border-slate-200 rounded-3xl shadow-xs flex justify-between items-center">
+          <div className="bg-white p-6 border border-slate-200 rounded-2xl shadow-xs flex justify-between items-center">
             <div>
               <h3 className="font-extrabold text-slate-800 text-sm flex items-center gap-2">
                 <BookOpen className="w-5 h-5 text-primary" />
@@ -4412,7 +4412,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
             </button>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs space-y-4">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
             {procedimientosList.length === 0 ? (
               <div className="p-8 text-center bg-slate-50 border border-dashed border-slate-200 rounded-2xl space-y-2">
                 <BookOpen className="w-8 h-8 text-slate-300 mx-auto" />
@@ -4464,10 +4464,10 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                         <td className="p-3 text-center">
                           <div className="flex flex-wrap justify-center gap-2">
                             {canEdit && <>
-                              <button className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-bold text-primary" onClick={() => openPts(pts,'edit')}>Editar</button>
-                              <button className="rounded-lg bg-primary/10 px-2 py-1 text-xs font-bold text-primary" onClick={() => openPts(pts,'revision')}>Nueva versión</button>
+                              <button className="rounded-xl border border-slate-200 px-2 py-1 text-xs font-bold text-primary" onClick={() => openPts(pts,'edit')}>Editar</button>
+                              <button className="rounded-xl bg-primary/10 px-2 py-1 text-xs font-bold text-primary" onClick={() => openPts(pts,'revision')}>Nueva versión</button>
                             </>}
-                            <button className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-bold text-slate-600" onClick={async () => {
+                            <button className="rounded-xl border border-slate-200 px-2 py-1 text-xs font-bold text-slate-600" onClick={async () => {
                               if (ptsHistory[pts.id]) return setPtsHistory({});
                               const {data,error} = await supabase.from('pts_versiones').select('id,version,archivo_nombre').eq('empresa',pts.empresa).eq('procedimiento_id',pts.id).order('id',{ascending:false});
                               if(error) return alert('No se pudo consultar el historial.');
@@ -4483,7 +4483,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                               if (error) return alert(`No fue posible eliminar el procedimiento: ${error.message}`);
                               setProcedimientosList(prev => prev.filter(item => item.id !== pts.id));
                             }}
-                            className="text-[10px] bg-slate-100 hover:bg-red-50 hover:text-red-700 text-slate-700 font-bold px-2 py-1 rounded cursor-pointer transition mt-2 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="text-[10px] bg-slate-100 hover:bg-red-50 hover:text-red-700 text-slate-700 font-bold px-2 py-1 rounded-md cursor-pointer transition mt-2 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Eliminar
                           </button>
