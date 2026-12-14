@@ -6,6 +6,7 @@ import { supabase } from '../supabaseClient';
 import {useMachineryCharge} from '../utils/useMachineryCharge';
 import {useReportDateConfirmation} from '../utils/useReportDateConfirmation';
 import ModuleHeader from './ModuleHeader';
+const MACHINERY_SECTION_TITLES={inventario:'Maquinarias y Equipos',estadisticas:'Estadísticas y confiabilidad',asignaciones:'Asignación de Equipos',uso:'Uso de Equipos',reservas:'Reserva y Disponibilidad',arriendos:'Arriendos a Terceros',enex:'Combustible Enex'};
 import { 
   Truck, Search, Plus, Edit, Trash2, QrCode,
   Building2, Eye, Calendar, Clock, Gauge, Fuel, CheckCircle2,
@@ -998,7 +999,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
       {reportDateConfirmation.dialog}
       
       {/* 1. Encabezado Oficial Estándar Obraxis */}
-      <ModuleHeader className="mb-6" title="Gestión de Maquinaria y Equipos" subtitle="Inventario, asignaciones en faena, horómetros, reservas de obras futuras y arriendos a terceros." Icon={Truck} onBack={() => { if (activeSection !== '') { setActiveSection(''); setSuccessMsg(''); setErrorMsg(''); } else { onBack(); } }} />
+      <ModuleHeader className="mb-6" title={MACHINERY_SECTION_TITLES[activeSection]||"Gestión de Maquinaria y Equipos"} subtitle={activeSection?"Gestión de Maquinaria y Equipos":"Inventario, asignaciones en faena, horómetros, reservas de obras futuras y arriendos a terceros."} Icon={Truck} onBack={() => { if (activeSection !== '') { setActiveSection(''); setSuccessMsg(''); setErrorMsg(''); } else { onBack(); } }} />
 
       {activeSection === 'enex' && <EnexFuel key={user.empresa} user={user} />}
       {/* Alertas Globales */}
