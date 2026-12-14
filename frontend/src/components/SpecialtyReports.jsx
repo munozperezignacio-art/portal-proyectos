@@ -1,4 +1,5 @@
 import React,{useCallback,useEffect,useMemo,useState} from 'react';
+import {workFronts} from './WorkFronts';
 import {supabase} from '../supabaseClient';
 import {createJournalStore,pileDiagram} from '../../../mobile/src/lib/specialtyJournal.mjs';
 import SpecialtyProtocols from './SpecialtyProtocols';
@@ -69,7 +70,7 @@ export default function SpecialtyReports({work,user,parts=[],quality=false,setti
   {tab==='settings'&&!cfg&&!assignmentOnly&&<p>Primero guarda la configuración de esta partida. A continuación podrás cargar aquí su archivo de coordenadas.</p>}
   {quality&&cfg&&tab==='reconciliation'&&state.can_configure&&<section className="space-y-3">
    <h4 className="font-bold">Avances por cantidad pendientes de identificar</h4>
-   <PendingReports key={`pending:${partId}`} reports={state.reports} sessions={sessions} config={cfg} elements={elements} call={call} refresh={refresh}/>
+   <PendingReports workId={work.id} key={`pending:${partId}`} reports={state.reports} sessions={sessions} config={cfg} elements={elements} call={call} refresh={refresh}/>
    <details className="rounded-xl border p-3"><summary className="cursor-pointer font-bold">Conciliaciones realizadas ({sessions.filter(s=>s.estado==='historica').length})</summary>
     {sessions.filter(s=>s.estado==='historica').map(s=><div key={s.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2">
      <span>{s.fecha.split('-').reverse().join('-')} · Reportes: {s.report_ids.join(', ')}</span>
@@ -110,19 +111,57 @@ function QuickPilePicker({number,setNumber,elements,items,full,add}){
  <span className="ml-2 text-xs" role="status">{full?'Cantidad del reporte completa.':!matches.length?'No hay pilas disponibles con ese número.':exact.length>1?'Número repetido: selecciona el frente.':'Escribe el número completo y pulsa Enter.'}</span>
  <select className={field} disabled={full} aria-label="Agregar pila a conciliación" value="" onChange={e=>choose(matches.find(p=>String(p.id)===e.target.value))}><option value="">Seleccionar pila por frente y número</option>{matches.map(e=><option key={e.id} value={e.id}>Pila {e.numero} · {e.frente||'Sin frente'}</option>)}</select></div>;
 }
-function PendingReports({reports=[],sessions,config,elements,call,refresh}){
+function frontComparison(rows,piles){
+ const balance=new Map();
+ const add=(name,n)=>balance.set(name,(balance.get(name)||0)+n);
+ for(const r of rows)add(r.frente?.trim()||'Frente Principal',Number(r.cantidad));
+ for(const e of piles)add(e.frente??'Frente Principal',-1);
+ return piles.some(e=>e.frente!=null)?[...balance].filter(([,n])=>n!==0):[];
+}
+function displayVolume(v){return v===''?'':Number(Number(v).toFixed(2));}
+function PendingReports({workId,reports=[],sessions,config,elements,call,refresh}){
  const [number,setNumber]=useState('');
  const [date,setDate]=useState(''),[items,setItems]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const linked=new Set(sessions.flatMap(session=>(session.report_ids||[]).map(String)));
  const pending=reports.filter(r=>String(r.partida_id)===String(config.partida_id)&&r.fecha&&!linked.has(String(r.id)));
  const days=[...new Set(pending.map(r=>r.fecha))].sort().reverse(),day=pending.filter(r=>r.fecha===date),total=day.reduce((n,r)=>n+Number(r.cantidad),0);
+ const [details,setDetails]=useState(null),[notice,setNotice]=useState('');
+ useEffect(()=>{
+  let active=true;
+  setDetails(null);setNotice('');
+  if(date)workFronts(workId,'reports',{partida_id:config.partida_id})
+   .then(rows=>{if(active)setDetails(rows)})
+   .catch(()=>{if(active)setNotice('No se pudo consultar el frente para edición. Se validará al conciliar.')});
+  return ()=>{active=false};
+ },[workId,config.partida_id,date]);
+ const rows=day.map(r=>details?.find(d=>String(d.id)===String(r.id))??r);
+ const piles=items.map(i=>elements.find(e=>e.id===i.element_id)).filter(Boolean);
+ const differences=items.length===total&&rows.every(r=>'frente' in r)?frontComparison(rows,piles):[];
+ async function correct(r,target){
+  if(!window.confirm('¿Cambiar el frente del reporte #'+r.id+' de «'+(r.frente||'Frente Principal')+'» a «'+target+'»? Se conservará la cantidad. La conciliación se realiza después.'))return;
+  setBusy(true);setError('');setNotice('');
+  try{
+   await workFronts(workId,'correct_reports',{partida_id:config.partida_id,frente:target,reports:[{id:r.id,frente:r.frente}]});
+   setDetails(prev=>prev.map(d=>d.id===r.id?{...d,frente:target}:d));
+   setNotice('Frente del reporte #'+r.id+' actualizado. Revisa las pilas antes de conciliar.');
+  }catch(e){setError(e.message)}finally{setBusy(false)}
+ }
  const change=(id,k,v)=>setItems(items.map(x=>x.element_id===id?{...x,[k]:v,...(k==='paladas'?{volumen:v!==''&&Number(String(config.datos_fijos?.volumen_cuchara??'').replace(',','.'))>0?Number(v)*Number(String(config.datos_fijos.volumen_cuchara).replace(',','.')):''}:{})}:x));
  if(!pending.length)return <p>No hay avances por cantidad pendientes en esta partida.</p>;
  return <fieldset disabled={busy} className="space-y-2"><label>Fecha del avance<select className={field} value={date} onChange={e=>{setDate(e.target.value);setItems([]);setError('');}}><option value="">Selecciona un día</option>{days.map(d=><option key={d} value={d}>{d.split('-').reverse().join('-')}</option>)}</select></label>{day.length>0&&<>
  <p>Reportes {day.map(r=>'#'+r.id).join(', ')} · {items.length} de {total} pilas identificadas. Conciliar no modifica la cantidad registrada.</p>
+ {rows.map(r=><p key={r.id}>Reporte #{r.id} · {r.cantidad} pilas · {'frente' in r?r.frente||'Frente Principal':'Frente por verificar'}</p>)}
+ {notice&&<p role="status">{notice}</p>}
+ {differences.length>0&&<div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+ <strong>El total coincide, pero los frentes no.</strong>
+ {differences.map(([f,n])=><p key={f}>{f}: {n>0?'faltan':'sobran'} {Math.abs(n)} pilas respecto de lo reportado.</p>)}
+ <p>Revisa las pilas seleccionadas. Corrige el reporte solo si su frente es incorrecto.</p>
+ {rows.filter(r=>r.blocked===false&&differences.some(([f,n])=>f===(r.frente?.trim()||'Frente Principal')&&n>=Number(r.cantidad))).map(r=>
+ differences.filter(([,n])=>-n>=Number(r.cantidad)&&n<0).map(([f])=><button type="button" key={r.id+':'+f} className={button} onClick={()=>correct(r,f)}>Cambiar reporte #{r.id} a {f}</button>))}
+ </div>}
  <QuickPilePicker number={number} setNumber={setNumber} elements={elements} items={items} full={items.length>=total} add={e=>{setItems(prev=>prev.length>=total||prev.some(i=>i.element_id===e.id)?prev:[...prev,{element_id:e.id,terminada:true,paladas:'',volumen:'',longitud:''}]);setNumber('');}}/>
- {items.map(i=><div key={i.element_id} className="flex flex-wrap gap-2 items-end"><strong>Pila {elements.find(e=>e.id===i.element_id)?.numero}</strong>{executionFields.filter(([k])=>['paladas','volumen','longitud'].includes(k)).map(([k,label])=><label key={k}>{label}<input className={field} type="number" readOnly={k==='volumen'} min="0" step="any" value={i[k]} onChange={e=>change(i.element_id,k,e.target.value)}/></label>)}<button type="button" onClick={()=>setItems(items.filter(x=>x!==i))}>Quitar</button></div>)}
- <button type="button" className={button} disabled={!items.length||items.length!==total} onClick={async()=>{setBusy(true);setError('');try{await call('reconcile',{id:crypto.randomUUID(),fecha:date,partida_id:config.partida_id,revision:0,report_ids:day.map(r=>r.id),datos:{pilas:items,observaciones:'Conciliación de avance por cantidad en Calidad.'},request_id:crypto.randomUUID()});setItems([]);setDate('');await refresh();}catch(e){setError(e.message);}finally{setBusy(false);}}}>Conciliar sin sumar avance</button>{error&&<p role="alert">{error}</p>}</>}</fieldset>;
+ {items.map(i=><div key={i.element_id} className="flex flex-wrap gap-2 items-end"><strong>Pila {elements.find(e=>e.id===i.element_id)?.numero} · {elements.find(e=>e.id===i.element_id)?.frente??"Frente Principal"}</strong>{executionFields.filter(([k])=>['paladas','volumen','longitud'].includes(k)).map(([k,label])=><label key={k}>{label}<input className={field} type="number" readOnly={k==='volumen'} min="0" step="any" value={k==='volumen'?displayVolume(i[k]):i[k]} onChange={e=>change(i.element_id,k,e.target.value)}/></label>)}<button type="button" onClick={()=>setItems(items.filter(x=>x!==i))}>Quitar</button></div>)}
+ <button type="button" className={button} disabled={differences.length>0||!items.length||items.length!==total} onClick={async()=>{setBusy(true);setError('');try{await call('reconcile',{id:crypto.randomUUID(),fecha:date,partida_id:config.partida_id,revision:0,report_ids:day.map(r=>r.id),datos:{pilas:items,observaciones:'Conciliación de avance por cantidad en Calidad.'},request_id:crypto.randomUUID()});setItems([]);setDate('');await refresh();}catch(e){setError(e.message);}finally{setBusy(false);}}}>Conciliar sin sumar avance</button>{error&&<p role="alert">{error}</p>}</>}</fieldset>;
 }
 const missing=v=>v==null||String(v).trim()==='';
 const historicalFields=['cota_inicial','cota_final','cst','bst','norte_real','este_real','cota_real','cota_diseno','deformacion','profundidad_control'];
