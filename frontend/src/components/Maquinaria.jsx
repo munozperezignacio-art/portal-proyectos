@@ -2,6 +2,7 @@ import EnexFuel from './EnexFuel';
 import {isUfTariff, parseUfInput, ufCost} from '../utils/equipmentUf';
 import { equipmentLocationFields } from '../utils/equipmentLocation.mjs';
 import React, { useState, useEffect } from 'react';
+import { useHistoryState } from '../utils/moduleHistory';
 import { supabase } from '../supabaseClient';
 import {useMachineryCharge} from '../utils/useMachineryCharge';
 import {useReportDateConfirmation} from '../utils/useReportDateConfirmation';
@@ -105,7 +106,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
   const [categories,setCategories]=useState([]);
   const [categoriesOpen,setCategoriesOpen]=useState(false);
   const [inventoryView,setInventoryView]=useState('list');
-  const [activeSection, setActiveSection] = useState(''); // '', 'inventario', 'asignaciones', 'uso', 'reservas', 'arriendos'
+  const [activeSection, setActiveSection] = useHistoryState('maquinaria', 'seccion', ''); // '', 'inventario', 'asignaciones', 'uso', 'reservas', 'arriendos'
   const [maquinaria, setMaquinaria] = useState([]);
   const [ufValues,setUfValues]=useState([]);
   const [obras, setObras] = useState([]);

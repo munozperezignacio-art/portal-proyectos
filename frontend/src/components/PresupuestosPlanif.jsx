@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useHistoryState } from '../utils/moduleHistory';
 import { supabase } from '../supabaseClient';
 import {loadEconomicIndicator,economicIndicators} from '../utils/economicIndicatorsCache';
 import { 
@@ -265,7 +266,7 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
   });
 
   // Apartado activo: '' (Menú principal de apartados), 'crear', 'ingresar', 'gantt', 'recursos', 'mis_presupuestos'
-  const [activeSection, setActiveSection] = useState('');
+  const [activeSection, setActiveSection] = useHistoryState('presupuestos', 'seccion', '');
 
   // Estados del Presupuesto (Crear/Detalle)
   const [itemsPresupuesto, setItemsPresupuesto] = useState([]);

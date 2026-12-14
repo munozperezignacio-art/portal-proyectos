@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useHistoryState } from '../utils/moduleHistory';
 import { supabase } from '../supabaseClient';
 import ModuleHeader from './ModuleHeader';
 import CornerNotice from './CornerNotice';
@@ -31,7 +32,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
   const canDelete = can(user, permissions, 'prevencion.registros.eliminar');
   const canConfigure = can(user, permissions, 'prevencion.registros.configurar');
   // Apartado activo: '' (Menú), 'builder' (Creador), 'mis_formularios', 'completar', 'respuestas', 'capacitaciones', 'evaluaciones'
-  const [activeSection, setActiveSection] = useState('');
+  const [activeSection, setActiveSection] = useHistoryState('prevencion', 'seccion', '');
 
   const isSubmenuEnabled = (submenuId) => {
     return navigationSubmenuEnabled(user,companyBranding,submenuId);

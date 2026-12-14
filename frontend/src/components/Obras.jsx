@@ -14,6 +14,7 @@ import ObraSubmoduleHeader from './ObraSubmoduleHeader';
 import ReportActivitiesAction from './ReportActivitiesAction';
 import { CHILEAN_HOLIDAYS } from '../utils/chileanHolidays';
 import React, { useState, useEffect, useRef } from 'react';
+import { useHistoryState } from '../utils/moduleHistory';
 import WorkBudgetMargin from './WorkBudgetMargin';
 import ProjectAlertNotifications from './ProjectAlertNotifications';
 import {marginIndicators,validBudgetMargin} from '../utils/budgetMargin';
@@ -330,6 +331,26 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     }
   }, [initialObraName, obras]);
 
+  // La obra abierta queda en el historial: "Atrás" vuelve al listado.
+  // Desde un enlace solo se abre una obra que esté en el listado del usuario.
+  const [historyObraId, setHistoryObraId] = useHistoryState('obras', 'obra', null, {fromUrl: true});
+  const appliedHistoryObraId = useRef(undefined);
+  useEffect(() => {
+    if (loading || appliedHistoryObraId.current === historyObraId) return;
+    const previous = appliedHistoryObraId.current;
+    appliedHistoryObraId.current = historyObraId;
+    if (historyObraId == null) { if (previous) setSelectedObra(null); return; }
+    const match = obras.find(obra => String(obra.id) === historyObraId);
+    if (match) setSelectedObra(current => String(current?.id) === historyObraId ? current : match);
+  }, [historyObraId, obras, loading]);
+  useEffect(() => {
+    if (loading) return;
+    const id = selectedObra?.id == null ? null : String(selectedObra.id);
+    if (id !== historyObraId) setHistoryObraId(id);
+    // Solo reacciona a que el usuario abra o cierre una obra; el efecto anterior aplica el historial.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedObra?.id]);
+
   // Sincronización automática y persistente de fechas de la obra seleccionada
   useEffect(() => {
     if (selectedObra?.nombre) {
@@ -475,7 +496,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const [errorMsg, setErrorMsg] = useState('');
 
   // Submódulo activo de la Obra (null = Vista Principal de Tarjetas / Rectángulos)
-  const [obraActiveSubmodule, setObraActiveSubmodule] = useState(null); // incluye subcontratos
+  const [obraActiveSubmodule, setObraActiveSubmodule] = useHistoryState('obras', 'seccion', null); // incluye subcontratos
   const [equipoTab, setEquipoTab] = useState('asistencia'); // asistencia | personal | cuadrillas
   const [gestionObraTab, setGestionObraTab] = useState('presupuesto'); // presupuesto | planificacion | costos | flujo_caja
 

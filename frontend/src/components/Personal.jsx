@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useHistoryState } from '../utils/moduleHistory';
 import { supabase } from '../supabaseClient';
 import {loadEconomicIndicator} from '../utils/economicIndicatorsCache';
 import ModuleHeader from './ModuleHeader';
@@ -72,7 +73,7 @@ function Personal({ user, onBack }) {
   const canEditProjection = can(user, permissions, 'rrhh.proyeccion.editar');
   const canDeleteProjection = can(user, permissions, 'rrhh.proyeccion.eliminar');
   // Submódulo activo: null (Menú de Rectángulos), 'personal_empresa', 'asignar_obra', 'remuneraciones'
-  const [activeSubmodule, setActiveSubmodule] = useState(null);
+  const [activeSubmodule, setActiveSubmodule] = useHistoryState('rrhh', 'seccion', null);
 
   const [personal, setPersonal] = useState([]);
   const [exitWorker,setExitWorker]=useState(null);
