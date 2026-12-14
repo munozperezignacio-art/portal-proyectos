@@ -9,6 +9,7 @@ import {WorkFrontInput} from './WorkFronts';
 import {dependentProgress,resolveWorkDependencies,inheritProgressPlan,linkedWorkPeriod} from '../utils/dependentProgress';
 import ProgressActivities from './ProgressActivities';
 import ModuleHeader from './ModuleHeader';
+import CornerNotice from './CornerNotice';
 import ObraSubmoduleHeader from './ObraSubmoduleHeader';
 import ReportActivitiesAction from './ReportActivitiesAction';
 import { CHILEAN_HOLIDAYS } from '../utils/chileanHolidays';
@@ -7664,6 +7665,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                 <td className="p-2.5 text-center">
                                   {!liq.fuente && <button
                                     onClick={async () => {
+                                      if (!window.confirm('¿Estás seguro de eliminar esta liquidación?')) return;
                                       const { error } = await supabase.from('obra_liquidaciones').delete().eq('id', liq.id);
                                       if (error) return setErrorMsg(`No fue posible eliminar la liquidación: ${error.message}`);
                                       setLiquidacionesList(prev => prev.filter((_, i) => i !== idx));
@@ -8721,8 +8723,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               </div>
             )}
 
-            {successMsg && <div className="bg-emerald-50 text-emerald-700 p-2.5 rounded-lg text-xs font-semibold mb-3">{successMsg}</div>}
-            {errorMsg && <div className="bg-red-50 text-red-700 p-2.5 rounded-lg text-xs font-semibold mb-3">{errorMsg}</div>}
+            <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />
 
             <form onSubmit={submitAsistencia} className="space-y-4">
               <AttendanceDateField mode={asistenciaMode} value={asistenciaFecha} onChange={date=>{setAsistenciaFecha(date);setAttendanceWorkerIds([]);if(!editingAttendanceRecord)setAsistenciaData(current=>({...current,trabajador:'',rut:''}));}}/>
@@ -8871,8 +8872,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <button onClick={() => setActiveModal(null)} className="text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
-            {successMsg && <div className="bg-emerald-50 text-emerald-700 p-2.5 rounded-lg text-xs font-semibold">{successMsg}</div>}
-            {errorMsg && <div className="bg-red-50 text-red-700 p-2.5 rounded-lg text-xs font-semibold">{errorMsg}</div>}
+            <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />
 
             <form onSubmit={submitAvance} className="space-y-4">
               
@@ -9071,8 +9071,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <button onClick={() => setActiveModal(null)} className="text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
-            {successMsg && <div className="bg-emerald-50 text-emerald-700 p-2.5 rounded-lg text-xs font-semibold mb-3">{successMsg}</div>}
-            {errorMsg && <div className="bg-red-50 text-red-700 p-2.5 rounded-lg text-xs font-semibold mb-3">{errorMsg}</div>}
+            <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />
 
             <form onSubmit={submitMaquinaria} className="space-y-4">
               <div>
@@ -9184,8 +9183,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <button onClick={() => setActiveModal(null)} className="text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
-            {successMsg && <div className="bg-emerald-50 text-emerald-700 p-2.5 rounded-lg text-xs font-semibold mb-3">{successMsg}</div>}
-            {errorMsg && <div className="bg-red-50 text-red-700 p-2.5 rounded-lg text-xs font-semibold mb-3">{errorMsg}</div>}
+            <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />
 
             <form id="material-movement" onSubmit={submitMateriales} className="space-y-4">
               <label className="block text-xs font-bold text-slate-600">Fecha del ingreso / movimiento
@@ -9294,8 +9292,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               </div>
             )}
 
-            {successMsg && <div className="bg-emerald-50 text-emerald-700 p-2.5 rounded-lg text-xs font-semibold mb-3">{successMsg}</div>}
-            {errorMsg && <div className="bg-red-50 text-red-700 p-2.5 rounded-lg text-xs font-semibold mb-3">{errorMsg}</div>}
+            <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />
 
             <form onSubmit={handleSaveObraGPS} className="space-y-4">
               
@@ -9436,8 +9433,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   Configura primero la ubicación GPS de la obra. Sin coordenadas, el servidor rechazará el marcaje.
                 </div>
               )}
-              {successMsg && <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold py-2 px-3 rounded-lg">{successMsg}</div>}
-              {errorMsg && <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-bold py-2 px-3 rounded-lg">{errorMsg}</div>}
+              <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />
             </div>
 
             <div className="flex flex-wrap gap-2 pt-2">
