@@ -6,6 +6,7 @@ import { supabase } from '../supabaseClient';
 import {useMachineryCharge} from '../utils/useMachineryCharge';
 import {useReportDateConfirmation} from '../utils/useReportDateConfirmation';
 import ModuleHeader from './ModuleHeader';
+import CornerNotice from './CornerNotice';
 const MACHINERY_SECTION_TITLES={inventario:'Maquinarias y Equipos',estadisticas:'Estadísticas y confiabilidad',asignaciones:'Asignación de Equipos',uso:'Uso de Equipos',reservas:'Reserva y Disponibilidad',arriendos:'Arriendos a Terceros',enex:'Combustible Enex'};
 import { 
   Truck, Search, Plus, Edit, Trash2, QrCode,
@@ -1003,8 +1004,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
       {activeSection === 'enex' && <EnexFuel key={user.empresa} user={user} />}
       {/* Alertas Globales */}
-      {successMsg && <div className="mb-6 bg-emerald-50 text-emerald-700 p-2 rounded-lg text-xs font-semibold border border-emerald-250 animate-in fade-in duration-150">{successMsg}</div>}
-      {errorMsg && <div className="mb-6 bg-red-50 text-red-700 p-2 rounded-lg text-xs font-semibold border border-red-250 animate-in fade-in duration-150">{errorMsg}</div>}
+      <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />
 
       {/* 2. MENÚ PRINCIPAL DE SUBMÓDULOS DE MAQUINARIA (5 TARJETAS) */}
       {activeSection === '' && (
