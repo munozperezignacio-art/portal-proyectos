@@ -637,23 +637,23 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
           {/* Card 2: Mis Formularios */}
           <div 
             onClick={() => setActiveTab('forms_list')}
-            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
+            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-blue-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
           >
             <div className="flex items-start justify-between">
-              <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300">
+              <div className="p-4 bg-blue-50 text-blue-600 rounded-2xl group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
                 <FileText className="w-6 h-6" />
               </div>
               <span className="text-[9px] font-extrabold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary uppercase">{formularios.length} Activos</span>
             </div>
             <div className="space-y-1 mt-4">
-              <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-primary transition">
+              <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-blue-600 transition">
                 Biblioteca de Formularios
               </h3>
               <p className="text-xs text-slate-500 leading-normal">
                 Administra plantillas activas, genera enlaces públicos de llenado y edita sus asignaciones.
               </p>
             </div>
-            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-extrabold text-primary group-hover:text-primary-hover">
+            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-extrabold text-blue-600">
               <span>Ver Listado</span>
               <ChevronRight className="w-4 h-4 text-primary group-hover:translate-x-1 transition-transform shrink-0" />
             </div>
@@ -662,23 +662,23 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
           {/* Card 3: Charlas y Capacitaciones */}
           <div 
             onClick={() => setActiveTab('capacitaciones')}
-            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
+            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-emerald-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
           >
             <div className="flex items-start justify-between">
-              <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300">
+              <div className="p-4 bg-emerald-50 text-emerald-600 rounded-2xl group-hover:bg-emerald-600 group-hover:text-white transition-all duration-300">
                 <GraduationCap className="w-6 h-6" />
               </div>
               <span className="text-[9px] font-extrabold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary uppercase">{capacitaciones.length} Charlas</span>
             </div>
             <div className="space-y-1 mt-4">
-              <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-primary transition">
+              <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-emerald-600 transition">
                 Charlas y Capacitaciones
               </h3>
               <p className="text-xs text-slate-500 leading-normal">
                 Registra capacitaciones, charlas de 5 minutos, evaluación de conocimientos y control de asistencia.
               </p>
             </div>
-            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-extrabold text-primary group-hover:text-primary-hover">
+            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-extrabold text-emerald-600">
               <span>Gestionar Charlas</span>
               <ChevronRight className="w-4 h-4 text-primary group-hover:translate-x-1 transition-transform shrink-0" />
             </div>
@@ -687,23 +687,23 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
           {/* Card 4: Respuestas */}
           <div 
             onClick={() => setActiveTab('respuestas')}
-            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
+            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-amber-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
           >
             <div className="flex items-start justify-between">
-              <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300">
+              <div className="p-4 bg-amber-50 text-amber-600 rounded-2xl group-hover:bg-amber-600 group-hover:text-white transition-all duration-300">
                 <CheckSquare className="w-6 h-6" />
               </div>
               <span className="text-[9px] font-extrabold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary uppercase">{respuestas.length} Envíos</span>
             </div>
             <div className="space-y-1 mt-4">
-              <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-primary transition">
+              <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-amber-600 transition">
                 Registros y Respuestas
               </h3>
               <p className="text-xs text-slate-500 leading-normal">
                 Inspecciona y exporta los registros de respuestas completadas por trabajadores y contratistas.
               </p>
             </div>
-            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-extrabold text-primary group-hover:text-primary-hover">
+            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-extrabold text-amber-600">
               <span>Revisar Respuestas</span>
               <ChevronRight className="w-4 h-4 text-primary group-hover:translate-x-1 transition-transform shrink-0" />
             </div>
