@@ -609,7 +609,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
           {/* Card 1: Diseñador */}
           <div 
             onClick={() => setActiveTab('designer')}
-            className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
+            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
           >
             <div className="flex items-start justify-between">
               <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300">
@@ -634,7 +634,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
           {/* Card 2: Mis Formularios */}
           <div 
             onClick={() => setActiveTab('forms_list')}
-            className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
+            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
           >
             <div className="flex items-start justify-between">
               <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300">
@@ -659,7 +659,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
           {/* Card 3: Charlas y Capacitaciones */}
           <div 
             onClick={() => setActiveTab('capacitaciones')}
-            className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
+            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
           >
             <div className="flex items-start justify-between">
               <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300">
@@ -684,7 +684,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
           {/* Card 4: Respuestas */}
           <div 
             onClick={() => setActiveTab('respuestas')}
-            className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
+            className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between min-h-[180px]"
           >
             <div className="flex items-start justify-between">
               <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300">
@@ -711,7 +711,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
 
       {/* TAB 2: DISEÑADOR DE FORMULARIOS */}
       {activeTab === 'designer' && (
-        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-6">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-6">
           <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
             <div>
               <h2 className="text-sm font-extrabold text-slate-850 uppercase tracking-wider">{editingForm ? 'Editar Formulario' : 'Crear Formulario Dinámico'}</h2>
@@ -766,7 +766,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
               <div className="md:col-span-3 space-y-1">
                 <label className="block text-[10.5px] font-extrabold uppercase text-slate-600">Correos de difusión del formulario</label>
                 <div className="space-y-2">{formEmails.map((email, index) => <div key={index} className="flex gap-2"><input type="email" placeholder="Ej: prevencion@empresa.cl" value={email} onChange={(e) => setFormEmails(values => values.map((value, position) => position === index ? e.target.value : value))} className="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-medium text-slate-800 bg-white focus:outline-none focus:border-primary" />{formEmails.length > 1 && <button type="button" onClick={() => setFormEmails(values => values.filter((_, position) => position !== index))} className="rounded-xl px-3 text-[10px] font-black text-rose-700 hover:bg-rose-50">Quitar</button>}</div>)}</div>
-                <button type="button" onClick={() => setFormEmails(values => [...values, ''])} className="mt-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-[11px] font-black text-primary">+ Agregar correo</button>
+                <button type="button" onClick={() => setFormEmails(values => [...values, ''])} className="mt-2 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2 text-[11px] font-black text-primary">+ Agregar correo</button>
                 <p className="text-[10px] text-slate-400">Al recibir una respuesta, se enviará el registro y PDF a estos destinatarios.</p>
               </div>
 
@@ -848,10 +848,10 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
                       <button type="button" draggable aria-label={`Arrastrar ${field.label}`} title="Arrastra para ordenar"
                         onDragStart={event => { event.stopPropagation(); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('application/x-obraxis-field', String(field.id)); setDraggedField(field.id); }}
                         onDragEnd={() => { setDraggedField(null); setDropTarget(null); }}
-                        className="cursor-grab rounded-lg p-2 text-slate-500 hover:bg-slate-100 active:cursor-grabbing"><GripVertical className="h-4 w-4" /></button>
+                        className="cursor-grab rounded-xl p-2 text-slate-500 hover:bg-slate-100 active:cursor-grabbing"><GripVertical className="h-4 w-4" /></button>
                       <span className="min-w-0 break-words text-[10px] font-black text-primary uppercase tracking-wider">Campo #{index + 1} · {FIELD_TYPE_LABELS[field.type] || 'Campo personalizado'}</span>
-                      <button type="button" aria-label={`Subir ${field.label}`} disabled={index === 0} onClick={() => moveField(field.id, formFields[index - 1]?.id)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-25"><ArrowUp className="h-4 w-4" /></button>
-                      <button type="button" aria-label={`Bajar ${field.label}`} disabled={index === formFields.length - 1} onClick={() => moveField(field.id, formFields[index + 1]?.id)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-25"><ArrowDown className="h-4 w-4" /></button>
+                      <button type="button" aria-label={`Subir ${field.label}`} disabled={index === 0} onClick={() => moveField(field.id, formFields[index - 1]?.id)} className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-25"><ArrowUp className="h-4 w-4" /></button>
+                      <button type="button" aria-label={`Bajar ${field.label}`} disabled={index === formFields.length - 1} onClick={() => moveField(field.id, formFields[index + 1]?.id)} className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-25"><ArrowDown className="h-4 w-4" /></button>
                     </div>
                     {isProtectedField(field) ? <span className="rounded-lg bg-amber-50 px-2 py-1 text-[9px] font-black uppercase text-amber-800">Campo base bloqueado</span> : <button type="button" onClick={() => handleRemoveField(field.id)} className="text-slate-400 hover:text-rose-600 transition cursor-pointer"><Trash2 className="w-4 h-4" /></button>}
                   </div>
@@ -882,13 +882,13 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
                           checked={field.required}
                           onChange={(e) => handleUpdateField(field.id, 'required', e.target.checked)}
                           disabled={isProtectedField(field)}
-                          className="w-4 h-4 text-primary rounded"
+                          className="w-4 h-4 text-primary rounded-md"
                         />
                         <span>Obligatorio</span>
                       </label>
                     </div>
                   </div>)}
-                  {['select', 'radio', 'checkbox'].includes(field.type) && <div className="space-y-2"><label className="block text-[9.5px] font-bold text-slate-500 uppercase">Alternativas</label>{(field.options || []).map((option, optionIndex) => <div key={optionIndex} className="flex gap-2"><input value={option} onChange={e => handleUpdateOption(field.id, optionIndex, e.target.value)} className="h-9 flex-1 rounded-lg border border-slate-200 px-3 text-xs font-medium"/><button type="button" onClick={() => removeOption(field.id, optionIndex)} className="rounded-lg px-2 text-[10px] font-black text-rose-700 hover:bg-rose-50">Quitar</button></div>)}<button type="button" onClick={() => addOption(field.id)} className="rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-[11px] font-black text-primary">+ Agregar opción</button></div>}
+                  {['select', 'radio', 'checkbox'].includes(field.type) && <div className="space-y-2"><label className="block text-[9.5px] font-bold text-slate-500 uppercase">Alternativas</label>{(field.options || []).map((option, optionIndex) => <div key={optionIndex} className="flex gap-2"><input value={option} onChange={e => handleUpdateOption(field.id, optionIndex, e.target.value)} className="h-9 flex-1 rounded-lg border border-slate-200 px-3 text-xs font-medium"/><button type="button" onClick={() => removeOption(field.id, optionIndex)} className="rounded-xl px-2 text-[10px] font-black text-rose-700 hover:bg-rose-50">Quitar</button></div>)}<button type="button" onClick={() => addOption(field.id)} className="rounded-xl border border-primary/25 bg-primary/5 px-3 py-2 text-[11px] font-black text-primary">+ Agregar opción</button></div>}
                   {['radio','checkbox'].includes(field.type) && (
                     <label className="flex items-center gap-2 text-xs font-bold text-slate-700">
                       <input type="checkbox" checked={!!field.allowOther} onChange={e => handleUpdateField(field.id, 'allowOther', e.target.checked)} />
@@ -926,7 +926,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
                       <div><p className="text-[10px] font-black uppercase text-slate-600">Campos que se completarán automáticamente</p><div className="mt-2 flex flex-wrap gap-2">{sourceColumns.filter(column => column.key !== field.selectorKey).map(column => <label key={column.key} className={`cursor-pointer rounded-lg border px-2 py-1 text-[10px] font-bold ${field.autofillKeys?.includes(column.key) ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-200 bg-white text-slate-600'}`}><input type="checkbox" className="sr-only" checked={field.autofillKeys?.includes(column.key) || false} onChange={() => handleUpdateField(field.id, 'autofillKeys', field.autofillKeys?.includes(column.key) ? field.autofillKeys.filter(key => key !== column.key) : [...(field.autofillKeys || []), column.key])} />{column.label}</label>)}</div></div>
                     </div>;
                   })()}
-                  {field.type === 'repeater' && <div className="space-y-2 rounded-xl bg-amber-50 p-3"><p className="text-[11px] font-semibold text-amber-900">Campos dentro del grupo. Arrastra ⠿ para ordenar:</p><div className="flex flex-wrap gap-2">{[['text','Texto corto'],['date','Fecha'],['time','Hora'],['select','Lista'],['radio','Selección múltiple · una respuesta'],['checkbox','Checkbox · varias respuestas'],['photo','Imagen'],['signature','Firma']].map(([type,label])=><button key={type} type="button" onClick={()=>addRepeaterField(field.id,type)} className="rounded-lg border border-amber-300 bg-white px-2 py-1 text-[10px] font-black text-amber-900">+ {label}</button>)}</div>{(field.subFields || []).map((sub, subIndex)=><div key={sub.id} draggable onDragStart={event=>event.dataTransfer.setData('text/plain', String(subIndex))} onDragOver={event=>event.preventDefault()} onDrop={event=>{ event.preventDefault(); moveRepeaterField(field.id, Number(event.dataTransfer.getData('text/plain')), subIndex); }} className="cursor-grab rounded-lg bg-white p-3 text-xs active:cursor-grabbing"><div className="flex items-center justify-between gap-2"><span className="flex items-center gap-2"><b className="text-slate-400">⠿</b><b className="text-slate-400">({sub.type})</b></span><button type="button" onClick={()=>removeRepeaterField(field.id,sub.id)} className="text-[10px] font-black text-rose-700">Quitar</button></div><input value={sub.label} onChange={e=>updateRepeaterSubField(field.id,sub.id,'label',e.target.value)} className="mt-2 h-9 w-full rounded-lg border border-slate-200 px-3 text-xs font-semibold"/>{['select','radio','checkbox'].includes(sub.type) && <div className="mt-2 space-y-1">{(sub.options || []).map((option, index)=><input key={index} value={option} onChange={e=>updateRepeaterOption(field.id,sub.id,index,e.target.value)} className="h-8 w-full rounded-lg border border-slate-200 px-2 text-[11px]"/>)}<button type="button" onClick={()=>addRepeaterOption(field.id,sub.id)} className="text-[10px] font-black text-primary">+ Agregar opción</button></div>}</div>)}</div>}
+                  {field.type === 'repeater' && <div className="space-y-2 rounded-xl bg-amber-50 p-3"><p className="text-[11px] font-semibold text-amber-900">Campos dentro del grupo. Arrastra ⠿ para ordenar:</p><div className="flex flex-wrap gap-2">{[['text','Texto corto'],['date','Fecha'],['time','Hora'],['select','Lista'],['radio','Selección múltiple · una respuesta'],['checkbox','Checkbox · varias respuestas'],['photo','Imagen'],['signature','Firma']].map(([type,label])=><button key={type} type="button" onClick={()=>addRepeaterField(field.id,type)} className="rounded-xl border border-amber-300 bg-white px-2 py-1 text-[10px] font-black text-amber-900">+ {label}</button>)}</div>{(field.subFields || []).map((sub, subIndex)=><div key={sub.id} draggable onDragStart={event=>event.dataTransfer.setData('text/plain', String(subIndex))} onDragOver={event=>event.preventDefault()} onDrop={event=>{ event.preventDefault(); moveRepeaterField(field.id, Number(event.dataTransfer.getData('text/plain')), subIndex); }} className="cursor-grab rounded-lg bg-white p-3 text-xs active:cursor-grabbing"><div className="flex items-center justify-between gap-2"><span className="flex items-center gap-2"><b className="text-slate-400">⠿</b><b className="text-slate-400">({sub.type})</b></span><button type="button" onClick={()=>removeRepeaterField(field.id,sub.id)} className="text-[10px] font-black text-rose-700">Quitar</button></div><input value={sub.label} onChange={e=>updateRepeaterSubField(field.id,sub.id,'label',e.target.value)} className="mt-2 h-9 w-full rounded-lg border border-slate-200 px-3 text-xs font-semibold"/>{['select','radio','checkbox'].includes(sub.type) && <div className="mt-2 space-y-1">{(sub.options || []).map((option, index)=><input key={index} value={option} onChange={e=>updateRepeaterOption(field.id,sub.id,index,e.target.value)} className="h-8 w-full rounded-lg border border-slate-200 px-2 text-[11px]"/>)}<button type="button" onClick={()=>addRepeaterOption(field.id,sub.id)} className="text-[10px] font-black text-primary">+ Agregar opción</button></div>}</div>)}</div>}
                   </DesignerField>
                 </div>
               )}</MatrixList>
@@ -939,7 +939,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
 
       {/* TAB 3: LISTADO DE FORMULARIOS CREADOS */}
       {activeTab === 'forms_list' && (
-        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-4">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-4">
           <div className="flex justify-between items-center border-b border-slate-100 pb-3">
             <div><h2 className="text-sm font-extrabold text-slate-850 uppercase tracking-wider">Biblioteca de Formularios</h2><p className="mt-1 text-[11px] text-slate-500">{formularios.length} formularios disponibles para publicar y responder.</p></div>
             <div className="flex flex-wrap justify-end gap-2">
@@ -968,7 +968,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
                 const modObj = modulosAsignables.find(m => m.id === (form.categoria || form.modulo_asignado)) || { name: 'General' };
 
                 return (
-                  <div key={form.id} className="p-5 rounded-3xl border border-slate-200 bg-white hover:border-primary shadow-xs transition flex flex-col justify-between space-y-3">
+                  <div key={form.id} className="p-5 rounded-2xl border border-slate-200 bg-white hover:border-primary shadow-xs transition flex flex-col justify-between space-y-3">
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-2">
                         <span className="text-[9.5px] font-black uppercase px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
@@ -1007,7 +1007,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
 
       {/* TAB 4: CAPACITACIONES Y CHARLAS */}
       {activeTab === 'capacitaciones' && (
-        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-6">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-6">
           <div className="flex justify-between items-center border-b border-slate-100 pb-3">
             <div>
               <h2 className="text-sm font-extrabold text-slate-850 uppercase tracking-wider">Gestor de Charlas y Capacitaciones</h2>
@@ -1077,7 +1077,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {capacitaciones.map(cap => (
-                  <div key={cap.id} className="p-5 rounded-3xl border border-slate-200 bg-white space-y-2">
+                  <div key={cap.id} className="p-5 rounded-2xl border border-slate-200 bg-white space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[9.5px] font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 uppercase">
                         {cap.tipo || 'Charla'}
@@ -1096,7 +1096,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
 
       {/* TAB 5: RESPUESTAS REGISTRADAS */}
       {activeTab === 'respuestas' && (
-        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-4">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-4">
           <div className="border-b border-slate-100 pb-3">
             <h2 className="text-sm font-extrabold text-slate-850 uppercase tracking-wider">Registros de Respuestas Recibidas</h2>
             <p className="text-xs text-slate-500">Historial completo de formularios completados por personal o subcontratistas.</p>
@@ -1117,14 +1117,14 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
                     <h4 className="text-xs font-bold text-slate-850 uppercase">{resp.prevencion_formularios?.titulo || resp.formulario_titulo || 'Formulario'}</h4>
                     <p className="text-[10.5px] text-slate-500">Respondido por: {resp.inspector || resp.usuario_nombre || 'Anónimo'} · Obra: {resp.proyecto_nombre || 'Sin obra informada'}</p>
                   </div>
-                  <div className="flex items-center gap-2"><span className="text-[10px] text-slate-400">{new Date(resp.created_at || Date.now()).toLocaleDateString('es-CL')}</span><button onClick={() => reviewResponse(resp)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-black text-slate-700 hover:bg-slate-50"><Eye className="mr-1 inline h-3.5 w-3.5" />Revisar</button><button onClick={() => downloadResponsePdf(resp)} className="rounded-lg bg-primary px-2.5 py-1.5 text-[10px] font-black text-white hover:bg-primary-hover"><Download className="mr-1 inline h-3.5 w-3.5" />PDF</button></div>
+                  <div className="flex items-center gap-2"><span className="text-[10px] text-slate-400">{new Date(resp.created_at || Date.now()).toLocaleDateString('es-CL')}</span><button onClick={() => reviewResponse(resp)} className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-[10px] font-black text-slate-700 hover:bg-slate-50"><Eye className="mr-1 inline h-3.5 w-3.5" />Revisar</button><button onClick={() => downloadResponsePdf(resp)} className="rounded-xl bg-primary px-2.5 py-1.5 text-[10px] font-black text-white hover:bg-primary-hover"><Download className="mr-1 inline h-3.5 w-3.5" />PDF</button></div>
                 </div>
               ))}
             </div>
           )}
         </div>
       )}
-      {qrPreview && <div role="dialog" aria-modal="true" aria-label="Código QR del formulario" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" onKeyDown={event => { if (event.key === 'Escape') setQrPreview(null); }}><div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"><div className="flex items-start justify-between gap-3"><div><h3 className="font-bold">Código QR del formulario</h3><p className="mt-1 text-sm text-slate-600">{qrPreview.title}</p></div><button autoFocus type="button" onClick={() => setQrPreview(null)} className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-bold">Cerrar</button></div><img src={qrPreview.image} alt={`QR para abrir ${qrPreview.title}`} className="mx-auto my-4 aspect-square w-full max-w-xs" /><p className="mb-4 text-xs text-slate-500">Escanea con la cámara para abrir el formulario público. No requiere iniciar sesión.</p><div className="flex flex-wrap gap-2"><a href={qrPreview.image} download={qrPreview.filename} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white">Descargar QR (PNG)</a><a href={qrPreview.url} target="_blank" rel="noopener noreferrer" className="rounded-xl border px-4 py-2 text-sm font-bold">Abrir formulario</a><button type="button" onClick={() => copyToClipboard(qrPreview.url)} className="rounded-xl border px-4 py-2 text-sm font-bold">Copiar enlace</button></div></div></div>}
+      {qrPreview && <div role="dialog" aria-modal="true" aria-label="Código QR del formulario" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" onKeyDown={event => { if (event.key === 'Escape') setQrPreview(null); }}><div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"><div className="flex items-start justify-between gap-3"><div><h3 className="font-bold">Código QR del formulario</h3><p className="mt-1 text-sm text-slate-600">{qrPreview.title}</p></div><button autoFocus type="button" onClick={() => setQrPreview(null)} className="rounded-xl bg-slate-100 px-3 py-2 text-sm font-bold">Cerrar</button></div><img src={qrPreview.image} alt={`QR para abrir ${qrPreview.title}`} className="mx-auto my-4 aspect-square w-full max-w-xs" /><p className="mb-4 text-xs text-slate-500">Escanea con la cámara para abrir el formulario público. No requiere iniciar sesión.</p><div className="flex flex-wrap gap-2"><a href={qrPreview.image} download={qrPreview.filename} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white">Descargar QR (PNG)</a><a href={qrPreview.url} target="_blank" rel="noopener noreferrer" className="rounded-xl border px-4 py-2 text-sm font-bold">Abrir formulario</a><button type="button" onClick={() => copyToClipboard(qrPreview.url)} className="rounded-xl border px-4 py-2 text-sm font-bold">Copiar enlace</button></div></div></div>}
       {pdfPreview && <div role="dialog" aria-modal="true" aria-label="Vista previa PDF" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"><div className="flex h-[90vh] w-full max-w-5xl flex-col rounded-2xl bg-white p-4"><div className="mb-3 flex items-center justify-between gap-3"><div><h3 className="font-bold">Vista previa PDF</h3><p className="text-xs text-slate-500">Datos de ejemplo. No se guarda ni envía una respuesta.</p></div><button type="button" onClick={() => setPdfPreview('')} className="rounded-xl bg-slate-100 px-4 py-2 font-bold">Cerrar</button></div><iframe title="Vista previa del formulario PDF" src={pdfPreview} className="min-h-0 flex-1 rounded-xl border" /><a href={pdfPreview} target="_blank" rel="noopener noreferrer" className="mt-2 text-sm underline">Abrir PDF en otra pestaña</a></div></div>}
       {viewingResponse && (() => { const form = responseForm(viewingResponse); return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"><div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white p-6 shadow-xl"><div className="mb-5 flex items-start justify-between gap-4 border-b border-slate-100 pb-4"><div><h3 className="text-sm font-black uppercase text-slate-850">{form.titulo || 'Formulario'}</h3><p className="mt-1 text-xs text-slate-500">{viewingResponse.inspector || 'Anónimo'} · {viewingResponse.proyecto_nombre || 'Sin centro'} · {new Date(viewingResponse.created_at || Date.now()).toLocaleString('es-CL')}</p></div><button onClick={() => setViewingResponse(null)} className="rounded-xl bg-slate-100 px-3 py-2 text-xs font-black text-slate-700">Cerrar</button></div><div className="space-y-4">{(form.campos || []).map(field => <div key={field.id} className="rounded-xl border border-slate-200 p-3"><p className="text-[10px] font-black uppercase text-slate-500">{field.label}</p>{renderResponseAnswer(field, viewingResponse)}</div>)}</div></div></div>; })()}
     </div>
