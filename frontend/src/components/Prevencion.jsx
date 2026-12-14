@@ -1537,12 +1537,12 @@ export default function Prevencion({ user, onBack, companyBranding }) {
   };
 
   if (permissionsLoading) return <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Cargando permisos…</div>;
-  if (!canView) return <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center text-sm font-bold text-amber-900">Tu perfil no tiene permiso para ver Prevención de Riesgos.</div>;
+  if (!canView) return <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center text-sm font-bold text-amber-900">Tu perfil no tiene permiso para ver Prevención, Calidad y Medio Ambiente.</div>;
   return (
     <div className="space-y-6 font-sans">
 
       {/* 1. Cabecera Principal */}
-      <ModuleHeader title="Prevención de Riesgos" subtitle="Gestión de inspecciones de terreno, análisis seguro de trabajo, matriz de riesgos y auditorías." Icon={ShieldAlert} onBack={handleHeaderBack} />
+      <ModuleHeader title="Prevención, Calidad y Medio Ambiente" subtitle="Gestión de inspecciones de terreno, análisis seguro de trabajo, matriz de riesgos y auditorías." Icon={ShieldAlert} onBack={handleHeaderBack} />
 
       {/* Alertas */}
       <CornerNotice success={successMsg} error={errorMsg} onDismissSuccess={() => setSuccessMsg('')} onDismissError={() => setErrorMsg('')} />

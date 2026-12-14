@@ -54,7 +54,7 @@ export const PERMISSIONS_CATALOG = [
     { id: 'inventario', label: 'Bodegas, productos y movimientos', actions: ['ver', 'crear', 'editar', 'eliminar', 'revisar', 'descargar', 'configurar'] },
     { id: 'estadisticas', label: 'Estadísticas de Bodega', actions: ['ver', 'descargar', 'configurar'] },
   ]},
-  { id: 'prevencion', label: 'Prevención de Riesgos', menus: [
+  { id: 'prevencion', label: 'Prevención, Calidad y Medio Ambiente', menus: [
     { id: 'registros', label: 'Registros e inspecciones', actions: ['ver', 'crear', 'editar', 'eliminar', 'enviar', 'revisar', 'aprobar', 'descargar', 'configurar'] },
     { id: 'procedimientos', label: 'Procedimientos', actions: ['ver', 'crear', 'editar', 'eliminar', 'revisar', 'aprobar', 'descargar', 'configurar'] },
     { id: 'estadisticas', label: 'Estadísticas de Prevención', actions: ['ver', 'descargar', 'configurar'] },

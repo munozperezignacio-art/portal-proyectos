@@ -482,7 +482,7 @@ function App() {
     },
     {
       id: 'prevencion',
-      title: 'Prevención de Riesgos',
+      title: 'Prevención, Calidad y Medio Ambiente',
       description: 'Reportes de seguridad, observaciones en terreno y control de incidentes.',
       icon: <ShieldAlert className="w-5 h-5" />,
       sidebarIcon: <ShieldAlert className="w-4 h-4" />,

@@ -64,7 +64,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
   // Módulos disponibles para asignar formularios
   const modulosAsignables = [
     { id: 'general', name: 'General (Todos los Módulos)' },
-    { id: 'prevencion', name: 'Prevención de Riesgos' },
+    { id: 'prevencion', name: 'Prevención, Calidad y Medio Ambiente' },
     { id: 'rrhh', name: 'Recursos Humanos' },
     { id: 'maquinaria', name: 'Maquinaria y Equipos' },
     { id: 'facturacion', name: 'Facturación y Costos' },

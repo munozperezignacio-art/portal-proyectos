@@ -1248,7 +1248,7 @@ function ConfigCorreos({ user, onBack }) {
     { id: 'rrhh', label: 'Recursos Humanos', description: 'Personal, contratos, asistencia y asignaciones.' },
     { id: 'maquinaria', label: 'Maquinaria y Equipos', description: 'Inventario, uso, mantenciones y disponibilidad.' },
     { id: 'bodega', label: 'Bodega e Inventario', description: 'Stock, movimientos y centros de gestión.' },
-    { id: 'prevencion', label: 'Prevención de Riesgos', description: 'Registros, procedimientos, incidentes y matrices.' },
+    { id: 'prevencion', label: 'Prevención, Calidad y Medio Ambiente', description: 'Registros, procedimientos, incidentes y matrices.' },
     { id: 'formularios_capacitaciones', label: 'Formularios y Capacitación', description: 'Formularios dinámicos, registros y cursos.' },
     { id: 'calidad', label: 'Calidad', description: 'PAC, RDI, recepciones y no conformidades.' },
     { id: 'acreditaciones', label: 'Acreditaciones', description: 'Empresas, personal, equipos y documentación.' },
