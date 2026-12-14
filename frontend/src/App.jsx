@@ -12,7 +12,8 @@ import { recoverFromStaleChunk } from './utils/staleChunkRecovery';
 import useUserPermissions from './utils/useUserPermissions';
 import RoleExplorer from './components/RoleExplorer';
 import {moduleHasViewAccess} from './utils/companyPermissions';
-import {ENEX_PENDING_PATH, isEnexPendingDestination, canOpenPersonalFuel} from './utils/enexNavigation';
+import {ENEX_PENDING_PATH, canOpenPersonalFuel} from './utils/enexNavigation';
+import {moduleFromSearch, moduleUrl, nextModuleEntry, isDashboardPath} from './utils/moduleHistory';
 import { BRANDING_COLUMNS, companyLogoSrc, withLegacyLogo } from './utils/companyLogo';
 
 // Cada módulo operativo se descarga solo cuando el usuario lo abre. Esto acelera el ingreso al portal y al dashboard.
@@ -97,21 +98,19 @@ function App() {
   const [empresasList, setEmpresasList] = useState([]);
   const [path, setPath] = useState(window.location.pathname);
 
-  const navigateTo = (newPath) => {
-    window.history.pushState({}, '', newPath);
-    setPath(newPath.split('?')[0]);
+  const navigateTo = (newPath, {replace = false} = {}) => {
+    const nextPath = newPath.split('?')[0];
+    // Dentro del dashboard el historial lo registra el efecto de módulos,
+    // así cada módulo abierto queda como una sola entrada para "Atrás".
+    if (!replace && isDashboardPath(nextPath) && isDashboardPath(window.location.pathname)) {
+      setPath(nextPath);
+      return;
+    }
+    window.history[replace ? 'replaceState' : 'pushState']({}, '', newPath);
+    setPath(nextPath);
   };
 
-  // Escuchar popstate
-  useEffect(() => {
-    const handlePopState = () => {
-      setPath(window.location.pathname);
-      setCurrentModule(isEnexPendingDestination(window.location.search) ? 'combustibles' : 'dashboard');
-    };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
-  const [currentModule, setCurrentModule] = useState(() => isEnexPendingDestination(window.location.search) ? 'combustibles' : 'dashboard');
+  const [currentModule, setCurrentModule] = useState(() => moduleFromSearch(window.location.search));
   const [notificationRequestId, setNotificationRequestId] = useState(null);
   const [companyBranding, setCompanyBranding] = useState(() => {
     try {
@@ -142,6 +141,22 @@ function App() {
   const [selectedObraName, setSelectedObraName] = useState(null);
   const [oxObra, setOxObra] = useState(null);
   const [oxDestination, setOxDestination] = useState(null);
+  // Escuchar popstate: "Atrás" y "Adelante" vuelven al módulo de esa entrada.
+  useEffect(() => {
+    const handlePopState = () => {
+      setPath(window.location.pathname);
+      setSelectedObraName(null);
+      setCurrentModule(moduleFromSearch(window.location.search));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+  // Cada cambio de módulo dentro del dashboard queda en el historial del navegador.
+  useEffect(() => {
+    if (!user) return;
+    const entry = nextModuleEntry(currentModule, window.location);
+    if (entry) window.history.pushState({}, '', entry);
+  }, [currentModule, path, user]);
   const [notificationDetail, setNotificationDetail] = useState(null);
   const [notificationRecord,setNotificationRecord]=useState(null);
   const [mobileNotice,setMobileNotice]=useState(()=>Number(new URLSearchParams(window.location.search).get('aviso_movil')));
@@ -293,12 +308,13 @@ function App() {
   };
 
   const handleLoginSuccess = (userData) => {
-    const pendingDestination = isEnexPendingDestination(window.location.search);
+    const destination = moduleFromSearch(window.location.search);
     setUser(userData);
     localStorage.setItem('obraxis_user', JSON.stringify(userData));
-    setCurrentModule(pendingDestination ? 'combustibles' : 'dashboard');
+    setCurrentModule(destination);
     setSelectedObraName(null);
-    navigateTo(pendingDestination ? ENEX_PENDING_PATH : '/dashboard');
+    // Reemplaza la entrada del login para que "Atrás" no vuelva a esa pantalla.
+    navigateTo(moduleUrl(destination), {replace: true});
   };
 
   const handleLogout = async () => {
