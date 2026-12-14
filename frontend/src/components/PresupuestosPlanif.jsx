@@ -2861,7 +2861,7 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
                 {/* Card 1: Mis Presupuestos */}
                 <div 
                   onClick={() => { setActiveSection('mis_presupuestos'); setErrorMsg(''); setSuccessMsg(''); }}
-                  className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex items-start gap-5 min-h-[140px]"
+                  className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex items-start gap-5 min-h-[140px]"
                 >
                   <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300 shrink-0">
                     <Briefcase className="w-6 h-6" />
@@ -2880,13 +2880,13 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
                 {isSubmenuEnabled('presupuestos_items') && (
                   <div 
                     onClick={() => { setActiveSection('crear'); setErrorMsg(''); setSuccessMsg(''); }}
-                    className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex items-start gap-5 min-h-[140px]"
+                    className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-blue-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex items-start gap-5 min-h-[140px]"
                   >
-                    <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300 shrink-0">
+                    <div className="p-4 bg-blue-50 text-blue-600 rounded-2xl group-hover:bg-blue-600 group-hover:text-white transition-all duration-300 shrink-0">
                       <FileSpreadsheet className="w-6 h-6" />
                     </div>
                     <div className="space-y-2">
-                      <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-primary transition">
+                      <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-blue-600 transition">
                         Crear Presupuesto
                       </h3>
                       <p className="text-xs text-slate-500 leading-normal">
@@ -2900,13 +2900,13 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
                 {isSubmenuEnabled('presupuestos_items') && (
                   <div 
                     onClick={() => { setActiveSection('ingresar'); setErrorMsg(''); setSuccessMsg(''); }}
-                    className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex items-start gap-5 min-h-[140px]"
+                    className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-emerald-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex items-start gap-5 min-h-[140px]"
                   >
-                    <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300 shrink-0">
+                    <div className="p-4 bg-emerald-50 text-emerald-600 rounded-2xl group-hover:bg-emerald-600 group-hover:text-white transition-all duration-300 shrink-0">
                       <Upload className="w-6 h-6" />
                     </div>
                     <div className="space-y-2">
-                      <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-primary transition">
+                      <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-emerald-600 transition">
                         Ingresar Presupuesto (Carga Masiva)
                       </h3>
                       <p className="text-xs text-slate-500 leading-normal">
@@ -2920,13 +2920,13 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
                 {isSubmenuEnabled('presupuestos_cronograma') && (
                   <div 
                     onClick={() => { setActiveSection('gantt'); setErrorMsg(''); setSuccessMsg(''); }}
-                    className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex items-start gap-5 min-h-[140px]"
+                    className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-amber-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex items-start gap-5 min-h-[140px]"
                   >
-                    <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300 shrink-0">
+                    <div className="p-4 bg-amber-50 text-amber-600 rounded-2xl group-hover:bg-amber-600 group-hover:text-white transition-all duration-300 shrink-0">
                       <Calendar className="w-6 h-6" />
                     </div>
                     <div className="space-y-2">
-                      <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-primary transition">
+                      <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-amber-600 transition">
                         Diagrama Gantt
                       </h3>
                       <p className="text-xs text-slate-500 leading-normal">
@@ -2940,13 +2940,13 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
                 {isSubmenuEnabled('presupuestos_recursos') && (
                   <div 
                     onClick={() => { setActiveSection('recursos'); setErrorMsg(''); setSuccessMsg(''); }}
-                    className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex items-start gap-5 min-h-[140px]"
+                    className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-cyan-700 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex items-start gap-5 min-h-[140px]"
                   >
-                    <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300 shrink-0">
+                    <div className="p-4 bg-cyan-50 text-cyan-700 rounded-2xl group-hover:bg-cyan-700 group-hover:text-white transition-all duration-300 shrink-0">
                       <Hammer className="w-6 h-6" />
                     </div>
                     <div className="space-y-2">
-                      <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-primary transition">
+                      <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-cyan-700 transition">
                         Recursos
                       </h3>
                       <p className="text-xs text-slate-500 leading-normal">
@@ -2960,7 +2960,7 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
                 {isSubmenuEnabled('presupuestos_indirectos') && (
                   <div 
                     onClick={() => { setActiveSection('analisis'); setErrorMsg(''); setSuccessMsg(''); }}
-                    className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex items-start gap-5 min-h-[140px]"
+                    className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex items-start gap-5 min-h-[140px]"
                   >
                     <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300 shrink-0">
                       <TrendingUp className="w-6 h-6" />
@@ -2980,13 +2980,13 @@ export default function PresupuestosPlanif({ user, companyBranding, onBack }) {
                 {isSubmenuEnabled('presupuestos_items') && (
                   <div 
                     onClick={() => { setActiveSection('importar_ia'); setErrorMsg(''); setSuccessMsg(''); setImportAIError(''); setParsedAIBudget(null); }}
-                    className="group bg-white border border-slate-200 rounded-3xl p-6 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer flex items-start gap-5 min-h-[140px]"
+                    className="group bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-md hover:border-blue-600 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex items-start gap-5 min-h-[140px]"
                   >
-                    <div className="p-4 bg-primary/10 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all duration-300 shrink-0">
+                    <div className="p-4 bg-blue-50 text-blue-600 rounded-2xl group-hover:bg-blue-600 group-hover:text-white transition-all duration-300 shrink-0">
                       <Sparkles className="w-6 h-6" />
                     </div>
                     <div className="space-y-2">
-                      <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-primary transition flex items-center gap-1.5">
+                      <h3 className="font-extrabold text-slate-850 text-sm uppercase tracking-wider group-hover:text-blue-600 transition flex items-center gap-1.5">
                         Importación con IA <span className="bg-emerald-100 text-emerald-800 text-[9px] px-1.5 py-0.5 rounded font-black tracking-normal uppercase">Nuevo</span>
                       </h3>
                       <p className="text-xs text-slate-500 leading-normal">
