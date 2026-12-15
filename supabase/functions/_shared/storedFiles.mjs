@@ -10,7 +10,7 @@
 
 export const FILE_BUCKET = 'archivos-empresa';
 export const FILE_REF_PREFIX = 'storage://';
-export const FILE_MODULES = ['checklists', 'procedimientos', 'obras', 'facturas', 'asistencia'];
+export const FILE_MODULES = ['checklists', 'procedimientos', 'obras', 'facturas', 'asistencia', 'acreditaciones'];
 
 const MIME_EXT = {
   'image/png': 'png', 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif',
@@ -71,6 +71,20 @@ export function decodeDataUrl(value) {
   return { mime, bytes: base64ToBytes(value.slice(value.indexOf(',') + 1)) };
 }
 
+// fetch() decodifica un data URL en código nativo: con archivos de varios MB es
+// mucho más rápido que base64ToBytes y no agota la CPU de una Edge Function.
+export async function dataUrlBytes(value) {
+  if (typeof fetch === 'function') {
+    try {
+      const response = await fetch(value);
+      if (response.ok) return new Uint8Array(await response.arrayBuffer());
+    } catch {
+      // Sin soporte para data URL: se usa la versión en JavaScript.
+    }
+  }
+  return base64ToBytes(value.slice(value.indexOf(',') + 1));
+}
+
 // La primera carpeta es la empresa: las políticas de Storage la comparan con la
 // empresa del usuario, así que debe ir tal cual.
 export function filePath(empresa, modulo, mime, uuid) {
@@ -88,10 +102,11 @@ export function filePath(empresa, modulo, mime, uuid) {
 // firma principal que también va copiada en el campo de firma.
 export async function storeDataUrl(db, { empresa, modulo, uuid, cache }, value, uploaded = []) {
   if (cache?.has(value)) return cache.get(value);
-  const file = decodeDataUrl(value);
-  if (!file) return value;
-  const path = filePath(empresa, modulo, file.mime, uuid);
-  const { error } = await db.storage.from(FILE_BUCKET).upload(path, file.bytes, { contentType: file.mime, upsert: false });
+  const mime = dataUrlMime(value);
+  if (!mime) return value;
+  const path = filePath(empresa, modulo, mime, uuid);
+  const bytes = await dataUrlBytes(value);
+  const { error } = await db.storage.from(FILE_BUCKET).upload(path, bytes, { contentType: mime, upsert: false });
   if (error) throw error;
   uploaded.push(path);
   const ref = fileRef(FILE_BUCKET, path);
@@ -127,6 +142,20 @@ export function collectFileRefs(value, out = new Set()) {
   else if (Array.isArray(value)) value.forEach(item => collectFileRefs(item, out));
   else if (value && typeof value === 'object') Object.values(value).forEach(item => collectFileRefs(item, out));
   return out;
+}
+
+// Para datos que llegan de afuera (portales públicos): una referencia sólo se
+// acepta si ya estaba guardada en esa misma fila, así nadie apunta a archivos
+// de otra empresa; una URL de Storage tampoco se guarda en lugar del archivo.
+export function keepKnownRefs(value, known) {
+  if (typeof value === 'string') {
+    if (value.startsWith(FILE_REF_PREFIX)) return known.has(value) ? value : '';
+    if (/^https?:\/\//i.test(value) && value.includes('/storage/v1/object/')) return '';
+    return value;
+  }
+  if (Array.isArray(value)) return value.map(item => keepKnownRefs(item, known));
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, keepKnownRefs(item, known)]));
+  return value;
 }
 
 function replaceRefs(value, urls) {

@@ -7,6 +7,9 @@ import {
   Plus, FileText, Key, Eye, MessageSquare, Save, RefreshCw, PackageCheck, Store
 } from 'lucide-react';
 
+const ACCEPTED_DOC_TYPES = /^(application\/pdf|image\/(png|jpe?g|webp|gif)|application\/msword|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet)|application\/vnd\.ms-excel)$/i;
+const ACCEPTED_DOC_EXT = /\.(pdf|png|jpe?g|webp|gif|docx?|xlsx?)$/i;
+
 export default function PublicSupplierAcreditacion({ token }) {
   const [authenticated, setAuthenticated] = useState(false);
   const [passInput, setPassInput] = useState('');
@@ -75,7 +78,14 @@ export default function PublicSupplierAcreditacion({ token }) {
     const progressPercent = Math.round((empApprovedCount / mandatoryCompanyDocs.length) * 100) || 0;
 
     try {
-      await invokePortal('guardar', { companyDocs, personalList, equiposList, progressPercent });
+      const saved = await invokePortal('guardar', { companyDocs, personalList, equiposList, progressPercent });
+      // El servidor devuelve los documentos con su referencia de Storage en vez del
+      // archivo completo: así el próximo guardado no vuelve a subirlos.
+      if (saved?.entidad) {
+        setCompanyDocs(saved.entidad.companyDocs || {});
+        setPersonalList(saved.entidad.personalList || []);
+        setEquiposList(saved.entidad.equiposList || []);
+      }
       setSuccessMsg('¡Acreditación de Proveedor guardada y sincronizada exitosamente con el Portal Obraxis!');
     } catch (err) {
       setSuccessMsg('');
@@ -107,6 +117,15 @@ export default function PublicSupplierAcreditacion({ token }) {
 
   const handleFileUpload = (category, key, file, itemIndex = null) => {
     if (!file) return;
+    // Los documentos se guardan en Storage: sólo PDF, imágenes, Word y Excel.
+    if (!ACCEPTED_DOC_TYPES.test(file.type || '') && !ACCEPTED_DOC_EXT.test(file.name || '')) {
+      alert('Formato no admitido. Sube el documento como PDF, imagen (JPG, PNG o WEBP), Word o Excel.');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      alert('El archivo supera 8 MB. Comprímelo o divídelo antes de subirlo.');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (e) => {
       const fileData = {
@@ -169,9 +188,21 @@ export default function PublicSupplierAcreditacion({ token }) {
     setTimeout(() => setSuccessMsg(''), 4000);
   };
 
-  const openFileViewer = (fileData) => {
+  const openFileViewer = async (fileData) => {
     if (!fileData || !fileData.base64) {
       alert('El archivo no está disponible.');
+      return;
+    }
+    // Documento ya guardado en Storage: el portal pide una URL temporal.
+    if (String(fileData.base64).startsWith('storage://')) {
+      const win = window.open('', '_blank');
+      try {
+        const data = await invokePortal('ver', { ref: fileData.base64 });
+        if (win) win.location.href = data.url; else window.location.href = data.url;
+      } catch (err) {
+        if (win) win.close();
+        alert(err.message);
+      }
       return;
     }
     const win = window.open();
@@ -363,7 +394,7 @@ export default function PublicSupplierAcreditacion({ token }) {
                             <FileUp className="w-4 h-4" />
                             <span>Volver a Subir Documento</span>
                             <input
-                              type="file"
+                              type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx"
                               className="hidden"
                               onChange={(e) => handleFileUpload('empresa', item.key, e.target.files[0])}
                             />
@@ -376,7 +407,7 @@ export default function PublicSupplierAcreditacion({ token }) {
                       <FileUp className="w-5 h-5 text-slate-400" />
                       <span className="text-xs font-bold text-amber-700">Seleccionar Archivo PDF/Imagen</span>
                       <input
-                        type="file"
+                        type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx"
                         className="hidden"
                         onChange={(e) => handleFileUpload('empresa', item.key, e.target.files[0])}
                       />
@@ -458,7 +489,7 @@ export default function PublicSupplierAcreditacion({ token }) {
                                   <label className="cursor-pointer block text-center bg-rose-600 text-white font-bold py-0.5 rounded text-[8.5px]">
                                     Reemplazar
                                     <input
-                                      type="file"
+                                      type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx"
                                       className="hidden"
                                       onChange={(e) => handleFileUpload('personal', doc.key, e.target.files[0], pIdx)}
                                     />
@@ -471,7 +502,7 @@ export default function PublicSupplierAcreditacion({ token }) {
                               <FileUp className="w-3 h-3 text-slate-600" />
                               <span>Subir {doc.label}</span>
                               <input
-                                type="file"
+                                type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx"
                                 className="hidden"
                                 onChange={(e) => handleFileUpload('personal', doc.key, e.target.files[0], pIdx)}
                               />
@@ -557,7 +588,7 @@ export default function PublicSupplierAcreditacion({ token }) {
                                   <label className="cursor-pointer block text-center bg-rose-600 text-white font-bold py-0.5 rounded text-[8.5px]">
                                     Reemplazar
                                     <input
-                                      type="file"
+                                      type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx"
                                       className="hidden"
                                       onChange={(e) => handleFileUpload('equipos', doc.key, e.target.files[0], eIdx)}
                                     />
@@ -570,7 +601,7 @@ export default function PublicSupplierAcreditacion({ token }) {
                               <FileUp className="w-3 h-3 text-slate-600" />
                               <span>Subir Documento</span>
                               <input
-                                type="file"
+                                type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx"
                                 className="hidden"
                                 onChange={(e) => handleFileUpload('equipos', doc.key, e.target.files[0], eIdx)}
                               />

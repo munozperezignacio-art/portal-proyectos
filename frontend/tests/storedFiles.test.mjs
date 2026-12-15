@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
  FILE_BUCKET, isFileRef, isDataUrl, parseFileRef, filePath, base64ToBytes, bytesToBase64, decodeDataUrl,
- storeDataUrlsDeep, removeUploaded, collectFileRefs, signFileRefs, inlineFileValues,
+ storeDataUrlsDeep, removeUploaded, collectFileRefs, signFileRefs, inlineFileValues, keepKnownRefs, dataUrlBytes,
 } from '../../supabase/functions/_shared/storedFiles.mjs';
 
 const PNG='data:image/png;base64,iVBORw0KGgo=';
@@ -75,6 +75,28 @@ test('inlineFileValues turns Storage URLs into data URLs for PDFs',async()=>{
   assert.equal(out.c,'https://otro.cl/a.png');
   assert.equal(out.d,PNG);
  }finally{globalThis.fetch=realFetch;}
+});
+
+test('keepKnownRefs only lets through refs already stored in the row',()=>{
+ const own='storage://archivos-empresa/EMINSG/acreditaciones/a.pdf';
+ const foreign='storage://archivos-empresa/OTRA/checklists/b.pdf';
+ const signed='https://x.supabase.co/storage/v1/object/sign/archivos-empresa/EMINSG/acreditaciones/a.pdf?token=t';
+ const input={cert:{fileName:'cert.pdf',base64:own,status:'Aprobado'},otro:{base64:foreign},url:{base64:signed},nuevo:{base64:PDF},lista:[{docs:{x:{base64:foreign}}}]};
+ const out=keepKnownRefs(input,new Set([own]));
+ assert.equal(out.cert.base64,own); assert.equal(out.cert.status,'Aprobado');
+ assert.equal(out.otro.base64,''); assert.equal(out.url.base64,'');
+ assert.equal(out.nuevo.base64,PDF); assert.equal(out.lista[0].docs.x.base64,'');
+});
+
+test('dataUrlBytes decodes the same bytes as base64ToBytes',async()=>{
+ assert.deepEqual([...await dataUrlBytes(PDF)],[...base64ToBytes('JVBERi0xLjQK')]);
+});
+
+test('accreditation documents go to their own folder',async()=>{
+ const db=fakeStorage(), uploaded=[];
+ const out=await storeDataUrlsDeep(db,{empresa:'EMINSG',modulo:'acreditaciones',cache:new Map()},{cert:{fileName:'c.pdf',base64:PDF}},uploaded);
+ assert.match(out.cert.base64,/^storage:\/\/archivos-empresa\/EMINSG\/acreditaciones\/[0-9a-f-]{36}\.pdf$/);
+ assert.equal(uploaded.length,1); assert.equal(db.uploads[0].opts.contentType,'application/pdf');
 });
 
 test('mobile copy matches the shared module',()=>{

@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // Traslada a Supabase Storage los archivos que todavía están como base64 dentro
 // de Postgres (logos, imágenes de obras, PDF de procedimientos y PTS, facturas,
-// firmas de asistencia y fotos/firmas de checklists).
+// firmas de asistencia, fotos/firmas de checklists y documentos que suben
+// subcontratos y proveedores en el minisitio de acreditaciones).
 //
 // Requiere la migración 20261214194911_archivos_en_storage.sql ya aplicada.
 //
 //   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/migrar-archivos-a-storage.mjs           # sólo cuenta
 //   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/migrar-archivos-a-storage.mjs --apply   # traslada
+//   ... --tablas=acreditaciones_subcontratos,acreditaciones_proveedores                                # sólo esas tablas
 //
 // Va fila por fila para no cargar la base. Cada fila se sube primero a Storage y
 // recién después se reemplaza su valor; si la actualización falla, se borran los
@@ -56,7 +58,11 @@ const jobs = [
   { table: 'estados_pago_obra', columns: ['factura_archivo_base64'], modulo: 'facturas' },
   { table: 'asistencia_personal', columns: ['firma_base64', 'firma_salida_base64'], modulo: 'asistencia' },
   { table: 'prevencion_respuestas', columns: ['respuestas', 'firma_url'], modulo: 'checklists', company: 'prevencion_formularios(empresa),obras(empresa)' },
+  { table: 'acreditaciones_subcontratos', columns: ['companyDocs', 'personalList', 'equiposList'], modulo: 'acreditaciones' },
+  { table: 'acreditaciones_proveedores', columns: ['companyDocs', 'personalList', 'equiposList'], modulo: 'acreditaciones' },
 ];
+// Para trasladar sólo algunas tablas: --tablas=acreditaciones_subcontratos,acreditaciones_proveedores
+const only = process.argv.find(arg => arg.startsWith('--tablas='))?.slice(9).split(',').filter(Boolean);
 
 async function migrateRow(job, row) {
   const empresa = job.company ? (row.prevencion_formularios?.empresa || row.obras?.empresa) : row.empresa;
@@ -90,7 +96,7 @@ async function migrateRow(job, row) {
 }
 
 let failed = 0;
-for (const job of jobs) {
+for (const job of jobs.filter(job => !only?.length || only.includes(job.table))) {
   let last = 0, rows = 0, files = 0, bytes = 0;
   for (;;) {
     const select = ['id', job.company || 'empresa'].join(',');
