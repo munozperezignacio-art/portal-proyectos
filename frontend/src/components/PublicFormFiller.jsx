@@ -1,3 +1,4 @@
+import FormImagePicker from './FormImagePicker';
 import EquipmentFormHeader from './EquipmentFormHeader';
 import { companyLogoSrc } from '../utils/companyLogo';
 import { actorField } from '../../../supabase/functions/_shared/formActor.mjs';
@@ -8,7 +9,7 @@ import { workQuestion } from '../../../supabase/functions/_shared/formFields.mjs
 import { supabase } from '../supabaseClient';
 import { removeHiddenAnswers, visibleFormFields, validateFormAnswers } from '../../../supabase/functions/_shared/formFields.mjs';
 import { 
-  Send, CheckCircle2, Camera, AlertCircle, Loader2, Plus
+  Send, CheckCircle2, AlertCircle, Loader2, Plus
 } from 'lucide-react';
 
 function OtherChoice({ field, value, onChange }) {
@@ -54,6 +55,7 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
     inspector: ''
   });
   const [submitting, setSubmitting] = useState(false);
+  const [pendingImages, setPendingImages] = useState(0);
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
 
   // Firmas Canvas
@@ -314,7 +316,7 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form) return;
+    if (!form || pendingImages > 0 || submitting) return;
 
     setSubmitting(true);
     setError('');
@@ -503,6 +505,7 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
                           {instances.length > 1 && (
                             <button
                               type="button"
+                              disabled={pendingImages > 0 || submitting}
                               onClick={() => handleDeleteRepeaterInstance(f.id, instIdx)}
                               className="text-red-500 hover:bg-red-50 text-[10px] font-bold px-2 py-0.5 rounded"
                             >
@@ -532,7 +535,9 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
                             {sub.type === 'select' && <select value={inst[sub.id] || ''} onChange={e => handleUpdateRepeaterAnswer(f.id, instIdx, sub.id, e.target.value)} className="w-full rounded-xl border border-slate-200 p-2 text-xs"><option value="">Seleccionar…</option>{(sub.options || []).map(option => <option key={option} value={option}>{option}</option>)}</select>}
                             {sub.type === 'radio' && <div className="space-y-1">{(sub.options || []).map(option => <label key={option} className="flex items-center gap-2 text-xs"><input type="radio" name={`${f.id}_${instIdx}_${sub.id}`} checked={inst[sub.id] === option} onChange={() => handleUpdateRepeaterAnswer(f.id, instIdx, sub.id, option)} />{option}</label>)}</div>}
                             {sub.type === 'checkbox' && <div className="space-y-1">{(sub.options || []).map(option => <label key={option} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={(inst[sub.id] || []).includes(option)} onChange={e => { const current = inst[sub.id] || []; handleUpdateRepeaterAnswer(f.id, instIdx, sub.id, e.target.checked ? [...current, option] : current.filter(value => value !== option)); }} />{option}</label>)}</div>}
-                            {sub.type === 'photo' && <div className="space-y-2"><input type="file" accept="image/*" capture="environment" onChange={e => { const file = e.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onloadend = () => handleUpdateRepeaterAnswer(f.id, instIdx, sub.id, reader.result); reader.readAsDataURL(file); }} className="w-full text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-primary file:px-2 file:py-1 file:text-white" />{inst[sub.id] && <img src={inst[sub.id]} alt="Evidencia" className="max-h-32 rounded-lg border border-slate-200 object-cover" />}</div>}
+                            {sub.type === 'photo' && <FormImagePicker field={sub} value={inst[sub.id]}
+                              disabled={submitting} onPending={setPendingImages}
+                              onChange={value => handleUpdateRepeaterAnswer(f.id, instIdx, sub.id, value)} />}
 
                             {sub.type === 'status_switch' && (
                               <div className="flex gap-2">
@@ -764,36 +769,10 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
                     </div>
                   )}
 
-                  {f.type === 'attachments' && <div><input aria-label={f.label} type="file" multiple={f.multiple!==false} accept="image/jpeg,image/png" onChange={async e=>{
-                    const files=Array.from(e.target.files||[]);e.target.value='';if(!files.length)return;
-                    try{
-                      if(files.reduce((sum,file)=>sum+file.size,0)>7*1024*1024)throw new Error('Las imágenes seleccionadas superan 7 MB.');
-                      const added=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('No se pudo leer la imagen.'));reader.onload=()=>resolve({name:file.name,data:reader.result});reader.readAsDataURL(file);})));
-                      setFillAnswers(prev=>({...prev,[f.id]:f.multiple===false?added:[...(prev[f.id]||[]),...added]}));
-                    }catch(err){setError(err.message);}
-                  }}/>{(fillAnswers[f.id]||[]).map((a,i)=><div key={i}><img src={a.data} alt={a.name} className="max-h-24"/><button type="button" onClick={()=>setFillAnswers(prev=>({...prev,[f.id]:prev[f.id].filter((_,j)=>j!==i)}))}>Quitar {a.name}</button></div>)}</div>}
-                  {f.type === 'photo' && (
-                    <div className="border-2 border-dashed border-slate-200 rounded-2xl p-4 text-center bg-slate-50">
-                      <Camera className="w-6 h-6 text-slate-400 mx-auto mb-1" />
-                      <span className="text-xs font-bold text-slate-600 block">Cargar o Tomar Foto de Evidencia</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        onChange={(e) => {
-                          const file = e.target.files[0];
-                          if (file) {
-                            const reader = new FileReader();
-                            reader.onloadend = () => {
-                              setFillAnswers({ ...fillAnswers, [f.id]: reader.result });
-                            };
-                            reader.readAsDataURL(file);
-                          }
-                        }}
-                        className="mt-2 text-xs text-slate-500 file:bg-primary file:text-white file:border-0 file:px-3 file:py-1 file:rounded-lg"
-                      />
-                      {fillAnswers[f.id] && <img src={fillAnswers[f.id]} alt="Vista previa de evidencia" className="mx-auto mt-3 max-h-48 rounded-xl border border-slate-200 object-cover" />}
-                    </div>
+                  {(f.type === 'attachments' || f.type === 'photo') && (
+                    <FormImagePicker field={f} value={fillAnswers[f.id]} disabled={submitting}
+                      onPending={setPendingImages}
+                      onChange={value => setFillAnswers(prev => ({ ...prev, [f.id]: value }))} />
                   )}
 
                 </div>
@@ -803,7 +782,7 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || pendingImages > 0}
             className={qrContext?"flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-900 p-4 font-bold text-white disabled:opacity-50":"w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 rounded-2xl shadow-sm text-xs cursor-pointer flex items-center justify-center gap-2 transition uppercase tracking-wider"}
           >
             <Send className="w-4 h-4" />
