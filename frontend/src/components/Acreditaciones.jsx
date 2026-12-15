@@ -7,6 +7,7 @@ import { sendSystemEmail } from '../utils/emailService';
 import useUserPermissions from '../utils/useUserPermissions';
 import { can } from '../utils/permissionsCatalog';
 import AccreditationAIReview from './AccreditationAIReview';
+import { isFileRef, signedFileUrl } from '../utils/storedFiles';
 import {
   Store, ShieldCheck, Plus, Send, CheckCircle2,
   Trash2, Eye, Copy, Building2, User, Truck, Pencil, Archive, RotateCcw,
@@ -905,9 +906,22 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
     setTimeout(() => setSuccessMsg(''), 3000);
   };
 
-  const openFileViewer = (fileData) => {
+  const openFileViewer = async (fileData) => {
     if (!fileData || !fileData.base64) {
       alert('El archivo no está disponible.');
+      return;
+    }
+    // Documentos nuevos: están en Storage y se abren con una URL temporal.
+    if (isFileRef(fileData.base64)) {
+      const win = window.open('', '_blank');
+      try {
+        const url = await signedFileUrl(supabase, fileData.base64, { expiresIn: 300 });
+        if (!url) throw new Error('No se pudo abrir el archivo.');
+        if (win) win.location.href = url; else window.location.href = url;
+      } catch (err) {
+        if (win) win.close();
+        alert(err.message || 'No se pudo abrir el archivo.');
+      }
       return;
     }
     const win = window.open();
