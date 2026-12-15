@@ -13,6 +13,8 @@ Deno.serve(async req => {
     const since = new Date(Date.now() - 7 * 86400000).toISOString();
     let sent = 0, errors = 0, cursor = 0;
     const contextCache=new Map();
+    const deactivated = new Set<unknown>();
+    const audienceCache = new Map<string, { devices: any[]; profileMap: Map<string, any> }>();
     // Keyset pagination prevents processed events from starving newer ones.
     for (;;) {
       const { data: deliveries, error } = await db.from("notificaciones_entregas")
@@ -21,18 +23,32 @@ Deno.serve(async req => {
         .gte("created_at", since).gt("id", cursor).order("id").limit(300);
       if (error) throw error;
       if (!deliveries?.length) break;
+      // Pairs (delivery, device) already reserved: skip them without touching the unique key,
+      // so the per-minute rescan of the last 7 days does not raise a duplicate-key error each time.
+      const claimed = new Set<string>();
+      const { data: existing, error: existingError } = await db.from("notificaciones_push_entregas")
+        .select("entrega_id,dispositivo_id").in("entrega_id", deliveries.map((d: any) => d.id));
+      if (existingError) throw existingError;
+      for (const row of existing || []) claimed.add(row.entrega_id + ":" + row.dispositivo_id);
       for (const delivery of deliveries) {
         cursor = delivery.id;
         if (!pushEnabled(delivery)) continue;
-        const [deviceResult, profileResult] = await Promise.all([
-          db.from("notificaciones_dispositivos").select("*").eq("empresa", delivery.empresa).eq("activo", true),
-          db.from("usuarios").select("id,auth_user_id,usuario,correo,empresa,rol,rol_base,obras").eq("empresa", delivery.empresa)
-        ]);
-        if (deviceResult.error || profileResult.error) throw deviceResult.error || profileResult.error;
-        const {data:preferences,error:preferenceError}=await db.from('role_notifications').select('settings,roles(nombre)').eq('empresa',delivery.empresa);if(preferenceError)throw preferenceError;
-        for(const profile of profileResult.data||[])profile.notification_settings=preferences?.find((p:any)=>p.roles?.nombre===profile.rol)?.settings||{};
-        const profileMap = new Map((profileResult.data || []).map((p: any) => [String(p.id), p]));
-        for (const device of deviceResult.data || []) {
+        // Devices, profiles and role preferences are loaded once per company and run.
+        let audience = audienceCache.get(delivery.empresa);
+        if (!audience) {
+          const [deviceResult, profileResult, preferenceResult] = await Promise.all([
+            db.from("notificaciones_dispositivos").select("*").eq("empresa", delivery.empresa).eq("activo", true),
+            db.from("usuarios").select("id,auth_user_id,usuario,correo,empresa,rol,rol_base,obras").eq("empresa", delivery.empresa),
+            db.from("role_notifications").select("settings,roles(nombre)").eq("empresa", delivery.empresa)
+          ]);
+          if (deviceResult.error || profileResult.error || preferenceResult.error) throw deviceResult.error || profileResult.error || preferenceResult.error;
+          for (const profile of (profileResult.data || []) as any[]) profile.notification_settings = preferenceResult.data?.find((p: any) => p.roles?.nombre === profile.rol)?.settings || {};
+          audience = { devices: deviceResult.data || [], profileMap: new Map((profileResult.data || []).map((p: any) => [String(p.id), p])) };
+          audienceCache.set(delivery.empresa, audience);
+        }
+        const { devices, profileMap } = audience;
+        for (const device of devices) {
+          if (deactivated.has(device.id) || claimed.has(delivery.id + ":" + device.id)) continue;
           const profile: any = profileMap.get(String(device.perfil_id));
           if (!profile || profile.auth_user_id !== device.auth_user_id || !notificationRecipient(delivery, profile)) continue;
           // The unique key reserves the send BEFORE contacting Expo, including concurrent workers.
@@ -60,7 +76,10 @@ Deno.serve(async req => {
             }).eq("id", claim.id);
             if (saveError) throw saveError;
             if (ok) sent++; else errors++;
-            if (ticket?.details?.error === "DeviceNotRegistered") await db.from("notificaciones_dispositivos").update({ activo: false, updated_at: new Date().toISOString() }).eq("id", device.id);
+            if (ticket?.details?.error === "DeviceNotRegistered") {
+              deactivated.add(device.id);
+              await db.from("notificaciones_dispositivos").update({ activo: false, updated_at: new Date().toISOString() }).eq("id", device.id);
+            }
           } catch {
             errors++;
             await db.from("notificaciones_push_entregas").update({ estado: "Error", error_detalle: "Resultado incierto. No reenviar automáticamente; revisar el proveedor." }).eq("id", claim.id);
