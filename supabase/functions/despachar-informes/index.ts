@@ -158,7 +158,10 @@ Deno.serve(async (req) => {
       } catch (planningError) {
         console.warn("No fue posible incorporar la planificación al informe", planningError);
       }
+      const { data: marginRows } = names.length ? await db.from("obras").select("nombre,margen_presupuestado_pct").eq("empresa", s.empresa).in("nombre", names) : { data: [] };
+      const margins = Object.fromEntries((marginRows || []).map((row: any) => [row.nombre, row.margen_presupuestado_pct]));
       const report = buildExecutiveReportHtml({
+        margins,
         schedule: s,
         company: s.empresa,
         selected: names,

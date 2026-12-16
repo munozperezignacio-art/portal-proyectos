@@ -77,6 +77,8 @@ import { plannedValueAt, physicalProgressAt, dailyBudgetRate, plannedCurveFinish
 import { scheduleDelay } from '../utils/scheduleDelay';
 import WorkProgressReference from './WorkProgressReference';
 import { forecastModel } from '../utils/forecastModel';
+import { readAllPages } from '../utils/monthlyWorkerReport';
+import { workedHours, totalWorkedHours, weeklyEarnedProgress, laborProductivity, safetyIndicators } from '../utils/workStatistics';
 import { scheduledProjectedCosts } from '../utils/projectedWorkCosts';
 import PartidaProgressSummary from './PartidaProgressSummary';
 import useSignatureCanvas from '../utils/useSignatureCanvas';
@@ -117,6 +119,7 @@ import MachineryCostControl from './MachineryCostControl';
 import {applyMachineryAllocations} from '../utils/costControl';
 const PredictiveScenarioPanel = React.lazy(() => import('./PredictiveScenarioPanel'));
 const OperationalOutlook = React.lazy(() => import('./OperationalOutlook'));
+const WeeklyCommitments = React.lazy(() => import('./WeeklyCommitments'));
 const BudgetExcelImporter = React.lazy(() => import('./BudgetExcelImporter'));
 
 const defaultCovers = [
@@ -615,7 +618,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const [editingWorkerData, setEditingWorkerData] = useState(null);
 
   // Estados del Sub-módulo de Estadísticas Ejecutivas de Obra
-  const [estadisticasTab, setEstadisticasTab] = useState('prioridades'); // bandeja transversal y detalle por especialidad
+  const [estadisticasTab, setEstadisticasTabRaw] = useState('resumen');
+  // 'prioridades' se unió a 'resumen'; se mantiene el alias para enlaces antiguos.
+  const setEstadisticasTab = React.useCallback(tab => setEstadisticasTabRaw(tab === 'prioridades' ? 'resumen' : tab), []); // bandeja transversal y detalle por especialidad
   const [fCorteEstadisticas, setFCorteEstadisticas] = useState(() => new Date().toISOString().substring(0, 10));
   const [filtroPartidaEstadisticas, setFiltroPartidaEstadisticas] = useState('GLOBAL');
   
@@ -2145,10 +2150,14 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     // 4. Asistencias de personal
     let fullAsist = [];
     try {
-      const { data: asist1 } = await supabase.from('asistencia_personal').select('*');
-      const { data: asist2 } = await supabase.from('asistencia').select('*');
-      const combinedAsist = [...(asist1 || []).map(a=>({...a,_sourceTable:'asistencia_personal'})), ...(asist2 || []).map(a=>({...a,_sourceTable:'asistencia'}))];
-      fullAsist = sortAttendanceRecords(combinedAsist.filter(a => isMatchObra(a.obra_nombre, obraNombre)).map(a=>({...a,fecha:attendanceDay(a)})));
+      // Por obra_id y empresa, paginado: Supabase entrega como máximo 1.000 filas por consulta.
+      const attendanceCompany = user?.empresa || selectedObra?.empresa || 'Obraxis';
+      const asist1 = await readAllPages(() => {
+        const query = supabase.from('asistencia_personal').select('*').eq('empresa', attendanceCompany);
+        return (selectedObra?.id ? query.eq('obra_id', selectedObra.id) : query.eq('obra_nombre', obraNombre)).order('id');
+      });
+      const combinedAsist = asist1.map(a=>({...a,_sourceTable:'asistencia_personal'}));
+      fullAsist = sortAttendanceRecords(combinedAsist.filter(a => selectedObra?.id ? Number(a.obra_id) === Number(selectedObra.id) : isMatchObra(a.obra_nombre, obraNombre)).map(a=>({...a,fecha:attendanceDay(a)})));
       // Firmas en Storage: URL firmadas para mostrarlas e imprimirlas.
       const firmas = await signFileRefs(supabase, fullAsist.map(a => a.firma_base64 || ''), 6 * 3600);
       fullAsist = fullAsist.map((a, i) => firmas[i] !== a.firma_base64 ? { ...a, firma_src: firmas[i] } : a);
@@ -5046,15 +5055,13 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   {/* BARRA DE NAVEGACIÓN POR SUB-PESTAÑAS DE ESTADÍSTICAS */}
                   <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100">
                     {[
-                      { id: 'prioridades', label: '🚨 Prioridades' },
-                      { id: 'resumen', label: '🎯 Control Ejecutivo' },
+                      { id: 'resumen', label: '🎯 Resumen y prioridades' },
                       { id: 'lastplanner', label: '📋 Lookahead / Last Planner' },
                       { id: 'avance', label: '📈 Avance Físico' },
                       { id: 'cuadrillas', label: '👷 Cuadrillas & RRHH' },
                       { id: 'maquinarias', label: '🚜 Maquinarias & Flota' },
                       { id: 'prevencion', label: '🛡️ Prevención & HSE' },
                       { id: 'costos', label: '💰 Costos & EVM' },
-                      { id: 'bodega', label: '📦 Bodega', isComingSoon: true },
                       { id: 'prediccion', label: '🔭 Proyección' },
                     ].map(tab => (
                       <button
@@ -5093,6 +5100,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     targetPartidas = targetPartidas.filter(p => p.partida === partName);
                   }
 
+                // Un avance se asigna por partida_id cuando existe; el nombre solo para registros antiguos sin id.
+                const matchReport = (report, partida) => report.partida_id != null && partida?.id != null ? String(report.partida_id) === String(partida.id) : isMatchPartidaName(report.partida, partida?.partida);
                 const isMatchPartidaName = (a, b) => {
                   if (!a || !b) return false;
                   const strA = String(a).trim().toLowerCase();
@@ -5109,7 +5118,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 // 2. Reportes de Avance hasta la fecha de corte
                 const filteredAvances = (calculatedAdvances || []).filter(r => {
                   const fRep = r.fecha || r.fecha_avance || (r.created_at ? String(r.created_at).substring(0, 10) : '');
-                  return fRep <= fCorteStr && (targetNames.length === 0 || targetPartidas.some(p => isMatchPartidaName(r.partida, p.partida)));
+                  return fRep <= fCorteStr && (targetNames.length === 0 || targetPartidas.some(p => matchReport(r, p)));
                 });
 
                 // Presupuesto Venta Total de Partidas Filtradas
@@ -5122,7 +5131,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 // Avance Acumulado al corte
                 const avanceMontoAcumulado = targetPartidas.reduce((sum, p) => {
                   const pu = partidasCostos[p.partida] !== undefined ? partidasCostos[p.partida] : (parseFloat(p.pu) || 0);
-                  const pReps = filteredAvances.filter(r => isMatchPartidaName(r.partida, p.partida));
+                  const pReps = filteredAvances.filter(r => matchReport(r, p));
                   const cantAv = pReps.reduce((rSum, r) => rSum + (parseFloat(r.cantidad) || 0), 0);
                   return sum + Math.round(Math.min(parseFloat(p.cantidad) || 0, cantAv) * pu);
                 }, 0);
@@ -5132,7 +5141,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 // Promedio, Máximo y Mínimo de Avance por Partida
                 let pAvanceRates = targetPartidas.map(p => {
                   const cantTotal = parseFloat(p.cantidad) || 0;
-                  const pReps = filteredAvances.filter(r => isMatchPartidaName(r.partida, p.partida));
+                  const pReps = filteredAvances.filter(r => matchReport(r, p));
                   const cantAv = pReps.reduce((rSum, r) => rSum + (parseFloat(r.cantidad) || 0), 0);
                   const pct = cantTotal > 0 ? Math.min(100, (cantAv / cantTotal) * 100) : 0;
                   
@@ -5148,7 +5157,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
                 const maxPartida = pAvanceRates.length > 0 ? [...pAvanceRates].sort((a, b) => b.pct - a.pct)[0] : null;
                 const minPartida = pAvanceRates.length > 0 ? [...pAvanceRates].sort((a, b) => a.pct - b.pct)[0] : null;
-                const avgPctPerDay = pAvanceRates.length > 0 ? (pAvanceRates.reduce((acc, p) => acc + p.pctPerDay, 0) / pAvanceRates.length).toFixed(2) : "0.00";
+                // Avance valorizado por semana (ponderado por venta) contra el ritmo semanal necesario para el plazo.
+                const weeklyProgress = weeklyEarnedProgress({ parts: targetPartidas, reports: filteredAvances, cutoff: fCorteStr, baselineFinish: fechaTerminoEstimada ? String(fechaTerminoEstimada).substring(0, 10) : '', priceOf: p => partidasCostos[p.partida] !== undefined ? Number(partidasCostos[p.partida]) || 0 : (parseFloat(p.pu) || 0) });
+                const fmtPct = value => value == null ? '—' : `${value.toLocaleString('es-CL', { maximumFractionDigits: 2 })}%`;
 
                 // 3. Curva S diaria: incluye fines de semana, feriados y la fecha de corte.
                 const minPartidaStart = targetPartidas.reduce((min, p) => {
@@ -5178,12 +5189,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   // Real Acumulado a la fecha
                   const revAtM = (calculatedAdvances || []).filter(r => {
                     const fRep = r.fecha || r.fecha_avance || (r.created_at ? String(r.created_at).substring(0, 10) : '');
-                    return fRep <= mStr && (targetNames.length === 0 || targetPartidas.some(p => isMatchPartidaName(r.partida, p.partida)));
+                    return fRep <= mStr && (targetNames.length === 0 || targetPartidas.some(p => matchReport(r, p)));
                   });
 
                   const valRealAtM = targetPartidas.reduce((sum, p) => {
                     const pu = partidasCostos[p.partida] !== undefined ? partidasCostos[p.partida] : (parseFloat(p.pu) || 0);
-                    const pReps = revAtM.filter(r => isMatchPartidaName(r.partida, p.partida));
+                    const pReps = revAtM.filter(r => matchReport(r, p));
                     const cantAv = pReps.reduce((rSum, r) => rSum + (parseFloat(r.cantidad) || 0), 0);
                     return sum + Math.round(Math.min(parseFloat(p.cantidad) || 0, cantAv) * pu);
                   }, 0);
@@ -5216,10 +5227,10 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 const last5DaysData = last5BusinessDays.map(dStr => {
                   const repsDay = (calculatedAdvances || []).filter(r => {
                     const fRep = r.fecha || r.fecha_avance || (r.created_at ? String(r.created_at).substring(0, 10) : '');
-                    return fRep === dStr && (targetNames.length === 0 || targetPartidas.some(p => isMatchPartidaName(r.partida, p.partida)));
+                    return fRep === dStr && (targetNames.length === 0 || targetPartidas.some(p => matchReport(r, p)));
                   });
                   const sumVal = repsDay.reduce((acc, r) => {
-                    const pMatch = targetPartidas.find(p => isMatchPartidaName(r.partida, p.partida));
+                    const pMatch = targetPartidas.find(p => matchReport(r, p));
                     const pu = pMatch ? (parseFloat(pMatch.pu) || parseFloat(pMatch.costo_por_dia) || 1) : 1;
                     return acc + ((parseFloat(r.cantidad) || 0) * pu);
                   }, 0);
@@ -5233,10 +5244,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   const fAs = a.fecha || (a.created_at ? String(a.created_at).substring(0, 10) : '');
                   return fAs <= fCorteStr;
                 });
-                const totalHHT = filteredAsistencia.reduce((sum, a) => {
-                  const st = (a.asistencia || '').toLowerCase();
-                  return (st === 'presente' || st === 'asiste' || st === 'p') ? sum + 9 : sum;
-                }, 0);
+                // Horas reales de cada marca (ordinarias + extras, o ingreso/salida); 9 h solo si no hay horas.
+                const totalHHT = totalWorkedHours(filteredAsistencia);
 
                 const activeWorkerCount = (personalList || []).length;
                 const avgDailyWorkers = historicalStats?.dias ? (historicalStats.presentes/historicalStats.dias).toFixed(1) : '—';
@@ -5299,7 +5308,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 const CPI = marginMetrics.cpi;
                 const scheduleClose = scheduleClosing({ cutoff: fCorteStr, workId: selectedObra.id, completion: workCompletion, plannedAt: getPlannedValueAt,
                   earnedAt: date => targetPartidas.reduce((sum,p) => {
-                    const quantity = (calculatedAdvances || []).filter(r => (r.fecha || r.fecha_avance || String(r.created_at || '').slice(0,10)) <= date && isMatchPartidaName(r.partida,p.partida)).reduce((s,r)=>s+(parseFloat(r.cantidad)||0),0);
+                    const quantity = (calculatedAdvances || []).filter(r => (r.fecha || r.fecha_avance || String(r.created_at || '').slice(0,10)) <= date && matchReport(r, p)).reduce((s,r)=>s+(parseFloat(r.cantidad)||0),0);
                     const price = partidasCostos[p.partida] !== undefined ? partidasCostos[p.partida] : (parseFloat(p.pu)||0);
                     return sum + Math.round(Math.min(parseFloat(p.cantidad)||0,quantity)*price);
                   },0)
@@ -5319,7 +5328,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   const puVenta = partidasCostos[p.partida] !== undefined ? partidasCostos[p.partida] : (parseFloat(p.pu) || 0);
                   const ventaTotal = Math.round(cantTotal * puVenta);
 
-                  const pReps = filteredAvances.filter(r => isMatchPartidaName(r.partida, p.partida));
+                  const pReps = filteredAvances.filter(r => matchReport(r, p));
                   const cantAv = pReps.reduce((rSum, r) => rSum + (parseFloat(r.cantidad) || 0), 0);
                   const ventaAvance = Math.round(Math.min(cantTotal, cantAv) * puVenta);
 
@@ -5341,7 +5350,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     costoImputadoReal,
                     esSobrecosto,
                     variacionMonto,
-                    pctSobrecosto
+                    pctSobrecosto,
+                    objetivoCosto
                   };
                 }).filter(p => p.esSobrecosto);
 
@@ -5349,7 +5359,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 const partidaExecutiveStats = targetPartidas.map(p => {
                   const cantTotal = parseFloat(p.cantidad) || 0;
                   const pu = partidasCostos[p.partida] !== undefined ? partidasCostos[p.partida] : (parseFloat(p.pu) || 0);
-                  const pReps = filteredAvances.filter(r => isMatchPartidaName(r.partida, p.partida));
+                  const pReps = filteredAvances.filter(r => matchReport(r, p));
                   const cantAv = pReps.reduce((sum, r) => sum + (parseFloat(r.cantidad) || 0), 0);
                   const actualPct = cantTotal > 0 ? Math.min(100, (cantAv / cantTotal) * 100) : 0;
                   const startP = getPartidaScheduledStart(p);
@@ -5404,7 +5414,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 const upcomingHorizon = addCalendarDays(fCorteStr, 14);
                 const upcomingPartidas = targetPartidas.map(partida => {
                   const startDate = getPartidaScheduledStart(partida, fInicioObraDefault);
-                  const reports = filteredAvances.filter(report => isMatchPartidaName(report.partida, partida.partida));
+                  const reports = filteredAvances.filter(report => matchReport(report, partida));
                   return {
                     partida: partida.partida,
                     startDate,
@@ -5421,10 +5431,11 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   const group = groups[role];
                   const custom = customSalariesMap[worker.nombre];
                   const baseSalary = custom?.sueldo_base || parseFloat(worker.sueldo_base) || 1200000;
-                  const attendance = filteredAsistencia.filter(a => a.trabajador === worker.nombre || (worker.rut && a.rut === worker.rut)).length;
+                  const workerMarks = filteredAsistencia.filter(a => a.trabajador === worker.nombre || (worker.rut && a.rut === worker.rut));
+                  const attendance = workerMarks.filter(a => workedHours(a) > 0).length;
                   group.workers += 1;
                   group.attendance += attendance;
-                  group.hht += attendance * 9;
+                  group.hht += totalWorkedHours(workerMarks);
                   group.dailyCost += Math.round((baseSalary * 1.25) / 30);
                   return groups;
                 }, {})).sort((a, b) => b.hht - a.hht);
@@ -5440,6 +5451,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   return { name, downtime, stops: stops.length, maintenance: maintenance.length, availablePct };
                 }).sort((a, b) => a.availablePct - b.availablePct);
 
+                // Indicadores adelantados: registros preventivos (formularios de Prevención) de la obra hasta el corte.
+                const filteredPreventive = (prevencionBitacoraList || []).filter(r => String(r.created_at || '').substring(0, 10) <= fCorteStr && (r.obra_id == null || Number(r.obra_id) === Number(selectedObra?.id)));
+                const safety = safetyIndicators({ hht: totalHHT, accidents: countCTP, lostDays: totalDiasPerdidos, preventive: filteredPreventive.map(r => ({ categoria: r.prevencion_formularios?.titulo || r.prevencion_formularios?.categoria })) });
                 // Tendencia HSE semanal para detectar acumulación de incidentes, no solo el total histórico.
                 const hseWeeklyTrend = Array.from({ length: 8 }, (_, index) => {
                   const start = new Date(fCorteStr + 'T00:00:00');
@@ -5453,7 +5467,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     return date >= startStr && date <= endStr;
                   });
                   const weeklyEvents = filteredAccidentes.filter(a => a.fecha >= startStr && a.fecha <= endStr);
-                  return { label: `${String(start.getDate()).padStart(2, '0')}/${String(start.getMonth() + 1).padStart(2, '0')}`, hht: weeklyAttendance.length * 9, events: weeklyEvents.length, lostDays: weeklyEvents.reduce((sum, a) => sum + (parseInt(a.dias_perdidos, 10) || 0), 0) };
+                  return { label: `${String(start.getDate()).padStart(2, '0')}/${String(start.getMonth() + 1).padStart(2, '0')}`, hht: totalWorkedHours(weeklyAttendance), preventive: filteredPreventive.filter(r => { const date = String(r.created_at || '').substring(0, 10); return date >= startStr && date <= endStr; }).length, events: weeklyEvents.length, lostDays: weeklyEvents.reduce((sum, a) => sum + (parseInt(a.dias_perdidos, 10) || 0), 0) };
                 });
                 const maxWeeklyHHT = Math.max(1, ...hseWeeklyTrend.map(week => week.hht));
 
@@ -5468,7 +5482,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         {[['OC, facturas y otros gastos',AC_facturas],['Personal',AC_personal],['Maquinaria y mantenciones',AC_maquinaria],['Total costo incurrido',AC]].map(([label,value])=><div key={label} className="rounded-xl bg-slate-50 px-3 py-3"><span className="block text-[10px] font-bold text-slate-500 uppercase">{label}</span><strong className="block mt-1 text-lg text-emerald-950">${Math.round(value).toLocaleString('es-CL')}</strong></div>)}
                       </div><p className="text-xs text-slate-600">{isGlobalStats?'Los gastos sin imputación están incluidos en este total, aunque no aparezcan en las barras de una partida.':'Esta vista solo incluye costos imputados al alcance seleccionado. Selecciona Toda la obra para ver también los gastos sin distribuir.'}</p>
                     </section>}
-                    {estadisticasTab === 'prioridades' && (
+                    {estadisticasTab === 'resumen' && (
                       <SpecializedAssistanceInbox
                         user={user}
                         obra={selectedObra}
@@ -5524,7 +5538,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                               return <div key={`exec-partida-${idx}`} className="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-2"><div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5"><span className="font-bold text-xs text-slate-800 truncate" title={partida.partida}>{partida.partida}</span><span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md border ${statusStyle}`}>{statusLabel}</span></div><div className="space-y-1"><div className="h-2.5 bg-slate-200 rounded-full overflow-hidden relative"><div className="h-full bg-emerald-500/80 rounded-full absolute left-0 top-0" style={{ width: `${Math.min(100, partida.plannedPct)}%` }}></div><div className="h-full bg-primary rounded-full absolute left-0 top-0 opacity-90" style={{ width: `${Math.min(100, partida.actualPct)}%` }}></div></div><div className="flex justify-between text-xs font-semibold"><span className="text-primary">Real {partida.actualPct.toFixed(1)}%</span><span className="text-emerald-700">Plan {partida.plannedPct.toFixed(1)}%</span><span className={partida.scheduleDays >= 0 ? 'text-emerald-700' : 'text-amber-700'}>{partida.scheduleDays === null ? 'Sin rendimiento' : partida.scheduleDays === 0 ? 'En plazo' : `${Math.abs(partida.scheduleDays).toLocaleString('es-CL',{maximumFractionDigits:2})} d ${partida.scheduleDays > 0 ? 'ganados' : 'perdidos'}`}</span></div></div><div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 font-medium"><span>{(() => {const path=pathAnalysis.rows.find(p=>p.name===partida.partida);return !path ? pathAnalysis.issue : `${path.critical?'Ruta crítica':'Partida con holgura'} · holgura ${path.float.toLocaleString('es-CL',{maximumFractionDigits:2})} d · impacto ${path.impact.toLocaleString('es-CL',{maximumFractionDigits:2})} d`;})()}</span><span>Brecha: {partida.difference?.toLocaleString('es-CL',{maximumFractionDigits:2}) ?? 'N/D'} unidades / {partida.rate.toLocaleString('es-CL',{maximumFractionDigits:2})} por día</span><span>Término plan: <b className="text-slate-700">{partida.scheduledFinish || 'Sin fecha'}</b></span><span>Venta ganada: <b className="text-slate-700">${partida.ventaAvance.toLocaleString('es-CL')}</b></span><span>Costo imputado: <b className={partida.costGap > 0 ? 'text-rose-700' : 'text-slate-700'}>${partida.costo.toLocaleString('es-CL')}</b></span></div></div>;
                             })}</div>}
                           </div>
-                          <div className="space-y-4"><div className="bg-white p-5 border border-slate-200 rounded-2xl shadow-xs space-y-3"><h4 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-1.5"><AlertTriangle className="w-4 h-4 text-amber-700" />Prioridades de intervención</h4>{criticalPartidas.length === 0 ? <p className="text-xs text-emerald-700 font-semibold bg-emerald-50 border border-emerald-200 rounded-xl p-3">No hay desviaciones relevantes en el alcance y fecha de corte actuales.</p> : <div className="space-y-2 max-h-64 overflow-y-auto pr-1">{criticalPartidas.slice(0, 6).map((partida, idx) => <div key={`alert-partida-${idx}`} className={`p-2.5 rounded-xl border ${partida.status === 'cost' ? 'bg-rose-50 border-rose-200' : 'bg-amber-50 border-amber-200'}`}><p className="text-xs font-black text-slate-800 truncate">{partida.partida}</p><p className="text-xs mt-0.5 font-semibold text-slate-600">{partida.status === 'cost' ? `Costo supera objetivo del avance por $${Math.abs(partida.costGap).toLocaleString('es-CL')}` : partida.status === 'no-progress' ? 'Tiene avance planificado, pero no registra producción' : `Atraso de ${Math.abs(partida.scheduleGap).toFixed(1)}% frente al plan`}</p></div>)}</div>}</div><div className="bg-white p-5 border border-blue-200 rounded-2xl shadow-xs space-y-3"><div className="flex items-center justify-between"><h4 className="font-extrabold text-primary text-xs uppercase tracking-wider flex items-center gap-1.5"><CalendarDays className="w-4 h-4 text-primary" />Partidas prontas a iniciar</h4><span className="text-xs font-black bg-blue-100 text-primary px-2 py-0.5 rounded-full">Próx. 14 días</span></div>{upcomingPartidas.length === 0 ? <p className="text-xs text-slate-500 italic bg-slate-50 rounded-xl p-3">No hay partidas programadas para iniciar en los próximos 14 días.</p> : <div className="space-y-2 max-h-52 overflow-y-auto pr-1">{upcomingPartidas.slice(0, 6).map((partida, idx) => <div key={`upcoming-partida-${idx}`} className="p-2.5 rounded-xl border border-blue-100 bg-blue-50/60"><p className="text-xs font-black text-slate-800 truncate">{partida.partida}</p><div className="flex justify-between gap-2 mt-1 text-xs font-semibold"><span className="text-primary">Inicio: {partida.startDate}</span><span className="text-slate-600">{partida.daysUntil === 0 ? 'Hoy' : `en ${partida.daysUntil} día(s) hábiles`}</span></div></div>)}</div>}</div><div className="bg-slate-900 text-white p-5 rounded-2xl shadow-xs space-y-2"><span className="text-[10px] uppercase tracking-wider font-black text-slate-300">Próximo foco de gestión</span><p className="text-sm font-black">{criticalPartidas.length > 0 ? 'Revisar partidas críticas y acordar un plan de recuperación.' : upcomingPartidas.length > 0 ? 'Preparar recursos, cuadrillas y suministros para los próximos inicios.' : 'Mantener control de producción y calidad del registro diario.'}</p><p className="text-xs text-slate-300">{partidasSinAvance > 0 ? `${partidasSinAvance} partida(s) planificada(s) aún sin reporte de avance.` : daysToFinish !== null ? `${daysToFinish} día(s) hábiles estimados hasta el término configurado.` : 'Configura fecha de término para habilitar el horizonte de cierre.'}</p></div></div>
+                          <div className="space-y-4"><div className="bg-white p-5 border border-blue-200 rounded-2xl shadow-xs space-y-3"><div className="flex items-center justify-between"><h4 className="font-extrabold text-primary text-xs uppercase tracking-wider flex items-center gap-1.5"><CalendarDays className="w-4 h-4 text-primary" />Partidas prontas a iniciar</h4><span className="text-xs font-black bg-blue-100 text-primary px-2 py-0.5 rounded-full">Próx. 14 días</span></div>{upcomingPartidas.length === 0 ? <p className="text-xs text-slate-500 italic bg-slate-50 rounded-xl p-3">No hay partidas programadas para iniciar en los próximos 14 días.</p> : <div className="space-y-2 max-h-52 overflow-y-auto pr-1">{upcomingPartidas.slice(0, 6).map((partida, idx) => <div key={`upcoming-partida-${idx}`} className="p-2.5 rounded-xl border border-blue-100 bg-blue-50/60"><p className="text-xs font-black text-slate-800 truncate">{partida.partida}</p><div className="flex justify-between gap-2 mt-1 text-xs font-semibold"><span className="text-primary">Inicio: {partida.startDate}</span><span className="text-slate-600">{partida.daysUntil === 0 ? 'Hoy' : `en ${partida.daysUntil} día(s) hábiles`}</span></div></div>)}</div>}</div><div className="bg-slate-900 text-white p-5 rounded-2xl shadow-xs space-y-2"><span className="text-[10px] uppercase tracking-wider font-black text-slate-300">Próximo foco de gestión</span><p className="text-sm font-black">{criticalPartidas.length > 0 ? 'Revisar partidas críticas y acordar un plan de recuperación.' : upcomingPartidas.length > 0 ? 'Preparar recursos, cuadrillas y suministros para los próximos inicios.' : 'Mantener control de producción y calidad del registro diario.'}</p><p className="text-xs text-slate-300">{partidasSinAvance > 0 ? `${partidasSinAvance} partida(s) planificada(s) aún sin reporte de avance.` : daysToFinish !== null ? `${daysToFinish} día(s) hábiles estimados hasta el término configurado.` : 'Configura fecha de término para habilitar el horizonte de cierre.'}</p></div></div>
                         </div>
                       </div>
                     )}
@@ -5574,6 +5588,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         user={user}
                       />
                     )}
+                    {estadisticasTab === 'lastplanner' && <React.Suspense fallback={null}><WeeklyCommitments obra={selectedObra} user={user} partidas={targetPartidas} reports={filteredAvances} cutoff={fCorteStr}/></React.Suspense>}
 
                     {/* PESTAÑA 1: 📈 AVANCE FÍSICO Y EJECUCIÓN */}
                     {estadisticasTab === 'avance' && (
@@ -5586,9 +5601,10 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                           </div>
 
                           <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-1">
-                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Promedio de Avance Diario</span>
-                            <p className="text-2xl font-black text-emerald-800">{avgPctPerDay}% <span className="text-xs font-normal text-slate-400">/día</span></p>
-                            <p className="text-xs text-slate-500 font-semibold">Tasa de rendimiento por jornada</p>
+                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Avance semanal (últimas 4 semanas)</span>
+                            <p className={`text-2xl font-black ${weeklyProgress.requiredWeeklyPct != null && weeklyProgress.recentWeeklyPct != null && weeklyProgress.recentWeeklyPct < weeklyProgress.requiredWeeklyPct ? 'text-rose-700' : 'text-emerald-800'}`}>{fmtPct(weeklyProgress.recentWeeklyPct)} <span className="text-xs font-normal text-slate-400">/semana</span></p>
+                            <p className="text-xs text-slate-500 font-semibold">{weeklyProgress.requiredWeeklyPct == null ? 'Sin término programado para comparar' : `Necesario para el plazo: ${fmtPct(weeklyProgress.requiredWeeklyPct)} /semana`}</p>
+                            {weeklyProgress.rows.length > 0 && <div className="flex h-8 items-end gap-0.5 pt-1" aria-label="Avance valorizado por semana">{weeklyProgress.rows.map(row => { const max = Math.max(weeklyProgress.requiredWeeklyPct || 0, ...weeklyProgress.rows.map(r => r.pct), 0.01); return <div key={row.week} title={`Semana del ${row.week.split('-').reverse().join('/')}: ${fmtPct(row.pct)}`} className="flex-1 rounded-t bg-emerald-600" style={{ height: `${Math.max(4, row.pct / max * 100)}%` }}/>; })}</div>}
                           </div>
 
                           <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-1">
@@ -5682,8 +5698,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                           <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-1">
                             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Horas Hombre Acumuladas</span>
-                            <p className="text-2xl font-black text-primary">{totalHHT.toLocaleString('es-CL')} <span className="text-xs font-normal text-slate-400">HHT</span></p>
-                            <p className="text-xs text-slate-500 font-semibold">{filteredAsistencia.length} marcas de asistencia registradas</p>
+                            <p className="text-2xl font-black text-primary">{totalHHT.toLocaleString('es-CL', { maximumFractionDigits: 0 })} <span className="text-xs font-normal text-slate-400">HHT</span></p>
+                            <p className="text-xs text-slate-500 font-semibold">{filteredAsistencia.length} marcas · horas reales de ingreso y salida</p>
                           </div>
 
                           <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-1">
@@ -5697,7 +5713,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             <p className="text-2xl font-black text-emerald-800">
                               {historicalStats?.esperadas ? (100*historicalStats.presentes/historicalStats.esperadas).toLocaleString('es-CL',{maximumFractionDigits:1})+' %' : historicalStats?'Sin base':'—'}
                             </p>
-                            <p className="text-xs text-emerald-600 font-bold">{historicalStats ? `${historicalStats.presentes} presentes de ${historicalStats.esperadas} jornadas esperadas · ${historicalStats.ausentes} ausencias registradas · ${historicalStats.esperadas-historicalStats.presentes-historicalStats.ausentes} sin presencia ni ausencia confirmada` : periodStats?.error?'No se pudo consultar el historial':'Consultando historial…'}</p>
+                            <p className="text-xs text-emerald-600 font-bold">{historicalStats?.esperadas != null ? `${historicalStats.presentes} presentes de ${historicalStats.esperadas} jornadas esperadas · ${historicalStats.ausentes} ausencias registradas · ${historicalStats.esperadas-historicalStats.presentes-historicalStats.ausentes} sin presencia ni ausencia confirmada` : periodStats?.error?'No se pudo consultar el historial':historicalStats?'Sin jornadas esperadas al corte':'Consultando historial…'}</p>
                           </div>
 
                           <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-1">
@@ -5708,6 +5724,11 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             <p className="text-xs text-slate-500 font-semibold">Venta producida por hora trabajada</p>
                           </div>
                         </div>
+
+                        {(() => { const productivity = laborProductivity({ parts: targetPartidas, reports: filteredAvances, attendance: filteredAsistencia, cutoff: fCorteStr }); const covered = productivity.reduce((sum, row) => sum + row.measured, 0), total = productivity.reduce((sum, row) => sum + row.reports, 0); return <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-3">
+                          <div><h4 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider">Productividad por partida (HH por unidad)</h4><p className="text-xs text-slate-500 mt-0.5">Horas hombre por unidad ejecutada. Las horas salen de la asistencia de los miembros de la cuadrilla ese día, repartidas entre las partidas que reportó. Menos HH por unidad es mejor. {total > 0 ? `${covered} de ${total} reportes tienen cuadrilla con asistencia para medir.` : ''}</p></div>
+                          {productivity.some(row => row.hhPerUnit != null) ? <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-xs"><thead className="border-b bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2">Partida</th><th className="p-2 text-right">Cantidad medida</th><th className="p-2 text-right">HH</th><th className="p-2 text-right">HH / unidad</th><th className="p-2 text-right">Tendencia</th></tr></thead><tbody>{productivity.filter(row => row.hhPerUnit != null).sort((a, b) => b.hours - a.hours).map(row => <tr key={row.id ?? row.partida} className="border-b last:border-0"><td className="p-2 font-bold">{row.partida}</td><td className="p-2 text-right">{row.quantity.toLocaleString('es-CL', { maximumFractionDigits: 2 })} {row.unidad}</td><td className="p-2 text-right">{Math.round(row.hours).toLocaleString('es-CL')}</td><td className="p-2 text-right font-black">{row.hhPerUnit.toLocaleString('es-CL', { maximumFractionDigits: 2 })}</td><td className={`p-2 text-right font-bold ${row.trendPct == null ? 'text-slate-400' : row.trendPct > 10 ? 'text-rose-700' : row.trendPct < -10 ? 'text-emerald-700' : 'text-slate-600'}`}>{row.trendPct == null ? 'Pocos datos' : `${row.trendPct > 0 ? '+' : ''}${row.trendPct.toFixed(0)}% ${row.trendPct > 10 ? '(empeora)' : row.trendPct < -10 ? '(mejora)' : ''}`}</td></tr>)}</tbody></table></div> : <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Para medir productividad, los reportes de avance deben indicar la cuadrilla y sus miembros deben tener asistencia ese día.</p>}
+                        </div>; })()}
 
                         <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-3">
                           <div className="flex items-center justify-between border-b border-slate-100 pb-2">
@@ -5787,7 +5808,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                           <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-1">
                             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Horas Hombre Trabajadas (HHT)</span>
-                            <p className="text-2xl font-black text-slate-800">{totalHHT.toLocaleString('es-CL')} <span className="text-xs font-normal text-slate-400">HHT</span></p>
+                            <p className="text-2xl font-black text-slate-800">{totalHHT.toLocaleString('es-CL', { maximumFractionDigits: 0 })} <span className="text-xs font-normal text-slate-400">HHT</span></p>
                             <p className="text-xs text-slate-500 font-semibold">Basado en registro de asistencia</p>
                           </div>
 
@@ -5811,8 +5832,19 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         </div>
 
                         <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-3">
-                          <div className="flex items-center justify-between border-b border-slate-100 pb-2"><div><h4 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider">Tendencia HSE — últimas 8 semanas</h4><p className="text-xs text-slate-500 mt-0.5">Barras: HHT semanal. Indicadores rojos: incidentes; número: días perdidos.</p></div><span className="text-xs font-bold bg-emerald-100 text-emerald-900 px-2 py-1 rounded-lg">Seguimiento preventivo</span></div>
-                          <div className="h-44 flex items-end justify-between gap-2 pt-5 px-2 bg-slate-50 rounded-xl border border-slate-100">{hseWeeklyTrend.map((week, idx) => { const height = Math.max(8, (week.hht / maxWeeklyHHT) * 100); return <div key={`hse-week-${idx}`} className="flex-1 h-full flex flex-col items-center justify-end gap-1 group"><span className="text-xs font-black text-rose-700 h-4">{week.events > 0 ? `⚠ ${week.events}` : ''}</span><div className="w-full max-w-9 flex flex-col justify-end h-24"><div className="bg-emerald-600 rounded-t-md min-h-1 transition-all" style={{ height: `${height}%` }}></div></div><span className="text-xs font-mono font-bold text-slate-600">{week.label}</span><span className="text-xs text-slate-500">{week.hht} HHT</span>{week.lostDays > 0 && <span className="text-xs font-bold text-rose-700">{week.lostDays} DP</span>}</div>; })}</div>
+                          <div><h4 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider">Indicadores adelantados</h4><p className="text-xs text-slate-500 mt-0.5">Lo que se hace para prevenir, antes de que ocurra un accidente: inspecciones, charlas y checklists registrados en Prevención para esta obra hasta el corte.</p></div>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div className="rounded-xl bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase text-slate-500">Registros preventivos</p><p className="text-2xl font-black text-slate-800">{safety.preventiveCount}</p><p className="text-xs text-slate-500">En las últimas 8 semanas: {hseWeeklyTrend.reduce((sum, week) => sum + week.preventive, 0)}</p></div>
+                            <div className="rounded-xl bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase text-slate-500">Por cada 1.000 HHT</p><p className="text-2xl font-black text-slate-800">{safety.preventivePer1000h == null ? '—' : safety.preventivePer1000h.toLocaleString('es-CL', { maximumFractionDigits: 2 })}</p><p className="text-xs text-slate-500">Intensidad del control preventivo</p></div>
+                            <div className="rounded-xl bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase text-slate-500">Registros por incidente</p><p className="text-2xl font-black text-slate-800">{safety.preventivePerEvent == null ? 'Sin incidentes' : safety.preventivePerEvent.toLocaleString('es-CL', { maximumFractionDigits: 1 })}</p><p className="text-xs text-slate-500">Más alto es mejor</p></div>
+                          </div>
+                          {safety.categories.length > 0 && <div className="flex flex-wrap gap-2">{safety.categories.slice(0, 6).map(item => <span key={item.categoria} className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-900">{item.categoria}: {item.count}</span>)}</div>}
+                          {hseWeeklyTrend.slice(-2).every(week => week.preventive === 0) && totalHHT > 0 && <p className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-900">Sin registros preventivos en las últimas 2 semanas con personal trabajando. Revisa la programación de inspecciones y charlas.</p>}
+                        </div>
+
+                        <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-3">
+                          <div className="flex items-center justify-between border-b border-slate-100 pb-2"><div><h4 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider">Tendencia HSE — últimas 8 semanas</h4><p className="text-xs text-slate-500 mt-0.5">Barras: HHT semanal (horas reales de asistencia). Rojo: incidentes y días perdidos (DP). Verde: registros preventivos.</p></div><span className="text-xs font-bold bg-emerald-100 text-emerald-900 px-2 py-1 rounded-lg">Seguimiento preventivo</span></div>
+                          <div className="h-44 flex items-end justify-between gap-2 pt-5 px-2 bg-slate-50 rounded-xl border border-slate-100">{hseWeeklyTrend.map((week, idx) => { const height = Math.max(8, (week.hht / maxWeeklyHHT) * 100); return <div key={`hse-week-${idx}`} className="flex-1 h-full flex flex-col items-center justify-end gap-1 group"><span className="text-xs font-black text-rose-700 h-4">{week.events > 0 ? `⚠ ${week.events}` : ''}</span><div className="w-full max-w-9 flex flex-col justify-end h-24"><div className="bg-emerald-600 rounded-t-md min-h-1 transition-all" style={{ height: `${height}%` }}></div></div><span className="text-xs font-mono font-bold text-slate-600">{week.label}</span><span className="text-xs text-slate-500">{Math.round(week.hht).toLocaleString('es-CL')} HHT</span><span className="text-[10px] font-bold text-emerald-800">{week.preventive} prev.</span>{week.lostDays > 0 && <span className="text-xs font-bold text-rose-700">{week.lostDays} DP</span>}</div>; })}</div>
                         </div>
 
                         {/* TACÓMETRO / HISTORIAL DE INCIDENTES HSE */}
@@ -5878,7 +5910,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             </div>
 
                             <p className="text-xs text-rose-900 font-semibold">
-                              Se han detectado partidas cuyo <strong>Costo Real Incurrido supera la Venta de Avance acumulada</strong> a la fecha de corte ({fCorteStr}):
+                              Se han detectado partidas cuyo <strong>costo real incurrido supera el costo objetivo de su avance</strong> (venta del avance × (1 − margen presupuestado de {budgetMargin}%)) a la fecha de corte ({fCorteStr}). Es decir, están consumiendo margen aunque todavía no generen pérdida:
                             </p>
 
                             <div className="overflow-x-auto">
@@ -5887,8 +5919,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                   <tr className="bg-rose-100 text-rose-950 font-bold uppercase text-[10px]">
                                     <th className="p-2.5">Partida Afectada</th>
                                     <th className="p-2.5 text-right">Venta por Avance ($)</th>
+                                    <th className="p-2.5 text-right">Costo objetivo del avance ($)</th>
                                     <th className="p-2.5 text-right">Costo Real Incurrido ($)</th>
-                                    <th className="p-2.5 text-right">Sobrecosto / Desviación ($)</th>
+                                    <th className="p-2.5 text-right">Sobre el objetivo ($)</th>
                                     <th className="p-2.5 text-center">% Sobrecosto</th>
                                   </tr>
                                 </thead>
@@ -5900,9 +5933,10 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                         <span>{p.partida}</span>
                                       </td>
                                       <td className="p-2.5 text-right font-mono text-slate-700">${p.ventaAvance.toLocaleString('es-CL')}</td>
+                                      <td className="p-2.5 text-right font-mono text-slate-700">${Math.round(p.objetivoCosto).toLocaleString('es-CL')}</td>
                                       <td className="p-2.5 text-right font-mono font-bold text-slate-900">${p.costoImputadoReal.toLocaleString('es-CL')}</td>
                                       <td className="p-2.5 text-right font-mono font-black text-rose-700">
-                                        +${p.variacionMonto.toLocaleString('es-CL')}
+                                        +${Math.round(p.variacionMonto).toLocaleString('es-CL')}
                                       </td>
                                       <td className="p-2.5 text-center font-mono font-bold">
                                         <span className="bg-rose-100 text-rose-900 px-2 py-0.5 rounded-md border border-rose-300">
@@ -5967,7 +6001,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                   const pu = partidasCostos[p.partida] !== undefined ? partidasCostos[p.partida] : (parseFloat(p.pu) || 0);
                                   const pReps = (calculatedAdvances || []).filter(r => {
                                     const fRep = r.fecha || r.fecha_avance || (r.created_at ? String(r.created_at).substring(0, 10) : '');
-                                    return fRep <= ptDate && isMatchPartidaName(r.partida, p.partida);
+                                    return fRep <= ptDate && matchReport(r, p);
                                   });
                                   const cantAv = pReps.reduce((rSum, r) => rSum + (parseFloat(r.cantidad) || 0), 0);
                                   return sum + Math.round(Math.min(parseFloat(p.cantidad) || 0, cantAv) * pu);
@@ -6051,7 +6085,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                   const pu = partidasCostos[p.partida] !== undefined ? partidasCostos[p.partida] : (parseFloat(p.pu) || parseFloat(p.costo_por_dia) || 0);
                                   const pReps = (calculatedAdvances || []).filter(r => {
                                     const fRep = r.fecha || r.fecha_avance || (r.created_at ? String(r.created_at).substring(0, 10) : '');
-                                    return fRep <= fCorteStr && isMatchPartidaName(r.partida, p.partida);
+                                    return fRep <= fCorteStr && matchReport(r, p);
                                   });
                                   const cantAv = pReps.reduce((rSum, r) => rSum + (parseFloat(r.cantidad) || 0), 0);
                                   const ventaAvance = Math.round(Math.min(parseFloat(p.cantidad) || 0, cantAv) * pu);
