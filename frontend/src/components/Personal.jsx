@@ -772,8 +772,8 @@ function Personal({ user, onBack }) {
           <div className="flex flex-wrap gap-2">
             {can(user,permissions,'obras.haberes.descargar')&&<AttendanceAction title="Descargar haberes"><LoncoDownload empresa={user.empresa} obras={obras} workers={personal} period={allowanceMonth()}/></AttendanceAction>}
             {canDownloadStatistics&&<button type="button" onClick={()=>setShowMonthlyReport(true)} className="flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-bold text-white"><Download className="h-4 w-4"/>Asignaciones del mes · Excel</button>}
-            {canImport && <button onClick={() => setShowBulkImport(true)} className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-xs font-bold text-blue-950 transition hover:bg-blue-50"><Upload className="h-4 w-4"/><span>Importar Excel</span></button>}
-            {canCreate && <button onClick={handleOpenAddModal} className="bg-blue-900 hover:bg-blue-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition"><Plus className="w-4 h-4"/><span>Crear Ficha Trabajador</span></button>}
+            {canImport && <button onClick={() => setShowBulkImport(true)} className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-xs font-bold text-primary transition hover:bg-blue-50"><Upload className="h-4 w-4"/><span>Importar Excel</span></button>}
+            {canCreate && <button onClick={handleOpenAddModal} className="bg-primary hover:bg-primary-hover text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition"><Plus className="w-4 h-4"/><span>Crear Ficha Trabajador</span></button>}
           </div>
         )} />
 
@@ -918,7 +918,7 @@ function Personal({ user, onBack }) {
           {assignmentNotice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{assignmentNotice}</p>}
           {canEdit&&selectedWorkerIds.length>0&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-4">
             <div><p className="text-sm font-bold">{selectedWorkerIds.length} trabajadores seleccionados</p><p className="text-xs text-slate-600">La selección se conserva al buscar. {selectedWorkerIds.filter(id=>!filteredPersonal.some(worker=>String(worker.id)===id)).length} fuera del filtro actual.</p></div>
-            <div className="flex flex-wrap gap-2"><button type="button" disabled={loading} onClick={()=>setSelectedWorkerIds([])} className="rounded-xl border bg-white px-3 py-2 text-xs font-bold">Limpiar selección</button><button type="button" disabled={loading} onClick={()=>setCenterWorkerIds([...selectedWorkerIds])} className="rounded-xl bg-blue-900 px-4 py-2 text-xs font-bold text-white">Asignaciones ({selectedWorkerIds.length})</button></div>
+            <div className="flex flex-wrap gap-2"><button type="button" disabled={loading} onClick={()=>setSelectedWorkerIds([])} className="rounded-xl border bg-white px-3 py-2 text-xs font-bold">Limpiar selección</button><button type="button" disabled={loading} onClick={()=>setCenterWorkerIds([...selectedWorkerIds])} className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white">Asignaciones ({selectedWorkerIds.length})</button></div>
           </div>}
           {/* Listado de Fichas de Trabajadores */}
           {loading ? (
@@ -928,13 +928,13 @@ function Personal({ user, onBack }) {
               <Users className="w-8 h-8 text-slate-300 mx-auto" />
               <div className="flex flex-col items-center justify-center gap-2 sm:flex-row">
                 {canCreate && (
-                  <button onClick={handleOpenAddModal} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-blue-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-blue-800">
+                  <button onClick={handleOpenAddModal} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white transition hover:bg-primary-hover">
                     <UserPlus className="h-4 w-4" />
                     Crear primer trabajador
                   </button>
                 )}
                 {canImport && (
-                  <button onClick={() => setShowBulkImport(true)} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-xs font-bold text-blue-950 transition hover:bg-blue-50">
+                  <button onClick={() => setShowBulkImport(true)} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-xs font-bold text-primary transition hover:bg-blue-50">
                     <Upload className="h-4 w-4" />
                     Subir planilla
                   </button>
@@ -957,39 +957,39 @@ function Personal({ user, onBack }) {
                       <th className="p-3 text-right">Acciones</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-150 text-[11px]">
+                  <tbody className="divide-y divide-slate-150 text-xs">
                     {filteredPersonal.map((p) => (
                       <tr key={p.id} className="hover:bg-slate-50 transition">
                         {canEdit && <td className="p-3"><input type="checkbox" aria-label={`Seleccionar ${p.nombre}`} checked={selectedWorkerIds.includes(String(p.id))} onChange={() => setSelectedWorkerIds(current => current.includes(String(p.id)) ? current.filter(id => id !== String(p.id)) : [...current, String(p.id)])}/></td>}
                         <td className="p-3 font-bold text-slate-800">
-                          <button type="button" onClick={() => { setSelectedWorkerDoc(p); setShowDocModal(true); }} className="block text-left hover:text-blue-800 hover:underline" aria-label={`Ver ficha de ${p.nombre}`}>{p.nombre}</button>
-                          <span className="text-[10px] text-slate-500 font-mono font-medium">{formatRut(p.rut) || 'Sin RUT'} {p.fono ? `• ${p.fono}` : ''}</span>
+                          <button type="button" onClick={() => { setSelectedWorkerDoc(p); setShowDocModal(true); }} className="block text-left hover:text-primary hover:underline" aria-label={`Ver ficha de ${p.nombre}`}>{p.nombre}</button>
+                          <span className="text-xs text-slate-500 font-mono font-medium">{formatRut(p.rut) || 'Sin RUT'} {p.fono ? `• ${p.fono}` : ''}</span>
                         </td>
                         <td className="p-3">
-                          <span className="font-semibold text-blue-950">{p.cargo}</span>
+                          <span className="font-semibold text-primary">{p.cargo}</span>
                           <WorkerAssignmentSummary worker={p} centers={centrosGestion} assignments={workerCenterLinks}/>
-                          {canEdit&&<button type="button" onClick={()=>setCenterWorkerIds([String(p.id)])} className="mt-2 text-[10px] font-bold text-blue-900 underline">Asignaciones</button>}
+                          {canEdit&&<button type="button" onClick={()=>setCenterWorkerIds([String(p.id)])} className="mt-2 text-xs font-bold text-primary underline">Asignaciones</button>}
                         </td>
                         <td className="p-3">
-                          <span className={`text-[10px] px-2 py-0.5 rounded font-bold border ${p.tipo_contrato === 'Indefinido' ? 'bg-emerald-50 text-emerald-900 border-emerald-200' : 'bg-amber-50 text-amber-900 border-amber-200'}`}>
+                          <span className={`text-xs px-2 py-0.5 rounded font-bold border ${p.tipo_contrato === 'Indefinido' ? 'bg-emerald-50 text-emerald-900 border-emerald-200' : 'bg-amber-50 text-amber-900 border-amber-200'}`}>
                             {p.tipo_contrato || 'No informado'}
                           </span>
                           {(p.fecha_vencimiento_contrato || p.causal_termino_contrato || p.fecha_inicio_contrato > new Date().toISOString().slice(0,10)) && (
-                            <span className="block text-[10px] text-slate-500 mt-0.5">{workerContractSummary(p)}</span>
+                            <span className="block text-xs text-slate-500 mt-0.5">{workerContractSummary(p)}</span>
                           )}
                         </td>
                         <td className="p-3">
                           <span className="font-bold text-slate-800">{p.afp || 'AFP no informada'}</span>
-                          <span className="block text-[10px] text-slate-500">{p.prevision_salud || 'Salud no informada'}</span>
+                          <span className="block text-xs text-slate-500">{p.prevision_salud || 'Salud no informada'}</span>
                         </td>
                         <td className="p-3">
                           <span className="font-bold text-emerald-800 font-mono">{p.sueldo_base == null ? 'No informado' : `$${Number(p.sueldo_base).toLocaleString('es-CL')}`}</span>
-                          <span className="block text-[10px] text-slate-500">{p.tipo_cuenta || 'CuentaRUT'} ({p.banco || 'BancoEstado'})</span>
+                          <span className="block text-xs text-slate-500">{p.tipo_cuenta || 'CuentaRUT'} ({p.banco || 'BancoEstado'})</span>
                         </td>
                         <td className="p-3 text-center">
                           <button
                             onClick={() => { setSelectedWorkerDoc(p); setShowDocModal(true); }}
-                            className="bg-blue-50 text-blue-900 hover:bg-blue-100 px-2.5 py-1 rounded-xl font-bold text-[10px] border border-blue-200 flex items-center gap-1 mx-auto cursor-pointer"
+                            className="bg-blue-50 text-primary hover:bg-blue-100 px-2.5 py-1 rounded-xl font-bold text-xs border border-blue-200 flex items-center gap-1 mx-auto cursor-pointer"
                           >
                             <Upload className="w-3 h-3" />
                             <span>Adjuntar / Ver</span>
@@ -999,7 +999,7 @@ function Personal({ user, onBack }) {
                           <div className="flex justify-end gap-1">
                             <button
                               onClick={() => handleOpenEditModal(p)}
-                              className="p-1.5 hover:bg-blue-50 text-blue-900 rounded-xl transition cursor-pointer"
+                              className="p-1.5 hover:bg-blue-50 text-primary rounded-xl transition cursor-pointer"
                               title="Editar Ficha"
                             >
                               <Edit className="w-4 h-4" />
@@ -1030,10 +1030,10 @@ function Personal({ user, onBack }) {
           <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-4">
             <div>
               <h3 className="font-extrabold text-slate-800 text-sm flex items-center gap-2">
-                <UserPlus className="w-4 h-4 text-purple-900" />
+                <UserPlus className="w-4 h-4 text-primary" />
                 <span>Asignar Personal a Obras Activas</span>
               </h3>
-              <p className="text-[11px] text-slate-500">Selecciona trabajadores del Máster de Empresa y asigna su ficha directamente a la obra o centro de gestión correspondiente.</p>
+              <p className="text-xs text-slate-500">Selecciona trabajadores del Máster de Empresa y asigna su ficha directamente a la obra o centro de gestión correspondiente.</p>
             </div>
 
             <div className="grid gap-3 border-t border-slate-100 pt-4 lg:grid-cols-[1fr_1fr_1.2fr_auto] lg:items-end">
@@ -1071,18 +1071,18 @@ function Personal({ user, onBack }) {
                     <th className="p-3 text-right">Cambiar Obra & Fecha</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-150 text-[11px]">
+                <tbody className="divide-y divide-slate-150 text-xs">
                   {personal.map((p) => {
                     const cleanDate = p.fecha_asig ? String(p.fecha_asig).split('T')[0] : (p.created_at ? String(p.created_at).split('T')[0] : 'Sin fecha');
                     return (
                       <tr key={p.id} className="hover:bg-slate-50">
                         <td className="p-3 font-bold text-slate-800">
                           {p.nombre}
-                          <span className="block font-mono text-[10px] text-slate-500">{p.rut || 'Sin RUT'}</span>
+                          <span className="block font-mono text-xs text-slate-500">{p.rut || 'Sin RUT'}</span>
                         </td>
-                        <td className="p-3 font-semibold text-blue-950">{p.cargo}</td>
+                        <td className="p-3 font-semibold text-primary">{p.cargo}</td>
                         <td className="p-3">
-                          <span className="text-[10px] font-bold bg-purple-50 text-purple-900 border border-purple-200 px-2 py-0.5 rounded-md">
+                          <span className="text-xs font-bold bg-primary/5 text-primary border border-primary/20 px-2 py-0.5 rounded-md">
                             {p.obra_nombre || 'Sin obra asignada'}
                           </span>
                         </td>
@@ -1094,14 +1094,14 @@ function Personal({ user, onBack }) {
                             <select
                               value={p.obra_nombre || ''}
                               onChange={(e) => handleOpenAssignObraModal(p, e.target.value)}
-                              className="border border-slate-300 rounded-lg p-1.5 text-xs text-slate-800 font-bold bg-white focus:border-purple-600 cursor-pointer"
+                              className="border border-slate-300 rounded-lg p-1.5 text-xs text-slate-800 font-bold bg-white focus:border-primary cursor-pointer"
                             >
                               <option value="">-- Sin Obra (Oficina Central) --</option>
                               {obras.map(o => <option key={o.nombre} value={o.nombre}>{o.nombre}</option>)}
                             </select>
                             <button
                               onClick={() => handleOpenAssignObraModal(p, p.obra_nombre)}
-                              className="bg-purple-900 text-white font-bold px-2.5 py-1.5 rounded-xl text-[10px] hover:bg-purple-800 cursor-pointer transition shadow-2xs"
+                              className="bg-primary text-white font-bold px-2.5 py-1.5 rounded-xl text-xs hover:bg-primary-hover cursor-pointer transition shadow-2xs"
                               title="Configurar fecha de asignación"
                             >
                               📅 Fecha
@@ -1128,7 +1128,7 @@ function Personal({ user, onBack }) {
                   <DollarSign className="w-4 h-4 text-emerald-800" />
                   <span>Módulo de Remuneraciones</span>
                 </h3>
-                <p className="text-[11px] text-slate-500">Liquidaciones de sueldo, cotizaciones Previred, indicadores previsionales y LRD (DT)</p>
+                <p className="text-xs text-slate-500">Liquidaciones de sueldo, cotizaciones Previred, indicadores previsionales y LRD (DT)</p>
               </div>
 
               <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
@@ -1185,7 +1185,7 @@ function Personal({ user, onBack }) {
                       <th className="p-2.5 text-center">Acciones</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-150 text-[11px]">
+                  <tbody className="divide-y divide-slate-150 text-xs">
                     {personal.map((p) => {
                       const sBase = parseFloat(p.sueldo_base) || 600000;
                       const topeGratif = Math.round((4.75 * (indicadores.salarioMinimo || INDICADORES_OFICIALES_CHILE.salarioMinimo)) / 12);
@@ -1208,23 +1208,23 @@ function Personal({ user, onBack }) {
                         <tr key={p.id} className="hover:bg-slate-50 transition">
                           <td className="p-2.5 font-bold text-slate-800">
                             <div>{p.nombre}</div>
-                            <span className="text-[10px] text-slate-500 font-mono">{p.rut || 'Sin RUT'}</span>
+                            <span className="text-xs text-slate-500 font-mono">{p.rut || 'Sin RUT'}</span>
                           </td>
                           <td className="p-2.5">
-                            <span className="font-bold text-blue-900 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md text-[10px]">
+                            <span className="font-bold text-primary bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md text-xs">
                               {p.afp || 'Habitat'} ({afpInfo.total}%)
                             </span>
-                            <span className="block text-[9px] text-slate-400 mt-0.5">10% Fondo + {afpInfo.comision}% Com.</span>
+                            <span className="block text-xs text-slate-400 mt-0.5">10% Fondo + {afpInfo.comision}% Com.</span>
                           </td>
                           <td className="p-2.5 font-mono">${sBase.toLocaleString('es-CL')}</td>
                           <td className="p-2.5 font-mono text-emerald-800 font-bold">
                             +${gratifMonto.toLocaleString('es-CL')}
-                            <span className="block text-[9px] text-slate-400 font-sans font-normal">25% (T. ${topeGratif.toLocaleString('es-CL')})</span>
+                            <span className="block text-xs text-slate-400 font-sans font-normal">25% (T. ${topeGratif.toLocaleString('es-CL')})</span>
                           </td>
                           <td className="p-2.5 font-mono font-bold">${imponible.toLocaleString('es-CL')}</td>
                           <td className="p-2.5 font-mono text-red-600 font-bold">
                             -${desctoTotal.toLocaleString('es-CL')}
-                            <span className="block text-[9px] text-slate-500 font-sans font-normal">
+                            <span className="block text-xs text-slate-500 font-sans font-normal">
                               AFP: ${afpMonto.toLocaleString('es-CL')} | Salud: ${saludMonto.toLocaleString('es-CL')} {afcMonto > 0 ? `| AFC: $${afcMonto.toLocaleString('es-CL')}` : ''}
                             </span>
                           </td>
@@ -1235,7 +1235,7 @@ function Personal({ user, onBack }) {
                                 setSelectedWorkerLiquidacion(p);
                                 setShowLiquidacionPDFModal(true);
                               }}
-                              className="text-[10px] bg-slate-900 hover:bg-slate-800 text-white font-bold px-2.5 py-1 rounded-xl cursor-pointer shadow-2xs flex items-center gap-1 mx-auto"
+                              className="text-xs bg-slate-900 hover:bg-slate-800 text-white font-bold px-2.5 py-1 rounded-xl cursor-pointer shadow-2xs flex items-center gap-1 mx-auto"
                             >
                               <FileText className="w-3 h-3 text-emerald-400" />
                               <span>Emitir PDF</span>
@@ -1255,7 +1255,7 @@ function Personal({ user, onBack }) {
             <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-xs">
               <div className="flex justify-between items-center border-b pb-2">
                 <h4 className="font-extrabold text-xs uppercase tracking-wider text-slate-800">🏛️ Generación de Planilla para Pago Previred</h4>
-                <button className="bg-blue-900 hover:bg-blue-800 text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-pointer">
+                <button className="bg-primary hover:bg-primary-hover text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-pointer">
                   <Download className="w-3.5 h-3.5" />
                   <span>Descargar Archivo Previred (.txt)</span>
                 </button>
@@ -1272,8 +1272,8 @@ function Personal({ user, onBack }) {
               <div className="flex justify-between items-center border-b pb-2">
                 <div>
                   <h4 className="font-extrabold text-xs uppercase tracking-wider text-slate-800">📈 Indicadores previsionales oficiales de Chile</h4>
-                  <p className="text-[10px] text-slate-500">Última actualización: {indicadores.ultimaActualizacion}</p>
-                  <p className="text-[10px] text-slate-400">Fuentes: {indicadores.fuentes || INDICADORES_OFICIALES_CHILE.fuentes}</p>
+                  <p className="text-xs text-slate-500">Última actualización: {indicadores.ultimaActualizacion}</p>
+                  <p className="text-xs text-slate-400">Fuentes: {indicadores.fuentes || INDICADORES_OFICIALES_CHILE.fuentes}</p>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -1282,7 +1282,7 @@ function Personal({ user, onBack }) {
                       setEditIndicadoresForm({ ...indicadores });
                       setShowEditIndicadoresModal(true);
                     }}
-                    className="bg-blue-900 hover:bg-blue-800 text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    className="bg-primary hover:bg-primary-hover text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
                   >
                     <Edit className="w-3.5 h-3.5" />
                     <span>Editar Indicadores</span>
@@ -1303,39 +1303,39 @@ function Personal({ user, onBack }) {
                 <div className="bg-slate-50 p-3 border border-slate-200 rounded-xl">
                   <span className="text-[10px] font-bold uppercase text-slate-400">Valor UF</span>
                   <p className="text-lg font-black text-slate-800 mt-0.5">${indicadores.uf.toLocaleString('es-CL')}</p>
-                  <p className="text-[10px] text-slate-500">{indicadores.ufFecha||'Valor anterior: pendiente de verificar'}</p>
+                  <p className="text-xs text-slate-500">{indicadores.ufFecha||'Valor anterior: pendiente de verificar'}</p>
                 </div>
                 <div className="bg-slate-50 p-3 border border-slate-200 rounded-xl">
                   <span className="text-[10px] font-bold uppercase text-slate-400">Valor UTM</span>
                   <p className="text-lg font-black text-slate-800 mt-0.5">${indicadores.utm.toLocaleString('es-CL')}</p>
-                  <p className="text-[10px] text-slate-500">{indicadores.utmFecha?.slice(0,7)||'Valor anterior: pendiente de verificar'}</p>
+                  <p className="text-xs text-slate-500">{indicadores.utmFecha?.slice(0,7)||'Valor anterior: pendiente de verificar'}</p>
                 </div>
                 <div className="bg-slate-50 p-3 border border-slate-200 rounded-xl">
                   <span className="text-[10px] font-bold uppercase text-slate-400">Ingreso mínimo general</span>
                   <p className="text-lg font-black text-slate-800 mt-0.5">${indicadores.salarioMinimo.toLocaleString('es-CL')}</p>
-                  <p className="text-[10px] text-slate-500 mt-1">Vigente desde {indicadores.vigenciaSalarioMinimo || '01-05-2026'}</p>
+                  <p className="text-xs text-slate-500 mt-1">Vigente desde {indicadores.vigenciaSalarioMinimo || '01-05-2026'}</p>
                 </div>
                 <div className="bg-slate-50 p-3 border border-slate-200 rounded-xl">
                   <span className="text-[10px] font-bold uppercase text-slate-400">Tope Imponible AFP</span>
-                  <p className="text-lg font-black text-blue-900 mt-0.5">{indicadores.topeAfpUf} UF</p>
+                  <p className="text-lg font-black text-primary mt-0.5">{indicadores.topeAfpUf} UF</p>
                 </div>
                 <div className="bg-slate-50 p-3 border border-slate-200 rounded-xl">
                   <span className="text-[10px] font-bold uppercase text-slate-400">Tope Seguro Cesantía</span>
-                  <p className="text-lg font-black text-blue-900 mt-0.5">{indicadores.topeCesantiaUf} UF</p>
+                  <p className="text-lg font-black text-primary mt-0.5">{indicadores.topeCesantiaUf} UF</p>
                 </div>
                 <div className="bg-slate-50 p-3 border border-slate-200 rounded-xl">
                   <span className="text-[10px] font-bold uppercase text-slate-400">Tope APV Mensual</span>
-                  <p className="text-lg font-black text-blue-900 mt-0.5">{indicadores.apvMaxUf} UF</p>
+                  <p className="text-lg font-black text-primary mt-0.5">{indicadores.apvMaxUf} UF</p>
                 </div>
                 <div className="bg-slate-50 p-3 border border-slate-200 rounded-xl">
                   <span className="text-[10px] font-bold uppercase text-slate-400">Ingreso mínimo menor de 18 / mayor de 65</span>
                   <p className="text-lg font-black text-slate-800 mt-0.5">${(indicadores.salarioMinimoMenorMayor || INDICADORES_OFICIALES_CHILE.salarioMinimoMenorMayor).toLocaleString('es-CL')}</p>
-                  <p className="text-[10px] text-slate-500 mt-1">Vigente desde 01-05-2026</p>
+                  <p className="text-xs text-slate-500 mt-1">Vigente desde 01-05-2026</p>
                 </div>
                 <div className="bg-slate-50 p-3 border border-slate-200 rounded-xl">
                   <span className="text-[10px] font-bold uppercase text-slate-400">Ingreso mínimo no remuneracional</span>
                   <p className="text-lg font-black text-slate-800 mt-0.5">${(indicadores.ingresoMinimoNoRemuneracional || INDICADORES_OFICIALES_CHILE.ingresoMinimoNoRemuneracional).toLocaleString('es-CL')}</p>
-                  <p className="text-[10px] text-slate-500 mt-1">Vigente desde 01-05-2026</p>
+                  <p className="text-xs text-slate-500 mt-1">Vigente desde 01-05-2026</p>
                 </div>
               </div>
 
@@ -1354,12 +1354,12 @@ function Personal({ user, onBack }) {
                         <th className="p-2.5 text-right">Tasa Total Descuento</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-150 text-[11px]">
+                    <tbody className="divide-y divide-slate-150 text-xs">
                       {Object.entries(afpCommissionRates).map(([afpName, rates]) => (
                         <tr key={afpName} className="hover:bg-slate-50 font-medium">
                           <td className="p-2.5 font-bold text-slate-800">{afpName === 'Sin Previsión' ? 'Sin Previsión (Jubilado)' : `AFP ${afpName}`}</td>
                           <td className="p-2.5 text-right font-mono">{rates.fondo.toFixed(2)}%</td>
-                          <td className="p-2.5 text-right font-mono text-blue-900 font-bold">{rates.comision.toFixed(2)}%</td>
+                          <td className="p-2.5 text-right font-mono text-primary font-bold">{rates.comision.toFixed(2)}%</td>
                           <td className="p-2.5 text-right font-mono font-black text-emerald-800">{rates.total.toFixed(2)}%</td>
                         </tr>
                       ))}
@@ -1375,7 +1375,7 @@ function Personal({ user, onBack }) {
             <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-xs">
               <div className="flex justify-between items-center border-b pb-2">
                 <h4 className="font-extrabold text-xs uppercase tracking-wider text-slate-800">📘 Libro de Remuneraciones Digital (LRD - DT Chile)</h4>
-                <button className="bg-blue-900 hover:bg-blue-800 text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-pointer">
+                <button className="bg-primary hover:bg-primary-hover text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-pointer">
                   <BookOpen className="w-3.5 h-3.5" />
                   <span>Emitir Archivo LRD para DT</span>
                 </button>
@@ -1395,22 +1395,22 @@ function Personal({ user, onBack }) {
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div>
                 <h3 className="font-extrabold text-slate-800 text-sm flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-blue-900" />
+                  <FileText className="w-4 h-4 text-primary" />
                   <span>Módulo de Contratación & Formatos de la Empresa</span>
                 </h3>
-                <p className="text-[11px] text-slate-500">Generador de contratos automáticos con plantillas guardadas e ingreso de contrataciones</p>
+                <p className="text-xs text-slate-500">Generador de contratos automáticos con plantillas guardadas e ingreso de contrataciones</p>
               </div>
 
               <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
                 <button
                   onClick={() => setContratacionSubTab('emision')}
-                  className={`px-3 py-1.5 rounded-xl transition cursor-pointer ${contratacionSubTab === 'emision' ? 'bg-white text-blue-950 shadow-2xs font-extrabold' : 'text-slate-600 hover:text-slate-900'}`}
+                  className={`px-3 py-1.5 rounded-xl transition cursor-pointer ${contratacionSubTab === 'emision' ? 'bg-white text-primary shadow-2xs font-extrabold' : 'text-slate-600 hover:text-slate-900'}`}
                 >
                   📄 Emisión de Contratos
                 </button>
                 <button
                   onClick={() => setContratacionSubTab('plantillas')}
-                  className={`px-3 py-1.5 rounded-xl transition cursor-pointer ${contratacionSubTab === 'plantillas' ? 'bg-white text-blue-950 shadow-2xs font-extrabold' : 'text-slate-600 hover:text-slate-900'}`}
+                  className={`px-3 py-1.5 rounded-xl transition cursor-pointer ${contratacionSubTab === 'plantillas' ? 'bg-white text-primary shadow-2xs font-extrabold' : 'text-slate-600 hover:text-slate-900'}`}
                 >
                   📑 Formatos Guardados ({plantillasContrato.length})
                 </button>
@@ -1468,7 +1468,7 @@ function Personal({ user, onBack }) {
                       if (!generatedContractText) { notify('Por favor selecciona un trabajador y una plantilla para emitir.'); return; }
                       notify('Contrato generado y listo para guardar en la Ficha del Trabajador.');
                     }}
-                    className="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                    className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
                   >
                     <Download className="w-4 h-4" />
                     <span>Emitir y Descargar Contrato PDF</span>
@@ -1499,7 +1499,7 @@ function Personal({ user, onBack }) {
                     setTemplateMessage('Sube un contrato existente para convertirlo en formato reutilizable, o créalo manualmente.');
                     setShowTemplateModal(true);
                   }}
-                  className="bg-blue-900 hover:bg-blue-800 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1 cursor-pointer"
+                  className="bg-primary hover:bg-primary-hover text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Crear Nuevo Formato</span>
@@ -1511,12 +1511,12 @@ function Personal({ user, onBack }) {
                   <div key={t.id} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
                     <div className="flex justify-between items-start">
                       <div>
-                        <span className="text-[9px] font-bold uppercase bg-blue-100 text-blue-900 px-2 py-0.5 rounded-md">{t.tipo}</span>
+                        <span className="text-[9px] font-bold uppercase bg-blue-100 text-primary px-2 py-0.5 rounded-md">{t.tipo}</span>
                         <h5 className="font-extrabold text-slate-800 text-xs mt-1">{t.titulo}</h5>
                       </div>
-                      <div className="flex gap-2"><button onClick={() => { setEditingTemplate(t); setTemplateForm({ titulo: t.titulo, tipo: t.tipo, contenido: t.contenido, archivo_nombre: t.archivo_nombre || '', variables: t.variables || [], advertencias: t.advertencias || [] }); setTemplateMessage(''); setShowTemplateModal(true); }} className="text-blue-900 hover:text-blue-950 text-xs font-bold cursor-pointer">Editar</button><button onClick={() => deleteContractTemplate(t)} className="text-red-600 hover:text-red-800 text-xs font-bold cursor-pointer">Eliminar</button></div>
+                      <div className="flex gap-2"><button onClick={() => { setEditingTemplate(t); setTemplateForm({ titulo: t.titulo, tipo: t.tipo, contenido: t.contenido, archivo_nombre: t.archivo_nombre || '', variables: t.variables || [], advertencias: t.advertencias || [] }); setTemplateMessage(''); setShowTemplateModal(true); }} className="text-primary hover:text-primary text-xs font-bold cursor-pointer">Editar</button><button onClick={() => deleteContractTemplate(t)} className="text-red-600 hover:text-red-800 text-xs font-bold cursor-pointer">Eliminar</button></div>
                     </div>
-                    <p className="text-[11px] text-slate-600 line-clamp-3 italic">"{t.contenido}"</p>
+                    <p className="text-xs text-slate-600 line-clamp-3 italic">"{t.contenido}"</p>
                   </div>
                 ))}
               </div>
@@ -1569,7 +1569,7 @@ function Personal({ user, onBack }) {
                     />
                     <button
                       onClick={handleAddCustomDocType}
-                      className="bg-blue-900 text-white font-bold px-3 py-2 rounded-xl text-xs shrink-0 cursor-pointer"
+                      className="bg-primary text-white font-bold px-3 py-2 rounded-xl text-xs shrink-0 cursor-pointer"
                     >
                       Guardar
                     </button>
@@ -1587,7 +1587,7 @@ function Personal({ user, onBack }) {
 
               <button
                 onClick={() => { notify('Documento subido y adjuntado con éxito a la ficha del trabajador.'); setShowDocModal(false); }}
-                className="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 <span>Subir y Guardar Documento</span>
@@ -1613,7 +1613,7 @@ function Personal({ user, onBack }) {
               
               {/* Sección 1: Datos Personales */}
               <div className="space-y-3">
-                <h4 className="font-bold text-blue-950 uppercase text-[10px] tracking-wider border-b pb-1">1. Datos Personales y Contacto</h4>
+                <h4 className="font-bold text-primary uppercase text-[10px] tracking-wider border-b pb-1">1. Datos Personales y Contacto</h4>
                 <div>
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Nombre Completo</label>
                   <input
@@ -1653,7 +1653,7 @@ function Personal({ user, onBack }) {
 
               {/* Sección 2: Cargo, Centro de Trabajo y Contrato */}
               <div className="space-y-3 pt-2">
-                <h4 className="font-bold text-blue-950 uppercase text-[10px] tracking-wider border-b pb-1">2. Cargo, Ubicación Orgánica y Contrato</h4>
+                <h4 className="font-bold text-primary uppercase text-[10px] tracking-wider border-b pb-1">2. Cargo, Ubicación Orgánica y Contrato</h4>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Cargo / Función</label>
@@ -1680,7 +1680,7 @@ function Personal({ user, onBack }) {
                       <option value="">Sin centro asignado</option>
                       {centrosGestion.filter(center => formData.obra_nombre ? String(center.id) === String(formData.centro_gestion_id) : center.tipo !== 'Obra').map(center => <option key={center.id} value={center.id}>{center.codigo} · {center.nombre}</option>)}
                     </select>
-                    <p className="mt-1 text-[10px] text-slate-500">{formData.obra_nombre ? 'Se obtiene de la obra asignada. Configúralo en Panel de Control → Centros de gestión.' : 'Sin obra, selecciona un centro administrativo.'}</p>
+                    <p className="mt-1 text-xs text-slate-500">{formData.obra_nombre ? 'Se obtiene de la obra asignada. Configúralo en Panel de Control → Centros de gestión.' : 'Sin obra, selecciona un centro administrativo.'}</p>
                   </div>
                 </div>
 
@@ -1690,7 +1690,7 @@ function Personal({ user, onBack }) {
                     <option value="">Sin predeterminar — pendiente de asignación</option>
                     {centrosGestion.map(c => <option key={c.id} value={c.id}>{c.codigo} · {c.nombre}</option>)}
                   </select>
-                  <p className="mt-1 text-[10px] text-slate-500">Este centro es una propuesta. Para cargar automáticamente días sin marcaje, autoriza la regla en RRHH → Asignaciones y distribución de costos → Reglas sin asistencia.</p>
+                  <p className="mt-1 text-xs text-slate-500">Este centro es una propuesta. Para cargar automáticamente días sin marcaje, autoriza la regla en RRHH → Asignaciones y distribución de costos → Reglas sin asistencia.</p>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                   <div>
@@ -1709,12 +1709,12 @@ function Personal({ user, onBack }) {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold uppercase text-indigo-900 mb-1">📅 Fecha Asignación Obra</label>
+                    <label className="block text-[10px] font-bold uppercase text-primary mb-1">📅 Fecha Asignación Obra</label>
                     <input
                       type="date"
                       value={formData.fecha_asig || ''}
                       onChange={(e) => setFormData({ ...formData, fecha_asig: e.target.value })}
-                      className="w-full border border-indigo-200 bg-indigo-50/50 rounded-lg p-2 text-xs text-slate-800 font-mono font-bold"
+                      className="w-full border border-primary/20 bg-primary/2 rounded-lg p-2 text-xs text-slate-800 font-mono font-bold"
                     />
                   </div>
                   <div>
@@ -1758,7 +1758,7 @@ function Personal({ user, onBack }) {
 
               {/* Sección 3: Previsión Social & Salud (Leyes Laborales Chile) */}
               <div className="space-y-3 pt-2">
-                <h4 className="font-bold text-blue-950 uppercase text-[10px] tracking-wider border-b pb-1">3. Previsión Social & Salud (AFP e ISAPRE / FONASA)</h4>
+                <h4 className="font-bold text-primary uppercase text-[10px] tracking-wider border-b pb-1">3. Previsión Social & Salud (AFP e ISAPRE / FONASA)</h4>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">AFP (Previsión Vejez)</label>
@@ -1799,7 +1799,7 @@ function Personal({ user, onBack }) {
 
               {/* Sección 4: Remuneración, Asignaciones y Datos Bancarios */}
               <div className="space-y-3 pt-2">
-                <h4 className="font-bold text-blue-950 uppercase text-[10px] tracking-wider border-b pb-1">4. Remuneración, Asignaciones y Pago Bancario</h4>
+                <h4 className="font-bold text-primary uppercase text-[10px] tracking-wider border-b pb-1">4. Remuneración, Asignaciones y Pago Bancario</h4>
                 
                 <div className="grid grid-cols-4 gap-3">
                   <div>
@@ -1886,7 +1886,7 @@ function Personal({ user, onBack }) {
               <button
                 type="submit"
                 disabled={modalLoading}
-                className="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 rounded-xl shadow-xs text-xs cursor-pointer disabled:opacity-70 flex items-center justify-center gap-1.5"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-3 rounded-xl shadow-xs text-xs cursor-pointer disabled:opacity-70 flex items-center justify-center gap-1.5"
               >
                 {modalLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Guardar Ficha Trabajador</span>}
               </button>
@@ -1910,12 +1910,12 @@ function Personal({ user, onBack }) {
               {/* Opción de Carga Automática desde Archivo */}
               <div className="bg-blue-50/60 border border-dashed border-blue-200 rounded-xl p-3 space-y-1.5">
                 <div className="flex justify-between items-center">
-                  <span className="text-[10px] font-bold uppercase text-blue-950 flex items-center gap-1">
-                    <FileUp className="w-3.5 h-3.5 text-blue-900" />
+                  <span className="text-[10px] font-bold uppercase text-primary flex items-center gap-1">
+                    <FileUp className="w-3.5 h-3.5 text-primary" />
                     <span>Convertir contrato existente con IA (.PDF, .DOCX, .TXT)</span>
                   </span>
                 </div>
-                <p className="text-[10px] text-slate-500">La IA conserva la estructura y reemplaza los datos variables por etiquetas de Obraxis. El resultado siempre debe revisarse antes de guardarlo.</p>
+                <p className="text-xs text-slate-500">La IA conserva la estructura y reemplaza los datos variables por etiquetas de Obraxis. El resultado siempre debe revisarse antes de guardarlo.</p>
                 <input
                   type="file"
                   accept=".txt,.pdf,.docx"
@@ -1923,12 +1923,12 @@ function Personal({ user, onBack }) {
                   onChange={(e) => { analyzeContractFile(e.target.files?.[0]); e.target.value = ''; }}
                   className="w-full text-xs text-slate-800 cursor-pointer"
                 />
-                {templateBusy && <div className="flex items-center gap-2 rounded-lg bg-white p-2 text-[10px] font-bold text-violet-800"><Loader2 className="h-3.5 w-3.5 animate-spin"/>Analizando documento…</div>}
-                {templateMessage && <p className="rounded-lg bg-white p-2 text-[10px] font-semibold text-slate-700">{templateMessage}</p>}
+                {templateBusy && <div className="flex items-center gap-2 rounded-lg bg-white p-2 text-xs font-bold text-primary"><Loader2 className="h-3.5 w-3.5 animate-spin"/>Analizando documento…</div>}
+                {templateMessage && <p className="rounded-lg bg-white p-2 text-xs font-semibold text-slate-700">{templateMessage}</p>}
               </div>
 
-              {templateForm.variables?.length > 0 && <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3"><p className="text-[10px] font-black uppercase text-emerald-900">Variables detectadas</p><div className="mt-2 flex flex-wrap gap-1.5">{templateForm.variables.map(variable => <span key={variable} className="rounded-md bg-white px-2 py-1 font-mono text-[10px] font-bold text-emerald-800">{`{{${variable}}}`}</span>)}</div></div>}
-              {templateForm.advertencias?.length > 0 && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[10px] text-amber-900"><b>Revisión necesaria:</b> {templateForm.advertencias.join(' ')}</div>}
+              {templateForm.variables?.length > 0 && <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3"><p className="text-[10px] font-black uppercase text-emerald-900">Variables detectadas</p><div className="mt-2 flex flex-wrap gap-1.5">{templateForm.variables.map(variable => <span key={variable} className="rounded-md bg-white px-2 py-1 font-mono text-xs font-bold text-emerald-800">{`{{${variable}}}`}</span>)}</div></div>}
+              {templateForm.advertencias?.length > 0 && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"><b>Revisión necesaria:</b> {templateForm.advertencias.join(' ')}</div>}
 
               <div>
                 <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Título del Formato</label>
@@ -1973,7 +1973,7 @@ function Personal({ user, onBack }) {
               <button
                 type="submit"
                 disabled={templateBusy}
-                className="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 rounded-xl text-xs shadow-xs cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-3 rounded-xl text-xs shadow-xs cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {templateBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Sparkles className="h-4 w-4"/>}Guardar Formato para la Empresa
               </button>
@@ -1994,7 +1994,7 @@ function Personal({ user, onBack }) {
                   <FileText className="w-4 h-4 text-emerald-700" />
                   <span>Liquidación de Sueldo - {selectedWorkerLiquidacion.nombre}</span>
                 </h3>
-                <p className="text-[10px] text-slate-500">Documento oficial formateado según la normativa de la Dirección del Trabajo (DT Chile)</p>
+                <p className="text-xs text-slate-500">Documento oficial formateado según la normativa de la Dirección del Trabajo (DT Chile)</p>
               </div>
 
               <div className="flex items-center gap-2">
@@ -2017,18 +2017,18 @@ function Personal({ user, onBack }) {
               <div className="border-b-2 border-slate-900 pb-3 flex justify-between items-start">
                 <div>
                   <h2 className="font-black text-slate-900 text-base uppercase tracking-wide">{user?.empresa || 'OBRAXIS CHILE S.A.'}</h2>
-                  <p className="text-[11px] text-slate-600 font-semibold">RUT empresa: {user?.empresa_rut || user?.rut_empresa || 'No informado'}</p>
-                  <p className="text-[10px] text-slate-500">Documento laboral emitido mediante Obraxis</p>
+                  <p className="text-xs text-slate-600 font-semibold">RUT empresa: {user?.empresa_rut || user?.rut_empresa || 'No informado'}</p>
+                  <p className="text-xs text-slate-500">Documento laboral emitido mediante Obraxis</p>
                 </div>
                 <div className="text-right">
                   <span className="text-[10px] font-bold uppercase tracking-wider bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200 block text-slate-700">
                     PERÍODO: {selectedWorkerLiquidacion.periodo ? new Intl.DateTimeFormat('es-CL', { month: 'long', year: 'numeric' }).format(new Date(`${selectedWorkerLiquidacion.periodo}-01T12:00:00`)) : new Intl.DateTimeFormat('es-CL', { month: 'long', year: 'numeric' }).format(new Date())}
                   </span>
-                  <span className="text-[9px] text-slate-400 font-mono mt-1 block">Folio N° LIQ-{selectedWorkerLiquidacion.periodo || new Date().toISOString().slice(0, 7)}-{selectedWorkerLiquidacion.id || '01'}</span>
+                  <span className="text-xs text-slate-400 font-mono mt-1 block">Folio N° LIQ-{selectedWorkerLiquidacion.periodo || new Date().toISOString().slice(0, 7)}-{selectedWorkerLiquidacion.id || '01'}</span>
                 </div>
               </div>
 
-              <h3 className="text-center font-black text-blue-950 uppercase text-xs tracking-widest my-2 py-1 bg-slate-100 rounded-md">
+              <h3 className="text-center font-black text-primary uppercase text-xs tracking-widest my-2 py-1 bg-slate-100 rounded-md">
                 LIQUIDACIÓN DE SUELDO Y REMUNERACIONES
               </h3>
 
@@ -2059,7 +2059,7 @@ function Personal({ user, onBack }) {
 
                 return (
                   <>
-                    <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 bg-slate-50 border border-slate-200 p-3 rounded-xl text-[11px]">
+                    <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 bg-slate-50 border border-slate-200 p-3 rounded-xl text-xs">
                       <div><strong>Nombre Trabajador:</strong> {selectedWorkerLiquidacion.nombre}</div>
                       <div><strong>RUT:</strong> {selectedWorkerLiquidacion.rut || 'Sin RUT'}</div>
                       <div><strong>Cargo / Función:</strong> {selectedWorkerLiquidacion.cargo}</div>
@@ -2078,7 +2078,7 @@ function Personal({ user, onBack }) {
                         <h4 className="font-bold text-[10px] uppercase tracking-wider text-emerald-950 bg-emerald-50 p-1.5 rounded-md border border-emerald-200">
                           1. Haberes (Imponibles & No Imponibles)
                         </h4>
-                        <table className="w-full text-[11px] border-collapse">
+                        <table className="w-full text-xs border-collapse">
                           <tbody>
                             <tr>
                               <td className="p-1.5 font-semibold">Sueldo Base Mensual</td>
@@ -2116,7 +2116,7 @@ function Personal({ user, onBack }) {
                         <h4 className="font-bold text-[10px] uppercase tracking-wider text-red-950 bg-red-50 p-1.5 rounded-md border border-red-200">
                           2. Descuentos Legales Obligatorios
                         </h4>
-                        <table className="w-full text-[11px] border-collapse">
+                        <table className="w-full text-xs border-collapse">
                           <tbody>
                             <tr>
                               <td className="p-1.5">AFP {selectedWorkerLiquidacion.afp || 'Habitat'} ({afpInfo.total}%)</td>
@@ -2146,7 +2146,7 @@ function Personal({ user, onBack }) {
                     <div className="bg-emerald-900 text-white p-3.5 rounded-xl flex justify-between items-center shadow-xs my-2">
                       <div>
                         <span className="text-[10px] uppercase font-bold text-emerald-200 tracking-wider block">ALCANCE LÍQUIDO A RECIBIR</span>
-                        <span className="text-[11px] text-emerald-100 italic">Certifico haber recibido a mi entera satisfacción el líquido indicado.</span>
+                        <span className="text-xs text-emerald-100 italic">Certifico haber recibido a mi entera satisfacción el líquido indicado.</span>
                       </div>
                       <div className="text-right">
                         <span className="text-xl font-black font-mono text-white">${sueldoLiquido.toLocaleString('es-CL')}</span>
@@ -2154,14 +2154,14 @@ function Personal({ user, onBack }) {
                     </div>
 
                     {/* Sección de Firmas */}
-                    <div className="pt-10 flex justify-between items-end text-center text-[11px]">
+                    <div className="pt-10 flex justify-between items-end text-center text-xs">
                       <div className="w-5/12 border-t border-slate-400 pt-1.5">
                         <p className="font-bold text-slate-800">FIRMA DEL TRABAJADOR</p>
-                        <p className="text-[9px] text-slate-500">RUT: {selectedWorkerLiquidacion.rut || '________________'}</p>
+                        <p className="text-xs text-slate-500">RUT: {selectedWorkerLiquidacion.rut || '________________'}</p>
                       </div>
                       <div className="w-5/12 border-t border-slate-400 pt-1.5">
                         <p className="font-bold text-slate-800">FIRMA EMPLEADOR</p>
-                        <p className="text-[9px] text-slate-500">{user?.empresa || 'OBRAXIS S.A.'}</p>
+                        <p className="text-xs text-slate-500">{user?.empresa || 'OBRAXIS S.A.'}</p>
                       </div>
                     </div>
                   </>
@@ -2179,7 +2179,7 @@ function Personal({ user, onBack }) {
           <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4 border border-slate-100 animate-in fade-in zoom-in duration-200">
             <div className="flex justify-between items-center border-b pb-3">
               <h3 className="font-extrabold text-slate-800 text-sm flex items-center gap-2">
-                <Edit className="w-4 h-4 text-blue-900" />
+                <Edit className="w-4 h-4 text-primary" />
                 <span>Editar Indicadores Previsionales (SII / Previred)</span>
               </h3>
               <button onClick={() => setShowEditIndicadoresModal(false)} className="text-slate-400 hover:text-slate-600 font-bold text-sm cursor-pointer">✕</button>
@@ -2266,7 +2266,7 @@ function Personal({ user, onBack }) {
 
               <button
                 type="submit"
-                className="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 rounded-xl shadow-xs text-xs cursor-pointer mt-2"
+                className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-3 rounded-xl shadow-xs text-xs cursor-pointer mt-2"
               >
                 Guardar Indicadores Previsionales
               </button>
@@ -2284,7 +2284,7 @@ function Personal({ user, onBack }) {
           <div className="bg-white border border-slate-200 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
-                <span className="p-2 bg-purple-100 text-purple-900 rounded-xl text-xs font-black">📅</span>
+                <span className="p-2 bg-primary/10 text-primary rounded-xl text-xs font-black">📅</span>
                 <h3 className="font-extrabold text-slate-800 text-sm">Asignar Trabajador a Obra</h3>
               </div>
               <button
@@ -2295,9 +2295,9 @@ function Personal({ user, onBack }) {
               </button>
             </div>
 
-            <div className="bg-purple-50/80 p-3 rounded-2xl border border-purple-200 space-y-1">
-              <span className="text-[10px] font-bold text-purple-900 uppercase">Trabajador Seleccionado:</span>
-              <p className="text-xs font-black text-purple-950">{assignModalData.workerNombre}</p>
+            <div className="bg-primary/4 p-3 rounded-2xl border border-primary/20 space-y-1">
+              <span className="text-[10px] font-bold text-primary uppercase">Trabajador Seleccionado:</span>
+              <p className="text-xs font-black text-primary">{assignModalData.workerNombre}</p>
             </div>
 
             <div className="space-y-3">
@@ -2306,7 +2306,7 @@ function Personal({ user, onBack }) {
                 <select
                   value={assignModalData.obraNombre}
                   onChange={(e) => setAssignModalData({ ...assignModalData, obraNombre: e.target.value })}
-                  className="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-extrabold text-slate-800 bg-white focus:border-purple-600"
+                  className="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-extrabold text-slate-800 bg-white focus:border-primary"
                 >
                   <option value="">-- Sin Obra (Oficina Central) --</option>
                   {obras.map(o => <option key={o.nombre} value={o.nombre}>{o.nombre}</option>)}
@@ -2314,15 +2314,15 @@ function Personal({ user, onBack }) {
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold uppercase text-purple-950 mb-1">📅 Fecha desde la cual se asigna a Obra</label>
+                <label className="block text-[10px] font-bold uppercase text-primary mb-1">📅 Fecha desde la cual se asigna a Obra</label>
                 <input
                   type="date"
                   required
                   value={assignModalData.fechaAsig}
                   onChange={(e) => setAssignModalData({ ...assignModalData, fechaAsig: e.target.value })}
-                  className="w-full border border-purple-300 rounded-xl p-2.5 text-xs font-mono font-bold text-slate-900 bg-white shadow-2xs"
+                  className="w-full border border-primary/30 rounded-xl p-2.5 text-xs font-mono font-bold text-slate-900 bg-white shadow-2xs"
                 />
-                <p className="text-[10px] text-slate-500 mt-1">
+                <p className="text-xs text-slate-500 mt-1">
                   💡 Esta fecha cargará automáticamente la asignación a la proyección de costos de la obra seleccionada.
                 </p>
               </div>
@@ -2339,7 +2339,7 @@ function Personal({ user, onBack }) {
               <button
                 type="button"
                 onClick={handleSaveObraAssignment}
-                className="px-5 py-2 text-xs font-extrabold text-white bg-purple-900 hover:bg-purple-800 rounded-xl shadow-xs cursor-pointer transition"
+                className="px-5 py-2 text-xs font-extrabold text-white bg-primary hover:bg-primary-hover rounded-xl shadow-xs cursor-pointer transition"
               >
                 Guardar Asignación & Fecha
               </button>
