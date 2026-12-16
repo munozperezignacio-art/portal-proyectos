@@ -2,12 +2,12 @@ import {calendarTimeline} from './sCurveTimeline.js';
 import {recentProductionForecast} from './recentProductionForecast.js';
 import {validSimulationDate} from './projectSimulator.js';
 import {validBudgetMargin} from './budgetMargin.js';
-export function targetProjection({parts=[],reports=[],cutoff,date,baselineFinish,targets={},budgets={},holidays=[],actualCost,costError='',futureCosts=[],extraCost=0,coverage=false,costBudget=0,machineryActual=0,estimateRemaining=false,budgetMargin}){
+export function targetProjection({parts=[],reports=[],cutoff,date,baselineFinish,targets={},budgets={},holidays=[],actualCost,costError='',futureCosts=[],extraCost=0,coverage=false,costBudget=0,machineryActual=0,estimateRemaining=false,budgetMargin,idleDays=[]}){
  if(!validSimulationDate(date)||date<=cutoff)throw Error('La fecha objetivo debe ser posterior al corte real.');
  if((Date.parse(date)-Date.parse(cutoff))/86400000>1096)throw Error('El escenario admite un máximo de tres años desde el corte.');
  if(!Number.isFinite(Number(extraCost))||Number(extraCost)<0)throw Error('El costo adicional debe ser mayor o igual a cero.');
  const working=d=>![0,6].includes(new Date(`${d}T12:00:00Z`).getUTCDay())&&!holidays.includes(d);
- const production=recentProductionForecast({parts,reports,cutoff,holidays});
+ const production=recentProductionForecast({parts,reports,cutoff,holidays,idleDays,baselineFinish});
  const rows=production.rows.map(r=>{
   const p=parts.find(p=>p.id===r.id&&p.partida===r.name),key=String(r.id??r.name);
   const pct=targets[key]??100;
@@ -21,7 +21,7 @@ export function targetProjection({parts=[],reports=[],cutoff,date,baselineFinish
   const price=p.unitPrice??p.pu??p.costo_por_dia;
   const sale=price!==''&&price!=null&&Number.isFinite(Number(price))&&Number(price)>=0?r.quantity*Number(price):null;
   const objective=budgetMargin===undefined?budget:validBudgetMargin(budgetMargin)&&sale!=null?sale*(1-Number(budgetMargin)/100):null;
-  return {...r,key,pct:Number(pct),target,pending,days,required,planned,budget:objective,sale,increase:r.pace>0&&required!=null?(required/r.pace-1)*100:null};
+  return {...r,key,pct:Number(pct),target,pending,days,required,planned,budget:objective,sale,increase:r.rate>0&&required!=null?(required/r.rate-1)*100:null};
  });
  const validBudgets=rows.length>0&&rows.every(r=>r.budget!=null&&r.quantity>0);
  const bac=validBudgets?rows.reduce((s,r)=>s+r.budget,0):null;

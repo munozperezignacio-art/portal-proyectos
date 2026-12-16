@@ -1,11 +1,13 @@
 import { calendarTimeline } from './sCurveTimeline.js';
 import { recentProductionForecast } from './recentProductionForecast.js';
 
-export function forecastModel({ cutoff, baselineFinish, actualProgress, plannedProgress, actualCost, costBudget, holidays = [], costError = '', productionParts, reports=[], futureCosts, machineryActual=0,futureCostThrough }) {
-  const production=productionParts ? recentProductionForecast({parts:productionParts,reports,cutoff,holidays}) : null;
+export function forecastModel({ cutoff, baselineFinish, actualProgress, plannedProgress, actualCost, costBudget, holidays = [], costError = '', productionParts, reports=[], futureCosts, machineryActual=0,futureCostThrough, idleDays=[] }) {
+  const production=productionParts ? recentProductionForecast({parts:productionParts,reports,cutoff,holidays,idleDays,baselineFinish}) : null;
   const holidaySet = new Set(holidays);
   const workday = date => ![0,6].includes(new Date(`${date}T12:00:00Z`).getUTCDay()) && !holidaySet.has(date);
   const daysBetween = (a,b) => calendarTimeline(a,b).slice(1).filter(d => workday(d.dateStr)).length;
+  // Jornadas hábiles de atraso (+) o adelanto (−) respecto del término programado.
+  const signedDays = (base,date) => !base||!date ? null : date>=base ? daysBetween(base,date) : -daysBetween(date,base);
   const progress = Math.max(0,Math.min(1,Number(actualProgress)/100));
   const spi = Number(plannedProgress)>0 ? Number(actualProgress)/Number(plannedProgress) : null;
   const pendingPlan = daysBetween(cutoff,baselineFinish);
@@ -47,10 +49,17 @@ export function forecastModel({ cutoff, baselineFinish, actualProgress, plannedP
   const coveredYears = new Set(holidays.map(d=>d.slice(0,4)));
   const missingCalendarYears = finish ? [...new Set(calendarTimeline(cutoff,finish).map(d=>d.dateStr.slice(0,4)))].filter(y=>!coveredYears.has(y)) : [];
   const calendarWarning = missingCalendarYears.length ? `Fecha referencial: se excluyen fines de semana y los feriados cargados. Falta validar los feriados de ${missingCalendarYears.join(', ')}; la fecha y el reparto mensual pueden variar.` : '';
-  const scheduleWarning = production ? !production.rows.length ? 'No hay partidas ejecutables para proyectar.' : production.unresolved.length ? `No se publica un término global: ${production.unresolved.length} partidas pendientes no tienen una proyección válida. Revise el detalle por partida.` : production.planned.length ? `${production.planned.length} partidas futuras usan rendimiento planificado, todavía sin evidencia de ejecución.` : '' : finish ? '' : !baselineFinish ? 'Falta la fecha de término programada de la obra.' : !(spi>0) ? 'Falta avance real o avance programado al corte para extrapolar el plazo.' : pendingPlan<=0 || plannedFraction>=1 ? 'La programación ya no tiene plazo o producción pendiente. Usa el simulador por cantidades y rendimientos para estimar el término real.' : 'El horizonte calculado excede el límite de la proyección.';
+  const excludedPending=production?production.unresolved.filter(r=>r.remaining>0):[];
+  const scheduleWarning = production ? !production.rows.length ? 'No hay partidas ejecutables para proyectar.' : !production.finish ? 'Ninguna partida tiene datos suficientes para proyectar: registre avances o rendimientos planificados.' : [
+    excludedPending.length ? `${excludedPending.length} partida(s) quedan fuera del término global por falta de datos: ${excludedPending.map(r=>r.name).join(', ')}.` : '',
+    production.assumed.length ? `${production.assumed.length} partida(s) sin avances ni rendimiento planificado se suponen dentro del plazo de la obra.` : '',
+    production.planned.length ? `${production.planned.length} partida(s) usan solo el rendimiento planificado, todavía sin ejecución.` : '',
+  ].filter(Boolean).join(' ') : finish ? '' : !baselineFinish ? 'Falta la fecha de término programada de la obra.' : !(spi>0) ? 'Falta avance real o avance programado al corte para extrapolar el plazo.' : pendingPlan<=0 || plannedFraction>=1 ? 'La programación ya no tiene plazo o producción pendiente. Usa el simulador por cantidades y rendimientos para estimar el término real.' : 'El horizonte calculado excede el límite de la proyección.';
   const costWarning = costError ? 'No se pudieron cargar los costos reales. Reintente la carga antes de calcular costos.' : !(actualCost>0) ? 'Aún no hay costos reales aprobados al corte. La proyección de plazo sí está disponible; el costo al término y el flujo se habilitarán al registrar costos.' : !(progress>0) ? 'Falta avance real para estimar el costo al término.' : '';
-  return { spi,cpi,baseCost,finish,duration,cashflow,calendarWarning,scheduleWarning,costWarning,production,
-    delay: finish ? daysBetween(baselineFinish,finish) : null,
+  const finishRange=production?production.finishRange:{optimistic:finish,likely:finish,pessimistic:finish};
+  return { spi,cpi,baseCost,finish,finishRange,confidence:production?.confidence??null,driver:production?.driver??null,duration,cashflow,calendarWarning,scheduleWarning,costWarning,production,
+    delayRange: finishRange.optimistic&&finishRange.pessimistic&&baselineFinish ? {optimistic:signedDays(baselineFinish,finishRange.optimistic),pessimistic:signedDays(baselineFinish,finishRange.pessimistic)} : null,
+    delay: finish ? signedDays(baselineFinish,finish) : null,
     overrun:baseCost==null || !(costBudget>0)?null:Math.max(0,baseCost-costBudget),
     milestoneRisk:spi==null?'Sin base':spi<.9?'Alto':spi<1?'Medio':'Bajo',
     scenarios:[{name:'Continuidad del ritmo actual',finish,cost:baseCost,tone:'blue'}] };

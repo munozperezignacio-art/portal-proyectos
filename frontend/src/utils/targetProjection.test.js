@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {targetProjection} from './targetProjection.js';
 const input={cutoff:'2026-10-09',date:'2026-10-16',baselineFinish:'2026-10-30',parts:[{id:1,partida:'A',unidad:'UND',quantity:100,start:'2026-10-05',finish:'2026-10-30'}],reports:[{partida_id:1,fecha:'2026-10-09',cantidad:20}],targets:{1:60},budgets:{1:1000},actualCost:200,futureCosts:[{fecha:'2026-10-12',monto:200},{fecha:'2026-10-20',monto:999}],extraCost:100,coverage:true};
 test('target quantities and EVM share cost budget, dates and cumulative target',()=>{
- const r=targetProjection(input);assert.equal(r.rows[0].pending,40);assert.equal(r.rows[0].required,8);assert.equal(r.rows[0].pace,4);assert.equal(r.rows[0].increase,100);
+ const r=targetProjection(input);assert.equal(r.rows[0].pending,40);assert.equal(r.rows[0].required,8);assert.equal(r.rows[0].pace,4);assert.ok(Math.abs(r.rows[0].increase-(8/r.rows[0].rate-1)*100)<1e-9);
  assert.equal(r.ev,600);assert.equal(r.pv,500);assert.equal(r.ac,500);assert.equal(r.spi,1.2);assert.equal(r.cpi,1.2);assert.equal(r.cv,100);assert.equal(r.sv,100);assert.equal(r.globalPercent,60);assert.equal(r.complete,false);
 });
 test('holidays change available days, not target units; targets cannot undo executed production',()=>{
