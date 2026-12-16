@@ -1,3 +1,4 @@
+import RichText from './RichText';
 import FormImagePicker from './FormImagePicker';
 import EquipmentFormHeader from './EquipmentFormHeader';
 import { companyLogoSrc } from '../utils/companyLogo';
@@ -469,7 +470,7 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
           <div className="space-y-6">
             {fillSections(groupQuestions(visibleFormFields(form.campos || [],fillAnswers))).map(({field:original,index,rows,title,heading,key,shortLabel}) => {
               if (heading) return <h3 key={key} className="border-b border-slate-200 pb-2 text-base font-bold text-slate-900">{heading}</h3>;
-              if (original.type==='instructions') return <section key={original.id} className="space-y-2 break-words text-slate-800"><h3 className="font-bold">{original.label}</h3><p className="whitespace-pre-wrap leading-relaxed">{original.instructions}</p></section>;
+              if (original.type==='instructions') return <section key={original.id} className="space-y-2 break-words text-slate-800"><h3 className="font-bold">{original.label}</h3><RichText field={original} className="leading-relaxed"/></section>;
               const f = {...original, label: shortLabel};
               if (rows) return <section key={f.id} className="min-w-0 space-y-2">
                 <div className="max-w-full overflow-x-auto rounded-xl border border-slate-200">

@@ -3,6 +3,7 @@ import { companyLogoForPdf } from './companyLogo';
 import { groupQuestions } from '../components/questionMatrixRows.mjs';
 import { visibleFormFields } from '../../../supabase/functions/_shared/formFields.mjs';
 import { inlineFileValues, collectFileRefs } from './storedFiles';
+import { instructionLines } from './richText';
 
 /**
  * Genera un archivo PDF a partir del formulario y las respuestas dadas.
@@ -136,29 +137,39 @@ export async function generateFormPdf({ form, metadata, answers: answerSource, m
   doc.text('Detalle del registro', margin, y);
   y += 6;
 
-  let lastSection='',sectionCount=0;
+  let lastSection='',sectionCount=0,currentSection='';
+  const sectionBand=section=>{
+    checkPage(34);lastSection=section;sectionCount++;
+    doc.setDrawColor(0);doc.setFillColor(237,241,245);doc.setFont('helvetica','bold');doc.setFontSize(10);
+    const heading=doc.splitTextToSize(String(sectionCount).padStart(2,'0')+'   '+section.toUpperCase(),contentWidth-8);
+    const h=6+heading.length*4.4;doc.rect(margin,y,contentWidth,h,'FD');doc.setTextColor(20,30,43);doc.text(heading,margin+4,y+6);y+=h+2;
+  };
   groupQuestions(visibleFormFields(form.campos || [],answers)).forEach(({field,rows,title}) => {
+    if (!rows && field.type==='heading') {
+      currentSection=String(field.label||'').trim();
+      if(currentSection&&currentSection!==lastSection)sectionBand(currentSection);
+      return;
+    }
     if (!rows && field.type==='instructions') {
       checkPage(16);
+      y+=2;
       doc.setTextColor(30,41,59);
-      for (const [text,style] of [[field.label,'bold'],[field.instructions,'normal']]) {
+      for (const [text,style,size] of [[field.label,'bold',10],...instructionLines(field)]) {
         if (!text) continue;
-        doc.setFont('helvetica',style); doc.setFontSize(10);
+        doc.setFont('helvetica',style); doc.setFontSize(size);
         for (const line of doc.splitTextToSize(text,contentWidth)) {
-          checkPage(6); doc.text(line,margin,y); y+=5;
+          // jsPDF escribe sobre la línea base: se baja el texto dentro de su renglón para no montarse sobre el bloque anterior.
+          const lineHeight=Math.max(5,size*0.5);
+          checkPage(lineHeight); doc.text(line,margin,y+size*0.36); y+=lineHeight;
         }
-        y+=2;
+        y+=size===10&&style==='bold'?2:1;
       }
+      y+=2;
       return;
     }
     const parts=String(rows?title:field.label||'').split(' · ');
-    const section=parts.length>1?parts.shift():'Registro';
-    if(section!==lastSection){
-      checkPage(34);lastSection=section;sectionCount++;
-      doc.setDrawColor(0);doc.setFillColor(237,241,245);doc.setFont('helvetica','bold');doc.setFontSize(10);
-      const heading=doc.splitTextToSize(String(sectionCount).padStart(2,'0')+'   '+section.toUpperCase(),contentWidth-8);
-      const h=6+heading.length*4.4;doc.rect(margin,y,contentWidth,h,'FD');doc.setTextColor(20,30,43);doc.text(heading,margin+4,y+6);y+=h+2;
-    }
+    const section=parts.length>1?parts.shift():currentSection||'Registro';
+    if(section!==lastSection)sectionBand(section);
     if(!rows && ['text','textarea','date','time','number','select','radio','checkbox','tel','email','rating','data_lookup'].includes(field.type)){
       const v=answers[field.id];
       const value=v==null?'Sin respuesta':Array.isArray(v)?v.join(', '):typeof v==='object'?Object.entries(v).filter(([k])=>!k.startsWith('_')).map(([,x])=>x).filter(Boolean).join(' · ')||v._display:String(v);
@@ -171,7 +182,7 @@ export async function generateFormPdf({ form, metadata, answers: answerSource, m
       }y+=1.3;return;
     }
     if(field.type==='notice'){
-      doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(35,45,60);
+      y+=4;doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(35,45,60);
       for(const line of doc.splitTextToSize(field.label,contentWidth)){checkPage(5);doc.text(line,margin,y);y+=5;}
       y+=3;return;
     }

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import RichText from './RichText';
 import { useHistoryState } from '../utils/moduleHistory';
 import { supabase } from '../supabaseClient';
 import ModuleHeader from './ModuleHeader';
@@ -2371,7 +2372,8 @@ export default function Prevencion({ user, onBack, companyBranding }) {
               {/* PREGUNTAS Y BLOQUES REPETIBLES */}
               <div className="space-y-6">
                 {(selectedFormToFill.campos || []).map((f, index) => {
-                  if (f.type==='instructions') return <section key={f.id} className="space-y-2 break-words"><h3 className="font-bold">{f.label}</h3><p className="whitespace-pre-wrap">{f.instructions}</p></section>;
+                  if (f.type==='heading') return <h3 key={f.id} className="border-b border-slate-200 pb-2 text-base font-bold text-slate-900">{f.label}</h3>;
+                  if (f.type==='instructions') return <section key={f.id} className="space-y-2 break-words"><h3 className="font-bold">{f.label}</h3><RichText field={f}/></section>;
                   const isRepeater = f.type === 'repeater';
 
                   if (isRepeater) {

@@ -1,4 +1,6 @@
 import FormDesignerWorkspace, {DesignerField} from './FormDesignerWorkspace';
+import RichText from './RichText';
+import RichTextEditor from './RichTextEditor';
 import { companyLogoSrc } from '../utils/companyLogo';
 import FormResponses from './FormResponses';
 import NotifiableAnswers from './NotifiableAnswers';
@@ -20,6 +22,7 @@ import {
 } from 'lucide-react';
 
 const FIELD_TYPE_LABELS = {
+  heading: 'Sección',
   instructions: 'Título e instrucciones',
   text: 'Texto corto', textarea: 'Texto largo', date: 'Fecha', time: 'Hora',
   select: 'Lista desplegable', radio: 'Selección múltiple · una respuesta',
@@ -206,7 +209,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
       {
         id: Date.now(),
         type,
-        label: type === 'instructions' ? 'Instrucciones' : `Nuevo campo (${type})`,
+        label: type === 'instructions' ? 'Instrucciones' : type === 'heading' ? 'Nueva sección' : `Nuevo campo (${type})`,
         required: false,
         maxRating: type === 'rating' ? 5 : undefined,
         options: type === 'select' || type === 'radio' || type === 'checkbox' ? ['Opción 1', 'Opción 2'] : []
@@ -553,7 +556,8 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
   };
 
   const renderResponseAnswer = (field, response) => {
-    if (field.type === 'instructions') return <p className="whitespace-pre-wrap break-words">{field.instructions}</p>;
+    if (field.type === 'instructions') return <RichText field={field} />;
+    if (field.type === 'heading') return null;
     const value = response.respuestas?.[field.id] || (field.type === 'signature' ? response.firma_url : null);
     if (field.type === 'repeater') {
       if (!Array.isArray(value) || !value.length) return <p className="mt-1 text-sm text-slate-500">Sin registros</p>;
@@ -808,7 +812,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
               <label className="block text-xs font-extrabold uppercase text-slate-700">Diseño de Campos y Preguntas</label>
               <p className="text-xs text-slate-500">Las respuestas se guardan en este formulario. La obra solo se registra cuando corresponda.</p>
               <div className="flex flex-wrap gap-2">
-                {[['instructions','Título e instrucciones'],['text','Texto corto'],['textarea','Texto largo'],['date','Fecha'],['time','Hora'],['select','Lista desplegable'],['radio','Selección múltiple · una respuesta'],['checkbox','Checkbox · varias respuestas'],['rating','Nivel de valoración'],['photo','Subir imágenes'],['signature','Dibujar firma'],['repeater','Grupo repetible']].map(([type,label]) => <button key={type} type="button" onClick={() => handleAddField(type)} className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">+ {label}</button>)}
+                {[['heading','Sección (agrupa las preguntas siguientes)'],['instructions','Título e instrucciones'],['text','Texto corto'],['textarea','Texto largo'],['date','Fecha'],['time','Hora'],['select','Lista desplegable'],['radio','Selección múltiple · una respuesta'],['checkbox','Checkbox · varias respuestas'],['rating','Nivel de valoración'],['photo','Subir imágenes'],['signature','Dibujar firma'],['repeater','Grupo repetible']].map(([type,label]) => <button key={type} type="button" onClick={() => handleAddField(type)} className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">+ {label}</button>)}
                 <button type="button" onClick={() => addLinkedDataField('risk_matrix')} className="rounded-xl bg-rose-50 px-3.5 py-2 text-xs font-black text-rose-800 hover:bg-rose-100">+ Usar matriz de riesgo</button>
                 <button type="button" onClick={()=>setFormFields(current=>[...current,...newMatrixRows()])} className="rounded-xl bg-primary/10 px-3.5 py-2 text-xs font-black text-primary">+ Matriz de preguntas y respuestas</button>
                 {[['number','Número'],['email','Correo electrónico'],['tel','Teléfono'],['attachments','Adjuntar varias imágenes']].map(([type,label]) => <button key={type} type="button" onClick={() => handleAddField(type)} className="rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-700">+ {label}</button>)}
@@ -863,9 +867,12 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
                   <DesignerField field={field}>
                   {field.type==='text'&&!isProtectedField(field)&&<label className="block text-xs font-bold text-slate-700">Completar automáticamente<select value={field.autoSource||''} onChange={e=>handleUpdateField(field.id,'autoSource',e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5"><option value="">Ingreso manual</option><option value="actor.nombre">Automático: quien realiza · Nombre</option><option value="actor.rut">Automático: quien realiza · RUT</option><option value="actor.cargo">Automático: quien realiza · Cargo</option><option value="work.ubicacion">Obra · Dirección / ubicación</option><option value="work.cliente">Obra · Mandante</option><option value="work.administrador">Ficha de obra · Administrador</option><option value="work.oficina_tecnica">Ficha de obra · Oficina técnica</option><option value="work.prevencionista">Ficha de obra · Prevencionista</option></select><span className="mt-1 block font-normal text-slate-500">Quien realiza se identifica por sesión o RUT. La obra se identifica por su QR. No reemplaza firmas ni concede permisos.</span></label>}
                   {['select','radio','checkbox'].includes(field.type) && <NotifiableAnswers options={field.options} selected={field.notifyAnswers} onChange={values=>handleUpdateField(field.id,'notifyAnswers',values)}/>}
-                  {field.type === 'instructions' ? <>
+                  {field.type === 'heading' ? <>
+                    <label className="block text-sm font-bold">Nombre de la sección<input className="mt-1 w-full rounded-xl border border-slate-300 p-3" value={field.label} onChange={e=>handleUpdateField(field.id,'label',e.target.value)}/></label>
+                    <p className="text-xs text-slate-500">Agrupa todas las preguntas que vienen debajo, hasta la siguiente sección. En el PDF aparece como franja numerada. Usa las flechas para moverla.</p>
+                  </> : field.type === 'instructions' ? <>
                     <label className="block text-sm font-bold">Título<input className="mt-1 w-full rounded-xl border border-slate-300 p-3" value={field.label} onChange={e=>handleUpdateField(field.id,'label',e.target.value)}/></label>
-                    <label className="block text-sm font-bold">Texto de instrucciones<textarea rows={9} placeholder="Escribe aquí las indicaciones. Puedes separar los párrafos con Enter." className="mt-1 w-full rounded-xl border border-slate-300 p-3 font-normal" value={field.instructions||''} onChange={e=>handleUpdateField(field.id,'instructions',e.target.value)}/></label>
+                    <div className="block text-sm font-bold">Texto de instrucciones<div className="mt-1"><RichTextEditor key={field.id} label="Texto de instrucciones" placeholder="Escribe aquí las indicaciones. Puedes separar los párrafos con Enter." value={field.instructionsRich} plainText={field.instructions||''} onChange={(blocks,plain)=>setFormFields(fields=>fields.map(f=>f.id===field.id?{...f,instructions:plain,instructionsRich:blocks}:f))}/></div></div>
                     <p className="text-xs text-slate-500">Solo lectura. No solicita respuesta.</p>
                   </> : (<div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div className="md:col-span-2 space-y-1">
@@ -1130,7 +1137,7 @@ export default function FormulariosCapacitaciones({ user, onBack, companyBrandin
       )}
       {qrPreview && <div role="dialog" aria-modal="true" aria-label="Código QR del formulario" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" onKeyDown={event => { if (event.key === 'Escape') setQrPreview(null); }}><div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"><div className="flex items-start justify-between gap-3"><div><h3 className="font-bold">Código QR del formulario</h3><p className="mt-1 text-sm text-slate-600">{qrPreview.title}</p></div><button autoFocus type="button" onClick={() => setQrPreview(null)} className="rounded-xl bg-slate-100 px-3 py-2 text-sm font-bold">Cerrar</button></div><img src={qrPreview.image} alt={`QR para abrir ${qrPreview.title}`} className="mx-auto my-4 aspect-square w-full max-w-xs" /><p className="mb-4 text-xs text-slate-500">Escanea con la cámara para abrir el formulario público. No requiere iniciar sesión.</p><div className="flex flex-wrap gap-2"><a href={qrPreview.image} download={qrPreview.filename} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white">Descargar QR (PNG)</a><a href={qrPreview.url} target="_blank" rel="noopener noreferrer" className="rounded-xl border px-4 py-2 text-sm font-bold">Abrir formulario</a><button type="button" onClick={() => copyToClipboard(qrPreview.url)} className="rounded-xl border px-4 py-2 text-sm font-bold">Copiar enlace</button></div></div></div>}
       {pdfPreview && <div role="dialog" aria-modal="true" aria-label="Vista previa PDF" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"><div className="flex h-[90vh] w-full max-w-5xl flex-col rounded-2xl bg-white p-4"><div className="mb-3 flex items-center justify-between gap-3"><div><h3 className="font-bold">Vista previa PDF</h3><p className="text-xs text-slate-500">Datos de ejemplo. No se guarda ni envía una respuesta.</p></div><button type="button" onClick={() => setPdfPreview('')} className="rounded-xl bg-slate-100 px-4 py-2 font-bold">Cerrar</button></div><iframe title="Vista previa del formulario PDF" src={pdfPreview} className="min-h-0 flex-1 rounded-xl border" /><a href={pdfPreview} target="_blank" rel="noopener noreferrer" className="mt-2 text-sm underline">Abrir PDF en otra pestaña</a></div></div>}
-      {viewingResponse && (() => { const form = responseForm(viewingResponse); return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"><div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white p-6 shadow-xl"><div className="mb-5 flex items-start justify-between gap-4 border-b border-slate-100 pb-4"><div><h3 className="text-sm font-black uppercase text-slate-850">{form.titulo || 'Formulario'}</h3><p className="mt-1 text-xs text-slate-500">{viewingResponse.inspector || 'Anónimo'} · {viewingResponse.proyecto_nombre || 'Sin centro'} · {new Date(viewingResponse.created_at || Date.now()).toLocaleString('es-CL')}</p></div><button onClick={() => setViewingResponse(null)} className="rounded-xl bg-slate-100 px-3 py-2 text-xs font-black text-slate-700">Cerrar</button></div><div className="space-y-4">{(form.campos || []).map(field => <div key={field.id} className="rounded-xl border border-slate-200 p-3"><p className="text-[10px] font-black uppercase text-slate-500">{field.label}</p>{renderResponseAnswer(field, viewingResponse)}</div>)}</div></div></div>; })()}
+      {viewingResponse && (() => { const form = responseForm(viewingResponse); return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"><div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white p-6 shadow-xl"><div className="mb-5 flex items-start justify-between gap-4 border-b border-slate-100 pb-4"><div><h3 className="text-sm font-black uppercase text-slate-850">{form.titulo || 'Formulario'}</h3><p className="mt-1 text-xs text-slate-500">{viewingResponse.inspector || 'Anónimo'} · {viewingResponse.proyecto_nombre || 'Sin centro'} · {new Date(viewingResponse.created_at || Date.now()).toLocaleString('es-CL')}</p></div><button onClick={() => setViewingResponse(null)} className="rounded-xl bg-slate-100 px-3 py-2 text-xs font-black text-slate-700">Cerrar</button></div><div className="space-y-4">{(form.campos || []).map(field => field.type === 'heading' ? <h4 key={field.id} className="border-b border-slate-200 pb-2 pt-2 text-sm font-black uppercase text-slate-800">{field.label}</h4> : <div key={field.id} className="rounded-xl border border-slate-200 p-3"><p className="text-[10px] font-black uppercase text-slate-500">{field.label}</p>{renderResponseAnswer(field, viewingResponse)}</div>)}</div></div></div>; })()}
     </div>
   );
 }
