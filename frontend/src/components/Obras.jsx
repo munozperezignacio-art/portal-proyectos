@@ -15,7 +15,7 @@ import { isSuccessNotice } from '../utils/noticeTone';
 import ObraSubmoduleHeader from './ObraSubmoduleHeader';
 import ReportActivitiesAction from './ReportActivitiesAction';
 import { CHILEAN_HOLIDAYS } from '../utils/chileanHolidays';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useHistoryState } from '../utils/moduleHistory';
 import WorkBudgetMargin from './WorkBudgetMargin';
 import ProjectAlertNotifications from './ProjectAlertNotifications';
@@ -116,6 +116,7 @@ import {rentalCurrency} from '../utils/rentalCurrency';
 import MachineryCostControl from './MachineryCostControl';
 import {applyMachineryAllocations} from '../utils/costControl';
 const PredictiveScenarioPanel = React.lazy(() => import('./PredictiveScenarioPanel'));
+const OperationalOutlook = React.lazy(() => import('./OperationalOutlook'));
 const BudgetExcelImporter = React.lazy(() => import('./BudgetExcelImporter'));
 
 const defaultCovers = [
@@ -588,6 +589,14 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     loadProjectedCosts(supabase,selectedObra.empresa||user.empresa,selectedObra.id).then(rows=>{if(active){setProyeccionesList(rows);setProyeccionesError('');}}).catch(e=>{if(active)setProyeccionesError('No se pudieron cargar los costos proyectados: '+e.message);});
     return ()=>{active=false;};
   },[selectedObra?.id,selectedObra?.empresa,user.empresa]);
+  // Días sin trabajo (lluvia, paralización...): la proyección no los cuenta como producción cero.
+  const [diasSinTrabajo,setDiasSinTrabajo]=useState([]);
+  const loadDiasSinTrabajo=useCallback(async()=>{
+    if(!selectedObra?.id){setDiasSinTrabajo([]);return;}
+    const {data,error}=await supabase.from('obra_dias_sin_trabajo').select('id,fecha,partida_id,motivo,detalle,created_at').eq('empresa',selectedObra.empresa||user.empresa).eq('obra_id',selectedObra.id).order('fecha',{ascending:false});
+    setDiasSinTrabajo(error?[]:(data||[]));
+  },[selectedObra?.id,selectedObra?.empresa,user.empresa]);
+  useEffect(()=>{loadDiasSinTrabajo();},[loadDiasSinTrabajo]);
   const removeProjectedCost=async item=>{
     if(projectedSaving.current||!confirm(`¿Eliminar el costo proyectado "${item.nombre_item}"?`))return;
     projectedSaving.current=true;setProyeccionesBusy(true);
@@ -5383,7 +5392,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   ...scheduledProjectedCosts({items:proyeccionesList,parts:productionParts,cutoff:fCorteStr,baselineFinish:contractualFinish,holidays:CHILEAN_HOLIDAYS})
                 ] : [];
                 const costLoadIssue = proyeccionesError || laborCostError || machineryChargeError || (dailyMachineryCharges.some(c=>c.monto==null)?'Faltan tarifas de maquinaria':'');
-                const operationalForecast = forecastModel({cutoff:fCorteStr,baselineFinish:contractualFinish,actualProgress:BAC>0?EV/BAC*100:0,plannedProgress:plannedGlobalPct,actualCost:AC,costBudget,holidays:CHILEAN_HOLIDAYS,costError:costLoadIssue,productionParts,reports:filteredAvances,futureCosts:futureControlCosts,machineryActual:dailyMachineryCharges.reduce((s,c)=>s+(Number(c.monto)||0),0)});
+                const operationalForecast = forecastModel({cutoff:fCorteStr,baselineFinish:contractualFinish,actualProgress:BAC>0?EV/BAC*100:0,plannedProgress:plannedGlobalPct,actualCost:AC,costBudget,holidays:CHILEAN_HOLIDAYS,costError:costLoadIssue,productionParts,reports:filteredAvances,futureCosts:futureControlCosts,machineryActual:dailyMachineryCharges.reduce((s,c)=>s+(Number(c.monto)||0),0),idleDays:diasSinTrabajo});
                 const EAC = operationalForecast.baseCost;
                 // A sale/cost ratio is useful without a cost baseline, but is NOT CPI.
                 const displayedCostIndex = CPI;
@@ -5479,6 +5488,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     )}
 
                     {/* PESTAÑA 0: CONTROL EJECUTIVO — lectura rápida para jefatura de obra */}
+                    {estadisticasTab === 'resumen' && <React.Suspense fallback={null}><OperationalOutlook obra={selectedObra} user={user} cutoff={fCorteStr} cpi={CPI} incidents={filteredAccidentes} equipment={equipmentAvailability}/></React.Suspense>}
                     {estadisticasTab === 'resumen' && (
                       <div className="space-y-5">
                         <div className="bg-gradient-to-r from-slate-950 via-primary to-primary text-white p-5 rounded-2xl shadow-sm">
@@ -5549,6 +5559,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         equipment={equipmentAvailability}
                         simulationEquipment={[...maquinariaList.map(item=>({...item,simulationSource:'inventario'})),...arriendosList.map(item=>({...item,simulationSource:'arriendo'}))]}
                         scopeLabel={isGlobalStats?'Obra completa':'Partidas del filtro seleccionado (no toda la obra)'}
+                        isGlobal={isGlobalStats}
+                        idleDays={diasSinTrabajo}
+                        onIdleDaysChanged={loadDiasSinTrabajo}
                       />
                     )}
 

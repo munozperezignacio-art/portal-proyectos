@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 
 test('projection panel passes its existing costs into the simulator',async({page})=>{
  await page.goto('/e2e/fixtures/predictive-scenario.html?baseline');
- await page.getByRole('button',{name:'Abrir simulador de término',exact:true}).click();
+ await page.getByRole('button',{name:/^Simulador de término/}).click();
  const calendar=page.getByRole('region',{name:'Calendario de costos del simulador'});
  await calendar.getByRole('button',{name:/^Costos 2026-10-16:/}).click();
  await expect(calendar.getByRole('region',{name:'Resumen de costos del día'})).toContainText('EXC-01');

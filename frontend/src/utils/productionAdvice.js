@@ -2,8 +2,8 @@ import { calendarTimeline } from './sCurveTimeline.js';
 import { matchesWorkReport } from './workReportCalculations.js';
 import { recentProductionForecast } from './recentProductionForecast.js';
 const dayOf = row => String(row.fecha || row.fecha_avance || row.created_at || '').slice(0,10);
-export function productionAdvice({ parts=[], reports=[], costs=[], cutoff, baselineFinish, holidays=[], costError='' }) {
-  const production=recentProductionForecast({parts,reports,cutoff,holidays});
+export function productionAdvice({ parts=[], reports=[], costs=[], cutoff, baselineFinish, holidays=[], costError='', idleDays=[] }) {
+  const production=recentProductionForecast({parts,reports,cutoff,holidays,idleDays,baselineFinish});
   const holidaySet=new Set(holidays);
   const workday=date=>![0,6].includes(new Date(`${date}T12:00:00Z`).getUTCDay()) && !holidaySet.has(date);
   const scoped=reports.filter(r=>dayOf(r) && dayOf(r)<=cutoff);
@@ -35,7 +35,7 @@ export function productionAdvice({ parts=[], reports=[], costs=[], cutoff, basel
       finishAtPace=date.toISOString().slice(0,10);
     }
     const cost=costError ? null : Number(p.actualCost)||0;
-    return {id:p.id,name:p.partida,unit:p.unidad,remaining,completed,pace,required,increase,deadline,days,finishAtPace:projection?projection.finish:finishAtPace,recentDates:projection?.recentDates,basis:projection?.basis,issue:projection?.issue,cost,unitCost:cost>0 && completed>0 ? cost/completed : null,
+    return {id:p.id,name:p.partida,unit:p.unidad,remaining,completed,pace,required,increase,deadline,days,finishAtPace:projection?projection.finish:finishAtPace,recentDates:projection?.recentDates,basis:projection?.basis,basisLabel:projection?.basisLabel,confidence:projection?.confidence,historyDays:projection?.historyDays,staleDays:projection?.staleDays,stale:projection?.stale,lastReport:projection?.lastReport,finishOptimistic:projection?.finishOptimistic,finishPessimistic:projection?.finishPessimistic,warnings:projection?.warnings||[],issue:projection?.issue,cost,unitCost:cost>0 && completed>0 ? cost/completed : null,
       status:remaining===0?'complete':!days?'deadline':p.start>cutoff?'not-started':!(pace>0)?'no-production':required>pace?'accelerate':'on-track'};
   }).filter(p=>p.remaining>0 || p.cost>0);
   const categories=new Map();
