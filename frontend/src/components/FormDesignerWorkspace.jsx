@@ -1,6 +1,7 @@
 import React, {createContext, useContext, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import './FormDesignerWorkspace.css';
+import RichText from './RichText';
 
 const DesignerContext = createContext(null);
 export function useDesignerSelection() { return useContext(DesignerContext); }
@@ -15,7 +16,7 @@ export default function FormDesignerWorkspace({settings, palette, actions, title
   const [dirty, setDirty] = useState(false);
   const draggedElement = useRef(null);
   return <DesignerContext.Provider value={{selected, setSelected, panel, preview:tab==='Vista previa'}}>
-    <div className="form-designer" onChangeCapture={e=>{if(e.target.getAttribute('aria-label')!=='Buscar elementos')setDirty(true);}}>
+    <div className="form-designer" onChangeCapture={e=>{if(e.target.getAttribute('aria-label')!=='Buscar elementos')setDirty(true);}} onInputCapture={e=>{if(e.target.isContentEditable)setDirty(true);}}>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
         <nav aria-label="Etapas del diseñador" className="flex flex-wrap gap-2">{['Diseño','Ajustes','Vista previa',...(responses ? ['Respuestas de este formulario'] : [])].map(name=><button key={name} type="button" aria-pressed={tab===name} onClick={()=>setTab(name)} className={`${button} ${tab===name?'bg-primary text-white':'bg-white text-slate-700'}`}>{name}</button>)}</nav>
         <span className="text-xs text-slate-500">{dirty?'Cambios sin guardar':'Guardado manual · revisa antes de guardar'}</span>
@@ -49,9 +50,11 @@ export function DesignerField({field, children}) {
   const {selected,setSelected,panel,preview}=context;
   return <>
     <button type="button" aria-label={`Editar ${field.label}`} aria-pressed={selected===field.id} disabled={preview} onClick={()=>setSelected(field.id)} className={`w-full rounded-xl border p-4 text-left ${selected===field.id&&!preview?'border-primary bg-primary/5':'border-slate-200 bg-white'}`}>
+      {field.type==='heading'?<span className="block border-b-2 border-primary/30 pb-1 text-base font-extrabold uppercase text-slate-800">{field.label||'Sección sin nombre'}<span className="mt-1 block text-xs font-normal normal-case text-slate-500">Sección · agrupa las preguntas siguientes</span></span>:<>
       <span className="block text-sm font-bold">{field.label}{field.required?' *':''}</span>
-      {field.type==='instructions'?<span className="mt-2 block whitespace-pre-wrap break-words text-sm text-slate-700">{field.instructions}</span>:
+      {field.type==='instructions'?<RichText inline field={field} className="mt-2 text-sm text-slate-700"/>:
       <span className="mt-3 block text-sm text-slate-400">{['radio','checkbox'].includes(field.type)?(field.options||[]).map(o=>`${field.type==='radio'?'○':'□'} ${o}`).join('     '):field.type==='data_lookup'?'Seleccionar datos vinculados ▾':field.type==='signature'?'Espacio para firma':field.type==='repeater'?'Grupo de registros repetibles':field.type==='select'?'Seleccionar una opción ▾':field.type==='rating'?'☆ ☆ ☆ ☆ ☆':'________________________'}</span>}
+      </>}
       {field.showWhen&&<span className="mt-2 block text-xs text-amber-700">Pregunta condicional</span>}
     </button>
     {selected===field.id&&!preview&&panel?createPortal(<div className="space-y-3">{children}</div>,panel):null}
