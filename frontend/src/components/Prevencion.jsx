@@ -228,11 +228,11 @@ export default function Prevencion({ user, onBack, companyBranding }) {
   // Elementos disponibles para añadir en el Creador de Formularios
   const availableElements = [
     { type: 'text', label: 'Texto Corto', icon: <Type className="w-4 h-4 text-blue-600" />, defaultLabel: 'Nombre o Respuesta Corta' },
-    { type: 'textarea', label: 'Texto Largo / Observaciones', icon: <AlignLeft className="w-4 h-4 text-indigo-600" />, defaultLabel: 'Observaciones o Descripción' },
+    { type: 'textarea', label: 'Texto Largo / Observaciones', icon: <AlignLeft className="w-4 h-4 text-primary" />, defaultLabel: 'Observaciones o Descripción' },
     { type: 'number', label: 'Número / Medición', icon: <Hash className="w-4 h-4 text-emerald-600" />, defaultLabel: 'Cantidad o Medición' },
     { type: 'date', label: 'Fecha / Hora', icon: <Calendar className="w-4 h-4 text-amber-600" />, defaultLabel: 'Fecha de Inspección' },
     { type: 'status_switch', label: 'Cumple / No Cumple / N/A', icon: <ToggleLeft className="w-4 h-4 text-teal-600" />, defaultLabel: 'Estado de Cumplimiento' },
-    { type: 'radio', label: 'Selección Única', icon: <Radio className="w-4 h-4 text-purple-600" />, defaultLabel: 'Seleccione una opción', options: ['Opción 1', 'Opción 2'] },
+    { type: 'radio', label: 'Selección Única', icon: <Radio className="w-4 h-4 text-primary" />, defaultLabel: 'Seleccione una opción', options: ['Opción 1', 'Opción 2'] },
     { type: 'checkbox', label: 'Selección Múltiple', icon: <CheckSquare className="w-4 h-4 text-rose-600" />, defaultLabel: 'Verificación de Elementos', options: ['Elemento A', 'Elemento B', 'Elemento C'] },
     { type: 'signature', label: 'Firma Digital', icon: <PenTool className="w-4 h-4 text-slate-700" />, defaultLabel: 'Firma del Trabajador' },
     { type: 'photo', label: 'Captura Evidencia / Foto', icon: <Camera className="w-4 h-4 text-cyan-600" />, defaultLabel: 'Fotografía de Terreno' },
@@ -1829,7 +1829,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                   <div className="space-y-1.5">
                     <label className="block text-[9px] font-bold uppercase text-slate-450">Cargos obligados a completar este registro (Opcional)</label>
                     {Array.from(new Set(personalMaestro.map(p => p.cargo).filter(Boolean).map(c => c.trim()))).length === 0 ? (
-                      <p className="text-[10px] text-slate-400 italic">No hay cargos registrados en el maestro de personal.</p>
+                      <p className="text-xs text-slate-400 italic">No hay cargos registrados en el maestro de personal.</p>
                     ) : (
                       <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto border border-slate-150 rounded-xl p-3 bg-slate-50/50">
                         {Array.from(new Set(personalMaestro.map(p => p.cargo).filter(Boolean).map(c => c.trim()))).map((cargo, idx) => {
@@ -1919,7 +1919,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                           {emailsList.length > 0 && (
                             <div className="flex flex-wrap gap-1.5 pt-1.5">
                               {emailsList.map((email, idx) => (
-                                <span key={idx} className="inline-flex items-center gap-1.5 bg-slate-100 border border-slate-200 text-slate-750 text-[10px] font-extrabold px-2.5 py-1 rounded-lg">
+                                <span key={idx} className="inline-flex items-center gap-1.5 bg-slate-100 border border-slate-200 text-slate-750 text-xs font-extrabold px-2.5 py-1 rounded-lg">
                                   <span>{email}</span>
                                   <button
                                     type="button"
@@ -1933,7 +1933,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                             </div>
                           )}
 
-                          <p className="text-[9px] text-slate-400 mt-1">Si dejas esta lista vacía, las respuestas se notificarán a los correos configurados de forma general en el panel de Alertas de Correo.</p>
+                          <p className="text-xs text-slate-400 mt-1">Si dejas esta lista vacía, las respuestas se notificarán a los correos configurados de forma general en el panel de Alertas de Correo.</p>
                         </div>
                       );
                     })()}
@@ -2122,7 +2122,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                   <button
                                     type="button"
                                     onClick={() => handleAddOption(field.id)}
-                                    className="text-[10px] font-extrabold text-primary hover:underline flex items-center gap-1 mt-1 cursor-pointer"
+                                    className="text-xs font-extrabold text-primary hover:underline flex items-center gap-1 mt-1 cursor-pointer"
                                   >
                                     <Plus className="w-3 h-3" /> Añadir Opción
                                   </button>
@@ -2214,7 +2214,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                         <span className="text-[9px] font-extrabold uppercase bg-primary/10 text-primary px-2.5 py-0.5 rounded-full">
                           {f.categoria}
                         </span>
-                        <span className="text-[10px] text-slate-400 font-bold">{f.campos ? f.campos.length : 0} elementos</span>
+                        <span className="text-xs text-slate-400 font-bold">{f.campos ? f.campos.length : 0} elementos</span>
                       </div>
                       <h4 className="font-extrabold text-slate-850 text-sm uppercase leading-snug">{f.titulo}</h4>
                       {f.descripcion && <p className="text-xs text-slate-500 line-clamp-2">{f.descripcion}</p>}
@@ -2223,7 +2223,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                     <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
                       <button
                         onClick={() => handleOpenFillForm(f)}
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-bold px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1"
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" /> Responder
                       </button>
@@ -2316,12 +2316,12 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                     {selectedFormToFill.titulo}
                   </h2>
                   {selectedFormToFill.descripcion && (
-                    <p className="text-[9px] text-slate-500 mt-0.5">{selectedFormToFill.descripcion}</p>
+                    <p className="text-xs text-slate-500 mt-0.5">{selectedFormToFill.descripcion}</p>
                   )}
                 </div>
 
                 {/* Metadatos de la Revisión */}
-                <div className="sm:col-span-3 flex flex-col justify-center p-4 text-[9px] text-slate-600 font-bold space-y-1 text-left sm:pl-6 bg-slate-50/50">
+                <div className="sm:col-span-3 flex flex-col justify-center p-4 text-xs text-slate-600 font-bold space-y-1 text-left sm:pl-6 bg-slate-50/50">
                   <div><span className="text-slate-400 font-normal">Código:</span> {selectedFormToFill.codigo || 'N/A'}</div>
                   <div><span className="text-slate-400 font-normal">Fecha:</span> {selectedFormToFill.fecha_revision || 'N/A'}</div>
                   <div><span className="text-slate-400 font-normal">Revisión:</span> {selectedFormToFill.revision || 'N/A'}</div>
@@ -2396,7 +2396,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteRepeaterInstance(f.id, instIdx)}
-                                  className="text-red-500 hover:bg-red-50 text-[10px] font-bold px-2 py-0.5 rounded-md"
+                                  className="text-red-500 hover:bg-red-50 text-xs font-bold px-2 py-0.5 rounded-md"
                                 >
                                   Eliminar
                                 </button>
@@ -2458,7 +2458,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                     <button
                                       type="button"
                                       onClick={() => clearSignature(`${f.id}_instance_${instIdx}_${sub.id}`)}
-                                      className="text-[10px] text-red-650 font-bold hover:underline"
+                                      className="text-xs text-red-650 font-bold hover:underline"
                                     >
                                       Limpiar Firma
                                     </button>
@@ -2550,7 +2550,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                           <button
                             type="button"
                             onClick={() => clearSignature('main')}
-                            className="text-[10px] text-red-650 font-bold hover:underline"
+                            className="text-xs text-red-650 font-bold hover:underline"
                           >
                             Limpiar Firma
                           </button>
@@ -2619,7 +2619,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                       <tr key={r.id} className="hover:bg-slate-50/50 transition">
                         <td className="p-3.5 font-bold text-slate-800 uppercase">
                           {r.prevencion_formularios ? r.prevencion_formularios.titulo : 'Formulario'}
-                          <span className="block text-[9.5px] text-primary font-bold mt-0.5">
+                          <span className="block text-xs text-primary font-bold mt-0.5">
                             {r.prevencion_formularios ? r.prevencion_formularios.categoria : ''}
                           </span>
                         </td>
@@ -2630,11 +2630,11 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                         </td>
                         <td className="p-3.5 text-center">
                           {r.firma_url ? (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                               <Check className="w-3 h-3" /> Firmado
                             </span>
                           ) : (
-                            <span className="text-[9px] text-slate-400">Ver en detalle</span>
+                            <span className="text-xs text-slate-400">Ver en detalle</span>
                           )}
                         </td>
                         <td className="p-3.5 text-center">
@@ -3309,14 +3309,14 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                         </span>
                       </div>
                       <div className="space-y-1 pl-2">
-                        <p className="text-[10px]">
+                        <p className="text-xs">
                           <span className="text-slate-450">Respuesta elegida:</span>{' '}
                           <span className={`font-bold ${isCorrect ? 'text-emerald-700' : 'text-red-700'}`}>
                             {preg.opciones[selectIdx] !== undefined ? preg.opciones[selectIdx] : '(No respondida)'}
                           </span>
                         </p>
                         {!isCorrect && (
-                          <p className="text-[10px]">
+                          <p className="text-xs">
                             <span className="text-slate-450">Respuesta correcta:</span>{' '}
                             <span className="text-emerald-700 font-bold">
                               {preg.opciones[correctIdx]}
@@ -3357,9 +3357,9 @@ export default function Prevencion({ user, onBack, companyBranding }) {
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div>
                   <h4 className="text-xs font-black uppercase tracking-wider text-slate-800">Mis registros asignados</h4>
-                  <p className="mt-1 text-[10px] text-slate-500">Formularios preventivos que debes realizar durante el periodo actual.</p>
+                  <p className="mt-1 text-xs text-slate-500">Formularios preventivos que debes realizar durante el periodo actual.</p>
                 </div>
-                <span className="rounded-full bg-white px-3 py-1 text-[10px] font-black text-blue-700 border border-blue-100">
+                <span className="rounded-full bg-white px-3 py-1 text-xs font-black text-blue-700 border border-blue-100">
                   {asignacionesCumplimiento.filter((item) => Number(item.usuario_id) === Number(user?.id)).length} asignados
                 </span>
               </div>
@@ -3379,9 +3379,9 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                           {status.completed ? 'Completado' : status.optional ? 'Opcional' : 'Pendiente'}
                         </span>
                       </div>
-                      {status.form?.publico_token ? <button type="button" onClick={() => window.location.assign(getFormPublicUrl(status.form))} className="mt-3 w-full rounded-xl bg-primary px-3 py-2 text-[10px] font-black text-white hover:bg-primary-hover">
+                      {status.form?.publico_token ? <button type="button" onClick={() => window.location.assign(getFormPublicUrl(status.form))} className="mt-3 w-full rounded-xl bg-primary px-3 py-2 text-xs font-black text-white hover:bg-primary-hover">
                         {status.completed ? 'Realizar nuevamente' : 'Realizar ahora'}
-                      </button> : <p className="mt-3 text-[9px] font-bold text-rose-600">El formulario todavía no está publicado.</p>}
+                      </button> : <p className="mt-3 text-xs font-bold text-rose-600">El formulario todavía no está publicado.</p>}
                     </div>;
                   })}
                 </div>
@@ -3453,7 +3453,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                       <option value="Mensual">Mensual</option>
                     </select>
                     {asigFrecuencia === 'Diario' && (
-                      <p className="text-[9px] leading-relaxed text-slate-500 pt-1">
+                      <p className="text-xs leading-relaxed text-slate-500 pt-1">
                         Lunes a viernes serán obligatorios. Sábados y domingos podrán registrarse, pero serán opcionales y no reducirán el indicador.
                       </p>
                     )}
@@ -3480,7 +3480,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                     </label>
                   </div>
 
-                  <label className="flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50/70 p-3 text-[10px] font-semibold text-blue-900">
+                  <label className="flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50/70 p-3 text-xs font-semibold text-primary">
                     <input type="checkbox" checked={asigNotificar} onChange={(e) => setAsigNotificar(e.target.checked)} className="mt-0.5" />
                     <span>Avisar si el formulario continúa pendiente al llegar la fecha y hora configuradas.</span>
                   </label>
@@ -3520,14 +3520,14 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                               <tr key={a.id} className="hover:bg-slate-55">
                                 <td className="p-3">
                                   <span className="block font-bold text-slate-800 uppercase">{a.trabajador_nombre}</span>
-                                  <span className="block text-[10px] text-slate-450 font-mono">{a.trabajador_rut}</span>
+                                  <span className="block text-xs text-slate-450 font-mono">{a.trabajador_rut}</span>
                                 </td>
                                 <td className="p-3 uppercase text-slate-800">{a.registro_nombre}</td>
                                 <td className="p-3">
                                   <span className="text-[9px] font-black uppercase bg-slate-100 text-slate-550 px-2 py-0.5 rounded-md">
                                     {a.frecuencia}
                                   </span>
-                                  <span className="mt-1 block text-[9px] text-slate-500">
+                                  <span className="mt-1 block text-xs text-slate-500">
                                     {a.frecuencia === 'Semanal' ? `${['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][Number(a.dia_semana ?? 4)]} · ` : a.frecuencia === 'Mensual' ? `Día ${a.dia_mes ?? 20} · ` : ''}{String(a.hora_limite || '17:00').slice(0, 5)}{a.notificar_pendiente === false ? ' · Sin aviso' : ''}
                                   </span>
                                 </td>
@@ -3694,7 +3694,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                             <span className="block text-base font-black text-slate-800 mt-0.5">
                               {selectedWorkerData ? `${selectedWorkerData.totalCumplidos} / ${selectedWorkerData.totalRequeridos}` : `${totalGlobalCumple} / ${totalGlobalReq}`} Cumplidos
                             </span>
-                            <span className="text-[9px] text-slate-500 font-bold block mt-0.5">
+                            <span className="text-xs text-slate-500 font-bold block mt-0.5">
                               {selectedWorkerData ? `Requisitos asignados a ${selectedWorkerData.nombre}` : `Promedio del total de la empresa para esta semana`}
                             </span>
                           </div>
@@ -3710,7 +3710,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                             <span className="block text-base font-black text-slate-800 mt-0.5">
                               {selectedWorkerData ? selectedWorkerData.reqs.length : calcAsignacionesStats.length} Registros Activos
                             </span>
-                            <span className="text-[9px] text-slate-500 font-bold">Asignaciones en seguimiento</span>
+                            <span className="text-xs text-slate-500 font-bold">Asignaciones en seguimiento</span>
                           </div>
                         </div>
 
@@ -3724,7 +3724,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                             <span className="block text-base font-black text-slate-800 mt-0.5">
                               {respuestas.length} Registros Digitales
                             </span>
-                            <span className="text-[9px] text-slate-500 font-bold">Total histórico en base de datos</span>
+                            <span className="text-xs text-slate-500 font-bold">Total histórico en base de datos</span>
                           </div>
                         </div>
                       </div>
@@ -3743,7 +3743,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                   <div key={w.rut} className="bg-white border border-slate-150 rounded-2xl p-4 shadow-3xs flex items-center justify-between gap-4 hover:border-primary/50 transition">
                                     <div className="flex-1">
                                       <span className="block text-xs font-black text-slate-800 uppercase">{w.nombre}</span>
-                                      <span className="block text-[9px] text-slate-400 font-mono mt-0.5">{w.rut}</span>
+                                      <span className="block text-xs text-slate-400 font-mono mt-0.5">{w.rut}</span>
                                     </div>
                                     <div className="w-1/3 flex items-center gap-3">
                                       <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
@@ -3767,7 +3767,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                           {/* CONFIGURACIÓN DE ENVÍO PROGRAMADO */}
                           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4">
                             <span className="text-[10px] font-black uppercase text-slate-450 tracking-wider block">Programar Informe Mensual</span>
-                            <p className="text-[10px] text-slate-500 leading-relaxed font-bold">
+                            <p className="text-xs text-slate-500 leading-relaxed font-bold">
                               Configura el envío automático del informe consolidado de cumplimiento mensual el primer día de cada mes.
                             </p>
                             
@@ -3820,7 +3820,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                           <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-3xs">
                             <div className="border-b border-slate-100 pb-2">
                               <h3 className="font-black text-sm text-slate-800 uppercase leading-snug">{selectedWorkerData?.nombre}</h3>
-                              <span className="text-[10px] text-slate-450 font-mono block mt-0.5">{selectedWorkerData?.rut}</span>
+                              <span className="text-xs text-slate-450 font-mono block mt-0.5">{selectedWorkerData?.rut}</span>
                             </div>
 
                             <div className="space-y-4">
@@ -3832,7 +3832,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                       <span className="inline-block text-[8px] font-black uppercase bg-slate-150 text-slate-550 px-1.5 py-0.5 rounded-md">
                                         {r.frecuencia}
                                       </span>
-                                      <span className="text-[10px] font-bold text-slate-500">
+                                      <span className="text-xs font-bold text-slate-500">
                                         {r.slotsCumplidos} de {r.slotsRequeridos} cumplidos
                                       </span>
                                     </div>
@@ -3997,7 +3997,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                   {idx === 0 && (
                                     <td className="p-3 align-middle border-r border-slate-100 bg-slate-50/10 w-64" rowSpan={worker.items.length}>
                                       <span className="block font-bold text-slate-800 uppercase leading-snug">{worker.nombre}</span>
-                                      <span className="block text-[9px] text-slate-450 font-mono mt-0.5">{worker.rut}</span>
+                                      <span className="block text-xs text-slate-450 font-mono mt-0.5">{worker.rut}</span>
                                     </td>
                                   )}
                                   <td className="p-3">
@@ -4194,7 +4194,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
             </div>
 
             <div className="space-y-4 text-xs">
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-[11px] font-bold text-slate-600 space-y-1">
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs font-bold text-slate-600 space-y-1">
                 <p><span className="text-slate-400 uppercase">Trabajador:</span> {selectedAsigForLog.trabajador_nombre.toUpperCase()} ({selectedAsigForLog.trabajador_rut})</p>
                 <p><span className="text-slate-400 uppercase">Registro:</span> {selectedAsigForLog.registro_nombre.toUpperCase()}</p>
                 <p><span className="text-slate-400 uppercase">Frecuencia:</span> {selectedAsigForLog.frecuencia.toUpperCase()}</p>
@@ -4273,7 +4273,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
               <button onClick={() => setShowHistoryModal(false)} className="text-slate-400 hover:text-slate-650 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-[11px] font-bold text-slate-600 space-y-1 shrink-0 mb-4">
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs font-bold text-slate-600 space-y-1 shrink-0 mb-4">
               <p><span className="text-slate-400 uppercase">Trabajador:</span> {selectedAsigForHistory.trabajador_nombre.toUpperCase()} ({selectedAsigForHistory.trabajador_rut})</p>
               <p><span className="text-slate-400 uppercase">Registro:</span> {selectedAsigForHistory.registro_nombre.toUpperCase()}</p>
               <p><span className="text-slate-400 uppercase">Frecuencia:</span> {selectedAsigForHistory.frecuencia.toUpperCase()}</p>
@@ -4302,7 +4302,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                         </span>
                       </div>
                       {log.observaciones && (
-                        <p className="text-[11px] text-slate-500 font-normal leading-relaxed bg-white border rounded-xl p-2.5">
+                        <p className="text-xs text-slate-500 font-normal leading-relaxed bg-white border rounded-xl p-2.5">
                           {log.observaciones}
                         </p>
                       )}
@@ -4379,11 +4379,11 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                   <QrCode className="w-32 h-32 text-slate-800" />
                 </div>
                 <div>
-                  <span className="text-[10px] font-extrabold bg-blue-100 text-blue-900 px-3 py-1 rounded-full uppercase tracking-wider">
+                  <span className="text-[10px] font-extrabold bg-blue-100 text-primary px-3 py-1 rounded-full uppercase tracking-wider">
                     QR Operacional Activo
                   </span>
                   <h5 className="font-extrabold text-slate-800 text-xs mt-2">Acceso Rápido Registros de Terreno</h5>
-                  <p className="text-[11px] text-slate-500">Escanea con la cámara de cualquier Smartphone</p>
+                  <p className="text-xs text-slate-500">Escanea con la cámara de cualquier Smartphone</p>
                 </div>
               </div>
 
@@ -4444,29 +4444,29 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                       <th className="p-3 text-center">Acciones</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-150 text-[11px]">
+                  <tbody className="divide-y divide-slate-150 text-xs">
                     {procedimientosList.map((pts) => (
                       <tr key={pts.id || pts.codigo} className="hover:bg-slate-50">
                         <td className="p-3 font-mono font-bold text-rose-900">{pts.codigo}</td>
                         <td className="p-3 font-bold text-slate-800">{pts.nombre}</td>
                         <td className="p-3 font-semibold text-slate-600">{pts.area}</td>
-                        <td className="p-3 font-bold text-blue-900">{pts.version || 'v1.0'}</td>
+                        <td className="p-3 font-bold text-primary">{pts.version || 'v1.0'}</td>
                         <td className="p-3 font-mono text-slate-700">
                           {pts.archivo_base64 ? (
                             <button
                               type="button"
                               onClick={() => openStoredFile(supabase, pts.archivo_base64, pts.archivo_nombre || `${pts.codigo}.pdf`).catch(() => notify('No se pudo abrir el documento.'))}
-                              className="text-[10px] bg-rose-50 hover:bg-rose-100 text-rose-900 font-bold px-2.5 py-1 rounded-lg border border-rose-200 inline-flex items-center gap-1 cursor-pointer"
+                              className="text-xs bg-rose-50 hover:bg-rose-100 text-rose-900 font-bold px-2.5 py-1 rounded-lg border border-rose-200 inline-flex items-center gap-1 cursor-pointer"
                             >
                               <span>📄 {pts.archivo_nombre || 'Ver PTS'}</span>
-                              {pts.archivo_tamano && <span className="text-[9px] text-rose-700">({pts.archivo_tamano})</span>}
+                              {pts.archivo_tamano && <span className="text-xs text-rose-700">({pts.archivo_tamano})</span>}
                             </button>
                           ) : (
-                            <span className="text-[10px] text-slate-400 italic">Sin archivo adjunto</span>
+                            <span className="text-xs text-slate-400 italic">Sin archivo adjunto</span>
                           )}
                         </td>
                         <td className="p-3">
-                          <span className={`text-[10px] px-2 py-0.5 rounded font-bold border ${pts.obra_nombre?.includes('Biblioteca') ? 'bg-amber-50 text-amber-900 border-amber-200' : 'bg-slate-100 text-slate-700 border-slate-200'}`}>
+                          <span className={`text-xs px-2 py-0.5 rounded font-bold border ${pts.obra_nombre?.includes('Biblioteca') ? 'bg-amber-50 text-amber-900 border-amber-200' : 'bg-slate-100 text-slate-700 border-slate-200'}`}>
                             {pts.obra_nombre || 'Biblioteca Corporativa'}
                           </span>
                         </td>
@@ -4492,7 +4492,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                               if (error) return notify(`No fue posible eliminar el procedimiento: ${error.message}`);
                               setProcedimientosList(prev => prev.filter(item => item.id !== pts.id));
                             }}
-                            className="text-[10px] bg-slate-100 hover:bg-red-50 hover:text-red-700 text-slate-700 font-bold px-2 py-1 rounded-md cursor-pointer transition mt-2 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="text-xs bg-slate-100 hover:bg-red-50 hover:text-red-700 text-slate-700 font-bold px-2 py-1 rounded-md cursor-pointer transition mt-2 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Eliminar
                           </button>
@@ -4579,7 +4579,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                     required
                     value={newPtsForm.version}
                     onChange={(e) => setNewPtsForm({ ...newPtsForm, version: e.target.value })}
-                    className="w-full border border-slate-200 rounded-lg p-2 text-xs font-bold text-blue-900"
+                    className="w-full border border-slate-200 rounded-lg p-2 text-xs font-bold text-primary"
                   />
                 </div>
               </div>
@@ -4660,7 +4660,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                   className="w-full text-xs text-slate-700 cursor-pointer"
                 />
                 {newPtsForm.archivo_nombre && (
-                  <p className="text-[10px] text-emerald-700 font-bold flex items-center gap-1">
+                  <p className="text-xs text-emerald-700 font-bold flex items-center gap-1">
                     <span>✓ Archivo listo: {newPtsForm.archivo_nombre} ({newPtsForm.archivo_tamano})</span>
                   </p>
                 )}
