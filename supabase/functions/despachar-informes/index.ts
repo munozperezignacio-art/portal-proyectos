@@ -3,6 +3,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { buildExecutiveReportHtml } from "./executiveReportHtml.ts";
 import { interpretScheduledReport } from "./scheduledReportAI.ts";
 
+class ReportConfigurationError extends Error {}
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -173,8 +175,6 @@ Deno.serve(async (req) => {
         personnel: personnel || [],
         periodDays,
       });
-      const ai = await interpretScheduledReport(db, s, report.indicators, names, from);
-      const finalHtml = `${report.html}${ai.html}`;
       const roleSet = new Set(s.destinatarios_roles || []),
         idSet = new Set((s.destinatarios_usuarios || []).map(String));
       const recipients = [
@@ -190,8 +190,10 @@ Deno.serve(async (req) => {
       const shouldEmail = s.incluir_correo !== false;
       const resendApiKey = Deno.env.get("RESEND_API_KEY");
       if (shouldEmail && !resendApiKey)
-        throw new Error("Resend no está configurado");
-      if (shouldEmail && !recipients.length) throw new Error("Sin destinatarios");
+        throw new ReportConfigurationError("Resend no está configurado");
+      if (shouldEmail && !recipients.length) throw new ReportConfigurationError("Sin destinatarios");
+      const ai = await interpretScheduledReport(db, s, report.indicators, names, from);
+      const finalHtml = `${report.html}${ai.html}`;
       const response = shouldEmail ? await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
@@ -237,10 +239,12 @@ Deno.serve(async (req) => {
         .eq("id", s.id);
       results.push({ id: s.id, ok: true });
     } catch (e) {
-      await db.from("informes_programaciones").update({
-        proxima_ejecucion: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
-        updated_at: new Date().toISOString(),
-      }).eq("id", s.id).eq("proxima_ejecucion", claimedNextRun);
+      if (!(e instanceof ReportConfigurationError)) {
+        await db.from("informes_programaciones").update({
+          proxima_ejecucion: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+          updated_at: new Date().toISOString(),
+        }).eq("id", s.id).eq("proxima_ejecucion", claimedNextRun);
+      }
       await db
         .from("informes_ejecuciones")
         .insert({

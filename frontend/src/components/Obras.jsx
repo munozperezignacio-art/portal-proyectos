@@ -1,6 +1,7 @@
 import WorkFleetStatistics from './WorkFleetStatistics';
 import { companyLogoSrc } from '../utils/companyLogo';
 import { uploadFile, uploadDataUrl, removeUploaded, parseFileRef, signFileRefs, isDataUrl, fileMime } from '../utils/storedFiles';
+import { formatAttendanceHours } from '../utils/attendanceHoursFormat';
 import WorkFormsQr from './WorkFormsQr';
 import WorkMaterialsHistory from './WorkMaterialsHistory';
 import {FORM_SUMMARY, RESPONSE_SUMMARY, allChecklistPages, summaryForm, summaryResponse, historicalPreventionForm, loadChecklistDetail} from '../utils/checklistHistory';
@@ -2843,7 +2844,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               <td style="padding:10px; text-align:center;">${firmaImg}</td>
               <td style="padding:10px; font-family:monospace; font-weight:bold; color:#334155;">${a.salida || '18:00'}</td>
               <td style="padding:10px; text-align:center;">${firmaImg}</td>
-              <td style="padding:10px; font-weight:bold; color:#047857;">${a.horas_extras_auto || 0} hrs</td>
+              <td style="padding:10px; font-weight:bold; color:#047857;">${formatAttendanceHours(a.horas_extras_auto)} hrs</td>
             </tr>
           `;
         }).join('');
@@ -4251,7 +4252,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                       <span className="text-xs bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded-md font-bold border border-emerald-200">✓ Digital (QR)</span>
                                     )}
                                   </td>
-                                  <td className="p-2 font-bold text-emerald-700">{a.horas_extras_auto || 0} hrs</td>
+                                  <td className="p-2 font-bold text-emerald-700">{formatAttendanceHours(a.horas_extras_auto)} hrs</td>
                                 </tr>
                               );
                             })
