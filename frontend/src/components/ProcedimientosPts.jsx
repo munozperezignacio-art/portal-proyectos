@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Plus, Settings, Pencil, FilePlus2, History, Trash2, FileText } from 'lucide-react';
+import { BookOpen, Plus, Settings, Pencil, FilePlus2, History, Trash2, Download } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { sendSystemEmail } from '../utils/emailService';
 import { removeUploaded, uploadFile, openStoredFile, parseFileRef, fileMime } from '../utils/storedFiles';
-import { ALL_DEPARTMENTS, departmentTabs, filterByDepartment, alertRecipients, alertScopeLabel, alertEmail, chunk, parseEmails } from '../utils/ptsDepartments';
+import { ALL_DEPARTMENTS, workAreas, departmentTabs, filterByDepartment, alertRecipients, alertScopeLabel, alertEmail, chunk, parseEmails } from '../utils/ptsDepartments';
 
 // Botón de ícono con leyenda al pasar el mouse (o al enfocarlo con teclado).
 function IconButton({ label, icon: Icon, onClick, disabled, tone = 'default' }) {
@@ -51,7 +51,38 @@ function ScopePicker({ name, value, departments, onChange, disabled }) {
   );
 }
 
-function SettingsModal({ company, departments, alerts, onClose, onSaved, notify }) {
+// Áreas de obra que cubre un departamento (las mismas de «Área / Especialidad» en la ficha de obra).
+function AreaPicker({ departmentName, value, options, onChange, disabled }) {
+  const [draft, setDraft] = useState('');
+  const has = area => value.some(item => item.trim().toLowerCase() === area.trim().toLowerCase());
+  const add = area => { const clean = area.trim(); if (clean && !has(clean)) onChange([...value, clean]); setDraft(''); };
+  const available = options.filter(area => !has(area));
+  const listId = `pts-areas-${departmentName.replace(/\W+/g, '-')}`;
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[11px] font-bold uppercase text-slate-500">Áreas:</span>
+        {value.map(area => (
+          <span key={area} className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-900 border border-sky-200">
+            {area}
+            <button type="button" aria-label={`Quitar área ${area}`} disabled={disabled} onClick={() => onChange(value.filter(item => item !== area))} className="text-sky-500 hover:text-red-600 cursor-pointer">✕</button>
+          </span>
+        ))}
+        {!value.length && <span className="text-xs italic text-slate-400">Sin áreas: sus PTS no aparecen en ninguna obra</span>}
+      </div>
+      <div className="flex gap-2">
+        <input type="text" list={listId} value={draft} disabled={disabled} onChange={e => { const v = e.target.value; if (available.some(a => a === v)) add(v); else setDraft(v); }}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(draft); } }}
+          aria-label={`Agregar área a ${departmentName}`} placeholder={available.length ? 'Elige o escribe un área de obra…' : 'Escribe un área de obra…'}
+          className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white p-1.5 text-xs" />
+        <datalist id={listId}>{available.map(area => <option key={area} value={area} />)}</datalist>
+        <button type="button" disabled={disabled || !draft.trim()} onClick={() => add(draft)} className="rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-primary cursor-pointer disabled:opacity-40">Agregar área</button>
+      </div>
+    </div>
+  );
+}
+
+function SettingsModal({ company, departments, alerts, areaOptions, onClose, onSaved, notify }) {
   const [section, setSection] = useState('departamentos');
   const [rows, setRows] = useState(departments);
   const [newName, setNewName] = useState('');
@@ -63,7 +94,7 @@ function SettingsModal({ company, departments, alerts, onClose, onSaved, notify 
     const nombre = newName.trim();
     if (!nombre) return;
     setBusy(true);
-    const { data, error } = await supabase.from('prevencion_departamentos').insert({ empresa: company, nombre }).select().single();
+    const { data, error } = await supabase.from('prevencion_departamentos').insert({ empresa: company, nombre, areas: [] }).select().single();
     setBusy(false);
     if (error) return notify(error.code === '23505' ? 'Ya existe un departamento con ese nombre.' : 'No se pudo crear el departamento. Revisa tus permisos.');
     setRows(prev => [...prev, data]); setNewName('');
@@ -75,7 +106,7 @@ function SettingsModal({ company, departments, alerts, onClose, onSaved, notify 
     if (!nombre) return notify('El departamento necesita un nombre.');
     setBusy(true);
     const { data, error } = await supabase.from('prevencion_departamentos')
-      .update({ nombre, updated_at: new Date().toISOString() })
+      .update({ nombre, areas: row.areas || [], updated_at: new Date().toISOString() })
       .eq('id', row.id).eq('empresa', company).select().single();
     setBusy(false);
     if (error) return notify(error.code === '23505' ? 'Ya existe un departamento con ese nombre.' : 'No se pudo guardar el departamento. Revisa tus permisos.');
@@ -138,7 +169,7 @@ function SettingsModal({ company, departments, alerts, onClose, onSaved, notify 
 
         {section === 'departamentos' ? (
           <section className="space-y-3">
-            <p className="text-xs text-slate-500">Cada departamento tiene su pestaña en la biblioteca de procedimientos.</p>
+            <p className="text-xs text-slate-500">Cada departamento tiene su pestaña en la biblioteca. Sus áreas son las de «Área / Especialidad» en la ficha de obra: cada obra muestra en su Prevención los procedimientos de los departamentos que incluyen su área.</p>
             <div className="flex gap-2">
               <input type="text" value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addDepartment(); } }}
                 aria-label="Nombre del nuevo departamento" placeholder="Ej. Mantención, Operaciones, Calidad…" maxLength={80}
@@ -148,15 +179,20 @@ function SettingsModal({ company, departments, alerts, onClose, onSaved, notify 
             {!rows.length && <p className="rounded-lg bg-slate-50 p-3 text-center text-xs text-slate-500">Aún no hay departamentos.</p>}
             <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
               {rows.map(row => {
-                const changed = original(row.id)?.nombre !== row.nombre;
+                const before = original(row.id);
+                const changed = before?.nombre !== row.nombre || JSON.stringify(before?.areas || []) !== JSON.stringify(row.areas || []);
                 return (
-                  <li key={row.id} className="flex items-center gap-2 p-2">
-                    <input type="text" value={row.nombre} maxLength={80} onChange={e => setRows(prev => prev.map(item => item.id === row.id ? { ...item, nombre: e.target.value } : item))}
-                      onKeyDown={e => { if (e.key === 'Enter' && changed) { e.preventDefault(); saveDepartment(row); } }}
-                      aria-label={`Nombre del departamento ${original(row.id)?.nombre || row.nombre}`}
-                      className="min-w-0 flex-1 rounded-lg border border-transparent p-2 text-xs font-bold hover:border-slate-200 focus:border-slate-300" />
-                    {changed && <button type="button" disabled={busy} onClick={() => saveDepartment(row)} className="rounded-lg border border-primary px-2.5 py-1 text-xs font-bold text-primary cursor-pointer disabled:opacity-50">Guardar</button>}
-                    <IconButton label="Eliminar departamento" icon={Trash2} tone="danger" disabled={busy} onClick={() => deleteDepartment(row)} />
+                  <li key={row.id} className="space-y-2 p-3">
+                    <div className="flex items-center gap-2">
+                      <input type="text" value={row.nombre} maxLength={80} onChange={e => setRows(prev => prev.map(item => item.id === row.id ? { ...item, nombre: e.target.value } : item))}
+                        onKeyDown={e => { if (e.key === 'Enter' && changed) { e.preventDefault(); saveDepartment(row); } }}
+                        aria-label={`Nombre del departamento ${before?.nombre || row.nombre}`}
+                        className="min-w-0 flex-1 rounded-lg border border-transparent p-1.5 text-xs font-bold hover:border-slate-200 focus:border-slate-300" />
+                      {changed && <button type="button" disabled={busy} onClick={() => saveDepartment(row)} className="rounded-lg bg-primary px-2.5 py-1 text-xs font-bold text-white cursor-pointer disabled:opacity-50">Guardar</button>}
+                      <IconButton label="Eliminar departamento" icon={Trash2} tone="danger" disabled={busy} onClick={() => deleteDepartment(row)} />
+                    </div>
+                    <AreaPicker departmentName={before?.nombre || row.nombre} value={row.areas || []} options={areaOptions} disabled={busy}
+                      onChange={areas => setRows(prev => prev.map(item => item.id === row.id ? { ...item, areas } : item))} />
                   </li>
                 );
               })}
@@ -205,6 +241,7 @@ export default function ProcedimientosPts({ user, canView, canCreate, canEdit, c
   const [procedures, setProcedures] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [alerts, setAlerts] = useState([]);
+  const [areaOptions, setAreaOptions] = useState([]);
   const [tab, setTab] = useState(ALL_DEPARTMENTS);
   const [modal, setModal] = useState(false);
   const [source, setSource] = useState(null);
@@ -217,16 +254,18 @@ export default function ProcedimientosPts({ user, canView, canCreate, canEdit, c
     if (!ready || !canView) return;
     let active = true;
     (async () => {
-      const [list, deps, conf] = await Promise.all([
+      const [list, deps, conf, works] = await Promise.all([
         supabase.from('prevencion_procedimientos').select('*').eq('empresa', company).order('codigo'),
         supabase.from('prevencion_departamentos').select('*').eq('empresa', company).order('nombre'),
         supabase.from('prevencion_pts_alertas').select('*').eq('empresa', company).order('correo'),
+        supabase.from('obras').select('tipo').eq('empresa', company),
       ]);
       if (!active) return;
       if (list.error) console.error('No fue posible cargar los procedimientos:', list.error);
       setProcedures(list.data || []);
       setDepartments(deps.error ? [] : deps.data || []);
       setAlerts(conf.error ? [] : conf.data || []);
+      setAreaOptions(works.error ? [] : workAreas(works.data));
     })();
     return () => { active = false; };
   }, [company, user?.id, ready, canView]);
@@ -371,7 +410,6 @@ export default function ProcedimientosPts({ user, canView, canCreate, canEdit, c
                   <th className="p-2.5">Área</th>
                   <th className="p-2.5">Departamento</th>
                   <th className="p-2.5">Versión</th>
-                  <th className="p-2.5">Documento</th>
                   <th className="p-2.5 text-right">Acciones</th>
                 </tr>
               </thead>
@@ -469,7 +507,7 @@ export default function ProcedimientosPts({ user, canView, canCreate, canEdit, c
       )}
 
       {showSettings && (
-        <SettingsModal company={company} departments={departments} alerts={alerts} notify={notify} onClose={() => setShowSettings(false)}
+        <SettingsModal company={company} departments={departments} alerts={alerts} areaOptions={areaOptions} notify={notify} onClose={() => setShowSettings(false)}
           onSaved={({ alerts: nextAlerts, departments: nextDepartments, removedDepartment }) => {
             if (nextAlerts) setAlerts(nextAlerts);
             if (nextDepartments) setDepartments([...nextDepartments].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')));
@@ -493,29 +531,21 @@ function PtsRow({ item, departmentName, canEdit, canDelete, versions, onEdit, on
             : <span className="whitespace-nowrap text-slate-400 italic">Sin departamento</span>}
         </td>
         <td className="whitespace-nowrap p-2.5 font-bold text-primary">{item.version || 'v1.0'}</td>
-        <td className="p-2.5">
-          {item.archivo_base64 ? (
-            <button type="button" onClick={onOpen} title={`${item.archivo_nombre || 'Ver PTS'}${item.archivo_tamano ? ` (${item.archivo_tamano})` : ''}`}
-              className="inline-flex max-w-[240px] items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 font-semibold text-rose-900 hover:bg-rose-100 cursor-pointer">
-              <FileText className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{item.archivo_nombre || 'Ver PTS'}</span>
-            </button>
-          ) : <span className="italic text-slate-400">Sin archivo</span>}
-        </td>
         <td className="whitespace-nowrap p-2.5">
           <div className="flex justify-end gap-0.5">
+            <IconButton label="Descargar última versión" icon={Download} tone="primary" disabled={!item.archivo_base64} onClick={onOpen} />
+            <IconButton label="Historial de versiones" icon={History} onClick={onHistory} />
             {canEdit && <>
-              <IconButton label="Editar" icon={Pencil} tone="primary" onClick={onEdit} />
-              <IconButton label="Nueva versión" icon={FilePlus2} tone="primary" onClick={onRevision} />
+              <IconButton label="Editar" icon={Pencil} onClick={onEdit} />
+              <IconButton label="Nueva versión" icon={FilePlus2} onClick={onRevision} />
             </>}
-            <IconButton label="Historial" icon={History} onClick={onHistory} />
             <IconButton label="Eliminar" icon={Trash2} tone="danger" disabled={!canDelete} onClick={onDelete} />
           </div>
         </td>
       </tr>
       {versions && (
         <tr className="bg-slate-50/70">
-          <td colSpan={7} className="px-4 py-2">
+          <td colSpan={6} className="px-4 py-2">
             <span className="mr-2 text-[11px] font-bold uppercase text-slate-500">Versiones anteriores de {item.codigo}:</span>
             {versions.length === 0 ? <span className="text-xs text-slate-500">Sin versiones anteriores</span>
               : versions.map(v => <button key={v.id} type="button" disabled={!v.archivo_nombre} onClick={() => onDownloadVersion(v)} className="mr-3 text-xs font-semibold text-primary hover:underline disabled:text-slate-400 disabled:no-underline cursor-pointer">Versión {v.version} · {v.archivo_nombre || 'Sin adjunto'}</button>)}

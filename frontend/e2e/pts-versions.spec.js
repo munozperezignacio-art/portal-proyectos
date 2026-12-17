@@ -145,6 +145,28 @@ test('el aviso respeta los departamentos elegidos por cada correo',async({page})
   expect(await page.evaluate(()=>window.mails[1].to)).toEqual(['hse@prueba.cl']);
 });
 
+test('departamentos con áreas de obra: se eligen de la ficha y se guardan',async({page})=>{
+  await open(page);
+  await page.getByRole('button',{name:'Configuraciones'}).click();
+  const mant=page.getByRole('listitem').filter({has:page.getByLabel('Agregar área a Mantención')});
+  await expect(mant.getByRole('button',{name:'Quitar área Cimentaciones'})).toBeVisible();
+  await mant.getByLabel('Agregar área a Mantención').fill('Control de erosión');
+  await expect(mant.getByRole('button',{name:'Quitar área Control de erosión'})).toBeVisible();
+  await mant.getByRole('button',{name:'Quitar área Cimentaciones'}).click();
+  await mant.getByRole('button',{name:'Guardar'}).click();
+  await expect.poll(()=>page.evaluate(()=>window.db.prevencion_departamentos[0].areas)).toEqual(['Control de erosión']);
+  await expect(mant.getByRole('button',{name:'Guardar'})).toHaveCount(0);
+});
+
+test('sin columna de documento: se descarga la última versión desde las acciones',async({page})=>{
+  await open(page);
+  await expect(page.getByRole('columnheader',{name:'Documento'})).toHaveCount(0);
+  await expect(page.getByText('excavacion-v1.pdf')).toHaveCount(0);
+  const download=page.waitForEvent('download');
+  await obr(page).getByRole('button',{name:'Descargar última versión'}).click();
+  expect((await download).suggestedFilename()).toBe('excavacion-v1.pdf');
+});
+
 test('las acciones son íconos con leyenda al pasar el mouse',async({page,isMobile})=>{
   test.skip(isMobile,'Sin mouse en móvil');
   await open(page);

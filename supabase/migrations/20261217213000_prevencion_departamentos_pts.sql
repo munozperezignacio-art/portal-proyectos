@@ -7,6 +7,10 @@ create table public.prevencion_departamentos (
   id bigint generated always as identity primary key,
   empresa text not null,
   nombre text not null check (btrim(nombre) <> '' and length(nombre) <= 80),
+  -- Áreas de obra (obras.tipo, «Área / Especialidad» de la ficha) que cubre el
+  -- departamento. La prevención de cada obra muestra los PTS de los
+  -- departamentos que incluyen su área.
+  areas text[] not null default '{}' check (cardinality(areas) <= 50),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint prevencion_departamentos_id_empresa_key unique (id, empresa)

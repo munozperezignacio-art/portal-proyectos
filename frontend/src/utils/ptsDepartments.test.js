@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseEmails, filterByDepartment, departmentTabs, alertRecipients, alertScopeLabel, chunk, alertEmail, ALL_DEPARTMENTS, NO_DEPARTMENT} from './ptsDepartments.js';
+import {parseEmails, filterByDepartment, departmentTabs, alertRecipients, alertScopeLabel, chunk, alertEmail, workAreas, proceduresForWorkArea, ALL_DEPARTMENTS, NO_DEPARTMENT} from './ptsDepartments.js';
 
 const procedures = [{id: 1, departamento_id: 1}, {id: 2, departamento_id: null}, {id: 3, departamento_id: 2}, {id: 4, departamento_id: 99}];
 const departments = [{id: 1, nombre: 'Mantención'}, {id: 2, nombre: 'Operaciones'}];
@@ -42,4 +42,16 @@ test('el correo escapa el contenido', () => {
   const {subject, html} = alertEmail({mode: 'revision', procedure: {codigo: 'P-1', nombre: '<b>x</b>', version: 'v2'}, departmentName: 'Mantención'});
   assert.match(subject, /^Nueva versión de procedimiento: P-1/);
   assert.ok(html.includes('&lt;b&gt;x&lt;/b&gt;') && !html.includes('<b>x</b>'));
+});
+
+test('áreas de obra sin repetir', () => {
+  assert.deepEqual(workAreas([{tipo: 'Cimentaciones'}, {tipo: ' cimentaciones '}, {tipo: null}, {tipo: 'Control de erosión'}]), ['Cimentaciones', 'Control de erosión']);
+});
+
+test('la obra ve los PTS de los departamentos con su área y los sin departamento', () => {
+  const deps = [{id: 1, areas: ['Cimentaciones']}, {id: 2, areas: ['Edificación', 'cimentaciones']}, {id: 3, areas: []}];
+  const pts = [{id: 'a', departamento_id: 1}, {id: 'b', departamento_id: 2}, {id: 'c', departamento_id: 3}, {id: 'd', departamento_id: null}];
+  assert.deepEqual(proceduresForWorkArea(pts, deps, 'Cimentaciones').map(p => p.id), ['a', 'b', 'd']);
+  assert.deepEqual(proceduresForWorkArea(pts, deps, 'Edificación').map(p => p.id), ['b', 'd']);
+  assert.deepEqual(proceduresForWorkArea(pts, deps, '').map(p => p.id), ['d']);
 });
