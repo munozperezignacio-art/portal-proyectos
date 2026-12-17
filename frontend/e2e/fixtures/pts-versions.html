@@ -5,10 +5,13 @@ import {supabase} from '../../src/supabaseClient.js';
 import '../../src/index.css';
 // Base en memoria que imita la tabla de PTS y el trigger de supabase/schema/pts-versiones.sql.
 const readonly=location.search.includes('readonly');
-const permisos={'prevencion.registros.ver':true,'prevencion.registros.crear':!readonly,'prevencion.registros.editar':!readonly,'prevencion.registros.eliminar':!readonly};
+const permisos={'prevencion.registros.ver':true,'prevencion.registros.crear':!readonly,'prevencion.registros.editar':!readonly,'prevencion.registros.eliminar':!readonly,'prevencion.registros.configurar':!readonly,'prevencion.registros.enviar':!readonly};
 const user={id:999,empresa:'PRUEBA',rol:'Prevención',permisos,modulos:'prevencion',submenus:''};
 let clock=0;const stamp=()=>`2026-12-14T10:00:${String(++clock).padStart(2,'0')}.000000+00:00`;
-const db={prevencion_procedimientos:[{id:1,empresa:'PRUEBA',codigo:'PTS-OBR-001',nombre:'Excavación',area:'Construcción',version:'v1.0',obra_nombre:'Sin Asignar (Biblioteca Corporativa)',archivo_nombre:'excavacion-v1.pdf',archivo_base64:'data:application/pdf;base64,djE=',archivo_tamano:'0.1 MB',fecha:'2026-12-01',updated_at:stamp()}],pts_versiones:[]};
+const db={prevencion_procedimientos:[{id:1,empresa:'PRUEBA',codigo:'PTS-OBR-001',nombre:'Excavación',area:'Construcción',version:'v1.0',obra_nombre:'Sin Asignar (Biblioteca Corporativa)',archivo_nombre:'excavacion-v1.pdf',archivo_base64:'data:application/pdf;base64,djE=',archivo_tamano:'0.1 MB',fecha:'2026-12-01',departamento_id:null,updated_at:stamp()},{id:2,empresa:'PRUEBA',codigo:'PTS-MAN-001',nombre:'Cambio de aceite',area:'Mantención',version:'v2.0',obra_nombre:null,archivo_nombre:'aceite.pdf',archivo_base64:'data:application/pdf;base64,djE=',archivo_tamano:'0.1 MB',fecha:'2026-12-01',departamento_id:1,updated_at:stamp()}],pts_versiones:[],
+ prevencion_departamentos:[{id:1,empresa:'PRUEBA',nombre:'Mantención',correos:['mantencion@prueba.cl']}],prevencion_pts_config:[{empresa:'PRUEBA',correos_alerta:['hse@prueba.cl']}]};
+window.mails=[];
+Object.defineProperty(supabase,'functions',{configurable:true,value:{async invoke(name,{body}){window.mails.push({name,...body});return {data:{success:true},error:null};}}});
 window.db=db;window.calls=[];window.staleNext=false;
 supabase.from=table=>{
  const call={table,op:'select',filters:[]};window.calls.push(call);
@@ -17,6 +20,7 @@ supabase.from=table=>{
   if(table==='usuarios')return {data:user};
   const rows=db[table];if(!rows)return {data:[]};
   const match=row=>call.filters.every(([key,value])=>String(row[key])===String(value));
+  if(call.op==='upsert'){const row=rows.find(r=>r.empresa===call.payload.empresa);if(row){Object.assign(row,call.payload);return {data:{...row}};}rows.push({...call.payload});return {data:{...call.payload}};}
   if(call.op==='insert'){const row={id:rows.length+1,updated_at:stamp(),...call.payload};rows.push(row);return {data:row};}
   if(call.op==='update'){
    if(window.staleNext){window.staleNext=false;return {error:{code:'PGRST116',message:'0 rows'}};}
@@ -33,7 +37,7 @@ supabase.from=table=>{
   const found=rows.filter(match).map(pick);if(call.desc)found.reverse();
   return {data:call.single?found[0]??null:found,error:call.single&&!found.length?{code:'PGRST116'}:null};
  };
- const query={select(fields){if(call.op==='select')call.fields=fields;return this;},insert(payload){call.op='insert';call.payload=payload;return this;},update(payload){call.op='update';call.payload=payload;return this;},delete(){call.op='delete';return this;},
+ const query={select(fields){if(call.op==='select')call.fields=fields;return this;},insert(payload){call.op='insert';call.payload=payload;return this;},upsert(payload){call.op='upsert';call.payload=payload;return this;},update(payload){call.op='update';call.payload=payload;return this;},delete(){call.op='delete';return this;},
   eq(...args){call.filters.push(args);return this;},order(_,options){call.desc=options?.ascending===false;return this;},range(){return this;},in(){return this;},limit(){return this;},single(){call.single=true;return this;},maybeSingle(){call.single=true;return this;},
   then(resolve,reject){return Promise.resolve().then(run).then(resolve,reject);}};
  return query;
