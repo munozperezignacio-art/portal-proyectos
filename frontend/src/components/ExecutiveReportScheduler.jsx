@@ -327,7 +327,10 @@ export default function ExecutiveReportScheduler({
   };
   const buildEvm = async (schedule, strict = false) => {
     const d = await collect(schedule, strict);
+    const { data: marginRows } = d.selected.length ? await supabase.from("obras").select("nombre,margen_presupuestado_pct").eq("empresa", user.empresa).in("nombre", d.selected) : { data: [] };
+    const margins = Object.fromEntries((marginRows || []).map((row) => [row.nombre, row.margen_presupuestado_pct]));
     const report = buildExecutiveReportHtml({
+      margins,
       schedule,
       company: user.empresa,
       selected: d.selected,

@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 test('unallocated imported OC contributes net cost in statistics',async({page})=>{
   await page.goto('/e2e/fixtures/project-profile.html?budget&importedOC');
   await page.getByRole('button',{name:/Estatus de la Obra/}).click();
-  await page.getByRole('button',{name:/Control Ejecutivo/}).click();
+  await page.getByRole('button',{name:/Resumen y prioridades/}).click();
   const summary=page.getByRole('region',{name:'Costos registrados en estadísticas'});
   await expect(summary.getByText('$15.700.000',{exact:true})).toHaveCount(2);
   await page.getByRole('button',{name:/Costos & EVM/}).click();
