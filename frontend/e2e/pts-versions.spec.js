@@ -103,22 +103,46 @@ test('editar permite asignar departamento y avisa a los correos configurados',as
   await expect(page.getByText('PTS-OBR-001')).toBeVisible();
 });
 
-test('configuraciones crea departamentos con sus correos y quedan como pestaña',async({page})=>{
+test('configuraciones en pestañas: departamentos y correos que notifican a todos o a algunos',async({page})=>{
   await open(page);
   await page.getByRole('button',{name:'Configuraciones'}).click();
+  await expect(page.getByRole('tab',{name:/Departamentos/,selected:true})).toBeVisible();
   await page.getByLabel('Nombre del nuevo departamento').fill('Operaciones');
   await page.getByRole('button',{name:'Crear departamento'}).click();
-  await page.getByLabel('Agregar correo a Correos de Operaciones').fill('ops@prueba.cl');
-  await page.getByRole('button',{name:'Agregar'}).last().click();
-  await page.getByRole('button',{name:'Guardar departamento'}).last().click();
-  await page.getByLabel('Agregar correo a Correos generales').fill('gerencia@prueba.cl');
-  await page.getByRole('button',{name:'Agregar'}).first().click();
-  await page.getByRole('button',{name:'Guardar correos generales'}).click();
-  const state=await page.evaluate(()=>({deps:window.db.prevencion_departamentos,conf:window.db.prevencion_pts_config}));
-  expect(state.deps.find(d=>d.nombre==='Operaciones').correos).toEqual(['ops@prueba.cl']);
-  expect(state.conf[0].correos_alerta).toEqual(['hse@prueba.cl','gerencia@prueba.cl']);
+  await page.getByLabel('Nombre del nuevo departamento').fill('Calidad');
+  await page.getByRole('button',{name:'Crear departamento'}).click();
+  await expect.poll(()=>page.evaluate(()=>window.db.prevencion_departamentos.map(d=>d.nombre))).toEqual(['Mantención','Operaciones','Calidad']);
+
+  await page.getByRole('tab',{name:/Correos de alerta/}).click();
+  await expect(page.getByText('hse@prueba.cl',{exact:true})).toBeVisible();
+  await page.getByLabel('Nuevo correo de alerta').fill('ops@prueba.cl');
+  const nueva=page.locator('div').filter({has:page.getByLabel('Nuevo correo de alerta')}).last();
+  await nueva.getByLabel('Solo algunos').check();
+  await nueva.getByText('Operaciones').click();
+  await nueva.getByText('Calidad').click();
+  await page.getByRole('button',{name:'Agregar correo'}).click();
+  await expect.poll(()=>page.evaluate(()=>window.db.prevencion_pts_alertas.find(a=>a.correo==='ops@prueba.cl'))).toMatchObject({todos:false,departamento_ids:[2,3]});
+  await expect(page.getByText('Calidad, Operaciones',{exact:true})).toBeVisible();
+
+  const hse=page.getByRole('listitem').filter({hasText:'hse@prueba.cl'});
+  await hse.getByLabel('Solo algunos').check();
+  await hse.getByText('Mantención').click();
+  await expect.poll(()=>page.evaluate(()=>window.db.prevencion_pts_alertas[0])).toMatchObject({todos:false,departamento_ids:[1]});
+
   await page.getByRole('button',{name:'Cerrar configuraciones'}).click();
   await expect(page.getByRole('tab',{name:/Operaciones/})).toBeVisible();
+});
+
+test('el aviso respeta los departamentos elegidos por cada correo',async({page})=>{
+  await open(page);
+  await page.getByRole('row').filter({hasText:'PTS-MAN-001'}).getByRole('button',{name:'Editar',exact:true}).click();
+  await page.getByRole('button',{name:'Guardar cambios'}).click();
+  await expect.poll(()=>page.evaluate(()=>window.mails.length)).toBe(1);
+  expect((await page.evaluate(()=>window.mails[0].to)).sort()).toEqual(['hse@prueba.cl','mantencion@prueba.cl']);
+  await obr(page).getByRole('button',{name:'Editar',exact:true}).click();
+  await page.getByRole('button',{name:'Guardar cambios'}).click();
+  await expect.poll(()=>page.evaluate(()=>window.mails.length)).toBe(2);
+  expect(await page.evaluate(()=>window.mails[1].to)).toEqual(['hse@prueba.cl']);
 });
 
 test('las acciones son íconos con leyenda al pasar el mouse',async({page,isMobile})=>{

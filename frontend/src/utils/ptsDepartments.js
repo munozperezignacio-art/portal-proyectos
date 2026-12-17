@@ -36,10 +36,20 @@ export function departmentTabs(procedures, departments) {
   ];
 }
 
-/** Correos que reciben la alerta: los generales más los del departamento del procedimiento. */
-export function alertRecipients(config, departments, departmentId) {
-  const department = departments.find(item => String(item.id) === String(departmentId));
-  return [...new Set([...(config?.correos_alerta || []), ...(department?.correos || [])].map(email => String(email).trim().toLowerCase()).filter(Boolean))];
+/** Correos que reciben la alerta: los marcados para todos los departamentos y los que eligieron este departamento. */
+export function alertRecipients(alerts, departmentId) {
+  const target = departmentId == null || departmentId === '' ? null : Number(departmentId);
+  return [...new Set((alerts || [])
+    .filter(alert => alert.todos || (target != null && (alert.departamento_ids || []).map(Number).includes(target)))
+    .map(alert => String(alert.correo).trim().toLowerCase())
+    .filter(Boolean))];
+}
+
+/** Texto corto de a qué departamentos notifica un correo. */
+export function alertScopeLabel(alert, departments) {
+  if (alert.todos) return 'Todos los departamentos';
+  const names = departments.filter(d => (alert.departamento_ids || []).map(Number).includes(Number(d.id))).map(d => d.nombre);
+  return names.length ? names.join(', ') : 'Ningún departamento';
 }
 
 /** El servidor acepta hasta 10 destinatarios por correo. */

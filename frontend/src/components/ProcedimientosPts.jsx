@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Plus, Settings, Pencil, FilePlus2, History, Trash2, FileText, X } from 'lucide-react';
+import { BookOpen, Plus, Settings, Pencil, FilePlus2, History, Trash2, FileText } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { sendSystemEmail } from '../utils/emailService';
 import { removeUploaded, uploadFile, openStoredFile, parseFileRef, fileMime } from '../utils/storedFiles';
-import { ALL_DEPARTMENTS, departmentTabs, filterByDepartment, alertRecipients, alertEmail, chunk, parseEmails } from '../utils/ptsDepartments';
+import { ALL_DEPARTMENTS, departmentTabs, filterByDepartment, alertRecipients, alertScopeLabel, alertEmail, chunk, parseEmails } from '../utils/ptsDepartments';
 
 // Botón de ícono con leyenda al pasar el mouse (o al enfocarlo con teclado).
 function IconButton({ label, icon: Icon, onClick, disabled, tone = 'default' }) {
@@ -21,64 +21,53 @@ function IconButton({ label, icon: Icon, onClick, disabled, tone = 'default' }) 
   );
 }
 
-function EmailField({ label, help, value, onChange }) {
-  const [draft, setDraft] = useState('');
-  const add = () => {
-    const { valid } = parseEmails(draft);
-    if (valid.length) onChange([...new Set([...value, ...valid])]);
-    setDraft('');
-  };
-  const { invalid } = parseEmails(draft);
+// Alcance de un correo: todos los departamentos o solo los elegidos (varios).
+function ScopePicker({ name, value, departments, onChange, disabled }) {
+  const ids = (value.departamento_ids || []).map(Number);
+  const toggle = id => onChange({ todos: false, departamento_ids: ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id] });
   return (
-    <div className="space-y-1.5">
-      <label className="block text-[11px] font-bold uppercase text-slate-500">{label}</label>
-      {help && <p className="text-xs text-slate-500">{help}</p>}
-      <div className="flex flex-wrap gap-1.5">
-        {value.map(email => (
-          <span key={email} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-            {email}
-            <button type="button" aria-label={`Quitar ${email}`} onClick={() => onChange(value.filter(item => item !== email))} className="text-slate-400 hover:text-red-600 cursor-pointer"><X className="h-3 w-3" /></button>
-          </span>
-        ))}
-        {!value.length && <span className="text-xs italic text-slate-400">Sin correos</span>}
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-4 text-xs font-semibold text-slate-700">
+        <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name={name} checked={value.todos} disabled={disabled} onChange={() => onChange({ todos: true, departamento_ids: ids })} />Todos los departamentos</label>
+        <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name={name} checked={!value.todos} disabled={disabled} onChange={() => onChange({ todos: false, departamento_ids: ids })} />Solo algunos</label>
       </div>
-      <div className="flex gap-2">
-        <input type="text" value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}
-          aria-label={`Agregar correo a ${label}`} placeholder="correo@empresa.cl"
-          className="min-w-0 flex-1 rounded-lg border border-slate-200 p-2 text-xs" />
-        <button type="button" onClick={add} disabled={!draft.trim() || invalid.length > 0} className="rounded-lg border border-slate-200 px-3 text-xs font-bold text-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-40">Agregar</button>
-      </div>
-      {invalid.length > 0 && <p className="text-xs text-red-600">Correo no válido: {invalid.join(', ')}</p>}
+      {!value.todos && (
+        departments.length ? (
+          <div role="group" aria-label="Departamentos a notificar" className="flex flex-wrap gap-1.5">
+            {departments.map(d => {
+              const on = ids.includes(Number(d.id));
+              return (
+                <label key={d.id} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer ${on ? 'border-primary bg-primary/10 text-primary' : 'border-slate-200 bg-white text-slate-600'}`}>
+                  <input type="checkbox" className="sr-only" checked={on} disabled={disabled} onChange={() => toggle(Number(d.id))} />
+                  {on ? '✓ ' : ''}{d.nombre}
+                </label>
+              );
+            })}
+          </div>
+        ) : <p className="text-xs text-slate-500">Primero crea departamentos en la pestaña Departamentos.</p>
+      )}
+      {!value.todos && departments.length > 0 && !ids.length && <p className="text-xs text-amber-700">Elige al menos un departamento o este correo no recibirá avisos.</p>}
     </div>
   );
 }
 
-function SettingsModal({ company, departments, config, onClose, onSaved, notify }) {
-  const [general, setGeneral] = useState(config?.correos_alerta || []);
-  const [rows, setRows] = useState(departments.map(item => ({ ...item, correos: item.correos || [] })));
+function SettingsModal({ company, departments, alerts, onClose, onSaved, notify }) {
+  const [section, setSection] = useState('departamentos');
+  const [rows, setRows] = useState(departments);
   const [newName, setNewName] = useState('');
+  const [draft, setDraft] = useState({ correo: '', todos: true, departamento_ids: [] });
   const [busy, setBusy] = useState(false);
+  const original = id => departments.find(item => item.id === id);
 
-  const saveGeneral = async () => {
-    setBusy(true);
-    const { data, error } = await supabase.from('prevencion_pts_config')
-      .upsert({ empresa: company, correos_alerta: general, updated_at: new Date().toISOString() }, { onConflict: 'empresa' })
-      .select().single();
-    setBusy(false);
-    if (error) return notify('No se pudieron guardar los correos generales. Revisa tus permisos.');
-    onSaved({ config: data });
-    notify('Correos de alerta guardados con éxito.');
-  };
   const addDepartment = async () => {
     const nombre = newName.trim();
     if (!nombre) return;
     setBusy(true);
-    const { data, error } = await supabase.from('prevencion_departamentos').insert({ empresa: company, nombre, correos: [] }).select().single();
+    const { data, error } = await supabase.from('prevencion_departamentos').insert({ empresa: company, nombre }).select().single();
     setBusy(false);
     if (error) return notify(error.code === '23505' ? 'Ya existe un departamento con ese nombre.' : 'No se pudo crear el departamento. Revisa tus permisos.');
-    const next = [...rows, { ...data, correos: data.correos || [] }];
-    setRows(next); setNewName('');
-    onSaved({ departments: next });
+    setRows(prev => [...prev, data]); setNewName('');
+    onSaved({ departments: [...departments, data] });
     notify(`Departamento «${data.nombre}» creado con éxito.`);
   };
   const saveDepartment = async row => {
@@ -86,13 +75,12 @@ function SettingsModal({ company, departments, config, onClose, onSaved, notify 
     if (!nombre) return notify('El departamento necesita un nombre.');
     setBusy(true);
     const { data, error } = await supabase.from('prevencion_departamentos')
-      .update({ nombre, correos: row.correos, updated_at: new Date().toISOString() })
+      .update({ nombre, updated_at: new Date().toISOString() })
       .eq('id', row.id).eq('empresa', company).select().single();
     setBusy(false);
     if (error) return notify(error.code === '23505' ? 'Ya existe un departamento con ese nombre.' : 'No se pudo guardar el departamento. Revisa tus permisos.');
-    const next = rows.map(item => item.id === data.id ? { ...data, correos: data.correos || [] } : item);
-    setRows(next);
-    onSaved({ departments: next });
+    setRows(prev => prev.map(item => item.id === data.id ? data : item));
+    onSaved({ departments: departments.map(item => item.id === data.id ? data : item) });
     notify(`Departamento «${data.nombre}» guardado con éxito.`);
   };
   const deleteDepartment = async row => {
@@ -101,48 +89,106 @@ function SettingsModal({ company, departments, config, onClose, onSaved, notify 
     const { error } = await supabase.from('prevencion_departamentos').delete().eq('id', row.id).eq('empresa', company);
     setBusy(false);
     if (error) return notify('No se pudo eliminar el departamento. Revisa tus permisos.');
-    const next = rows.filter(item => item.id !== row.id);
-    setRows(next);
-    onSaved({ departments: next, removedDepartment: row.id });
+    setRows(prev => prev.filter(item => item.id !== row.id));
+    onSaved({
+      departments: departments.filter(item => item.id !== row.id),
+      alerts: alerts.map(a => ({ ...a, departamento_ids: (a.departamento_ids || []).filter(id => Number(id) !== Number(row.id)) })),
+      removedDepartment: row.id,
+    });
   };
-  const change = (id, patch) => setRows(prev => prev.map(item => item.id === id ? { ...item, ...patch } : item));
 
+  const { valid, invalid } = parseEmails(draft.correo);
+  const addAlert = async () => {
+    if (valid.length !== 1 || invalid.length) return notify('Escribe un correo válido.');
+    if (alerts.some(a => a.correo.toLowerCase() === valid[0])) return notify('Ese correo ya está en la lista.');
+    setBusy(true);
+    const { data, error } = await supabase.from('prevencion_pts_alertas')
+      .insert({ empresa: company, correo: valid[0], todos: draft.todos, departamento_ids: draft.todos ? [] : draft.departamento_ids }).select().single();
+    setBusy(false);
+    if (error) return notify(error.code === '23505' ? 'Ese correo ya está en la lista.' : 'No se pudo agregar el correo. Revisa tus permisos.');
+    onSaved({ alerts: [...alerts, data] });
+    setDraft({ correo: '', todos: true, departamento_ids: [] });
+  };
+  const updateAlert = async (alert, patch) => {
+    const next = { ...alert, ...patch };
+    onSaved({ alerts: alerts.map(a => a.id === alert.id ? next : a) });
+    const { error } = await supabase.from('prevencion_pts_alertas')
+      .update({ todos: next.todos, departamento_ids: next.todos ? [] : next.departamento_ids, updated_at: new Date().toISOString() })
+      .eq('id', alert.id).eq('empresa', company);
+    if (error) { onSaved({ alerts }); notify('No se pudo guardar el cambio. Revisa tus permisos.'); }
+  };
+  const deleteAlert = async alert => {
+    const { error } = await supabase.from('prevencion_pts_alertas').delete().eq('id', alert.id).eq('empresa', company);
+    if (error) return notify('No se pudo quitar el correo. Revisa tus permisos.');
+    onSaved({ alerts: alerts.filter(a => a.id !== alert.id) });
+  };
+
+  const tabClass = id => `-mb-px border-b-2 px-3 py-2 text-xs font-bold cursor-pointer ${section === id ? 'border-primary text-primary' : 'border-transparent text-slate-500 hover:text-slate-800'}`;
   return (
     <div className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-slate-900/60 p-2 backdrop-blur-sm sm:items-center sm:p-4">
       <div role="dialog" aria-modal="true" aria-labelledby="pts-config-title" className="my-auto w-full max-w-2xl rounded-2xl border border-slate-100 bg-white p-6 shadow-2xl">
-        <div className="mb-4 flex items-center justify-between border-b pb-2">
+        <div className="flex items-center justify-between">
           <h3 id="pts-config-title" className="text-sm font-extrabold text-slate-800">Configuraciones de procedimientos</h3>
           <button type="button" aria-label="Cerrar configuraciones" disabled={busy} onClick={onClose} className="text-sm font-bold text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
         </div>
+        <div role="tablist" aria-label="Secciones de configuración" className="mt-3 mb-4 flex gap-1 border-b border-slate-200">
+          <button type="button" role="tab" aria-selected={section === 'departamentos'} onClick={() => setSection('departamentos')} className={tabClass('departamentos')}>Departamentos <span className="ml-1 rounded-full bg-slate-100 px-1.5 text-[11px]">{departments.length}</span></button>
+          <button type="button" role="tab" aria-selected={section === 'correos'} onClick={() => setSection('correos')} className={tabClass('correos')}>Correos de alerta <span className="ml-1 rounded-full bg-slate-100 px-1.5 text-[11px]">{alerts.length}</span></button>
+        </div>
 
-        <section className="space-y-3 rounded-xl border border-slate-200 p-4">
-          <h4 className="text-xs font-extrabold uppercase text-slate-700">Alertas de actualización</h4>
-          <EmailField label="Correos generales" help="Reciben el aviso de cualquier procedimiento o documento nuevo, editado o con nueva versión." value={general} onChange={setGeneral} />
-          <div className="flex justify-end"><button type="button" disabled={busy} onClick={saveGeneral} className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50">Guardar correos generales</button></div>
-        </section>
-
-        <section className="mt-4 space-y-3 rounded-xl border border-slate-200 p-4">
-          <h4 className="text-xs font-extrabold uppercase text-slate-700">Departamentos</h4>
-          <p className="text-xs text-slate-500">Cada departamento tiene su pestaña en la biblioteca. Sus correos reciben los avisos de los procedimientos de ese departamento.</p>
-          <div className="flex gap-2">
-            <input type="text" value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addDepartment(); } }}
-              aria-label="Nombre del nuevo departamento" placeholder="Ej. Mantención, Operaciones, Calidad…" maxLength={80}
-              className="min-w-0 flex-1 rounded-lg border border-slate-200 p-2 text-xs" />
-            <button type="button" disabled={busy || !newName.trim()} onClick={addDepartment} className="inline-flex items-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50"><Plus className="h-3.5 w-3.5" />Crear departamento</button>
-          </div>
-          {!rows.length && <p className="rounded-lg bg-slate-50 p-3 text-center text-xs text-slate-500">Aún no hay departamentos.</p>}
-          {rows.map(row => (
-            <div key={row.id} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
-              <div className="flex items-center gap-2">
-                <input type="text" value={row.nombre} maxLength={80} onChange={e => change(row.id, { nombre: e.target.value })} aria-label={`Nombre del departamento ${row.nombre}`}
-                  className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white p-2 text-xs font-bold" />
-                <IconButton label="Eliminar departamento" icon={Trash2} tone="danger" disabled={busy} onClick={() => deleteDepartment(row)} />
-              </div>
-              <EmailField label={`Correos de ${row.nombre || 'este departamento'}`} value={row.correos} onChange={correos => change(row.id, { correos })} />
-              <div className="flex justify-end"><button type="button" disabled={busy} onClick={() => saveDepartment(row)} className="rounded-xl border border-primary px-3 py-1.5 text-xs font-bold text-primary cursor-pointer disabled:opacity-50">Guardar departamento</button></div>
+        {section === 'departamentos' ? (
+          <section className="space-y-3">
+            <p className="text-xs text-slate-500">Cada departamento tiene su pestaña en la biblioteca de procedimientos.</p>
+            <div className="flex gap-2">
+              <input type="text" value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addDepartment(); } }}
+                aria-label="Nombre del nuevo departamento" placeholder="Ej. Mantención, Operaciones, Calidad…" maxLength={80}
+                className="min-w-0 flex-1 rounded-lg border border-slate-200 p-2 text-xs" />
+              <button type="button" disabled={busy || !newName.trim()} onClick={addDepartment} className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50"><Plus className="h-3.5 w-3.5" />Crear departamento</button>
             </div>
-          ))}
-        </section>
+            {!rows.length && <p className="rounded-lg bg-slate-50 p-3 text-center text-xs text-slate-500">Aún no hay departamentos.</p>}
+            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+              {rows.map(row => {
+                const changed = original(row.id)?.nombre !== row.nombre;
+                return (
+                  <li key={row.id} className="flex items-center gap-2 p-2">
+                    <input type="text" value={row.nombre} maxLength={80} onChange={e => setRows(prev => prev.map(item => item.id === row.id ? { ...item, nombre: e.target.value } : item))}
+                      onKeyDown={e => { if (e.key === 'Enter' && changed) { e.preventDefault(); saveDepartment(row); } }}
+                      aria-label={`Nombre del departamento ${original(row.id)?.nombre || row.nombre}`}
+                      className="min-w-0 flex-1 rounded-lg border border-transparent p-2 text-xs font-bold hover:border-slate-200 focus:border-slate-300" />
+                    {changed && <button type="button" disabled={busy} onClick={() => saveDepartment(row)} className="rounded-lg border border-primary px-2.5 py-1 text-xs font-bold text-primary cursor-pointer disabled:opacity-50">Guardar</button>}
+                    <IconButton label="Eliminar departamento" icon={Trash2} tone="danger" disabled={busy} onClick={() => deleteDepartment(row)} />
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : (
+          <section className="space-y-3">
+            <p className="text-xs text-slate-500">Reciben un aviso cuando un procedimiento o documento se registra, se edita o tiene nueva versión. Elige si cada correo recibe los avisos de todos los departamentos o solo de algunos.</p>
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+              <input type="email" value={draft.correo} onChange={e => setDraft({ ...draft, correo: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addAlert(); } }}
+                aria-label="Nuevo correo de alerta" placeholder="correo@empresa.cl" className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs" />
+              {draft.correo.trim() && invalid.length > 0 && <p className="text-xs text-red-600">Correo no válido.</p>}
+              <ScopePicker name="pts-alerta-nueva" value={draft} departments={departments} onChange={patch => setDraft({ ...draft, ...patch })} />
+              <div className="flex justify-end"><button type="button" disabled={busy || valid.length !== 1 || invalid.length > 0} onClick={addAlert} className="inline-flex items-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50"><Plus className="h-3.5 w-3.5" />Agregar correo</button></div>
+            </div>
+            {!alerts.length && <p className="rounded-lg bg-slate-50 p-3 text-center text-xs text-slate-500">Aún no hay correos de alerta.</p>}
+            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+              {alerts.map(alert => (
+                <li key={alert.id} className="space-y-2 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-slate-800">{alert.correo}</p>
+                      <p className="text-[11px] text-slate-500">{alertScopeLabel(alert, departments)}</p>
+                    </div>
+                    <IconButton label={`Quitar ${alert.correo}`} icon={Trash2} tone="danger" onClick={() => deleteAlert(alert)} />
+                  </div>
+                  <ScopePicker name={`pts-alerta-${alert.id}`} value={alert} departments={departments} onChange={patch => updateAlert(alert, patch)} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </div>
   );
@@ -158,7 +204,7 @@ export default function ProcedimientosPts({ user, canView, canCreate, canEdit, c
   const company = user?.empresa || 'Obraxis';
   const [procedures, setProcedures] = useState([]);
   const [departments, setDepartments] = useState([]);
-  const [config, setConfig] = useState(null);
+  const [alerts, setAlerts] = useState([]);
   const [tab, setTab] = useState(ALL_DEPARTMENTS);
   const [modal, setModal] = useState(false);
   const [source, setSource] = useState(null);
@@ -174,13 +220,13 @@ export default function ProcedimientosPts({ user, canView, canCreate, canEdit, c
       const [list, deps, conf] = await Promise.all([
         supabase.from('prevencion_procedimientos').select('*').eq('empresa', company).order('codigo'),
         supabase.from('prevencion_departamentos').select('*').eq('empresa', company).order('nombre'),
-        supabase.from('prevencion_pts_config').select('*').eq('empresa', company).maybeSingle(),
+        supabase.from('prevencion_pts_alertas').select('*').eq('empresa', company).order('correo'),
       ]);
       if (!active) return;
       if (list.error) console.error('No fue posible cargar los procedimientos:', list.error);
       setProcedures(list.data || []);
       setDepartments(deps.error ? [] : deps.data || []);
-      setConfig(conf.error ? null : conf.data || null);
+      setAlerts(conf.error ? [] : conf.data || []);
     })();
     return () => { active = false; };
   }, [company, user?.id, ready, canView]);
@@ -227,7 +273,7 @@ export default function ProcedimientosPts({ user, canView, canCreate, canEdit, c
 
   // Aviso por correo a los generales y a los del departamento. No bloquea el guardado.
   async function sendAlert(mode, saved) {
-    const recipients = alertRecipients(config, departments, saved.departamento_id);
+    const recipients = alertRecipients(alerts, saved.departamento_id);
     if (!recipients.length) return true;
     const { subject, html } = alertEmail({ mode, procedure: saved, departmentName: departmentName(saved.departamento_id), actorName: user?.nombre || user?.usuario, company });
     const results = await Promise.all(chunk(recipients).map(to => sendSystemEmail({ to, subject, htmlContent: html, permissionKey: 'prevencion.registros.enviar', companyName: company })));
@@ -423,9 +469,9 @@ export default function ProcedimientosPts({ user, canView, canCreate, canEdit, c
       )}
 
       {showSettings && (
-        <SettingsModal company={company} departments={departments} config={config} notify={notify} onClose={() => setShowSettings(false)}
-          onSaved={({ config: nextConfig, departments: nextDepartments, removedDepartment }) => {
-            if (nextConfig) setConfig(nextConfig);
+        <SettingsModal company={company} departments={departments} alerts={alerts} notify={notify} onClose={() => setShowSettings(false)}
+          onSaved={({ alerts: nextAlerts, departments: nextDepartments, removedDepartment }) => {
+            if (nextAlerts) setAlerts(nextAlerts);
             if (nextDepartments) setDepartments([...nextDepartments].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')));
             if (removedDepartment != null) setProcedures(prev => prev.map(p => String(p.departamento_id) === String(removedDepartment) ? { ...p, departamento_id: null } : p));
           }} />

@@ -9,7 +9,7 @@ const permisos={'prevencion.registros.ver':true,'prevencion.registros.crear':!re
 const user={id:999,empresa:'PRUEBA',rol:'Prevención',permisos,modulos:'prevencion',submenus:''};
 let clock=0;const stamp=()=>`2026-12-14T10:00:${String(++clock).padStart(2,'0')}.000000+00:00`;
 const db={prevencion_procedimientos:[{id:1,empresa:'PRUEBA',codigo:'PTS-OBR-001',nombre:'Excavación',area:'Construcción',version:'v1.0',obra_nombre:'Sin Asignar (Biblioteca Corporativa)',archivo_nombre:'excavacion-v1.pdf',archivo_base64:'data:application/pdf;base64,djE=',archivo_tamano:'0.1 MB',fecha:'2026-12-01',departamento_id:null,updated_at:stamp()},{id:2,empresa:'PRUEBA',codigo:'PTS-MAN-001',nombre:'Cambio de aceite',area:'Mantención',version:'v2.0',obra_nombre:null,archivo_nombre:'aceite.pdf',archivo_base64:'data:application/pdf;base64,djE=',archivo_tamano:'0.1 MB',fecha:'2026-12-01',departamento_id:1,updated_at:stamp()}],pts_versiones:[],
- prevencion_departamentos:[{id:1,empresa:'PRUEBA',nombre:'Mantención',correos:['mantencion@prueba.cl']}],prevencion_pts_config:[{empresa:'PRUEBA',correos_alerta:['hse@prueba.cl']}]};
+ prevencion_departamentos:[{id:1,empresa:'PRUEBA',nombre:'Mantención'}],prevencion_pts_alertas:[{id:1,empresa:'PRUEBA',correo:'hse@prueba.cl',todos:true,departamento_ids:[]},{id:2,empresa:'PRUEBA',correo:'mantencion@prueba.cl',todos:false,departamento_ids:[1]}]};
 window.mails=[];
 Object.defineProperty(supabase,'functions',{configurable:true,value:{async invoke(name,{body}){window.mails.push({name,...body});return {data:{success:true},error:null};}}});
 window.db=db;window.calls=[];window.staleNext=false;
