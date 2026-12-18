@@ -1,0 +1,32 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"></head><body><div id="fixture"></div><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';
+import Prevencion from '../../src/components/Prevencion.jsx';
+import {supabase} from '../../src/supabaseClient.js';
+import '../../src/index.css';
+window.calls=[];window.deleted=[];
+const permisos={'prevencion.registros.ver':true,'prevencion.registros.eliminar':!location.search.includes('readonly')};
+const user={id:999,empresa:'PRUEBA',rol:'Prevención',permisos,modulos:'prevencion'};
+const campos=[{id:'estado',type:'radio',label:'Estado del equipo',options:['Operativo','Detener'],notifyAnswers:['Detener']},{id:'obs',type:'text',label:'Observación'}];
+const form=(id,titulo)=>({id,titulo,categoria:'PREVENCION',empresa:'PRUEBA',campos});
+const rows=[
+ {id:3,formulario_id:1,inspector:'SUAREZ ALARCON',proyecto_nombre:'IP- MTV LIBERTAD',created_at:'2026-12-18T12:00:00',estado:'Detener',prevencion_formularios:form(1,'Lista hincadora')},
+ {id:2,formulario_id:2,inspector:'SALDIAS RIQUELME',proyecto_nombre:'IP- MTV LIBERTAD',created_at:'2026-12-17T12:00:00',estado:'Operativo',prevencion_formularios:form(2,'Lista manipulador')},
+ {id:1,formulario_id:2,inspector:'SALDIAS RIQUELME',proyecto_nombre:'IP- MERCADO TALCAHUANO',created_at:'2026-12-10T12:00:00',estado:'Operativo',prevencion_formularios:form(2,'Lista manipulador')},
+];
+supabase.from=table=>{
+ const call={table,filters:[]};window.calls.push(call);
+ const value=key=>call.filters.find(f=>f[0]===key)?.[1];
+ const query={select(fields){call.fields=fields;return this;},delete(){call.delete=true;return this;},in(...args){call.filters.push(args);return this;},eq(...args){call.filters.push(args);return this;},gt(...args){call.filters.push(args);return this;},order(){return this;},range(){return this;},single(){call.single=true;return this;},maybeSingle(){call.single=true;return this;},then(resolve,reject){return Promise.resolve().then(()=>{
+ if(table==='roles')return {data:{nombre:'Prevención',permisos}};
+ if(table==='usuarios')return {data:user};
+ if(table==='prevencion_formularios')return {data:[form(1,'Lista hincadora'),form(2,'Lista manipulador')]};
+ if(table==='prevencion_respuestas'){
+  if(call.delete){window.deleted.push(value('id'));return {error:null};}
+  if(call.single){const row=rows.find(r=>r.id===value('id'));return {data:{...row,respuestas:{estado:row.estado,obs:'Sin novedades'},firma_url:null}};}
+  if(call.fields.includes('k0:'))return {data:rows.filter(r=>r.formulario_id===value('formulario_id')).map(r=>({id:r.id,k0:r.estado}))};
+  return {data:rows.filter(r=>!window.deleted.includes(r.id)).map(({estado,...r})=>r)};
+ }return {data:[]};
+ }).then(resolve,reject);}};return query;
+};
+createRoot(document.getElementById('fixture')).render(React.createElement(Prevencion,{user,onBack:()=>{}}));
+</script></body></html>
