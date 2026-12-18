@@ -32,3 +32,27 @@ test('multiple assignment warns on reservation overlap and cancel preserves data
  expect(await page.evaluate(()=>window.saved.length)).toBe(0);
  await expect(dialog).toBeVisible();
 });
+test('retroactive change to another work moves existing records unless unchecked',async({page})=>{
+ const openDialog=async()=>{
+  await page.getByLabel('Buscar equipos').fill('EXC-02');
+  await page.getByRole('button',{name:'Cambiar'}).filter({visible:true}).first().click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByLabel('Destino').selectOption('Mercado Norte');
+  return dialog;
+ };
+ let dialog=await openDialog();
+ await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+ await dialog.getByLabel('Fecha efectiva del cambio / retiro *').fill('2026-10-15');
+ await expect(dialog.getByLabel(/Trasladar también los registros/)).toBeChecked();
+ await dialog.getByRole('button',{name:'Confirmar asignación'}).click();
+ await expect(dialog).not.toBeVisible();
+ expect(await page.evaluate(()=>window.saved)).toEqual([{rpc:'reasignar_equipos_con_registros',args:{p_empresa:'TEST_ONLY',p_obra:11,p_equipos:[2],p_fecha:'2026-10-15',p_hasta:'2026-10-30'}}]);
+ await expect(page.getByRole('status')).toContainText('Se trasladaron 3 reporte(s), 2 checklist a la nueva obra. Hay 1 día(s)');
+ await page.evaluate(()=>{window.saved=[];});
+ dialog=await openDialog();
+ await dialog.getByLabel('Fecha efectiva del cambio / retiro *').fill('2026-10-15');
+ await dialog.getByLabel(/Trasladar también los registros/).uncheck();
+ await dialog.getByRole('button',{name:'Confirmar asignación'}).click();
+ await expect(dialog).not.toBeVisible();
+ expect(await page.evaluate(()=>window.saved.map(s=>s.table))).toEqual(['inventario_maquinaria']);
+});

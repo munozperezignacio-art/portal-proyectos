@@ -11752,6 +11752,16 @@ export type Database = {
         Args: { p_action: string; p_data?: Json; p_work: number }
         Returns: Json
       }
+      reasignar_equipos_con_registros: {
+        Args: {
+          p_empresa: string
+          p_equipos: number[]
+          p_fecha: string
+          p_hasta: string
+          p_obra: number
+        }
+        Returns: Json
+      }
       reemplazar_presupuesto_bc3_completo: {
         Args: {
           p_globales?: Json
