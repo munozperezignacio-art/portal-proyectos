@@ -26,7 +26,12 @@ export function pendingMachineryAllocations(rows, cutoff) {
 }
 export const outsideChargePeriod=(date,period={})=>Boolean((period?.desde&&date<period.desde)||(period?.hasta&&date>period.hasta));
 export function machineryCostControl({periods=[],reports=[],decisions=[],holidays=[],end,cutoff,obraId,obraName,chargePeriod={},ufValues=[]}) {
- const uf=new Map(ufValues.map(r=>[r.fecha,r]));
+ const ufKnown=new Map(ufValues.map(r=>[r.fecha,r]));
+ // La UF futura aún no existe: los días posteriores al corte y al último valor
+ // cargado se estiman con ese último valor (un día ya transcurrido sin UF sigue
+ // siendo un dato faltante), para que la maquinaria en UF tenga costo proyectado.
+ const lastUf=[...ufKnown.keys()].sort().at(-1);
+ const uf={get:date=>ufKnown.get(date)??(lastUf&&date>lastUf&&cutoff&&date>cutoff?ufKnown.get(lastUf):undefined)};
  const amount=(p,date,hours=null)=>p?.tarifa_uf?ufCost(p.tarifa_uf,date,uf,hours):p?.tarifa??null;
  const result=new Map(),holidaySet=new Set(holidays),candidates=new Map(),reported=new Map();
  const key=(id,date)=>`${id}:${date}`;

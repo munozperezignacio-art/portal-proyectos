@@ -2,8 +2,8 @@ import { calendarTimeline } from './sCurveTimeline.js';
 import { matchesWorkReport } from './workReportCalculations.js';
 import { recentProductionForecast } from './recentProductionForecast.js';
 const dayOf = row => String(row.fecha || row.fecha_avance || row.created_at || '').slice(0,10);
-export function productionAdvice({ parts=[], reports=[], costs=[], cutoff, baselineFinish, holidays=[], costError='', idleDays=[] }) {
-  const production=recentProductionForecast({parts,reports,cutoff,holidays,idleDays,baselineFinish});
+export function productionAdvice({ parts=[], reports=[], costs=[], cutoff, baselineFinish, holidays=[], costError='', idleDays=[], rateMode='proyectado', rateOverrides={} }) {
+  const production=recentProductionForecast({parts,reports,cutoff,holidays,idleDays,baselineFinish,rateMode,rateOverrides});
   const holidaySet=new Set(holidays);
   const workday=date=>![0,6].includes(new Date(`${date}T12:00:00Z`).getUTCDay()) && !holidaySet.has(date);
   const scoped=reports.filter(r=>dayOf(r) && dayOf(r)<=cutoff);
@@ -34,9 +34,13 @@ export function productionAdvice({ parts=[], reports=[], costs=[], cutoff, basel
       while(pending>0) { date.setUTCDate(date.getUTCDate()+1); if(workday(date.toISOString().slice(0,10)))pending--; }
       finishAtPace=date.toISOString().slice(0,10);
     }
+    // Un aumento que supera lo mejor que la partida ha logrado (o su plan) no es
+    // una meta: se informa como plazo inalcanzable en vez de un porcentaje.
+    const ceiling=Math.max(Number(projection?.bestDay)||0,Number(projection?.plannedRate)||0);
+    const unreachable=required!=null&&pace>0&&required>pace&&(ceiling>0?required>ceiling*1.1:increase>50);
     const cost=costError ? null : Number(p.actualCost)||0;
-    return {id:p.id,name:p.partida,unit:p.unidad,remaining,completed,pace,required,increase,deadline,days,finishAtPace:projection?projection.finish:finishAtPace,recentDates:projection?.recentDates,basis:projection?.basis,basisLabel:projection?.basisLabel,confidence:projection?.confidence,historyDays:projection?.historyDays,staleDays:projection?.staleDays,stale:projection?.stale,lastReport:projection?.lastReport,finishOptimistic:projection?.finishOptimistic,finishPessimistic:projection?.finishPessimistic,warnings:projection?.warnings||[],issue:projection?.issue,cost,unitCost:cost>0 && completed>0 ? cost/completed : null,
-      status:remaining===0?'complete':!days?'deadline':p.start>cutoff?'not-started':!(pace>0)?'no-production':required>pace?'accelerate':'on-track'};
+    return {id:p.id,name:p.partida,unit:p.unidad,remaining,completed,pace,required,increase,deadline,days,bestDay:projection?.bestDay??null,plannedRate:projection?.plannedRate??null,historyRate:projection?.historyRate??null,recentPace:projection?.pace??null,finishAtPace:projection?projection.finish:finishAtPace,recentDates:projection?.recentDates,basis:projection?.basis,basisLabel:projection?.basisLabel,confidence:projection?.confidence,historyDays:projection?.historyDays,staleDays:projection?.staleDays,stale:projection?.stale,lastReport:projection?.lastReport,finishOptimistic:projection?.finishOptimistic,finishPessimistic:projection?.finishPessimistic,warnings:projection?.warnings||[],issue:projection?.issue,cost,unitCost:cost>0 && completed>0 ? cost/completed : null,
+      status:remaining===0?'complete':!days?'deadline':p.start>cutoff?'not-started':!(pace>0)?'no-production':unreachable?'unreachable':required>pace?'accelerate':'on-track'};
   }).filter(p=>p.remaining>0 || p.cost>0);
   const categories=new Map();
   if(!costError) for(const row of costs) {
