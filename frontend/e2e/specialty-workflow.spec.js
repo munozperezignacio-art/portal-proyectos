@@ -30,9 +30,9 @@ test('jornada → topografía → protocolo, sin duplicar avance',async({page})=
  await page.getByLabel('Usuario de prueba').selectOption('2');
  await page.getByLabel('Fecha de la jornada').fill('2026-11-24');
  await page.getByRole('button',{name:'Iniciar jornada de trabajo'}).click();
- await page.getByRole('button',{name:'Agregar pila 101'}).click();
+ await page.getByLabel('Buscar pila por número o frente').fill('101');await page.getByRole('button',{name:'Agregar pila 101'}).click();
  for(const [k,v] of [['paladas','12'],['longitud','6'],['longitud_perforacion','6.5'],['profundidad','6']])await page.getByLabel(`${k} pila 101`,{exact:true}).fill(v);
- await page.getByLabel('Pila terminada').check();await page.getByRole('button',{name:'Cerrar jornada y consolidar avance'}).click();
+ await page.getByLabel('Pila terminada').check({force:true});await page.getByRole('button',{name:'Cerrar jornada y consolidar avance'}).click();
  await expect(page.getByRole('button',{name:'Iniciar jornada de trabajo'})).toBeVisible();
  expect((await db.query('select count(*)::int n,sum(cantidad) total from avances_produccion_partidas')).rows[0]).toEqual({n:1,total:'1'});
  await page.getByLabel('Usuario de prueba').selectOption('3');await page.getByRole('button',{name:'Ir a Calidad'}).click();
@@ -49,15 +49,16 @@ test('jornada → topografía → protocolo, sin duplicar avance',async({page})=
  await page.getByLabel('Plano / revisión').fill('PL-01');await page.getByLabel('Mandante',{exact:true}).fill('Cliente QA');
  await page.getByRole('button',{name:'Guardar configuración',exact:true}).click();
  await expect(page.getByText('Configuración guardada: antecedentes, áridos y topografía.')).toBeVisible();
- await page.getByRole('button',{name:'Protocolos',exact:true}).click();
- await page.getByLabel('Jornada del protocolo').selectOption({index:1});
- await page.getByRole('button',{name:'Seleccionar todas las pilas del día'}).click();
+ // The day's row offers the next step; its piles come preselected in the side panel.
+ await page.getByRole('button',{name:'Jornadas y protocolos',exact:true}).click();
+ await page.getByRole('button',{name:/Crear protocolo de ejecución/}).click();
+ await expect(page.getByLabel('Jornada del protocolo')).not.toHaveValue('');
+ await expect(page.getByText('Pilas del protocolo (1 de 1)')).toBeVisible();
  await page.getByRole('button',{name:'Crear protocolo',exact:true}).click();
  await expect(page.getByText(/Borrador guardado/)).toBeVisible();
- await page.getByRole('button',{name:'Revisar y emitir protocolos'}).click();
  await page.getByRole('button',{name:'Marcar como revisado'}).click();
- await page.getByRole('button',{name:'Aprobar protocolo',exact:true}).click();
- await expect(page.getByText(/1 pilas · aprobado/)).toBeVisible();
+ await page.getByRole('button',{name:/Aprobar protocolo/}).click();
+ await expect(page.getByText('N° 1 · Aprobado')).toBeVisible();
  // The protocol approves existing work; the advance consolidated by the journal is not counted again.
  expect((await db.query('select count(*)::int n from avances_produccion_partidas')).rows[0].n).toBe(1);
  expect(errors).toEqual([]);await page.screenshot({path:test.info().outputPath('protocolos.png'),fullPage:true});

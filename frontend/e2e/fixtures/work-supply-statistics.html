@@ -1,0 +1,16 @@
+<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><main id="fixture"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';import '../../src/index.css';
+import {WorkSupplyStatistics} from '../../src/components/SpecialtyMaterials.jsx';import {supabase} from '../../src/supabaseClient.js';
+// Obra → Estadísticas → Materiales por especialidad, with one gravel-pile specialty on partida 1.
+const query=new URLSearchParams(location.search);
+const day=(id,fecha,piles)=>({id,partida_id:1,fecha,estado:'cerrada',datos:{pilas:piles.map(i=>({element_id:'e'+i,terminada:true,paladas:20+i%5,volumen:(20+i%5)*0.27,longitud:9.5}))}});
+const state={settings:[{partida_id:1,datos_fijos:{volumen_cuchara:'0.27',diametro:'0.8',...(query.has('empty')?{}:{insumos:[{nombre:'Grava',unidad:'M3',nombres_previos:['GRAVA']}]})}}],elements:[],
+ sessions:[day('s1','2026-11-18',[0,1]),day('s2','2026-11-26',[2,3,4]),day('s3','2026-12-03',[5]),day('s4','2026-12-11',[6,7,8,9]),day('s5','2026-12-16',[10,11])]};
+const rows=[['2026-11-16','4126',16,'Grava chancada 3/4','Grava'],['2026-11-17','4127',16,'Grava chancada 3/4','Grava'],['2026-11-24','4131',18,'Grava chancada 3/4','Grava'],['2026-12-01','4140',14,'Grava 1 1/2','Grava'],['2026-12-09','4152',18,'Grava chancada 3/4','Grava'],['2026-12-15','4160',16,'Grava 1 1/2','Grava'],['2026-11-10','4101',8,'GRAVA',null],['2026-12-02','88',30,'Cemento',null]]
+ .map((r,i)=>({id:i+1,fecha_movimiento:r[0],guia:r[1],cantidad:r[2],material:r[3],insumo:r[4],unidad:i===7?'SACO':'M3',tipo_movimiento:'INGRESO',proveedor_nombre:'Áridos Sur SpA'}));
+supabase.from=()=>({select(){return this;},eq(){return this;},order(){return this;},range:async()=>({data:rows})});
+supabase.rpc=async()=>({data:state,error:null});
+const parts=[{id:1,partida:'Pilas de grava Ø0,8 m',unidad:'UND'},{id:2,partida:'Hormigón G25 fundaciones',unidad:'M3'}];
+const partIds=query.has('part')?[Number(query.get('part'))]:null;
+createRoot(document.getElementById('fixture')).render(React.createElement('div',{className:'min-h-screen bg-slate-50 p-6'},React.createElement(WorkSupplyStatistics,{work:{id:1,nombre:'Edificio Libertad',empresa:'A'},user:{empresa:'A'},parts,partIds,cutoff:query.get('cutoff')||''})));
+</script></body></html>

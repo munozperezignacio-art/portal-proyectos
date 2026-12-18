@@ -39,7 +39,7 @@ if(chartCosts){budgetRows[1].costo_por_dia=10000;budgetRows[1].rendimiento_meta=
 const chartToday=new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'});
 const chartFuture=new Date(Date.now()+86400000*30).toLocaleDateString('en-CA',{timeZone:'America/Santiago'});
 if(chartCosts)window.costRows=[{id:7,monto:1000,fecha_costo:chartToday,imputaciones:[{partida:budgetRows[1].partida,porcentaje:60}]},{id:8,monto:999999,fecha_costo:chartFuture,imputaciones:[{partida:budgetRows[1].partida,porcentaje:100}]}];
-window.rentalRows=[];window.rentalSaves=[];
+window.rentalRows=[];window.rentalSaves=[];window.materialSaves=[];window.failMaterial=null;
 if(new URLSearchParams(location.search).has('importedOC')){budgetRows[1].rendimiento_meta=1000;window.costRows=[{id:77,num_oc:'820-135',origen:'iconstruye_oc',nombre:'Traslado',estado_costo:'pendiente',fecha_costo:chartToday,monto:15700000,monto_iva:2983000,monto_total:18683000,imputaciones:[]}];}
 const attendanceFixture=new URLSearchParams(location.search).has('attendance');
 window.attendanceSaves=[];window.attendanceRows=attendanceFixture?[{id:91,empresa:'TEST',obra_id:123,obra_nombre:work.nombre,trabajador:'Persona principal',rut:'2-7',fecha_marcacion:'2026-10-01',asistencia:'PRESENTE',ingreso:'08:00',salida:'19:00',colacion:'SI',otras_horas:1.25,horas_extras_auto:1,verificado_qr:false}]:[];
@@ -52,6 +52,7 @@ supabase.from=table=>{
     if(mutation){const payload=Array.isArray(mutation.data)?mutation.data[0]:mutation.data;window.rentalSaves.push(payload);window.rentalRows=[{...payload,id:44}];}
     return {data:single?window.rentalRows[0]:window.rentalRows,error:null};
   }
+  if(table==='inventario_materiales'){if(mutation){window.materialSaves.push(mutation);if(window.failMaterial)return {data:null,error:window.failMaterial};}return {data:single?{id:1}:[],error:null};}
   if(table==='avances_produccion_partidas'){
     if(mutation){window.advanceSaves.push(mutation);if(window.failSave)return {data:null,error:{message:'Fallo simulado'}};window.advanceRows=(Array.isArray(mutation.data)?mutation.data:[mutation.data]).map((row,i)=>({...row,id:row.id||81+i}));}
     return {data:window.advanceRows,error:null};
@@ -68,7 +69,8 @@ supabase.from=table=>{
 supabase.rpc=async(name,args)=>{
   // RPCs that return objects must not be mocked as arrays, or components read missing fields.
   if(name==='report_progress_activities')return {data:{entries:[],catalog:[],can_write:false,revision:0},error:null};
-  if(name==='specialty_api'||name==='specialty_registration_api')return {data:{sessions:[],elements:[],settings:[]},error:null};
+  // ?supply: the work has a specialty whose fixed supply can be selected in the materials form.
+  if(name==='specialty_api'||name==='specialty_registration_api')return {data:{sessions:[],elements:[],settings:new URLSearchParams(location.search).has('supply')?[{partida_id:2,datos_fijos:{insumos:[{nombre:'Grava',unidad:'M3'}]}}]:[]},error:null};
   if(name!=='actualizar_ficha_obra')return {data:[],error:null};
   window.saves.push(args);
   if(window.failSave)return {data:null,error:{message:'Ya existe otro proyecto con ese nombre en la empresa'}};

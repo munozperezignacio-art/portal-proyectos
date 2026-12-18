@@ -2,23 +2,30 @@ import React,{useCallback,useEffect,useMemo,useState} from 'react';
 import {workFronts} from './WorkFronts';
 import {supabase} from '../supabaseClient';
 import {createJournalStore,pileDiagram} from '../../../mobile/src/lib/specialtyJournal.mjs';
-import SpecialtyProtocols from './SpecialtyProtocols';
+import SpecialtyProtocols,{protocolSummary} from './SpecialtyProtocols';
+import PilePlan from './PilePlan';
+import {Check,FileSpreadsheet,Lock,Plus,Settings} from 'lucide-react';
+import {ui,Chip,FilterChips,Notice,SidePanel,SpecialtyHeader,UnderlineTabs,formatDay} from './QualityUi';
 import SpecialtyWorkbookImport from './SpecialtyWorkbookImport';
 import SpecialtyPileTopography from './SpecialtyPileTopography';
-import QualityWorkflowTabs from './QualityWorkflowTabs';
 import SavedPileCoordinates from './SavedPileCoordinates';
 import SpecialtyTopographyEntry from './SpecialtyTopographyEntry';
+import {SupplySettings} from './SpecialtyMaterials';
 import {configuredAdvanceParts,matchesPile,sortPiles} from '../utils/specialtyAdvance';
 
 const field='rounded-lg border border-slate-300 bg-white p-2 text-sm w-full';
 const button='rounded-lg border border-indigo-200 px-3 py-2 text-sm font-bold text-indigo-900 disabled:opacity-40';
-const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const dayKey=date=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
+const today=()=>dayKey(new Date());
+const yesterday=()=>dayKey(new Date(Date.now()-86400000));
+const bucket=cfg=>Number(String(cfg?.datos_fijos?.volumen_cuchara??'').replace(',','.'));
 const storage={getItem:async k=>localStorage.getItem(k),setItem:async(k,v)=>localStorage.setItem(k,v)};
 const empty={settings:[],elements:[],sessions:[],protocols:[],users:[]};
 const executionFields=[['paladas','Paladas'],['volumen','Volumen m³'],['longitud','Longitud m'],['longitud_perforacion','Perforación m'],['profundidad','Profundidad m']];
-export default function SpecialtyReports({work,user,parts=[],quality=false,settingsOnly=false,assignmentOnly=false,onSaved=()=>{},settingsRevision=0,onHistory,mode='journal',active=true,selectedPartId=null}){
+export default function SpecialtyReports({work,user,parts=[],quality=false,settingsOnly=false,assignmentOnly=false,onSaved=()=>{},settingsRevision=0,onHistory,mode='journal',active=true,selectedPartId=null,onBack}){
  const [state,setState]=useState(empty),[partId,setPartId]=useState(''),[draft,setDraft]=useState(null),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
  const [tab,setTab]=useState(settingsOnly?'settings':quality?'protocols':mode),[config,setConfig]=useState({});
+ const [createSignal,setCreateSignal]=useState(0),[topoDay,setTopoDay]=useState('');
  useEffect(()=>{if(!quality&&!settingsOnly){setTab(mode);setNotice('');}},[mode,quality,settingsOnly]);
  const call=useCallback(async(action,data={})=>{const r=await supabase.rpc('specialty_api',{p_work:work.id,p_action:action,p_data:data});if(r.error)throw r.error;return r.data;},[work.id]);
  const refresh=useCallback(async()=>{try{const next=await call('state');setState(next);onHistory?.({workId:work.id,sessions:next.sessions,elements:next.elements,settings:next.settings,can_execute:next.can_execute,can_topography:next.can_topography});setNotice('');}catch(e){setNotice(e.message);}},[call,onHistory,work.id]);
@@ -35,7 +42,7 @@ export default function SpecialtyReports({work,user,parts=[],quality=false,setti
  const edit=async next=>{setDraft(next);try{await journal.edit(next);setNotice('Guardado en este dispositivo');}catch(e){setNotice(`No se pudo guardar localmente: ${e.message}`);}};
  const elements=sortPiles(state.elements.filter(e=>String(e.partida_id)===partId));
  const sessions=state.sessions.filter(s=>String(s.partida_id)===partId);
- const [workDate,setWorkDate]=useState('');
+ const [workDate,setWorkDate]=useState(today);
  const activeSession=sessions.find(s=>s.fecha===workDate);
  const blocked=!workDate||workDate>today()||workDate<cfg?.activa_desde?'Selecciona una fecha dentro del período de registro.':
  activeSession&&activeSession.estado!=='abierta'?'Esta jornada ya está registrada. Consulta el historial de reportes.':
@@ -48,54 +55,87 @@ export default function SpecialtyReports({work,user,parts=[],quality=false,setti
  const visibleRows=rows.filter(r=>matchesPile(elements.find(e=>e.id===r.element_id),pileSearch));
  const updatePile=(id,key,value)=>edit({...draft,datos:{...draft.datos,pilas:rows.map(p=>p.element_id===id?{...p,[key]:value}:p)}});
  const diagram=pileDiagram(elements,rows.filter(p=>p.terminada).map(p=>p.element_id));
+ const summary=protocolSummary(state,sessions,elements),pendingDays=pendingReportDays(state.reports,sessions,partId);
+ const canSeeSettings=!!(state.can_configure||state.can_import||state.can_create_piles||state.can_edit_piles||state.protocol_edit||state.can_quality);
  if(settingsOnly&&!state.can_configure&&!state.can_import)return <p role="status">{notice||(!state.actor?'Cargando configuración…':'Tu rol necesita el permiso Obras → Especialidades de obra y coordenadas → Configurar o Importar.')}</p>;
  if(settingsOnly&&!parts.some(p=>!p.es_titulo))return <p>No hay partidas compatibles para configurar Pilas de grava. Agrega una partida medida en unidades al presupuesto de esta obra.</p>;
  if(!settingsOnly&&!quality&&!availableParts.length)return notice?<p role="status">{notice}</p>:null;
- return <section className={quality||assignmentOnly?'space-y-4':'rounded-2xl border border-slate-200 bg-white p-5 space-y-4'}>
-  {!quality&&!assignmentOnly&&<div><h3 className="text-lg font-bold text-slate-900">{settingsOnly?'Configuración por partida':tab==='topography'?'Pilas de grava · Topografía':'Pilas de grava · Ejecución'}</h3></div>}
-  {!selectedPartId&&<div className={assignmentOnly?'':'rounded-xl border border-slate-200 bg-white p-4'}>{quality&&availableParts.length===1?<div><span className="block text-xs font-bold text-slate-500">Partida asociada</span><strong className="text-sm text-slate-900">{availableParts[0].partida} · {availableParts[0].unidad}</strong></div>:<label className="block text-sm font-bold">Partida asociada<select className={field} value={partId} onChange={e=>{setPartId(e.target.value);setPileSearch('');setDraft(null);}}>{availableParts.map(p=><option key={p.id} value={p.id}>{p.partida} · {p.unidad}</option>)}</select></label>}</div>}
-  {!settingsOnly&&quality&&<QualityWorkflowTabs value={tab} onChange={setTab} items={[...(state.can_configure||state.can_import||state.can_create_piles||state.can_edit_piles||state.protocol_edit||state.can_quality?[['settings','Configurar']]:[]),['protocols','Protocolos'],['topography','Topografía'],...(state.can_configure?[['reconciliation','Conciliaciones']]:[]),['review','Revisar y emitir protocolos']]}/>}
-  {notice&&<p role="status" className="rounded-lg bg-amber-50 p-3 text-sm">{notice}</p>}
+ const journalView=!quality&&!settingsOnly&&tab==='journal';
+ // Without coordinates there is no drawing to pick from, so the catalogue list stays visible.
+ const hasPlan=diagram.length>0;
+ const addPile=e=>{if(draft.closeRequested||e.sesion_id||rows.some(r=>r.element_id===e.id))return;edit({...draft,datos:{...draft.datos,pilas:[...rows,{element_id:e.id,paladas:'',volumen:'',longitud:'',equipo:'',terminada:false}]}});setPileSearch('');};
+ const dayVolume=rows.reduce((n,r)=>n+(r.paladas!==''&&bucket(cfg)>0?Number(r.paladas)*bucket(cfg):0),0);
+ return <section className={quality||assignmentOnly||journalView?'space-y-4':'rounded-2xl border border-slate-200 bg-white p-5 space-y-4'}>
+  {!quality&&!assignmentOnly&&!journalView&&<div><h3 className="text-lg font-bold text-slate-900">{settingsOnly?'Configuración por partida':tab==='topography'?'Pilas de grava · Topografía':'Pilas de grava · Ejecución'}</h3></div>}
+  {!selectedPartId&&!quality&&<div className={assignmentOnly?'':'rounded-xl border border-slate-200 bg-white p-4'}><label className="block text-sm font-bold">Partida asociada<select className={field} value={partId} onChange={e=>{setPartId(e.target.value);setPileSearch('');setDraft(null);}}>{availableParts.map(p=><option key={p.id} value={p.id}>{p.partida} · {p.unidad}</option>)}</select></label></div>}
+  {quality&&<SpecialtyHeader title="Pilas de grava" onBack={onBack}
+   subtitle={<>{availableParts.length===1&&<span>Partida: {availableParts[0].partida} · {availableParts[0].unidad}</span>}{cfg&&<span>{availableParts.length===1?' · ':''}{elements.length} pilas · registro desde {formatDay(cfg.activa_desde)}</span>}</>}
+   actions={<>{canSeeSettings&&<button type="button" aria-label="Configurar" aria-pressed={tab==='settings'} className={tab==='settings'?ui.primary:ui.button} onClick={()=>setTab(tab==='settings'?'protocols':'settings')}><Settings className="h-3.5 w-3.5"/>Configurar</button>}{cfg&&state.protocol_create&&<button type="button" className={ui.primary} onClick={()=>{setTab('protocols');setCreateSignal(n=>n+1);}}><Plus className="h-3.5 w-3.5"/>Nuevo protocolo</button>}</>}>
+   {availableParts.length>1&&<div className="py-3"><FilterChips label="Partida asociada" value={partId} onChange={id=>{setPartId(id);setPileSearch('');setDraft(null);}} items={availableParts.map(p=>[String(p.id),`${p.partida} · ${p.unidad}`])}/></div>}
+   <UnderlineTabs label="Trabajo de la especialidad" value={tab} onChange={next=>{setTopoDay('');setTab(next);}} items={[['protocols','Jornadas y protocolos'],['topography','Topografía',summary.unmeasured?`${summary.unmeasured} ${summary.unmeasured===1?'pendiente':'pendientes'}`:'','warn'],...(state.can_configure?[['reconciliation','Conciliaciones',pendingDays.length?`${pendingDays.length} ${pendingDays.length===1?'día':'días'}`:'','warn']]:[])]}/>
+  </SpecialtyHeader>}
+  {notice&&!(journalView&&draft)&&(quality||journalView?<Notice>{notice}</Notice>:<p role="status" className="rounded-lg bg-amber-50 p-3 text-sm">{notice}</p>)}
   {!cfg&&tab!=='settings'&&<p>Esta partida no tiene una especialidad configurada. La configuración se administra en Calidad → Especialidades de la obra.</p>}
-  {(quality||settingsOnly)&&tab==='settings'&&state.can_configure&&<div className="space-y-4">
-   {quality&&<h4 className="font-bold text-slate-900">Configurar Pilas de grava</h4>}
-   {!assignmentOnly&&<p className="text-sm">Configura el detalle por pila sin deshabilitar los reportes normales. Los permisos de cada rol autorizan las acciones en sus obras asignadas; las responsabilidades solo determinan el seguimiento de pendientes.</p>}
-   <label className="block">Inicio del registro por especialidad<input disabled={sessions.some(s=>s.estado!=='historica')} type="date" className={field} value={config.activa_desde||''} onChange={e=>setConfig({...config,activa_desde:e.target.value})}/></label>
+  {(quality||settingsOnly)&&tab==='settings'&&state.can_configure&&<div className={quality?`${ui.card} space-y-3 p-5`:'space-y-4'}>
+   {quality&&<h4 className={ui.title}>Configurar Pilas de grava</h4>}
+   {!assignmentOnly&&<p className="text-sm text-slate-600">Configura el detalle por pila sin deshabilitar los reportes normales. Los permisos de cada rol autorizan las acciones en sus obras asignadas; las responsabilidades solo determinan el seguimiento de pendientes.</p>}
+   <label className={quality?ui.label:'block'}>Inicio del registro por especialidad<input disabled={sessions.some(s=>s.estado!=='historica')} type="date" className={quality?ui.field:field} value={config.activa_desde||''} onChange={e=>setConfig({...config,activa_desde:e.target.value})}/></label>
    <p className="text-xs text-slate-500">Los días anteriores se concilian con sus reportes existentes; no vuelven a sumarse.</p>
-   <div className={assignmentOnly?'flex justify-end gap-2 border-t border-slate-200 pt-4':''}><button className={assignmentOnly?'rounded-xl bg-blue-900 px-4 py-3 text-sm font-bold text-white disabled:opacity-50':button} disabled={busy} onClick={()=>action(()=>call('configure',{activa_desde:config.activa_desde,revision:config.revision,datos_fijos:config.datos_fijos,partida_id:Number(partId),request_id:crypto.randomUUID()}))}>Guardar configuración de especialidad</button></div>
-   {cfg&&!assignmentOnly&&<p className="text-sm">Si ya registraste cantidades, vincula sus pilas en la pestaña Conciliaciones. Esa vinculación no suma avance nuevamente.</p>}
+   <div className={assignmentOnly?'flex justify-end gap-2 border-t border-slate-200 pt-4':''}><button className={assignmentOnly?'rounded-xl bg-blue-900 px-4 py-3 text-sm font-bold text-white disabled:opacity-50':quality?ui.primary:button} disabled={busy} onClick={()=>action(()=>call('configure',{activa_desde:config.activa_desde,revision:config.revision,datos_fijos:config.datos_fijos,partida_id:Number(partId),request_id:crypto.randomUUID()}))}>Guardar configuración de especialidad</button></div>
+   {cfg&&!assignmentOnly&&<p className="text-xs text-slate-500">Si ya registraste cantidades, vincula sus pilas en la pestaña Conciliaciones. Esa vinculación no suma avance nuevamente.</p>}
   </div>}
+  {quality&&tab==='settings'&&cfg&&(state.can_configure||state.protocol_edit||state.can_quality===true)&&<SupplySettings key={`supplies:${partId}`} cfg={cfg} call={call} refresh={refresh} disabled={busy}/>}
   {(quality||settingsOnly)&&tab==='settings'&&cfg&&!assignmentOnly&&<SavedPileCoordinates key={`coordinates:${partId}`} elements={elements} workId={work.id} partId={Number(partId)} state={state} onSaved={refresh}/>}
   {(quality||settingsOnly)&&tab==='settings'&&cfg&&state.can_import&&!assignmentOnly&&<SpecialtyWorkbookImport key={`catalog-import:${partId}`} work={work} partId={Number(partId)} state={state} call={call} onSaved={refresh} catalogOnly/>}
   {tab==='settings'&&!cfg&&!assignmentOnly&&<p>Primero guarda la configuración de esta partida. A continuación podrás cargar aquí su archivo de coordenadas.</p>}
-  {quality&&cfg&&tab==='reconciliation'&&state.can_configure&&<section className="space-y-3">
-   <h4 className="font-bold">Avances por cantidad pendientes de identificar</h4>
-   <PendingReports workId={work.id} key={`pending:${partId}`} reports={state.reports} sessions={sessions} config={cfg} elements={elements} call={call} refresh={refresh}/>
-   <details className="rounded-xl border p-3"><summary className="cursor-pointer font-bold">Conciliaciones realizadas ({sessions.filter(s=>s.estado==='historica').length})</summary>
-    {sessions.filter(s=>s.estado==='historica').map(s=><div key={s.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2">
-     <span>{s.fecha.split('-').reverse().join('-')} · Reportes: {s.report_ids.join(', ')}</span>
-     <button type="button" className={button} disabled={busy||state.protocols.some(p=>p.sesion_id===s.id)} onClick={()=>{if(window.confirm('¿Deshacer la conciliación del '+s.fecha.split('-').reverse().join('-')+'? Las pilas quedarán desvinculadas. Se conservarán los reportes y sus cantidades de avance.'))action(()=>call('undo_reconcile',{id:s.id,partida_id:s.partida_id,revision:s.revision}));}}>{state.protocols.some(p=>p.sesion_id===s.id)?'Protegida por protocolo':'Deshacer conciliación'}</button>
-    </div>)}
-   </details>
-   <SpecialtyWorkbookImport key={`reconciliation-import:${partId}`} work={work} partId={Number(partId)} state={state} call={call} onSaved={refresh}/>
+  {quality&&cfg&&tab==='reconciliation'&&state.can_configure&&<section className="space-y-4">
+   <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900"><strong>¿Qué es conciliar?</strong> Son avances que se reportaron solo por cantidad. Aquí indicas qué pilas fueron. El avance no se vuelve a sumar.</div>
+   <div className={`${ui.card} p-5`}><h4 className={`${ui.title} mb-4`}>Avances por cantidad pendientes de identificar</h4>
+    <PendingReports workId={work.id} key={`pending:${partId}`} reports={state.reports} sessions={sessions} config={cfg} elements={elements} call={call} refresh={refresh}/>
+   </div>
+   <div className={`${ui.card} p-5`}><h4 className={`${ui.title} mb-3`}>Conciliaciones realizadas ({sessions.filter(s=>s.estado==='historica').length})</h4>
+    {!sessions.some(s=>s.estado==='historica')?<p className="text-sm text-slate-500">Todavía no hay conciliaciones en esta partida.</p>:<div className="overflow-x-auto"><table className="w-full min-w-[560px] border-collapse"><thead><tr>{['Fecha','Reportes','Pilas','Estado','Acción'].map((h,i)=><th scope="col" key={h} className={`${ui.th} ${i===4?'!text-right':''}`}>{h}</th>)}</tr></thead><tbody>{sessions.filter(s=>s.estado==='historica').sort((x,y)=>y.fecha.localeCompare(x.fecha)).map(s=>{const locked=state.protocols.some(p=>p.sesion_id===s.id);return <tr key={s.id}>
+     <td className={`${ui.td} whitespace-nowrap font-bold text-slate-900`}>{formatDay(s.fecha)}</td><td className={ui.td}>{(s.report_ids||[]).map(id=>'#'+id).join(' · ')}</td><td className={ui.td}>{(s.datos?.pilas||[]).length}</td><td className={ui.td}><Chip tone="ok"><Check className="h-3 w-3"/>Conciliada</Chip></td>
+     <td className={`${ui.td} text-right`}>{locked?<Chip><Lock className="h-3 w-3"/>Protegida por protocolo</Chip>:<button type="button" className="text-xs font-bold text-rose-700 hover:underline cursor-pointer disabled:opacity-40" disabled={busy} onClick={()=>{if(window.confirm('¿Deshacer la conciliación del '+formatDay(s.fecha)+'? Las pilas quedarán desvinculadas. Se conservarán los reportes y sus cantidades de avance.'))action(()=>call('undo_reconcile',{id:s.id,partida_id:s.partida_id,revision:s.revision}));}}>Deshacer conciliación</button>}</td>
+    </tr>;})}</tbody></table></div>}
+   </div>
+   <details className={`${ui.card} p-5`}><summary className="flex cursor-pointer items-center gap-2 text-sm font-bold text-slate-900"><FileSpreadsheet className="h-4 w-4 text-blue-900"/>Conciliar desde Excel</summary><div className="mt-4"><SpecialtyWorkbookImport key={`reconciliation-import:${partId}`} work={work} partId={Number(partId)} state={state} call={call} onSaved={refresh}/></div></details>
   </section>}
   {cfg&&tab==='journal'&&<div className="space-y-4">
-   {!canExecute?<p>Tu rol no tiene permiso para registrar avances en esta obra.</p>:!draft?<div className="space-y-2"><label className="block text-sm font-bold">Fecha de la jornada<input className={field} type="date" min={cfg.activa_desde} max={today()} value={workDate} onChange={e=>setWorkDate(e.target.value)}/></label><p className="text-sm">{blocked||'Para registrar producción atrasada, selecciona el día en que se ejecutaron las pilas.'}</p><button type="button" className={button} disabled={!!blocked} onClick={start}>{activeSession?.estado==='abierta'?'Continuar jornada abierta':'Iniciar jornada de trabajo'}</button></div>:<>
-    <div className="flex flex-wrap gap-3 items-center"><strong>Jornada {draft.fecha.split('-').reverse().join('-')}</strong><span>{rows.filter(p=>p.terminada).length} pilas terminadas</span><button className={button} onClick={sync}>Sincronizar ahora</button></div>
-    <p className="text-xs">Puedes modificar los datos de cada pila directamente en su fila. Autoguardado en este dispositivo. No borres los datos del navegador antes de sincronizar. Un conflicto conserva tu borrador para revisión.</p>
-    <label className="block text-sm">Buscar pila por número o frente<input className={field} type="search" value={pileSearch} onChange={e=>setPileSearch(e.target.value)}/></label>
-    <p className="text-sm text-slate-500">{pileMatches.length} coincidencias en el catálogo · {visibleRows.length} en esta jornada.</p>
-    <div className="max-h-64 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">{pileMatches.map(e=>{const added=rows.some(r=>r.element_id===e.id);return <div key={e.id} className="flex items-center justify-between gap-3 p-3 text-sm"><span>Pila {e.numero} · {e.frente||'Sin frente'}</span><button type="button" className={button} disabled={draft.closeRequested||added||!!e.sesion_id} onClick={()=>{edit({...draft,datos:{...draft.datos,pilas:[...rows,{element_id:e.id,paladas:'',volumen:'',longitud:'',equipo:'',terminada:false}]}});setPileSearch('');}}>{added?'En esta jornada':e.sesion_id?'Ejecución ya registrada':'Agregar pila '+e.numero}</button></div>;})}{!pileMatches.length&&<p className="p-3 text-sm">No se encontraron pilas con ese número o frente en esta partida.</p>}</div>
-    <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr>{['Pila',...executionFields.map(f=>f[1]),'Terminada','Acciones'].map(x=><th className="p-2 text-left" key={x}>{x}</th>)}</tr></thead><tbody>{visibleRows.map(r=><tr key={r.element_id}><td className="p-2">{elements.find(e=>e.id===r.element_id)?.numero}</td>{executionFields.map(([k])=><td className="p-1" key={k}>{k==='volumen'?<output>{r.paladas!==''&&Number(String(cfg?.datos_fijos?.volumen_cuchara??'').replace(',','.'))>0?(Number(r.paladas)*Number(String(cfg?.datos_fijos?.volumen_cuchara??'').replace(',','.'))).toLocaleString('es-CL',{maximumFractionDigits:6}):'Pendiente de balde o paladas'}</output>:<input aria-label={`${k} pila ${elements.find(e=>e.id===r.element_id)?.numero}`} disabled={draft.closeRequested} className={`${field} min-w-24`} type={k==='equipo'?'text':'number'} min="0" step="any" value={r[k]??''} onChange={e=>updatePile(r.element_id,k,e.target.value)}/>}</td>)}<td className="p-2"><input aria-label="Pila terminada" type="checkbox" disabled={draft.closeRequested} checked={!!r.terminada} onChange={e=>updatePile(r.element_id,'terminada',e.target.checked)}/></td><td><button type="button" className={button} disabled={draft.closeRequested} onClick={()=>{if(window.confirm('¿Quitar esta pila de la jornada? Seguirá disponible en el catálogo.'))edit({...draft,datos:{...draft.datos,pilas:rows.filter(p=>p.element_id!==r.element_id)}});}}>Quitar pila</button></td></tr>)}</tbody></table></div>
-    <label className="block">Comentarios generales del reporte<textarea className={field} disabled={draft.closeRequested} value={draft.datos.observaciones||''} onChange={e=>edit({...draft,datos:{...draft.datos,observaciones:e.target.value}})}/></label>
-    <button className={`${button} bg-indigo-900 text-white`} disabled={draft.closeRequested} onClick={async()=>{if(!window.confirm('¿Cerrar la jornada? Solo las pilas terminadas se sumarán al avance. Calidad continuará por separado.'))return;await journal.close();setDraft((await journal.read()).draft);await sync();await sync();}}>{draft.cancelRequested?'Cancelación pendiente':draft.closeRequested?'Cierre pendiente de sincronización':'Cerrar jornada y consolidar avance'}</button>
-    <button type="button" className={button} disabled={draft.closeRequested} onClick={async()=>{if(!window.confirm('¿Cancelar toda la jornada? Se descartarán sus pilas y comentarios sin generar avance.'))return;await journal.cancel();setDraft((await journal.read()).draft);await sync();await sync();}}>Cancelar jornada</button>
+   {!canExecute?<p className={`${ui.card} p-5 text-sm text-slate-600`}>Tu rol no tiene permiso para registrar avances en esta obra.</p>:!draft?<div className={`${ui.card} space-y-3 p-5`}>
+    <h4 className={ui.title}>Jornada de trabajo</h4>
+    <div className="flex flex-wrap items-end gap-3"><FilterChips label="Día de la jornada" value={workDate===today()?'today':workDate===yesterday()?'yesterday':''} onChange={v=>setWorkDate(v==='today'?today():yesterday())} items={[['today','Hoy'],['yesterday','Ayer']]}/><label className={ui.label}>Fecha de la jornada<input className={ui.field} type="date" min={cfg.activa_desde} max={today()} value={workDate} onChange={e=>setWorkDate(e.target.value)}/></label></div>
+    <p className="text-sm text-slate-600">{blocked||'Para registrar producción atrasada, selecciona el día en que se ejecutaron las pilas.'}</p>
+    <button type="button" className={ui.primary} disabled={!!blocked} onClick={start}>{activeSession?.estado==='abierta'?'Continuar jornada abierta':'Iniciar jornada de trabajo'}</button></div>:<>
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+     <section aria-label="Plano de pilas" className={`${ui.card} space-y-3 p-5`}>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h4 className={ui.title}>Plano de pilas</h4><span className="text-xs text-slate-500">Toca una pila para sumarla al día</span></div>
+      <PilePlan elements={elements} pickedIds={rows.map(r=>r.element_id)} onPick={addPile} legend={['Del día','Pendientes','Ya ejecutadas']}/>
+      <label className={ui.label}>Buscar pila por número o frente<input className={ui.field} type="search" placeholder="Ej.: 140" value={pileSearch} onChange={e=>setPileSearch(e.target.value)}/></label>
+      {(pileSearch.trim()!==''||!hasPlan)&&<><p className="text-xs text-slate-500">{pileMatches.length} coincidencias en el catálogo · {visibleRows.length} en esta jornada.</p>
+      <div className="max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">{pileMatches.map(e=>{const added=rows.some(r=>r.element_id===e.id);return <div key={e.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm"><span>Pila {e.numero} · {e.frente||'Sin frente'}</span><button type="button" className={ui.button} disabled={draft.closeRequested||added||!!e.sesion_id} onClick={()=>addPile(e)}>{added?'En esta jornada':e.sesion_id?'Ejecución ya registrada':'Agregar pila '+e.numero}</button></div>;})}{!pileMatches.length&&<p className="p-3 text-sm text-slate-500">No se encontraron pilas con ese número o frente en esta partida.</p>}</div></>}
+     </section>
+     <section aria-label="Pilas de la jornada" className={`${ui.card} min-w-0 space-y-3 p-5`}>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h4 className={ui.title}>Jornada {formatDay(draft.fecha)}</h4><div className="flex flex-wrap gap-2"><Chip tone="ok"><Check className="h-3 w-3"/>{rows.filter(p=>p.terminada).length} {rows.filter(p=>p.terminada).length===1?'pila terminada':'pilas terminadas'}</Chip>{rows.some(p=>!p.terminada)&&<Chip tone="warn">{rows.filter(p=>!p.terminada).length} en curso</Chip>}{dayVolume>0&&<Chip>{dayVolume.toLocaleString('es-CL',{maximumFractionDigits:2})} m³</Chip>}</div></div>
+      {!rows.length?<p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Todavía no hay pilas en esta jornada. Tócalas en el plano o búscalas por número.</p>:
+      <div className="overflow-x-auto"><table className="w-full border-collapse text-sm"><thead><tr>{['Pila',...executionFields.map(f=>f[1]),'Terminada',''].map((x,i)=><th scope="col" className={`${ui.th} !px-2`} key={i}>{x}</th>)}</tr></thead><tbody>{(pileSearch.trim()?visibleRows:rows).map(r=>{const pile=elements.find(e=>e.id===r.element_id);return <tr key={r.element_id}><td className={`${ui.td} !px-2`}><strong className="text-slate-900">{pile?.numero}</strong><span className="block text-[11px] text-slate-400">{pile?.frente||'Sin frente'}</span></td>{executionFields.map(([k])=><td className={`${ui.td} !px-1.5`} key={k}>{k==='volumen'?<output className="whitespace-nowrap px-2 text-slate-500">{r.paladas!==''&&bucket(cfg)>0?(Number(r.paladas)*bucket(cfg)).toLocaleString('es-CL',{maximumFractionDigits:6}):<span title="Pendiente de balde o paladas">—</span>}</output>:<input aria-label={`${k} pila ${pile?.numero}`} disabled={draft.closeRequested} className="w-full min-w-16 rounded-xl border border-slate-300 bg-white px-2 py-2 text-sm" type="number" min="0" step="any" value={r[k]??''} onChange={e=>updatePile(r.element_id,k,e.target.value)}/>}</td>)}
+       <td className={`${ui.td} !px-2`}><label className="relative inline-flex cursor-pointer items-center"><input aria-label="Pila terminada" type="checkbox" className="peer sr-only" disabled={draft.closeRequested} checked={!!r.terminada} onChange={e=>updatePile(r.element_id,'terminada',e.target.checked)}/><span aria-hidden="true" className="h-5 w-9 rounded-full bg-slate-300 transition peer-checked:bg-blue-900 after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-4"/></label></td>
+       <td className={`${ui.td} !px-1`}><button type="button" aria-label={`Quitar pila ${pile?.numero}`} title="Quitar pila" className="rounded-lg px-2 py-1 font-bold text-slate-400 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40 cursor-pointer" disabled={draft.closeRequested} onClick={()=>{if(window.confirm('¿Quitar esta pila de la jornada? Seguirá disponible en el catálogo.'))edit({...draft,datos:{...draft.datos,pilas:rows.filter(p=>p.element_id!==r.element_id)}});}}>✕</button></td></tr>;})}</tbody></table></div>}
+      {!(bucket(cfg)>0)&&rows.length>0&&<p className="text-xs text-amber-700">Falta el volumen del balde en Calidad para calcular el volumen.</p>}
+      <label className={ui.label}>Comentarios generales del reporte<textarea className={ui.field} disabled={draft.closeRequested} value={draft.datos.observaciones||''} onChange={e=>edit({...draft,datos:{...draft.datos,observaciones:e.target.value}})}/></label>
+     </section>
+    </div>
+    <div className={`${ui.card} flex flex-wrap items-center justify-between gap-3 p-4`}>
+     <div className="flex min-w-0 flex-wrap items-center gap-3"><span role="status" className={`max-w-full rounded-full border px-3 py-1 text-xs font-bold ${/^(Guardado|Jornada)/.test(notice||'Guardado')?'border-emerald-200 bg-emerald-50 text-emerald-700':'border-amber-200 bg-amber-50 text-amber-700'}`}>{notice||'Guardado en este dispositivo'}</span><button type="button" className={ui.link} onClick={sync}>Sincronizar ahora</button><span className="text-xs text-slate-500" title="Autoguardado en este dispositivo. No borres los datos del navegador antes de sincronizar. Un conflicto conserva tu borrador para revisión.">Solo las pilas terminadas suman avance.</span></div>
+     <div className="flex flex-wrap items-center gap-4"><button type="button" className="text-xs font-bold text-rose-700 hover:underline disabled:opacity-40 cursor-pointer" disabled={draft.closeRequested} onClick={async()=>{if(!window.confirm('¿Cancelar toda la jornada? Se descartarán sus pilas y comentarios sin generar avance.'))return;await journal.cancel();setDraft((await journal.read()).draft);await sync();await sync();}}>Cancelar jornada</button>
+     <button type="button" className={`${ui.primary} !px-4 !py-2.5`} aria-label={draft.cancelRequested?'Cancelación pendiente':draft.closeRequested?'Cierre pendiente de sincronización':'Cerrar jornada y consolidar avance'} disabled={draft.closeRequested} onClick={async()=>{if(!window.confirm('¿Cerrar la jornada? Solo las pilas terminadas se sumarán al avance. Calidad continuará por separado.'))return;await journal.close();setDraft((await journal.read()).draft);await sync();await sync();}}>{draft.cancelRequested?'Cancelación pendiente':draft.closeRequested?'Cierre pendiente de sincronización':`Cerrar jornada · ${rows.filter(p=>p.terminada).length} ${rows.filter(p=>p.terminada).length===1?'pila':'pilas'} al avance`}</button></div>
+    </div>
    </>}
   </div>}
-  {quality&&cfg&&tab==='topography'&&<TopoInbox key={`topography:${partId}`} sessions={sessions} elements={elements} disabled={!canTopo||busy} onSave={(e,datos)=>action(()=>call('topography',{partida_id:Number(partId),element_id:e.id,revision:e.revision_topografia,datos,request_id:crypto.randomUUID()}))}/>}
+  {quality&&cfg&&tab==='topography'&&<TopoInbox key={`topography:${partId}:${topoDay}`} initialDay={topoDay} sessions={sessions} elements={elements} disabled={!canTopo||busy} onSave={(e,datos)=>action(()=>call('topography',{partida_id:Number(partId),element_id:e.id,revision:e.revision_topografia,datos,request_id:crypto.randomUUID()}))}/>}
   {!quality&&!settingsOnly&&cfg&&tab==='topography'&&<SpecialtyTopographyEntry key={`entry:${partId}`} scope={`web-topography:${user.empresa}:${user.auth_user_id||user.id}:${work.id}:${partId}`} elements={elements} allowed={canTopo} call={call} refresh={refresh}/>}
   {cfg&&tab==='history'&&<><svg viewBox="0 0 600 400" className="max-h-96 w-full border rounded-xl" aria-label="Esquema de pilas por coordenadas">{diagram.map(e=><g key={e.id}><circle cx={e.x} cy={e.y} r="3" fill={e.status==='day'?'#10b981':e.status==='done'?'#243a80':'#d1d5db'}/><title>Pila {e.numero} · {e.frente||'Sin frente'}</title></g>)}</svg><p className="text-xs">Verde: jornada actual · Azul: ejecutada · Gris: pendiente.</p>{sessions.map(s=><details key={s.id} className="rounded-lg border p-3"><summary>{s.fecha.split('-').reverse().join('-')} · {s.estado} · {s.datos.pilas.filter(p=>p.terminada).length} pilas</summary><p className="text-sm mt-2">{s.datos.pilas.map(p=>elements.find(e=>e.id===p.element_id)?.numero).join(', ')}</p><p>{s.datos.observaciones}</p></details>)}</>}
-{cfg&&(quality||tab==='protocols')&&<div hidden={quality&&!['settings','protocols','review'].includes(tab)}><SpecialtyProtocols key={cfg.partida_id} view={quality?tab:'all'} work={work} user={user} state={state} cfg={cfg} sessions={sessions} elements={elements} call={call} refresh={refresh} renderTopo={e=><SpecialtyPileTopography mode="controls" key={e.id+':'+e.revision_topografia} element={e} disabled={!canTopo||busy} onSave={datos=>action(()=>call('topography',{partida_id:Number(partId),element_id:e.id,revision:e.revision_topografia,datos,request_id:crypto.randomUUID()}))}/>}/></div>}
+{cfg&&(quality||tab==='protocols')&&<div hidden={quality&&!['settings','protocols'].includes(tab)}><SpecialtyProtocols key={cfg.partida_id} view={quality?tab:'all'} createSignal={createSignal} onOpenTopography={day=>{setTopoDay(day);setTab('topography');}} work={work} user={user} state={state} cfg={cfg} sessions={sessions} elements={elements} call={call} refresh={refresh} renderTopo={e=><SpecialtyPileTopography mode="controls" key={e.id+':'+e.revision_topografia} element={e} disabled={!canTopo||busy} onSave={datos=>action(()=>call('topography',{partida_id:Number(partId),element_id:e.id,revision:e.revision_topografia,datos,request_id:crypto.randomUUID()}))}/>}/></div>}
  </section>;
 }
 
@@ -105,11 +145,11 @@ function QuickPilePicker({number,setNumber,elements,items,full,add}){
  const matches=available.filter(e=>String(e.numero).toLowerCase().startsWith(q));
  const exact=matches.filter(e=>String(e.numero).toLowerCase()===q);
  const choose=e=>{if(!full&&e){add(e);input.current?.focus();}};
- return <div className="space-y-2"><label className="block text-sm font-bold">Número de pila
- <input ref={input} className={field} placeholder="Ej.: 111" value={number} disabled={full} onChange={e=>setNumber(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(exact.length===1)choose(exact[0]);}}}/></label>
- <button type="button" className={button} disabled={full||exact.length!==1} onClick={()=>choose(exact[0])}>Agregar pila</button>
- <span className="ml-2 text-xs" role="status">{full?'Cantidad del reporte completa.':!matches.length?'No hay pilas disponibles con ese número.':exact.length>1?'Número repetido: selecciona el frente.':'Escribe el número completo y pulsa Enter.'}</span>
- <select className={field} disabled={full} aria-label="Agregar pila a conciliación" value="" onChange={e=>choose(matches.find(p=>String(p.id)===e.target.value))}><option value="">Seleccionar pila por frente y número</option>{matches.map(e=><option key={e.id} value={e.id}>Pila {e.numero} · {e.frente||'Sin frente'}</option>)}</select></div>;
+ return <div className="space-y-2"><div className="flex flex-wrap items-end gap-2"><label className={`${ui.label} min-w-0 flex-1`}>Número de pila
+ <input ref={input} className={ui.field} placeholder="Ej.: 111" value={number} disabled={full} onChange={e=>setNumber(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(exact.length===1)choose(exact[0]);}}}/></label>
+ <button type="button" className={`${ui.primary} !py-3`} disabled={full||exact.length!==1} onClick={()=>choose(exact[0])}>Agregar pila</button></div>
+ <span className="block text-xs text-slate-500" role="status">{full?'Cantidad del reporte completa.':!matches.length?'No hay pilas disponibles con ese número.':exact.length>1?'Número repetido: selecciona el frente.':'Escribe el número completo y pulsa Enter.'}</span>
+ {(exact.length>1||!elements.some(e=>Number.isFinite(Number(e.este))&&Number.isFinite(Number(e.norte))))&&<select className={ui.field} disabled={full} aria-label="Agregar pila a conciliación" value="" onChange={e=>choose(matches.find(p=>String(p.id)===e.target.value))}><option value="">Seleccionar pila por frente y número</option>{matches.map(e=><option key={e.id} value={e.id}>Pila {e.numero} · {e.frente||'Sin frente'}</option>)}</select>}</div>;
 }
 function frontComparison(rows,piles){
  const balance=new Map();
@@ -119,12 +159,13 @@ function frontComparison(rows,piles){
  return piles.some(e=>e.frente!=null)?[...balance].filter(([,n])=>n!==0):[];
 }
 function displayVolume(v){return v===''?'':Number(Number(v).toFixed(2));}
+const pendingReports=(reports=[],sessions,partId)=>{const linked=new Set(sessions.flatMap(session=>(session.report_ids||[]).map(String)));return reports.filter(r=>String(r.partida_id)===String(partId)&&r.fecha&&!linked.has(String(r.id)));};
+export const pendingReportDays=(reports,sessions,partId)=>[...new Set(pendingReports(reports,sessions,partId).map(r=>r.fecha))].sort().reverse();
 function PendingReports({workId,reports=[],sessions,config,elements,call,refresh}){
  const [number,setNumber]=useState('');
  const [date,setDate]=useState(''),[items,setItems]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const linked=new Set(sessions.flatMap(session=>(session.report_ids||[]).map(String)));
- const pending=reports.filter(r=>String(r.partida_id)===String(config.partida_id)&&r.fecha&&!linked.has(String(r.id)));
- const days=[...new Set(pending.map(r=>r.fecha))].sort().reverse(),day=pending.filter(r=>r.fecha===date),total=day.reduce((n,r)=>n+Number(r.cantidad),0);
+ const pending=pendingReports(reports,sessions,config.partida_id);
+ const days=pendingReportDays(reports,sessions,config.partida_id),day=pending.filter(r=>r.fecha===date),total=day.reduce((n,r)=>n+Number(r.cantidad),0);
  const [details,setDetails]=useState(null),[notice,setNotice]=useState('');
  useEffect(()=>{
   let active=true;
@@ -147,49 +188,61 @@ function PendingReports({workId,reports=[],sessions,config,elements,call,refresh
   }catch(e){setError(e.message)}finally{setBusy(false)}
  }
  const change=(id,k,v)=>setItems(items.map(x=>x.element_id===id?{...x,[k]:v,...(k==='paladas'?{volumen:v!==''&&Number(String(config.datos_fijos?.volumen_cuchara??'').replace(',','.'))>0?Number(v)*Number(String(config.datos_fijos.volumen_cuchara).replace(',','.')):''}:{})}:x));
- if(!pending.length)return <p>No hay avances por cantidad pendientes en esta partida.</p>;
- return <fieldset disabled={busy} className="space-y-2"><label>Fecha del avance<select className={field} value={date} onChange={e=>{setDate(e.target.value);setItems([]);setError('');}}><option value="">Selecciona un día</option>{days.map(d=><option key={d} value={d}>{d.split('-').reverse().join('-')}</option>)}</select></label>{day.length>0&&<>
- <p>Reportes {day.map(r=>'#'+r.id).join(', ')} · {items.length} de {total} pilas identificadas. Conciliar no modifica la cantidad registrada.</p>
- {rows.map(r=><p key={r.id}>Reporte #{r.id} · {r.cantidad} pilas · {'frente' in r?r.frente||'Frente Principal':'Frente por verificar'}</p>)}
- {notice&&<p role="status">{notice}</p>}
- {differences.length>0&&<div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
- <strong>El total coincide, pero los frentes no.</strong>
- {differences.map(([f,n])=><p key={f}>{f}: {n>0?'faltan':'sobran'} {Math.abs(n)} pilas respecto de lo reportado.</p>)}
- <p>Revisa las pilas seleccionadas. Corrige el reporte solo si su frente es incorrecto.</p>
- {rows.filter(r=>r.blocked===false&&differences.some(([f,n])=>f===(r.frente?.trim()||'Frente Principal')&&n>=Number(r.cantidad))).map(r=>
- differences.filter(([,n])=>-n>=Number(r.cantidad)&&n<0).map(([f])=><button type="button" key={r.id+':'+f} className={button} onClick={()=>correct(r,f)}>Cambiar reporte #{r.id} a {f}</button>))}
- </div>}
- <QuickPilePicker number={number} setNumber={setNumber} elements={elements} items={items} full={items.length>=total} add={e=>{setItems(prev=>prev.length>=total||prev.some(i=>i.element_id===e.id)?prev:[...prev,{element_id:e.id,terminada:true,paladas:'',volumen:'',longitud:''}]);setNumber('');}}/>
- {items.map(i=>{
-  const pile=elements.find(e=>e.id===i.element_id);
-  return <div key={i.element_id} className="grid min-w-0 grid-cols-3 items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 md:grid-cols-[1.3fr_repeat(3,minmax(0,1fr))_auto] md:gap-3">
-   <div className="col-span-2 min-w-0 self-center md:col-span-1">
-    <strong className="block text-sm text-slate-900">Pila {pile?.numero}</strong>
-    <span className="block break-words text-xs text-slate-600">{pile?.frente??'Frente Principal'}</span>
-   </div>
-   <button type="button" aria-label={'Quitar pila '+pile?.numero} className="justify-self-end rounded-lg border border-rose-200 px-2 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 md:order-last" onClick={()=>setItems(items.filter(x=>x!==i))}>Quitar</button>
-   {executionFields.filter(([k])=>['paladas','volumen','longitud'].includes(k)).map(([k,label])=>
-    <label className="min-w-0 text-xs font-semibold text-slate-600" key={k}>{label}
-     <input className={field+' mt-1 block min-w-0 font-normal text-slate-900 read-only:bg-slate-50'} type="number" readOnly={k==='volumen'} min="0" step="any" value={k==='volumen'?displayVolume(i[k]):i[k]} onChange={e=>change(i.element_id,k,e.target.value)}/>
-    </label>)}
-  </div>;
- })}
- <button type="button" className={button} disabled={differences.length>0||!items.length||items.length!==total} onClick={async()=>{setBusy(true);setError('');try{await call('reconcile',{id:crypto.randomUUID(),fecha:date,partida_id:config.partida_id,revision:0,report_ids:day.map(r=>r.id),datos:{pilas:items,observaciones:'Conciliación de avance por cantidad en Calidad.'},request_id:crypto.randomUUID()});setItems([]);setDate('');await refresh();}catch(e){setError(e.message);}finally{setBusy(false);}}}>Conciliar sin sumar avance</button>{error&&<p role="alert">{error}</p>}</>}</fieldset>;
+ const full=items.length>=total;
+ const add=e=>{setItems(prev=>prev.length>=total||prev.some(i=>i.element_id===e.id)?prev:[...prev,{element_id:e.id,terminada:true,paladas:'',volumen:'',longitud:''}]);setNumber('');};
+ const toggle=e=>items.some(i=>i.element_id===e.id)?setItems(items.filter(i=>i.element_id!==e.id)):add(e);
+ const open=d=>{setDate(d);setItems([]);setError('');setNumber('');};
+ const close=()=>{if(!items.length||window.confirm('¿Cerrar sin conciliar? Se descartarán las pilas elegidas.')){setDate('');setItems([]);setError('');}};
+ if(!pending.length)return <p className="text-sm text-slate-500">No hay avances por cantidad pendientes en esta partida.</p>;
+ return <>
+  <div className="overflow-x-auto"><table className="w-full min-w-[560px] border-collapse"><thead><tr>{['Fecha del avance','Reportes','Cantidad reportada','Acción'].map((h,i)=><th scope="col" key={h} className={`${ui.th} ${i===3?'!text-right':''}`}>{h}</th>)}</tr></thead><tbody>{days.map(d=>{const list=pending.filter(r=>r.fecha===d);return <tr key={d}>
+   <td className={`${ui.td} whitespace-nowrap font-bold text-slate-900`}>{formatDay(d)}</td><td className={ui.td}>{list.map(r=>'#'+r.id).join(' · ')}</td><td className={ui.td}>{list.reduce((n,r)=>n+Number(r.cantidad),0)} pilas</td>
+   <td className={`${ui.td} text-right`}><button type="button" className={ui.primary} aria-label={`Conciliar avance del ${formatDay(d)}`} onClick={()=>open(d)}>Conciliar</button></td></tr>;})}</tbody></table></div>
+  {date&&day.length>0&&<SidePanel wide title={`Conciliar avance del ${formatDay(date)}`} subtitle={rows.map(r=>`Reporte #${r.id} · ${r.cantidad} pilas · ${'frente' in r?r.frente||'Frente Principal':'Frente por verificar'}`).join('  |  ')} busy={busy} onClose={close}
+   footer={<><button type="button" className={ui.button} disabled={busy} onClick={close}>Cancelar</button><div className="flex items-center gap-3"><span className="text-xs text-slate-500">Conciliar no modifica la cantidad registrada.</span><button type="button" className={ui.primary} disabled={busy||differences.length>0||!items.length||items.length!==total} onClick={async()=>{setBusy(true);setError('');try{await call('reconcile',{id:crypto.randomUUID(),fecha:date,partida_id:config.partida_id,revision:0,report_ids:day.map(r=>r.id),datos:{pilas:items,observaciones:'Conciliación de avance por cantidad en Calidad.'},request_id:crypto.randomUUID()});setItems([]);setDate('');await refresh();}catch(e){setError(e.message);}finally{setBusy(false);}}}>Conciliar sin sumar avance</button></div></>}>
+   <fieldset disabled={busy} className="space-y-4">
+    <div className="flex items-center gap-3"><div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200"><div className="h-2 rounded-full bg-blue-900 transition-all" style={{width:`${total?Math.min(100,items.length/total*100):0}%`}}/></div><strong role="status" className="text-sm text-slate-900">{items.length} de {total} pilas identificadas</strong></div>
+    {notice&&<Notice tone="info">{notice}</Notice>}
+    <div><span className={ui.label}>Toca las pilas en el plano o escribe su número</span><div className="mt-2"><PilePlan elements={elements} pickedIds={items.map(i=>i.element_id)} onPick={toggle} label="Plano para elegir las pilas del avance"/></div></div>
+    <QuickPilePicker number={number} setNumber={setNumber} elements={elements} items={items} full={full} add={add}/>
+    {items.length>0&&<div className="space-y-2">{items.map(i=>{
+     const pile=elements.find(e=>e.id===i.element_id);
+     return <div key={i.element_id} className="grid min-w-0 grid-cols-3 items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 md:grid-cols-[1.3fr_repeat(3,minmax(0,1fr))_auto] md:gap-3">
+      <div className="col-span-2 min-w-0 self-center md:col-span-1"><strong className="block text-sm text-slate-900">Pila {pile?.numero}</strong><span className="block break-words text-xs text-slate-500">{pile?.frente??'Frente Principal'}</span></div>
+      <button type="button" aria-label={'Quitar pila '+pile?.numero} className="justify-self-end rounded-lg px-2 py-2 text-sm font-bold text-slate-400 hover:bg-rose-50 hover:text-rose-700 md:order-last cursor-pointer" onClick={()=>setItems(items.filter(x=>x!==i))}>✕</button>
+      {executionFields.filter(([k])=>['paladas','volumen','longitud'].includes(k)).map(([k,label])=><label className={ui.label} key={k}>{label}<input className={`${ui.field} read-only:bg-slate-50`} type="number" readOnly={k==='volumen'} min="0" step="any" value={k==='volumen'?displayVolume(i[k]):i[k]} onChange={e=>change(i.element_id,k,e.target.value)}/></label>)}
+     </div>;})}</div>}
+    {differences.length>0&&<div role="alert" className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+     <strong>El total coincide, pero los frentes no.</strong>
+     {differences.map(([f,n])=><p key={f}>{f}: {n>0?'faltan':'sobran'} {Math.abs(n)} pilas respecto de lo reportado.</p>)}
+     <p>Revisa las pilas seleccionadas. Corrige el reporte solo si su frente es incorrecto.</p>
+     {rows.filter(r=>r.blocked===false&&differences.some(([f,n])=>f===(r.frente?.trim()||'Frente Principal')&&n>=Number(r.cantidad))).map(r=>
+     differences.filter(([,n])=>-n>=Number(r.cantidad)&&n<0).map(([f])=><button type="button" key={r.id+':'+f} className={ui.button} onClick={()=>correct(r,f)}>Cambiar reporte #{r.id} a {f}</button>))}
+    </div>}
+    {error&&<Notice role="alert">{error}</Notice>}
+   </fieldset>
+  </SidePanel>}
+ </>;
 }
 const missing=v=>v==null||String(v).trim()==='';
 const historicalFields=['cota_inicial','cota_final','cst','bst','norte_real','este_real','cota_real','cota_diseno','deformacion','profundidad_control'];
-export function TopoInbox({sessions,elements,disabled,onSave}){
- const [day,setDay]=useState(''),[search,setSearch]=useState(''),[onlyPending,setOnlyPending]=useState(false),[limit,setLimit]=useState(40);
+export function TopoInbox({sessions,elements,disabled,onSave,initialDay=''}){
+ const [day,setDay]=useState(initialDay),[search,setSearch]=useState(''),[onlyPending,setOnlyPending]=useState(!!initialDay),[limit,setLimit]=useState(40);
  const bySession=new Map(sessions.map(s=>[s.id,s]));
  const historical=new Map(sessions.filter(s=>s.estado==='historica').flatMap(s=>(s.datos?.pilas||[]).map(p=>[p.element_id,p.origen_excel||p])));
- const rows=sortPiles(elements).filter(e=>{const s=bySession.get(e.sesion_id),t=e.topografia||{},h=historical.get(e.id)||{};
- return (!day||s?.fecha===day)&&matchesPile(e,search)&&(!onlyPending||(s&&(missing(t.cota_inicial)||missing(t.cota_final)||historicalFields.some(k=>missing(t[k])&&!missing(h[k])))));});
- return <div className="space-y-3"><p>Completa las cotas inicial y final o revisa mediciones históricas aún no incorporadas. Para agregar datos antes de la ejecución, desmarca el filtro de pendientes.</p>
- <div className="flex flex-wrap items-end gap-3"><label>Jornada<select className={field} value={day} onChange={e=>{setDay(e.target.value);setLimit(40);}}><option value="">Todas las jornadas</option>{[...new Set(sessions.map(s=>s.fecha))].sort().reverse().map(d=><option key={d} value={d}>{d.split('-').reverse().join('-')}</option>)}</select></label>
- <label>Número de pila<input className={field} value={search} onChange={e=>{setSearch(e.target.value);setLimit(40);}}/></label><label><input type="checkbox" checked={onlyPending} onChange={e=>{setOnlyPending(e.target.checked);setLimit(40);}}/> Solo pendientes</label></div>
- <p>{rows.length} pilas coinciden con los filtros.</p>{disabled&&<p>Tu rol necesita permiso de edición de topografía para guardar mediciones.</p>}
- {rows.slice(0,limit).map(e=><TopoRow key={e.id+':'+e.revision_topografia} element={e} historical={historical.get(e.id)} disabled={disabled} onSave={datos=>onSave(e,datos)}/>)}{rows.length>limit&&<button className={button} onClick={()=>setLimit(limit+40)}>Ver más pilas</button>}</div>;
+ const isPending=e=>{const s=bySession.get(e.sesion_id),t=e.topografia||{},h=historical.get(e.id)||{};return !!s&&(missing(t.cota_inicial)||missing(t.cota_final)||historicalFields.some(k=>missing(t[k])&&!missing(h[k])));};
+ const inScope=sortPiles(elements).filter(e=>(!day||bySession.get(e.sesion_id)?.fecha===day)&&matchesPile(e,search));
+ const rows=inScope.filter(e=>!onlyPending||isPending(e));
+ return <section aria-label="Topografía por pila" className={`${ui.card} space-y-4 p-5`}>
+  <div><h4 className={ui.title}>Topografía por pila</h4><p className="mt-1 text-xs text-slate-500">Completa las cotas inicial y final o revisa mediciones históricas aún no incorporadas. Para agregar datos antes de la ejecución, muestra todas las pilas.</p></div>
+  <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"><label className={ui.label}>Jornada<select className={ui.field} value={day} onChange={e=>{setDay(e.target.value);setLimit(40);}}><option value="">Todas las jornadas</option>{[...new Set(sessions.map(s=>s.fecha))].sort().reverse().map(d=><option key={d} value={d}>{formatDay(d)}</option>)}</select></label>
+  <label className={ui.label}>Número de pila<input className={ui.field} type="search" placeholder="Ej.: 101" value={search} onChange={e=>{setSearch(e.target.value);setLimit(40);}}/></label>
+  <FilterChips label="Filtrar pilas" value={onlyPending?'pending':'all'} onChange={v=>{setOnlyPending(v==='pending');setLimit(40);}} items={[['pending','Pendientes',inScope.filter(isPending).length],['all','Todas',inScope.length]]}/></div>
+  <p role="status" className="text-xs text-slate-500">{rows.length} pilas coinciden con los filtros.</p>{disabled&&<Notice>Tu rol necesita permiso de edición de topografía para guardar mediciones.</Notice>}
+  <div className="space-y-2">{rows.slice(0,limit).map(e=><TopoRow key={e.id+':'+e.revision_topografia} element={e} historical={historical.get(e.id)} disabled={disabled} onSave={datos=>onSave(e,datos)} badge={!bySession.get(e.sesion_id)?<Chip>Sin ejecutar</Chip>:isPending(e)?<Chip tone="warn">Pendiente</Chip>:<Chip tone="ok"><Check className="h-3 w-3"/>Completa</Chip>}/>)}</div>
+  {rows.length>limit&&<div className="text-center"><button type="button" className={ui.button} onClick={()=>setLimit(limit+40)}>Ver más pilas</button></div>}
+ </section>;
 }
-function TopoRow({element,disabled,onSave,historical={}}){
- return <SpecialtyPileTopography element={element} disabled={disabled} onSave={onSave} historical={historical}/>;
+function TopoRow({element,disabled,onSave,historical={},badge}){
+ return <SpecialtyPileTopography element={element} disabled={disabled} onSave={onSave} historical={historical} badge={badge}/>;
 }
