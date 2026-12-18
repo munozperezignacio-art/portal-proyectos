@@ -1,0 +1,20 @@
+import {test,expect} from '@playwright/test';
+const url='/e2e/fixtures/equipment-obligations.html';
+test('selección masiva de reporte y checklist obligatorios por obra',async({page})=>{
+ await page.goto(url);
+ await page.getByText('Ver Inventario',{exact:true}).click();
+ await page.getByRole('button',{name:'Reporte y checklist obligatorios'}).click();
+ const section=page.getByRole('region',{name:'Exigencias de registro'});
+ await expect(section.getByText('1 de 2 equipos exigen registro').first()).toBeVisible();
+ await expect(section.getByLabel('Reporte obligatorio EXC-04')).toBeChecked();
+ await expect(section.getByRole('button',{name:'Guardar cambios'})).toBeDisabled();
+ await section.getByLabel('Checklist obligatorio ACC-01').check();
+ if(process.env.SHOT_DIR)await page.screenshot({path:`${process.env.SHOT_DIR}/exigencias-${test.info().project.name}.png`,fullPage:true});
+ await section.getByRole('button',{name:'No exigir ninguno'}).click();
+ await expect(section.getByText('1 equipo con cambios sin guardar')).toBeVisible();
+ await section.getByRole('button',{name:'Guardar cambios'}).click();
+ await expect.poll(()=>page.evaluate(()=>window.writes.filter(w=>w.table==='inventario_maquinaria'&&w.operation==='update').length)).toBe(1);
+ const saved=await page.evaluate(()=>window.writes.find(w=>w.table==='inventario_maquinaria').payload);
+ expect(saved).toEqual({reporte_obligatorio:false,checklist_obligatorio:false,obligaciones_desde:null});
+ await expect(section.getByRole('status')).toContainText('Cambios guardados en 1 equipo');
+});

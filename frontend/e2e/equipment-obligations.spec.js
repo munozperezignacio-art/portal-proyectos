@@ -52,6 +52,6 @@ test('supervisores derivados de Usuarios sin asignación duplicada en ficha',asy
 test('correo mantiene formato y muestra fechas y obras',async({page})=>{
  await page.goto(url+'?view=email');const mail=page.frameLocator('iframe');
  await expect(mail.getByText('Reportes y checklists pendientes',{exact:true})).toBeVisible();
- await expect(mail.getByText('3 reportes pendientes · 1 checklist pendiente')).toBeVisible();
+ await expect(mail.getByText('2 equipos con pendientes en 2 obras')).toBeVisible();
  await page.locator('iframe').screenshot({path:`C:/Users/ignac/AppData/Local/Temp/obraxis-correo-pendientes-${test.info().project.name}.png`});
 });
