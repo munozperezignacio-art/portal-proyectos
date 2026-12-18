@@ -3,7 +3,7 @@ import './SpecialtyProtocols.css';
 const fields=[['cota_inicial','Cota inicial (m)'],['cota_final','Cota final (m)'],['norte_real','Norte medido (m)'],['este_real','Este medido (m)'],['cota_real','Cota medida (NPT)']];
 const historicKeys=[...fields.map(([k])=>k),'cota_diseno','deformacion','cst','bst','profundidad_control'];
 const present=v=>v!=null&&String(v).trim()!=='';
-export default function SpecialtyPileTopography({element,disabled,onSave,historical={},mode='topography'}){
+export default function SpecialtyPileTopography({element,disabled,onSave,historical={},mode='topography',badge}){
  const controlsOnly=mode==='controls';
  const editableKeys=controlsOnly?['tipo_control','deformacion','cst','bst','profundidad_control','observaciones']:[...fields.map(([k])=>k),'cota_diseno'];
  const [data,setData]=useState(element.topografia||{});
@@ -18,7 +18,7 @@ export default function SpecialtyPileTopography({element,disabled,onSave,histori
   const saved={...element.topografia,...Object.fromEntries(editableKeys.filter(k=>Object.hasOwn(data,k)).map(k=>[k,data[k]]))};
   setSaving(true);setError('');try{await onSave(saved);}catch(e){setError(e.message);}finally{setSaving(false);}
  };
- return <details className="specialty-protocols protocol-pile"><summary>Pila {element.numero} · {element.frente||'Sin frente'}</summary>
+ return <details className="specialty-protocols protocol-pile"><summary><span className="inline-flex items-center gap-2">Pila {element.numero} · {element.frente||'Sin frente'}{badge}</span></summary>
   {!controlsOnly&&historicKeys.some(k=>editableKeys.includes(k)&&present(historical[k]))&&<div className="protocol-history"><p>Hay mediciones del Excel histórico disponibles para esta pila.</p><button disabled={disabled||saving} onClick={()=>setData(prev=>({...prev,...Object.fromEntries(historicKeys.filter(k=>editableKeys.includes(k)&&!present(prev[k])&&present(historical[k])).map(k=>[k,String(historical[k]).replace(',','.')]))}))}>Copiar datos históricos faltantes</button></div>}
   {!controlsOnly&&<><h4>Mediciones topográficas de la pila</h4><div className="protocol-fields">{fields.map(([k,label])=>input(k,label))}</div>
   {present(data.cota_diseno)&&<p>Cota de diseño histórica: {data.cota_diseno} m. Se conserva; los nuevos protocolos usan la plataforma configurada como cota de proyecto.</p>}</>}

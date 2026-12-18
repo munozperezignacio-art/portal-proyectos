@@ -34,16 +34,19 @@ try{for(const width of [1440,390])for(const work of works){
  await page.getByTestId('loaded').filter({hasText:String(work.id)}).waitFor();
  if(!work.piles){assert.equal(await page.getByRole('button').count(),0);await page.close();console.log(`${work.nombre} ${width}: no operational entry without piles`);continue;}
  await page.getByRole('button',{name:'Avance por especialidad',exact:true}).click();
- await page.getByRole('button',{name:new RegExp(work.parts.find(p=>work.settings.some(s=>s.partida_id===p.id)).partida)}).click();
- await page.getByRole('button',{name:'Ejecución Pilas de grava',exact:true}).click();
+ // A single configured part opens directly; with several, the part is chosen first.
+ const kinds=page.getByRole('group',{name:'Tipo de registro'}),partButton=page.getByRole('button',{name:new RegExp(work.parts.find(p=>work.settings.some(s=>s.partida_id===p.id)).partida)});
+ await kinds.or(partButton).first().waitFor();if(!await kinds.count())await partButton.click();
+ await kinds.getByRole('button',{name:'Ejecución',exact:true}).click();
  await page.getByLabel('Fecha de la jornada').waitFor();
  assert.equal(await page.getByLabel('Partida asociada').count(),0,'No second part selector inside execution');
  assert.equal(await page.getByRole('button',{name:/Configurar/}).count(),0);
  await page.getByLabel('Fecha de la jornada').fill('2026-11-28');await page.getByRole('button',{name:'Iniciar jornada de trabajo'}).click();
  const search=page.getByRole('searchbox');await search.fill('NOEXISTE');await page.getByText('No se encontraron pilas con ese número o frente en esta partida.').waitFor();
  if(work.id===100){
-  await search.fill('');assert.equal(await page.getByRole('button',{name:/^Agregar pila \d+$/}).count(),290);
-  assert.deepEqual((await page.getByRole('button',{name:/^Agregar pila \d+$/}).allTextContents()).slice(0,3),['Agregar pila 1','Agregar pila 2','Agregar pila 3']);
+  // With an empty search the piles are picked on the drawing; the list appears while searching.
+  await search.fill('');assert.equal(await page.getByRole('group',{name:'Plano de pilas'}).getByRole('button').count(),290);
+  await search.fill('torre a');assert.deepEqual((await page.getByRole('button',{name:/^Agregar pila \d+$/}).allTextContents()).slice(0,3),['Agregar pila 1','Agregar pila 2','Agregar pila 3']);
   for(const pile of work.elements){await search.fill('Pila '+pile.numero);assert.equal(await page.getByRole('button',{name:/^Agregar pila \d+$/}).count(),1);assert.equal(await page.getByRole('button',{name:'Agregar pila '+pile.numero,exact:true}).count(),1);}
   console.log(`${width}: execution search checked individually for all 290 piles`);
  }
@@ -51,8 +54,7 @@ try{for(const width of [1440,390])for(const work of works){
  await search.fill('PILA 1');await page.getByRole('button',{name:'Agregar pila 1',exact:true}).click();await page.getByRole('button',{name:'En esta jornada'}).waitFor();
  await search.fill('pila 2');assert.equal(await page.locator('tbody tr').count(),0);
  if(work.id===98)assert.equal(await page.getByRole('button',{name:'Ejecución ya registrada'}).isDisabled(),true);
- await page.getByRole('button',{name:'Cambiar tipo de registro'}).click();
- await page.getByRole('button',{name:'Topografía Pilas de grava',exact:true}).click();
+ await kinds.getByRole('button',{name:'Topografía',exact:true}).click();
  await page.getByRole('heading',{name:'Registrar topografía por pila'}).waitFor();
  if(work.id===100){
   const finder=page.getByRole('searchbox');assert.equal(await page.getByRole('button',{name:/^Agregar pila \d+$/}).count(),290);

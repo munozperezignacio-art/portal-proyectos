@@ -38,7 +38,9 @@ try {for(const width of [1440,390]){
  assert.ok(saveBox.y>=topographyBox.y+topographyBox.height,'Save must follow all three settings blocks');
  await page.getByRole('button',{name:'Guardar configuración',exact:true}).click();
  assert.equal((await page.evaluate(()=>window.calls))[0].data.datos_fijos.plataforma_proyecto,'99.48');
- await page.getByLabel('Jornada del protocolo').selectOption('b');
+ // The day without a protocol offers «Crear» on its own row; the side panel opens with that day and its piles.
+ await page.getByRole('button',{name:'Crear protocolo de ejecución · 24-11-2026'}).click();
+ assert.equal(await page.getByLabel('Jornada del protocolo').inputValue(),'b');
  assert.equal(await page.getByLabel('Correlativo automático',{exact:false}).inputValue(),'2');
  await page.getByRole('checkbox').check();
  await page.getByText('BST / CST y comentarios por pila',{exact:true}).click();
@@ -65,9 +67,8 @@ try {for(const width of [1440,390]){
  assert.equal(calls[0].data.fijos.finos,'< 4%');
  assert.equal(calls[0].data.fijos.estructura,'Frente Principal');
  assert.deepEqual(calls[0].data.element_ids,['p']);
- await page.getByLabel('Jornada del protocolo').selectOption('a');
- assert.equal(await page.getByLabel('Correlativo automático',{exact:false}).inputValue(),'1');
- await page.getByRole('button',{name:'Editar borrador',exact:true}).click();
+ await page.getByRole('dialog',{name:'Crear protocolo'}).waitFor({state:'hidden'});
+ await page.getByRole('button',{name:'Editar borrador · Ejecución N° 1'}).click();
  assert.equal(await page.getByLabel('Finos (%)',{exact:true}).inputValue(),'< 2%');
  assert.equal(await page.getByLabel('Correlativo automático',{exact:false}).inputValue(),'1');
  assert.equal(await page.getByLabel('Jornada del protocolo').isDisabled(),true);
@@ -75,6 +76,7 @@ try {for(const width of [1440,390]){
  await page.locator('.specialty-protocols').first().screenshot({path:`C:/Users/ignac/AppData/Local/Temp/protocol-setup-${width}.png`});
  assert.deepEqual(errors,[]);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Cerrar panel'}).click();
  console.log(width+': protocol form and payload PASS');
  await page.evaluate(async()=>{
   const React=await import('/node_modules/.vite/deps/react.js'),DOM=await import('/node_modules/.vite/deps/react-dom_client.js');
