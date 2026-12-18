@@ -60,6 +60,8 @@ const GestionMandante = lazyWithRetry(() => import('./components/GestionMandante
 const PublicClientePortal = lazyWithRetry(() => import('./components/PublicClientePortal'), 'portal-cliente');
 const PublicMandantePortal = lazyWithRetry(() => import('./components/PublicMandantePortal'), 'portal-mandante');
 const FloatingOX = lazyWithRetry(() => import('./components/FloatingOX'), 'ox');
+// Asistente flotante OX desactivado para todos los usuarios. Cambiar a true para volver a mostrarlo.
+const OX_ASSISTANT_ENABLED = false;
 const NotificationRecord = lazyWithRetry(() => import('./components/NotificationRecord'), 'notificacion-registro');
 const PlatformNotificationCenter = lazyWithRetry(() => import('./components/PlatformNotificationCenter'), 'notificaciones-plataforma');
 
@@ -1071,7 +1073,7 @@ function App() {
           )}
           </React.Suspense>
 
-          {!preview&&<FloatingOX
+          {OX_ASSISTANT_ENABLED&&!preview&&<FloatingOX
             user={activeUserContext}
             obra={currentModule === 'obras' ? oxObra : null}
             moduleContext={{

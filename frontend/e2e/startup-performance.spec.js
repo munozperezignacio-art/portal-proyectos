@@ -7,7 +7,6 @@ test.beforeEach(async({page})=>{
   await page.clock.install();
   await page.route('https://**/*',route=>route.abort());
   await page.goto('/e2e/fixtures/startup-performance.html');
-  await expect(page.getByRole('button',{name:'Abrir asistente OX'})).toBeVisible();
   await expect(page.getByTitle('Centro de notificaciones')).toBeVisible();
 });
 
@@ -34,24 +33,12 @@ test('startup avoids unused work data, duplicate inboxes and closed assistant qu
   await expect(page.getByTitle('Centro de notificaciones')).toHaveCount(1);
 });
 
-test('OX loads on demand, retains a draft and waits again after changing modules',async({page})=>{
-  await page.getByRole('button',{name:'Abrir asistente OX'}).click();
-  const prompt=page.locator('textarea');
-  await expect(prompt).toBeVisible();
-  await expect.poll(()=>count(page,'ox_consultas_modulo')).toBe(1);
-  await prompt.fill('Consulta sin enviar');
-  await page.keyboard.press('Escape');
-  await page.getByRole('button',{name:'Abrir asistente OX'}).click();
-  await expect(prompt).toHaveValue('Consulta sin enviar');
-  expect(await count(page,'ox_consultas_modulo')).toBe(1);
-  await page.keyboard.press('Escape');
-
+test('OX assistant stays hidden for everyone, on the dashboard and inside a module',async({page})=>{
+  await expect(page.getByRole('button',{name:'Abrir asistente OX'})).toHaveCount(0);
   await page.getByText('Proyectos y Obras Activas',{exact:true}).filter({visible:true}).last().click();
   await expect.poll(()=>count(page,'obras')).toBe(1);
-  expect(await count(page,'ox_consultas_modulo')).toBe(1);
-  await page.getByRole('button',{name:'Abrir asistente OX'}).click();
-  await expect(prompt).toHaveValue('');
-  await expect.poll(()=>count(page,'ox_consultas_modulo')).toBe(2);
+  await expect(page.getByRole('button',{name:'Abrir asistente OX'})).toHaveCount(0);
+  expect(await count(page,'ox_consultas_modulo')).toBe(0);
 });
 
 test('notification polling runs every two minutes, pauses while hidden and refreshes on demand',async({page})=>{
