@@ -32,3 +32,9 @@ test('equipment future replaces proportional equipment extrapolation',()=>{
  const r=forecastModel({cutoff:'2026-10-09',baselineFinish:'2026-10-16',actualProgress:50,plannedProgress:50,actualCost:300,machineryActual:100,futureCosts:[{fecha:'2026-10-12',categoria_proyeccion:'Uso diario de maquinaria',monto:50}],productionParts:[{id:1,partida:'A',quantity:100,start:'2026-10-01'}],reports:[{partida_id:1,fecha:'2026-10-09',cantidad:50}]});
  assert.equal(r.baseCost,550); // 300 accrued + 200 other remaining + 50 equipment, not 600+50
 });
+
+test('la maquinaria en UF posterior al último valor cargado se estima con ese último valor',()=>{
+ const rows=machineryCostControl({periods:[{id:1,equipo_id:7,obra_id:10,desde:'2026-12-17',tarifa_uf:{valor:1,unidad:'UF/día',modalidad:'laborales'}}],reports:[],decisions:[],holidays:[],end:'2026-12-22',cutoff:'2026-12-18',obraId:10,obraName:'A',ufValues:[{fecha:'2026-12-17',valor:40000},{fecha:'2026-12-18',valor:40100}]});
+ const by=Object.fromEntries(rows.map(r=>[r.fecha,r.monto]));
+ assert.equal(by['2026-12-18'],40100);assert.equal(by['2026-12-21'],40100);assert.equal(by['2026-12-22'],40100);
+});

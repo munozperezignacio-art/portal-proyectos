@@ -35,3 +35,23 @@ test('time forecast remains available without any monetary inputs, including a f
 test('cost extrapolation needs actual costs and progress, not a sales or cost budget substitute',()=>{
  const m=forecastModel({...input,costBudget:0});assert.equal(m.baseCost,800000);assert.equal(m.cpi,null);assert.equal(m.overrun,null);assert.equal(m.cashflow.reduce((s,r)=>s+r.amount,0),600000);
 });
+
+const scenario={cutoff:'2026-12-18',baselineFinish:'2026-12-31',actualProgress:30,plannedProgress:60,actualCost:3000000,costBudget:9000000,holidays:[],
+ productionParts:[{id:1,partida:'Pilas',unidad:'UND',quantity:100,rendimiento_meta:10}],
+ reports:[14,15,16,17,18].map(d=>({partida_id:1,partida:'Pilas',fecha:`2026-12-${d}`,cantidad:6})),futureCosts:[]};
+test('mano de obra futura se proyecta por jornadas: menor rendimiento futuro encarece el término',()=>{
+ const base=forecastModel({...scenario,laborActual:2000000,laborStart:'2026-12-14'});
+ // 5 jornadas pagadas → 400.000/día; lo no laboral (1.000.000) se proyecta por avance.
+ assert.equal(base.costBreakdown.laborDaily,400000);
+ assert.equal(base.baseCost,Math.round(3000000+400000*base.duration+1000000*0.7/0.3));
+ const slow=forecastModel({...scenario,laborActual:2000000,laborStart:'2026-12-14',rateOverrides:{1:2}});
+ assert.equal(slow.duration,35);assert.ok(slow.finish>base.finish);assert.ok(slow.baseCost>base.baseCost);
+ const plan=forecastModel({...scenario,laborActual:2000000,laborStart:'2026-12-14',rateMode:'plan'});
+ assert.equal(plan.duration,7);assert.ok(plan.baseCost<base.baseCost);
+});
+test('tarifas de maquinaria faltantes avisan pero no anulan el costo; un error de carga sí',()=>{
+ const gaps=forecastModel({...scenario,costGaps:'1 jornada sin tarifa',futureCosts:[{fecha:'2026-12-21',monto:null,categoria_proyeccion:'Uso diario de maquinaria'},{fecha:'2026-12-22',monto:50000,categoria_proyeccion:'Uso diario de maquinaria'}]});
+ assert.ok(gaps.baseCost>0);assert.equal(gaps.costBreakdown.futureMachinery,50000);assert.equal(gaps.costNotices.length,2);
+ const failed=forecastModel({...scenario,costError:'sin conexión'});
+ assert.equal(failed.baseCost,null);assert.match(failed.costWarning,/sin conexión/);assert.ok(failed.finish);
+});

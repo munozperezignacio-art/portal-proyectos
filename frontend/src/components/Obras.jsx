@@ -5304,7 +5304,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 const BAC = totalVentaPresupuestada; // Presupuesto Total Venta
                 // La interfaz conserva valores neutros cuando aún no existe base suficiente para un índice.
                 const budgetMargin=selectedObra?.margen_presupuestado_pct;
-                const marginMetrics=marginIndicators({margin:budgetMargin,sale:BAC,earnedSale:EV,actualCost:AC,costError:laborCostError||machineryChargeError||dailyMachineryCharges.some(c=>c.monto==null)});
+                const marginMetrics=marginIndicators({margin:budgetMargin,sale:BAC,earnedSale:EV,actualCost:AC,costError:laborCostError||machineryChargeError});
                 const costBudget = marginMetrics.costBudget;
                 const earnedCost = marginMetrics.earnedCost;
                 const CPI = marginMetrics.cpi;
@@ -5403,8 +5403,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   ...machineryCharges.filter(c=>c.fecha>fCorteStr).map(c=>({...c,categoria_proyeccion:'Uso diario de maquinaria'})),
                   ...scheduledProjectedCosts({items:proyeccionesList,parts:productionParts,cutoff:fCorteStr,baselineFinish:contractualFinish,holidays:CHILEAN_HOLIDAYS})
                 ] : [];
-                const costLoadIssue = proyeccionesError || laborCostError || machineryChargeError || (dailyMachineryCharges.some(c=>c.monto==null)?'Faltan tarifas de maquinaria':'');
-                const operationalForecast = forecastModel({cutoff:fCorteStr,baselineFinish:contractualFinish,actualProgress:BAC>0?EV/BAC*100:0,plannedProgress:plannedGlobalPct,actualCost:AC,costBudget,holidays:CHILEAN_HOLIDAYS,costError:costLoadIssue,productionParts,reports:filteredAvances,futureCosts:futureControlCosts,machineryActual:dailyMachineryCharges.reduce((s,c)=>s+(Number(c.monto)||0),0),idleDays:diasSinTrabajo});
+                const costLoadIssue = proyeccionesError || laborCostError || machineryChargeError;
+                // Una jornada de máquina sin tarifa no anula el costo: se calcula igual y se avisa que es un mínimo.
+                const untariffedMachinery = dailyMachineryCharges.filter(c=>c.monto==null);
+                const machineryGap = untariffedMachinery.length ? `${untariffedMachinery.length} jornada(s) de maquinaria sin tarifa (${[...new Set(untariffedMachinery.map(c=>`${c.equipo_patente||c.patente||`equipo ${c.equipo_id}`} el ${String(c.fecha).split('-').reverse().join('/')}`))].slice(0,3).join(', ')}${untariffedMachinery.length>3?'…':''}): se cuentan en $0, por lo que el costo es un mínimo. Asigna la tarifa en Maquinaria para corregirlo.` : '';
+                const laborStartDate = isGlobalStats ? (liquidacionesList||[]).map(l=>l.fecha||(l.created_at?String(l.created_at).substring(0,10):'')).filter(d=>d&&d<=fCorteStr).sort()[0]||'' : '';
+                const operationalForecast = forecastModel({cutoff:fCorteStr,baselineFinish:contractualFinish,actualProgress:BAC>0?EV/BAC*100:0,plannedProgress:plannedGlobalPct,actualCost:AC,costBudget,holidays:CHILEAN_HOLIDAYS,costError:costLoadIssue,productionParts,reports:filteredAvances,futureCosts:futureControlCosts,machineryActual:dailyMachineryCharges.reduce((s,c)=>s+(Number(c.monto)||0),0),idleDays:diasSinTrabajo,laborActual:AC_personal,laborStart:laborStartDate,costGaps:machineryGap});
                 const EAC = operationalForecast.baseCost;
                 // A sale/cost ratio is useful without a cost baseline, but is NOT CPI.
                 const displayedCostIndex = CPI;
@@ -5556,7 +5560,10 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         costBudget={costBudget}
                         actualCost={AC}
                         projectedCosts={proyeccionesList}
-                        costError={proyeccionesError||laborCostError||machineryChargeError||(dailyMachineryCharges.some(c=>c.monto==null)?'Faltan tarifas diarias de maquinaria':'')}
+                        costError={costLoadIssue}
+                        costGaps={machineryGap}
+                        laborActual={AC_personal}
+                        laborStart={laborStartDate}
                         holidays={CHILEAN_HOLIDAYS}
                         canConfigure={can(user,userPermissions,'obras.gestion.configurar')}
                         eac={EAC}
@@ -6080,6 +6087,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                               <p className="mt-1">Incluidos en el costo global de la obra. Maquinaria, mantenciones y gastos sin distribución no se reparten automáticamente entre partidas.</p>
                             </div>}
                             {(laborCostError || machineryChargeError || costLoadIssue) && <p role="alert" className="text-xs text-rose-700">Información de costos incompleta: {laborCostError || machineryChargeError || costLoadIssue}</p>}
+                            {machineryGap && <p className="text-xs text-amber-800">{machineryGap}</p>}
 
                             <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
                               {(() => {

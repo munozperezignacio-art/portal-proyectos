@@ -20,6 +20,18 @@ export const BASIS_LABEL = {
   plan: 'Rendimiento planificado',
   supuesto: 'Supuesto: termina en el plazo de la obra',
   terminada: 'Terminada',
+  manual: 'Rendimiento ingresado por ti',
+  'solo-historial': 'Solo historial (sin plan)',
+  reciente: 'Últimas 5 jornadas',
+  'solo-plan': 'Rendimiento planificado',
+};
+
+// Supuestos disponibles para el rendimiento futuro. 'proyectado' es el del modelo.
+export const RATE_MODES = {
+  proyectado: 'Proyectado (historial ponderado + plan)',
+  historial: 'Solo historial',
+  reciente: 'Últimas 5 jornadas',
+  plan: 'Rendimiento planificado',
 };
 
 function idleLookup(idleDays=[]) {
@@ -46,7 +58,7 @@ function idleLookup(idleDays=[]) {
  * (sin cantidad, horizonte excesivo) queda fuera del término global y se avisa,
  * pero nunca anula la fecha de toda la obra.
  */
-export function recentProductionForecast({parts=[],reports=[],cutoff,holidays=[],idleDays=[],baselineFinish=''}) {
+export function recentProductionForecast({parts=[],reports=[],cutoff,holidays=[],idleDays=[],baselineFinish='',rateMode='proyectado',rateOverrides={}}) {
   const S=FORECAST_SETTINGS;
   const holidaySet=new Set(holidays);
   const isIdle=idleLookup(idleDays);
@@ -111,11 +123,22 @@ export function recentProductionForecast({parts=[],reports=[],cutoff,holidays=[]
       const days=from<=baselineFinish?countWorking(from,baselineFinish,p):0;
       if(days>0){rate=remaining/days;basis='supuesto';uncertainty=.4;}
     }
+    // Supuesto de rendimiento futuro elegido por el usuario: reemplaza el ritmo
+    // del modelo solo si esa base existe para la partida.
+    const modelRate=rate;
+    const manual=Number(rateOverrides?.[p.id]);
+    if(remaining>0){
+      if(manual>0){rate=manual;basis='manual';uncertainty=.2;}
+      else if(rateMode==='historial'&&historyRate>0){rate=historyRate;basis='solo-historial';}
+      else if(rateMode==='reciente'&&pace>0){rate=pace;basis='reciente';uncertainty=Math.max(uncertainty??0,.35);}
+      else if(rateMode==='plan'&&plannedRate>0){rate=plannedRate;basis='solo-plan';uncertainty=.25;}
+    }
+    const bestDay=n?Math.max(...series.map(i=>i.quantity)):null;
     if(!issue&&remaining>0&&!(rate>0))issue='Sin historial, rendimiento planificado ni plazo para estimar';
     if(stale&&uncertainty!=null)uncertainty=Math.min(.6,uncertainty+.15);
-    const confidence=basis==='terminada'?'alta':issue||basis==='supuesto'?'baja':basis==='historial'&&!stale?'alta':basis==='plan'||basis==='historial-corto'||stale?'baja':'media';
+    const confidence=basis==='terminada'?'alta':issue||basis==='supuesto'?'baja':(basis==='historial'||(basis==='solo-historial'&&n>=10))&&!stale?'alta':['plan','solo-plan','historial-corto','reciente'].includes(basis)||(basis==='solo-historial'&&n<5)||stale?'baja':'media';
     return {id:p.id,name:p.partida,unit:p.unidad,quantity,completed,remaining,start,
-      recentDates,recentQuantity,pace,historyDays:n,historyRate,plannedRate,rate,basis,basisLabel:BASIS_LABEL[basis]||'Sin base',
+      recentDates,recentQuantity,pace,historyDays:n,historyRate,meanRate:n?mean:null,bestDay,plannedRate,modelRate,rate,basis,basisLabel:BASIS_LABEL[basis]||'Sin base',
       uncertainty,confidence,cv,staleDays,stale,predecessor:p.predecesora,
       relation:p.tipo_relacion||'FS',lag:Number(p.desfase_dias)||0,finish:null,forecastStart:null,actualStart:firstReport,
       finishOptimistic:null,finishPessimistic:null,lastReport,issue,warnings:[]};
