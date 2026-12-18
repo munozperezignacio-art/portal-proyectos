@@ -98,36 +98,40 @@ export function workAreas(works) {
 }
 
 /**
- * PTS que se ven en la prevención de una obra.
- * - «Todas las áreas»: en todas las obras.
- * - Con áreas elegidas: solo en las obras de esas áreas.
- * - Sin áreas elegidas: según su departamento (los que incluyen el área de la
- *   obra), y los que no tienen departamento se ven en todas (biblioteca corporativa).
+ * Áreas en las que aplica un PTS. Siempre son áreas de su departamento:
+ * todas (por defecto) o solo las elegidas que el departamento aún tenga.
+ * Sin departamento devuelve null: el PTS es de la biblioteca corporativa.
+ */
+export function procedureAreas(procedure, department) {
+  if (!department) return null;
+  const own = (department.areas || []).map(item => String(item).trim()).filter(Boolean);
+  const chosen = new Set((procedure?.areas || []).map(norm).filter(Boolean));
+  if (procedure?.todas_areas || !chosen.size) return own;
+  return own.filter(item => chosen.has(norm(item)));
+}
+
+const departmentOf = (procedure, departments) => procedure?.departamento_id == null ? null
+  : (departments || []).find(d => String(d.id) === String(procedure.departamento_id)) || null;
+
+/**
+ * PTS que se ven en la prevención de una obra: los que aplican al área de la obra
+ * (según su departamento) y los que no tienen departamento (biblioteca corporativa).
  */
 export function proceduresForWorkArea(procedures, departments, area) {
   const target = norm(area);
-  const matching = new Set((departments || [])
-    .filter(d => target && (d.areas || []).some(item => norm(item) === target))
-    .map(d => String(d.id)));
-  const known = new Set((departments || []).map(d => String(d.id)));
   return (procedures || []).filter(p => {
-    if (p.todas_areas) return true;
-    const own = (p.areas || []).filter(item => norm(item));
-    if (own.length) return Boolean(target) && own.some(item => norm(item) === target);
-    return p.departamento_id == null || !known.has(String(p.departamento_id)) || matching.has(String(p.departamento_id));
+    const areas = procedureAreas(p, departmentOf(p, departments));
+    return areas === null || (Boolean(target) && areas.some(item => norm(item) === target));
   });
 }
 
-/** Texto del alcance por áreas de un PTS. Sin áreas elegidas se muestra el texto histórico. */
-export function procedureAreasLabel(procedure) {
-  if (procedure?.todas_areas) return 'Todas las áreas';
-  const own = (procedure?.areas || []).map(item => String(item).trim()).filter(Boolean);
-  return own.length ? own.join(', ') : String(procedure?.area || '').trim();
-}
-
-/** Opciones de área para el formulario: las de las obras, las de los departamentos y las ya elegidas, sin repetir. */
-export function areaChoices(workAreaList, departments, selected) {
-  return workAreas([...(workAreaList || []), ...(departments || []).flatMap(d => d.areas || []), ...(selected || [])].map(tipo => ({ tipo })));
+/** Texto de la columna Área de un PTS. */
+export function procedureAreasLabel(procedure, department) {
+  const areas = procedureAreas(procedure, department);
+  if (areas === null) return 'Todas las obras';
+  if (!areas.length) return 'Sin áreas';
+  const all = areas.length === (department.areas || []).filter(item => String(item).trim()).length;
+  return all && areas.length > 1 ? `Todas (${areas.join(', ')})` : areas.join(', ');
 }
 
 const plain = value => norm(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -137,7 +141,7 @@ export function searchProcedures(procedures, query) {
   const words = plain(query).split(/\s+/).filter(Boolean);
   if (!words.length) return procedures || [];
   return (procedures || []).filter(p => {
-    const text = plain([p.codigo, p.nombre, p.version, p.departamento_nombre, procedureAreasLabel(p)].join(' '));
+    const text = plain([p.codigo, p.nombre, p.version, p.departamento_nombre].join(' '));
     return words.every(word => text.includes(word));
   });
 }

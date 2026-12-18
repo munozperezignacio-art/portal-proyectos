@@ -1659,8 +1659,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
         formulario: formById.get(String(response.formulario_id))
       })));
 
-      // PTS que aplican al área de la obra (ficha → Área / Especialidad): por sus áreas propias
-      // o, si no tienen, por su departamento; más los de la biblioteca corporativa.
+      // PTS que aplican al área de la obra (ficha → Área / Especialidad) según las áreas de su
+      // departamento, más los que no tienen departamento (biblioteca corporativa).
       const [{ data: pts, error: ptsError }, { data: departments, error: departmentsError }] = await Promise.all([
         supabase.from('prevencion_procedimientos').select('*').eq('empresa', user?.empresa || 'Obraxis').order('codigo'),
         supabase.from('prevencion_departamentos').select('id,nombre,areas').eq('empresa', user?.empresa || 'Obraxis'),
