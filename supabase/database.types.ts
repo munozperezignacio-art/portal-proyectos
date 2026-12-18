@@ -11064,6 +11064,7 @@ export type Database = {
           formulario_id: number
           fuente: string
           intentos: number
+          reemplazar_pdf: boolean
           respuesta_id: number
           siguiente_intento: string
           sincronizado_at: string | null
@@ -11079,6 +11080,7 @@ export type Database = {
           formulario_id: number
           fuente?: string
           intentos?: number
+          reemplazar_pdf?: boolean
           respuesta_id: number
           siguiente_intento?: string
           sincronizado_at?: string | null
@@ -11094,6 +11096,7 @@ export type Database = {
           formulario_id?: number
           fuente?: string
           intentos?: number
+          reemplazar_pdf?: boolean
           respuesta_id?: number
           siguiente_intento?: string
           sincronizado_at?: string | null

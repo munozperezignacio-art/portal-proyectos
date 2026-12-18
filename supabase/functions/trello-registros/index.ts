@@ -12,6 +12,21 @@ Deno.serve(async(req)=>{
  const owner=crypto.randomUUID();let locked=false;
  const checked=async(query:any)=>{const result=await query;if(result.error)throw new Error('No se pudo completar la operación de registros en Obraxis.');return result.data;};
  const all=async(factory:any)=>{const result=[];for(let from=0;from<100000;from+=500){const data=await checked(factory().range(from,from+499));result.push(...data);if(data.length<500)return result;}throw new Error('Se requiere ampliar la paginación de registros.');};
+ // Las fotos y firmas se guardan en Storage como referencias storage://; jsPDF necesita el contenido.
+ const inline=async(value:any):Promise<any>=>{
+  if(typeof value==='string'&&value.startsWith('storage://')){
+   const prefix=`storage://archivos-empresa/${COMPANY}/`;
+   if(!value.startsWith(prefix)||value.includes('..')||value.length>1024)throw new Error('El registro referencia un archivo fuera de EMINSG.');
+   const {data,error}=await db.storage.from('archivos-empresa').download(value.slice('storage://archivos-empresa/'.length));
+   if(error||!data)throw new Error('No se pudo leer un archivo adjunto del registro.');
+   const bytes=new Uint8Array(await data.arrayBuffer());let binary='';
+   for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+   return `data:${data.type||'application/octet-stream'};base64,${btoa(binary)}`;
+  }
+  if(Array.isArray(value)){const out=[];for(const item of value)out.push(await inline(item));return out;}
+  if(value&&typeof value==='object'){const out:any={};for(const [key,item] of Object.entries(value))out[key]=await inline(item);return out;}
+  return value;
+ };
  const updateJob=(job:any,values:any)=>checked(db.from('trello_registros_envios').update(values).eq('fuente',job.fuente).eq('respuesta_id',job.respuesta_id));
  try{
   const {data:authorized,error}=await db.rpc('verify_internal_cron_secret',{p_secret:req.headers.get('x-cron-secret')||''});
@@ -41,7 +56,7 @@ Deno.serve(async(req)=>{
    mappings.push({formulario_id:form.id,lista_id:list.id,nombre:name});lists.push(list);createdLists++;
   }
   const fields=await ensureFields(api);
-  const jobs=await checked(db.from('trello_registros_envios').select('*').neq('estado','Sincronizado').lte('siguiente_intento',new Date().toISOString()).order('respuesta_id').order('fuente').limit(5));
+  const jobs=await checked(db.from('trello_registros_envios').select('*').neq('estado','Sincronizado').lte('siguiente_intento',new Date().toISOString()).order('respuesta_id').order('fuente').limit(15));
   if(!jobs.length){
    await checked(db.from('trello_registros_config').update({ultimo_error:null,actualizado_at:new Date().toISOString()}).eq('empresa',COMPANY));
    return json({success:true,createdLists,configuredLists:mappings.length,totalForms:forms.length,results:[]});
@@ -68,7 +83,7 @@ Deno.serve(async(req)=>{
      if(!current)throw new Error('El formulario ya no pertenece a EMINSG.');
      model=recordModel(response,job.formulario,equipment);
      const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-     const base64=await generateFormPdf({form:webForm(current,response),metadata:{inspector:response.inspector||'',proyecto_nombre:response.proyecto_nombre||'',fecha:today},answers:response.respuestas||{},mainSignature:response.firma_url,companyLogo:logo,jsPDF});
+     const base64=await generateFormPdf({form:webForm(current,response),metadata:{inspector:response.inspector||'',proyecto_nombre:response.proyecto_nombre||'',fecha:today},answers:await inline(response.respuestas||{}),mainSignature:await inline(response.firma_url),companyLogo:logo,jsPDF});
      pdf=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
     }
     model.pdfName=model.pdfName.replace(/\.pdf$/,`-${WEB_PDF_VERSION}.pdf`);
@@ -78,8 +93,8 @@ Deno.serve(async(req)=>{
     const list=lists.find((l:any)=>l.id===mapping.lista_id);
     if(!list||list.closed)throw new Error('La columna fue archivada o movida.');
     if(body.preview===true){results.push({fuente:job.fuente,id:job.respuesta_id,title:model.title,values:model.values,pdfBytes:pdf.length});continue;}
-    const synced=await syncRecord({api,model,listId:mapping.lista_id,cardId:job.tarjeta_id,fields,pdf,obsoleteAttachmentId:job.adjunto_id,onCard:async(card:any)=>updateJob(job,{tarjeta_id:card.id,tarjeta_url:card.shortUrl})});
-    await updateJob(job,{estado:'Sincronizado',adjunto_id:synced.attachmentId,tarjeta_url:synced.url,ultimo_error:null,sincronizado_at:new Date().toISOString()});
+    const synced=await syncRecord({api,model,listId:mapping.lista_id,cardId:job.tarjeta_id,fields,pdf,obsoleteAttachmentId:job.adjunto_id,replacePdf:job.reemplazar_pdf===true,onCard:async(card:any)=>updateJob(job,{tarjeta_id:card.id,tarjeta_url:card.shortUrl})});
+    await updateJob(job,{estado:'Sincronizado',reemplazar_pdf:false,adjunto_id:synced.attachmentId,tarjeta_url:synced.url,ultimo_error:null,sincronizado_at:new Date().toISOString()});
     results.push({fuente:job.fuente,id:job.respuesta_id,...synced});
    }catch(error){
     const message=error instanceof Error?error.message:'Error al enviar el registro';

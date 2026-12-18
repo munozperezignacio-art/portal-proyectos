@@ -50,7 +50,7 @@ export default function EquipmentAssignments({ equipment, works, reservations, r
         const {data,error}=await supabase.rpc('reasignar_equipos_con_registros',{p_empresa:company,p_obra:works.find(w=>w.nombre===destination)?.id,p_equipos:targets.map(e=>e.id),p_fecha:start,p_hasta:end||null});
         if(error)throw error;
         const moved=[[data.reportes,'reporte(s)'],[data.checklists,'checklist'],[data.fallas,'falla(s)'],[data.mantenciones,'mantención(es)']].filter(([n])=>n>0).map(([n,label])=>`${n} ${label}`).join(', ');
-        setTargets([]);setSelected([]);setMessage(`${data.equipos} equipo(s) asignados a ${destination} desde el ${dateLabel(start)}. ${moved?`Se trasladaron ${moved} a la nueva obra.`:'No había registros que trasladar desde esa fecha.'}${data.imputaciones_por_rehacer?` Hay ${data.imputaciones_por_rehacer} día(s) con costo distribuido en partidas de la obra anterior: vuelve a imputarlos en ${destination}.`:''}`);await onSaved();return;
+        setTargets([]);setSelected([]);setMessage(`${data.equipos} equipo(s) asignados a ${destination} desde el ${dateLabel(start)}. ${moved?`Se trasladaron ${moved} a la nueva obra.`:'No había registros que trasladar desde esa fecha.'}${data.tarjetas_trello?' Sus tarjetas de Trello se actualizarán en unos minutos.':''}${data.imputaciones_por_rehacer?` Hay ${data.imputaciones_por_rehacer} día(s) con costo distribuido en partidas de la obra anterior: vuelve a imputarlos en ${destination}.`:''}`);await onSaved();return;
       }
       const { data, error } = await supabase.from('inventario_maquinaria')
         .update({ fecha_cambio_asignacion:start, obra_nombre: destination || null, fecha_asig: destination ? start : null, fecha_hasta_estimada: destination ? end || null : null })

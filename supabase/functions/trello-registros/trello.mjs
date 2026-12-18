@@ -20,7 +20,9 @@ export async function ensureFields(api){
  }
  return result;
 }
-export async function syncRecord({api,model,listId,cardId,fields,pdf,onCard,obsoleteAttachmentId}){
+// replacePdf: el registro cambió después de enviado (por ejemplo, se trasladó a otra obra). Se sube el PDF
+// nuevo aunque el nombre coincida y se elimina el anterior, para que la tarjeta no muestre dos versiones.
+export async function syncRecord({api,model,listId,cardId,fields,pdf,onCard,obsoleteAttachmentId,replacePdf=false}){
  let card;
  if(cardId)card=await api(`cards/${cardId}?fields=idBoard,idList,closed,desc,shortUrl,name`);
  else {
@@ -44,16 +46,14 @@ export async function syncRecord({api,model,listId,cardId,fields,pdf,onCard,obso
  await api(`cards/${card.id}`,'PUT',{name:model.title,desc:model.description,idList:listId});
  for(const [name,value] of Object.entries(model.values))await api(`cards/${card.id}/customField/${fields[name]}/item`,'PUT',{value:{text:value}});
  const attachments=await api(`cards/${card.id}/attachments`);
- let attachment=attachments.find(a=>a.name===model.pdfName&&a.isUpload&&a.mimeType==='application/pdf');
+ let attachment=replacePdf?null:attachments.find(a=>a.name===model.pdfName&&a.isUpload&&a.mimeType==='application/pdf');
  if(!attachment){
   const form=new FormData();form.set('name',model.pdfName);form.set('file',new Blob([pdf],{type:'application/pdf'}),model.pdfName);form.set('setCover','false');
   attachment=await api(`cards/${card.id}/attachments`,'POST',form);
  }
  const [verified,items,files]=await Promise.all([api(`cards/${card.id}?fields=idBoard,idList,name,desc`),api(`cards/${card.id}/customFieldItems`),api(`cards/${card.id}/attachments`)]);
  if(verified.idBoard!==BOARD||verified.idList!==listId||verified.name!==model.title||verified.desc!==model.description||Object.entries(model.values).some(([name,value])=>!items.some(i=>i.idCustomField===fields[name]&&i.value?.text===value))||!files.some(a=>a.id===attachment.id&&a.name===model.pdfName&&a.bytes===pdf.length))throw new Error('La verificación de la tarjeta o del PDF no coincide.');
- if(obsoleteAttachmentId&&obsoleteAttachmentId!==attachment.id){
-  const previous=attachments.find(a=>a.id===obsoleteAttachmentId);
-  if(previous?.isUpload&&previous.mimeType==='application/pdf')await api(`cards/${card.id}/attachments/${obsoleteAttachmentId}`,'DELETE');
- }
+ const stale=attachments.filter(a=>a.id!==attachment.id&&a.isUpload&&a.mimeType==='application/pdf'&&(a.id===obsoleteAttachmentId||(replacePdf&&a.name===model.pdfName)));
+ for(const previous of stale)await api(`cards/${card.id}/attachments/${previous.id}`,'DELETE');
  return {cardId:card.id,url:card.shortUrl,attachmentId:attachment.id};
 }
