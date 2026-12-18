@@ -2,30 +2,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bell, Building2, CheckCheck, ChevronRight, Clock3, Filter, Search, X } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 
-const moduleFor = code => {
-  const value = String(code || '').toLowerCase();
-  if (value.startsWith('solicitudes_')) return 'Solicitudes';
-  if (value.startsWith('maquinaria_') || value.startsWith('mantenimiento_')) return 'Maquinaria';
-  if (value.startsWith('rrhh_') || value.startsWith('personal_')) return 'Recursos Humanos';
-  if (value.startsWith('prevencion_') || value.startsWith('cumplimiento_')) return 'Prevención';
-  if (value.startsWith('calidad_') || value.startsWith('rdi_') || value.startsWith('nc_')) return 'Calidad';
-  if (value.startsWith('acreditacion_')) return 'Acreditaciones';
-  if (value.startsWith('bodega_')) return 'Bodega';
-  if (value.startsWith('facturacion_') || value.startsWith('dte_')) return 'Facturación';
-  if (value.startsWith('gastos_')) return 'Gastos';
-  return 'Obras';
-};
+import { moduleFor, priorityFor } from '../utils/notificationMeta';
 
-const priorityFor = item => {
-  const explicit = String(item.payload?.prioridad || item.payload?.priority || '').toLowerCase();
-  if (explicit) return explicit;
-  const code = String(item.evento_codigo || '').toLowerCase();
-  if (/falla|vencid|incidente|accidente|rechaz|error|sobrecosto/.test(code)) return 'alta';
-  if (/pendiente|observad|mantenimiento|plazo/.test(code)) return 'media';
-  return 'normal';
-};
-
-export default function PlatformNotificationCenter({ user, onNavigate, compact = false }) {
+export default function PlatformNotificationCenter({ user, onNavigate, onItems, compact = false }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -65,6 +44,14 @@ export default function PlatformNotificationCenter({ user, onNavigate, compact =
   }, [load]);
 
   useEffect(() => { if (open) load(true); }, [load, open]);
+
+  // La pantalla de inicio reutiliza esta misma bandeja para no consultarla dos veces.
+  useEffect(() => { onItems?.(items); }, [items, onItems]);
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener('obraxis:open-notifications', show);
+    return () => window.removeEventListener('obraxis:open-notifications', show);
+  }, []);
 
   const unread = items.filter(item => !item.leida_at).length;
   const modules = useMemo(() => ['Todos', ...new Set(items.map(item => moduleFor(item.evento_codigo)))], [items]);

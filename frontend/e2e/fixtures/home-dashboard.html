@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body><div id="fixture"></div><script type="module">
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import '../../src/index.css';
+import App from '../../src/App.jsx';
+import {supabase} from '../../src/supabaseClient.js';
+
+// Only synthetic data: no authenticated session or production requests.
+window.calls=[];
+const profile={id:'home-user',usuario:'prueba',nombre:'Camila Rojas',empresa:'Prueba',rol:'Superusuario',rol_base:'Superusuario',obras:'Todas',modulos:'obras,rrhh,maquinaria,prevencion,formularios_capacitaciones,acreditaciones,calidad,bodega',submenus:'',permisos:{},correo:'test@example.invalid'};
+const ago=minutes=>new Date(Date.now()-minutes*60000).toISOString();
+// Bandeja sintética: 5 avisos sin leer y 1 leído.
+window.inbox=[
+  {id:'n1',evento_codigo:'solicitudes_pendiente',asunto:'Solicitud de retroexcavadora por aprobar',obra_nombre:'Obra Norte',created_at:ago(30),leida_at:null,payload:{}},
+  {id:'n2',evento_codigo:'acreditacion_vencida',asunto:'Acreditación vencida de Juan Pérez',obra_nombre:'Obra Sur',created_at:ago(120),leida_at:null,payload:{}},
+  {id:'n3',evento_codigo:'maquinaria_checklist_pendiente',asunto:'Checklist diario pendiente',obra_nombre:'Obra Norte',created_at:ago(10),leida_at:null,payload:{}},
+  {id:'n4',evento_codigo:'maquinaria_falla',asunto:'Falla reportada en camión tolva',obra_nombre:'Obra Sur',created_at:ago(300),leida_at:null,payload:{}},
+  {id:'n5',evento_codigo:'obra_reporte_diario',asunto:'Reporte diario disponible',obra_nombre:'Obra Norte',created_at:ago(5),leida_at:null,payload:{}},
+  {id:'n6',evento_codigo:'bodega_stock_minimo',asunto:'Stock mínimo ya revisado',obra_nombre:'Obra Sur',created_at:ago(900),leida_at:ago(100),payload:{}},
+];
+supabase.auth.getUser=async()=>({data:{user:{id:'auth-test',email:profile.correo}},error:null});
+supabase.auth.onAuthStateChange=()=>({data:{subscription:{unsubscribe(){}}}});
+Object.defineProperty(supabase,'functions',{value:{invoke:async(name,options)=>{
+  window.calls.push({name,action:options?.body?.action});
+  if(name==='notificaciones-moviles'&&options?.body?.action==='read'){window.inbox=window.inbox.map(item=>item.id===options.body.entrega_id?{...item,leida_at:new Date().toISOString()}:item);return {data:{ok:true},error:null};}
+  return {data:{data:name==='runtime-config'?{}:name==='notificaciones-moviles'?window.inbox:[]},error:null};
+}}});
+supabase.from=name=>{
+  let columns='',single=false;
+  const query={
+    select(value){columns=value;return this;},
+    eq(){return this;},ilike(){return this;},order(){return this;},limit(){return this;},gte(){return this;},lte(){return this;},
+    maybeSingle(){single=true;return this;},single(){single=true;return this;},
+    then(resolve,reject){
+      window.calls.push({name,columns});
+      const data=name==='usuarios'?profile:name==='config_empresa'?{empresa:'Prueba',color_primario:'#1e3a8a',modulos_activos:'obras,rrhh,maquinaria,prevencion,formularios_capacitaciones,acreditaciones,calidad,bodega'}:single?null:[];
+      return Promise.resolve({data,error:null}).then(resolve,reject);
+    }
+  };
+  return query;
+};
+createRoot(document.getElementById('fixture')).render(React.createElement(App));
+</script></body></html>
