@@ -13,6 +13,7 @@ export default function EquipmentAssignments({ equipment, works, reservations, r
   const [targets, setTargets] = useState([]);
   const [destination, setDestination] = useState('');
   const [historical,setHistorical]=useState(false);
+  const [moveRecords,setMoveRecords]=useState(true);
   const [start, setStart] = useState(today()); const [end, setEnd] = useState('');
   const [busy, setBusy] = useState(false); const [message, setMessage] = useState('');
   const rentedIds = rentals.filter(r=>r.estado === 'Activo').map(r=>String(r.equipo_id));
@@ -22,12 +23,14 @@ export default function EquipmentAssignments({ equipment, works, reservations, r
   const setFilter = (key, value) => setFilters(previous=>({...previous, [key]: value}));
   const toggle = id => setSelected(previous=>previous.includes(id) ? previous.filter(i=>i!==id) : [...previous,id]);
   const open = items => {
-    setHistorical(false);
+    setHistorical(false); setMoveRecords(true);
     setTargets(items); setDestination(items.length===1 && hasAssignedWork(items[0].obra_nombre) ? items[0].obra_nombre : '');
     setStart(today()); setEnd(items.length===1 ? items[0].fecha_hasta_estimada || '' : ''); setMessage('');
   };
   const conflicts = destination ? assignmentConflicts(targets.map(e=>e.id), reservations, start, end) : [];
   const rentalConflicts = destination ? assignmentConflicts(targets.map(e=>e.id), rentals.filter(r=>r.estado==='Activo'), start, end) : [];
+  // Con fecha anterior a hoy, los registros ya hechos en la obra de origen pueden seguir al equipo a la obra nueva.
+  const retroactive = !historical && !!destination && !!start && start<today() && targets.some(e=>hasAssignedWork(e.obra_nombre) && e.obra_nombre!==destination);
   const save = async event => {
     event.preventDefault(); if (!canEdit || busy || !targets.length || !company) return;
     setMessage('');
@@ -42,6 +45,12 @@ export default function EquipmentAssignments({ equipment, works, reservations, r
         const {data,error}=await supabase.rpc('asignar_equipos_historicos',{p_empresa:company,p_obra:works.find(w=>w.nombre===destination)?.id,p_equipos:targets.map(e=>e.id),p_inicio:start,p_termino:end||null});
         if(error)throw error;
         setTargets([]);setSelected([]);setMessage(`Historial guardado: ${data} equipo(s) en ${destination}, del ${dateLabel(start)} · ${end?'hasta '+dateLabel(end):'sin término'}. La obra actual no cambió.`);await onSaved();return;
+      }
+      if(retroactive && moveRecords){
+        const {data,error}=await supabase.rpc('reasignar_equipos_con_registros',{p_empresa:company,p_obra:works.find(w=>w.nombre===destination)?.id,p_equipos:targets.map(e=>e.id),p_fecha:start,p_hasta:end||null});
+        if(error)throw error;
+        const moved=[[data.reportes,'reporte(s)'],[data.checklists,'checklist'],[data.fallas,'falla(s)'],[data.mantenciones,'mantención(es)']].filter(([n])=>n>0).map(([n,label])=>`${n} ${label}`).join(', ');
+        setTargets([]);setSelected([]);setMessage(`${data.equipos} equipo(s) asignados a ${destination} desde el ${dateLabel(start)}. ${moved?`Se trasladaron ${moved} a la nueva obra.`:'No había registros que trasladar desde esa fecha.'}${data.imputaciones_por_rehacer?` Hay ${data.imputaciones_por_rehacer} día(s) con costo distribuido en partidas de la obra anterior: vuelve a imputarlos en ${destination}.`:''}`);await onSaved();return;
       }
       const { data, error } = await supabase.from('inventario_maquinaria')
         .update({ fecha_cambio_asignacion:start, obra_nombre: destination || null, fecha_asig: destination ? start : null, fecha_hasta_estimada: destination ? end || null : null })
@@ -78,6 +87,7 @@ export default function EquipmentAssignments({ equipment, works, reservations, r
       <label className="block text-xs font-bold">Tipo de asignación<select disabled={busy} className={`${fieldClass} block w-full mt-1`} value={historical?'historica':'actual'} onChange={e=>{setHistorical(e.target.value==='historica');setEnd('');setMessage('');}}><option value="actual">Cambiar asignación actual</option><option value="historica">Registrar asignación histórica</option></select></label>
       <div className="grid grid-cols-2 gap-3"><label className="text-xs font-bold">{historical?'Fecha de inicio *':'Fecha efectiva del cambio / retiro *'}<input required max={today()} type="date" className={`${fieldClass} block w-full mt-1`} value={start} onChange={e=>setStart(e.target.value)}/></label><label className="text-xs font-bold">{historical?'Fecha de término (opcional)':'Hasta estimada'}<input  max={historical?today():undefined} type="date" min={start} className={`${fieldClass} block w-full mt-1`} value={end} onChange={e=>setEnd(e.target.value)}/></label></div>
       <p className="text-xs text-slate-500">{historical?'Deja el término vacío para mantener la asignación abierta. Se conservan los tramos ya registrados en esta obra. El equipo puede compartir fechas con otra obra sin duplicar el cargo diario.':'Cambia la asignación actual. Para planificar una asignación futura, utiliza Reservas.'}</p>
+      {retroactive && <label className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-950"><input type="checkbox" className="mt-0.5" checked={moveRecords} disabled={busy} onChange={e=>setMoveRecords(e.target.checked)}/><span><b>Trasladar también los registros desde esa fecha.</b> Los reportes, checklist, fallas, mantenciones y cargos diarios registrados desde el {dateLabel(start)} en la obra anterior pasarán a {destination}. Si lo desmarcas, quedan en la obra anterior.</span></label>}
       {conflicts.length>0 && <p role="alert" className="rounded-lg bg-amber-50 text-amber-900 p-3 text-xs">Reservas coincidentes: {conflicts.map(r=>`${equipment.find(e=>String(e.id)===String(r.equipo_id))?.patente} (${dateLabel(r.fecha_inicio)} a ${dateLabel(r.fecha_fin)})`).join(', ')}.</p>}
       {rentalConflicts.length>0 && <p role="alert" className="text-xs text-red-700">Hay arriendos activos que coinciden con este período.</p>}
       {message && <p role="alert" className="rounded-lg bg-red-50 p-3 text-xs text-red-800">{message}</p>}
