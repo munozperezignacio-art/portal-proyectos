@@ -1,6 +1,7 @@
 import WorkFleetStatistics from './WorkFleetStatistics';
 import { companyLogoSrc } from '../utils/companyLogo';
-import { uploadFile, uploadDataUrl, removeUploaded, parseFileRef, signFileRefs, isDataUrl, fileMime } from '../utils/storedFiles';
+import { uploadFile, uploadDataUrl, removeUploaded, parseFileRef, signFileRefs, isDataUrl, fileMime, openStoredFile } from '../utils/storedFiles';
+import { proceduresForWorkArea } from '../utils/ptsDepartments';
 import { formatAttendanceHours } from '../utils/attendanceHoursFormat';
 import WorkFormsQr from './WorkFormsQr';
 import WorkMaterialsHistory from './WorkMaterialsHistory';
@@ -1650,16 +1651,17 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
         formulario: formById.get(String(response.formulario_id))
       })));
 
-      const { data: pts = [], error: ptsError } = await supabase
-        .from('prevencion_procedimientos')
-        .select('*')
-        .eq('empresa', user?.empresa || 'Obraxis')
-        .order('codigo');
+      // PTS de los departamentos que incluyen el área de la obra (ficha → Área / Especialidad),
+      // más los que no tienen departamento (biblioteca corporativa).
+      const [{ data: pts, error: ptsError }, { data: departments, error: departmentsError }] = await Promise.all([
+        supabase.from('prevencion_procedimientos').select('*').eq('empresa', user?.empresa || 'Obraxis').order('codigo'),
+        supabase.from('prevencion_departamentos').select('id,nombre,areas').eq('empresa', user?.empresa || 'Obraxis'),
+      ]);
       if (ptsError) {setPreventionLoadError(`Procedimientos: ${ptsError.message}`);return;}
-      setProcedimientosPrevencionObra(pts.filter(ptsItem => {
-        const assigned = String(ptsItem.obra_nombre || '').toLowerCase();
-        return !assigned || assigned.includes('biblioteca') || isThisObra(ptsItem.obra_nombre);
-      }));
+      const departmentList = departmentsError ? [] : departments || [];
+      const departmentNames = new window.Map(departmentList.map(item => [String(item.id), item.nombre]));
+      setProcedimientosPrevencionObra(proceduresForWorkArea(pts || [], departmentList, selectedObra?.tipo)
+        .map(item => ({ ...item, departamento_nombre: departmentNames.get(String(item.departamento_id)) || '' })));
     } catch (error) {
       setPreventionLoadError(`No se pudieron cargar los registros: ${error.message}`);
       console.warn('No se pudo cargar la prevención de la obra:', error.message);
@@ -6260,8 +6262,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               {/* SUB-PESTAÑA 2: PROCEDIMIENTOS DE TRABAJO (PTS) */}
               {prevObraSubTab === 'pts' && (
                 <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-xs">
-                  <div className="flex items-center justify-between gap-3 border-b pb-2"><div><h4 className="font-bold text-xs uppercase tracking-wider text-slate-800">📑 Procedimientos de Trabajo Seguro</h4><p className="mt-1 text-xs text-slate-500">PTS de esta obra y de la biblioteca corporativa que puede aplicar en faena.</p></div><span className="rounded-lg bg-rose-50 px-2 py-1 text-xs font-black text-rose-800">{procedimientosPrevencionObra.length} vigentes</span></div>
-                  {procedimientosPrevencionObra.length ? <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{procedimientosPrevencionObra.map((pts, index) => <div key={pts.id || `${pts.codigo}-${index}`} className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1"><span className="inline-block rounded-md bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-900">{pts.codigo || 'PTS'}</span><h5 className="mt-1 text-xs font-bold text-slate-800">{pts.nombre || 'Procedimiento sin nombre'}</h5><p className="text-xs text-slate-500">Versión {pts.version || 'v1.0'} · {pts.obra_nombre || 'Biblioteca corporativa'}</p></div>)}</div> : <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center"><BookOpenCheck className="mx-auto h-7 w-7 text-slate-300" /><p className="mt-2 text-xs font-semibold text-slate-600">No hay PTS asociados a esta obra.</p><p className="mt-1 text-xs text-slate-500">Regístralos desde Prevención de Riesgos → Procedimientos (PTS).</p></div>}
+                  <div className="flex items-center justify-between gap-3 border-b pb-2"><div><h4 className="font-bold text-xs uppercase tracking-wider text-slate-800">📑 Procedimientos de Trabajo Seguro</h4><p className="mt-1 text-xs text-slate-500">PTS de los departamentos que cubren el área de esta obra y de la biblioteca corporativa.</p></div><span className="rounded-lg bg-rose-50 px-2 py-1 text-xs font-black text-rose-800">{procedimientosPrevencionObra.length} vigentes</span></div>
+                  {procedimientosPrevencionObra.length ? <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{procedimientosPrevencionObra.map((pts, index) => <div key={pts.id || `${pts.codigo}-${index}`} className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1"><span className="inline-block rounded-md bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-900">{pts.codigo || 'PTS'}</span><h5 className="mt-1 text-xs font-bold text-slate-800">{pts.nombre || 'Procedimiento sin nombre'}</h5><p className="text-xs text-slate-500">Versión {pts.version || 'v1.0'} · {pts.departamento_nombre || 'Biblioteca corporativa'}</p>{pts.archivo_base64 && <button type="button" onClick={() => openStoredFile(supabase, pts.archivo_base64, pts.archivo_nombre || `${pts.codigo}.pdf`).catch(() => setPreventionLoadError('No se pudo descargar el procedimiento.'))} className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline cursor-pointer"><Download className="h-3.5 w-3.5" />Descargar última versión</button>}</div>)}</div> : <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center"><BookOpenCheck className="mx-auto h-7 w-7 text-slate-300" /><p className="mt-2 text-xs font-semibold text-slate-600">No hay PTS asociados a esta obra.</p><p className="mt-1 text-xs text-slate-500">Regístralos desde Prevención de Riesgos → Procedimientos (PTS).</p></div>}
                 </div>
               )}
 
