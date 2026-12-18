@@ -6,6 +6,7 @@ import ModuleHeader from './ModuleHeader';
 import CornerNotice from './CornerNotice';
 import { isSuccessNotice } from '../utils/noticeTone';
 import ProcedimientosPts from './ProcedimientosPts';
+import PreventionResponseAnswers from './PreventionResponseAnswers';
 import { sendSystemEmail } from '../utils/emailService';
 import {filterLegacyRoleEmails} from '../utils/roleNotificationEmails';
 import useUserPermissions from '../utils/useUserPermissions';
@@ -2742,10 +2743,11 @@ export default function Prevencion({ user, onBack, companyBranding }) {
       {/* MODAL DETALLE RESPUESTA */}
       {selectedResponseDetail && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl w-full max-w-2xl p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200 overflow-y-auto max-h-[90vh]">
+          <div className="bg-white rounded-3xl w-full max-w-2xl p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200 overflow-y-auto overflow-x-hidden max-h-[90vh]">
             <div className="flex justify-between items-center mb-4 pb-2 border-b border-slate-100">
               <h3 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider">
                 Detalle de Inspección #{selectedResponseDetail.id}
+                <span className="block text-primary mt-0.5">{(selectedResponseDetail.respuestas?._qr_formulario || selectedResponseDetail.prevencion_formularios)?.titulo || ''}</span>
               </h3>
               <button onClick={() => setSelectedResponseDetail(null)} className="text-slate-400 hover:text-slate-650 font-bold text-sm cursor-pointer">✕</button>
             </div>
@@ -2762,19 +2764,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                 </div>
               </div>
 
-              <div className="space-y-3">
-                <span className="text-[10px] font-extrabold uppercase text-slate-500 tracking-wider block">Respuestas Registradas:</span>
-                <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 divide-y divide-slate-100">
-                  {Object.entries(selectedResponseDetail.respuestas || {}).map(([fieldId, val], idx) => (
-                    <div key={idx} className="pt-2 first:pt-0">
-                      <span className="text-[10px] text-slate-400 font-bold uppercase block">Pregunta ({fieldId}):</span>
-                      <span className="text-xs font-bold text-slate-800 whitespace-pre-wrap">
-                        {typeof val === 'string' && (val.startsWith('data:image') || val.includes('/storage/v1/object/sign/')) ? <img src={val} alt={fieldId} className="max-h-48 rounded-lg border border-slate-200" /> : Array.isArray(val) ? JSON.stringify(val, null, 2) : String(val)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <PreventionResponseAnswers key={selectedResponseDetail.id} detail={selectedResponseDetail} />
             </div>
 
             <div className="flex justify-end mt-6 border-t border-slate-100 pt-3">
