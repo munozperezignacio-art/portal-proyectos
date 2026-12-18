@@ -6,7 +6,8 @@ import '../../src/index.css';
 window.calls=[];window.deleted=[];
 const permisos={'prevencion.registros.ver':true,'prevencion.registros.eliminar':!location.search.includes('readonly')};
 const user={id:999,empresa:'PRUEBA',rol:'Prevención',permisos,modulos:'prevencion'};
-const campos=[{id:'estado',type:'radio',label:'Estado del equipo',options:['Operativo','Detener'],notifyAnswers:['Detener']},{id:'obs',type:'text',label:'Observación'}];
+const campos=[{id:'estado',type:'radio',label:'Estado del equipo',options:['Operativo','Detener'],notifyAnswers:['Detener']},{id:'obs',type:'text',label:'Observación'},{id:'fotos',type:'attachments',label:'Fotografías del equipo'},{id:'firma',type:'signature',label:'Firma del inspector'}];
+const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const form=(id,titulo)=>({id,titulo,categoria:'PREVENCION',empresa:'PRUEBA',campos});
 const rows=[
  {id:3,formulario_id:1,inspector:'SUAREZ ALARCON',proyecto_nombre:'IP- MTV LIBERTAD',created_at:'2026-12-18T12:00:00',estado:'Detener',prevencion_formularios:form(1,'Lista hincadora')},
@@ -22,7 +23,7 @@ supabase.from=table=>{
  if(table==='prevencion_formularios')return {data:[form(1,'Lista hincadora'),form(2,'Lista manipulador')]};
  if(table==='prevencion_respuestas'){
   if(call.delete){window.deleted.push(value('id'));return {error:null};}
-  if(call.single){const row=rows.find(r=>r.id===value('id'));return {data:{...row,respuestas:{estado:row.estado,obs:'Sin novedades'},firma_url:null}};}
+  if(call.single){const row=rows.find(r=>r.id===value('id'));return {data:{...row,respuestas:{estado:row.estado,obs:'Sin novedades',fotos:[{data:png,name:'frente.png'}],firma:png,_interno:'oculto'},firma_url:null}};}
   if(call.fields.includes('k0:'))return {data:rows.filter(r=>r.formulario_id===value('formulario_id')).map(r=>({id:r.id,k0:r.estado}))};
   return {data:rows.filter(r=>!window.deleted.includes(r.id)).map(({estado,...r})=>r)};
  }return {data:[]};
