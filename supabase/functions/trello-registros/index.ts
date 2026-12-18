@@ -68,7 +68,7 @@ Deno.serve(async(req)=>{
   for(const job of jobs){
    // Un PDF con fotos consume mucha CPU: si la plataforma corta la ejecución, el bloqueo queda tomado
    // 10 minutos. Por eso cada vuelta termina sola tras pocos registros y el cron corre cada minuto.
-   if(Date.now()-started>12000)break;
+   if(Date.now()-started>16000)break;
    try{
     // Renew ownership before every record; never continue after losing the lease.
     if(!await checked(db.rpc('trello_registros_lock',{p_owner:owner})))throw new Error('La ejecución perdió su bloqueo.');
