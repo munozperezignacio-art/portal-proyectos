@@ -9,6 +9,12 @@ test('forecast and daily recovery targets survive missing cost inputs and future
  await page.getByLabel('Rendimiento futuro de Pilotes').fill('1');
  await expect(page.getByRole('status')).toContainText('rendimientos ingresados por ti');
  await page.getByRole('button',{name:'Volver al proyectado'}).click();
+ await expect(page.getByRole('heading',{name:'Costo acumulado y fecha de término'})).toBeVisible();
+ await page.getByLabel('Rendimiento futuro como porcentaje del proyectado').fill('60');
+ await expect(page.getByText('60% del proyectado')).toBeVisible();
+ await expect(page.getByLabel('Gráfico de costo y fecha de término').getByText('Tu escenario').first()).toBeVisible();
+ await page.getByRole('button',{name:'Volver al proyectado'}).click();
+ await expect(page.getByText('100% del proyectado')).toBeVisible();
  expect(await page.getByRole('radio',{name:/^Proyectado/}).innerText()).toBe(projected);
  await expect(page.getByText('Sin base de plazo',{exact:true})).toHaveCount(0);
  await expect(page.getByText(/^Rango probable:/)).toBeVisible();

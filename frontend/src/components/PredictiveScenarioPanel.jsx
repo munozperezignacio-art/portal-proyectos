@@ -6,6 +6,7 @@ import ProductionAdvice, { ConfidenceBadge } from './ProductionAdvice';
 import IdleDaysPanel from './IdleDaysPanel';
 import ProjectionTrack from './ProjectionTrack';
 import FutureRatePanel from './FutureRatePanel';
+import CostFinishChart from './CostFinishChart';
 import { RATE_MODES } from '../utils/recentProductionForecast';
 import {costTotals,costStateLabel} from '../utils/costControl';
 import ProjectCompletionSimulator from './ProjectCompletionSimulator';
@@ -21,6 +22,7 @@ const validDate = value => { const date = new Date(`${dateKey(value)}T12:00:00`)
 export default function PredictiveScenarioPanel({ obra, user, cutoff, baselineFinish, costBudget, actualCost, costError, holidays = [],  spi, cpi, actualProgress, plannedProgress, advances = [], costs = [],  productionParts = [], simulationEquipment=[],futureCosts:registeredFutureCosts=[],projectedCosts=null,machineryActual=0,futureCostThrough, scopeLabel='Obra completa', isGlobal=true, idleDays=[], onIdleDaysChanged, bac=null, costGaps='', laborActual=0, laborStart='' }) {
   const [rateMode,setRateMode]=useState('proyectado');
   const [rateOverrides,setRateOverrides]=useState({});
+  const [rateFactor,setRateFactor]=useState(100);
   const futureCosts=useMemo(()=>[...registeredFutureCosts,...scheduledProjectedCosts({items:projectedCosts,parts:productionParts,cutoff,baselineFinish,holidays})],[registeredFutureCosts,projectedCosts,productionParts,cutoff,baselineFinish,holidays]);
   const [showSimulator,setShowSimulator]=useState(false);
   const [history, setHistory] = useState([]);
@@ -95,6 +97,8 @@ export default function PredictiveScenarioPanel({ obra, user, cutoff, baselineFi
   const signed = days => days > 0 ? `+${days}` : `${days}`;
   const notices = [model.scheduleWarning, model.calendarWarning, ...(model.production?.warnings || [])].filter(Boolean);
   const pendingDriver = model.driver && model.driver.remaining > 0 ? model.driver : null;
+  // El deslizador aplica el mismo porcentaje al ritmo del modelo de cada partida pendiente.
+  const applyFactor = value => { setRateFactor(value); setRateMode('proyectado'); setRateOverrides(value === 100 ? {} : Object.fromEntries((baseModel.production?.rows || []).filter(row => row.remaining > 0 && row.modelRate > 0).map(row => [row.id, String(Math.round(row.modelRate * value) / 100)]))); };
   const sale = Number(bac) > 0 ? Number(bac) : null;
   const projectedResult = sale != null && model.baseCost != null ? sale - model.baseCost : null;
   const projectedMargin = projectedResult != null ? projectedResult / sale * 100 : null;
@@ -111,7 +115,8 @@ export default function PredictiveScenarioPanel({ obra, user, cutoff, baselineFi
     </section>
     {scenarioActive && <p role="status" className="rounded-xl border border-indigo-300 bg-indigo-50 p-3 text-xs font-bold text-indigo-950">Estás viendo un escenario con tu supuesto de rendimiento futuro ({Object.keys(cleanOverrides).length ? 'rendimientos ingresados por ti' : RATE_MODES[rateMode]}). El registro histórico guarda siempre la proyección del modelo.</p>}
     {model.costNotices?.length > 0 && model.baseCost != null && <ul className="list-disc space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 pl-7 text-xs text-amber-950">{model.costNotices.map(text => <li key={text}>{text}</li>)}</ul>}
-    <FutureRatePanel rows={model.production?.rows || []} mode={rateMode} overrides={rateOverrides} onMode={mode => { setRateMode(mode); setRateOverrides({}); }} onOverride={(id,value) => setRateOverrides(current => ({...current,[id]:value}))} onReset={() => { setRateMode('proyectado'); setRateOverrides({}); }} comparison={comparison}/>
+    <FutureRatePanel rows={model.production?.rows || []} mode={rateMode} overrides={rateOverrides} onMode={mode => { setRateMode(mode); setRateOverrides({}); setRateFactor(100); }} onOverride={(id,value) => setRateOverrides(current => ({...current,[id]:value}))} onReset={() => { setRateMode('proyectado'); setRateOverrides({}); setRateFactor(100); }} comparison={comparison} factor={rateFactor} onFactor={applyFactor}/>
+    <CostFinishChart costs={costs} cutoff={cutoff} actualCost={actualCost} base={baseModel} scenario={scenarioActive ? model : null} costBudget={costBudget} baselineFinish={dateKey(baselineFinish)}/>
     <section className={`rounded-2xl border-2 p-5 ${model.delay > 0 ? 'border-rose-200 bg-rose-50/60' : 'border-indigo-200 bg-indigo-50/60'}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Plazo · {scopeLabel}</p><p className="mt-1 text-sm font-black text-slate-900">Qué sostiene la fecha de término</p></div>

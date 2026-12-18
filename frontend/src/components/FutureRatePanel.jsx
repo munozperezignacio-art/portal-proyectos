@@ -9,7 +9,7 @@ const money = value => value == null ? 'Sin costo' : new Intl.NumberFormat('es-C
  * Muestra con qué rendimiento futuro se proyecta cada partida y permite
  * cambiar el supuesto (global o por partida). No modifica datos de la obra.
  */
-export default function FutureRatePanel({ rows = [], mode, overrides, onMode, onOverride, onReset, comparison = [] }) {
+export default function FutureRatePanel({ rows = [], mode, overrides, onMode, onOverride, onReset, comparison = [], factor = 100, onFactor }) {
   const pending = rows.filter(row => row.remaining > 0);
   const custom = mode !== 'proyectado' || Object.values(overrides || {}).some(value => Number(value) > 0);
   return <section aria-label="Rendimiento futuro" className="space-y-4 rounded-2xl border border-indigo-200 bg-white p-5">
@@ -25,6 +25,9 @@ export default function FutureRatePanel({ rows = [], mode, overrides, onMode, on
         <p className="text-xs text-slate-600">{money(item.cost)}</p>
       </button>)}
     </div>
+    {onFactor && <label className="block rounded-xl bg-slate-50 p-3 text-xs text-slate-700"><span className="flex flex-wrap items-baseline justify-between gap-2"><b className="text-slate-900">Mover el rendimiento futuro de todas las partidas</b><span className="text-sm font-black text-indigo-950">{factor}% del proyectado</span></span>
+      <input aria-label="Rendimiento futuro como porcentaje del proyectado" type="range" min="50" max="200" step="5" value={factor} onChange={event => onFactor(Number(event.target.value))} className="mt-2 w-full accent-indigo-700"/>
+      <span className="flex justify-between text-[10px] text-slate-500"><span>50% (la mitad)</span><span>100%</span><span>200% (el doble)</span></span></label>}
     <div className="overflow-auto"><table className="w-full min-w-[920px] text-left text-xs"><thead className="bg-slate-50 text-slate-600"><tr>{['Partida', 'Pendiente', 'Promedio histórico', 'Últimas 5 jornadas', 'Mejor jornada', 'Plan', 'Usado en la proyección', 'Tu supuesto / día'].map(name => <th key={name} className="p-3">{name}</th>)}</tr></thead>
       <tbody>{pending.map(row => <tr key={row.id ?? row.name} className="border-b border-slate-100 align-top">
         <td className="p-3 font-bold">{row.name}</td>
