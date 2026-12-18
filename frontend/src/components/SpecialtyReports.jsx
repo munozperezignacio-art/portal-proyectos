@@ -10,6 +10,7 @@ import SpecialtyWorkbookImport from './SpecialtyWorkbookImport';
 import SpecialtyPileTopography from './SpecialtyPileTopography';
 import SavedPileCoordinates from './SavedPileCoordinates';
 import SpecialtyTopographyEntry from './SpecialtyTopographyEntry';
+import {SupplySettings} from './SpecialtyMaterials';
 import {configuredAdvanceParts,matchesPile,sortPiles} from '../utils/specialtyAdvance';
 
 const field='rounded-lg border border-slate-300 bg-white p-2 text-sm w-full';
@@ -83,6 +84,7 @@ export default function SpecialtyReports({work,user,parts=[],quality=false,setti
    <div className={assignmentOnly?'flex justify-end gap-2 border-t border-slate-200 pt-4':''}><button className={assignmentOnly?'rounded-xl bg-blue-900 px-4 py-3 text-sm font-bold text-white disabled:opacity-50':quality?ui.primary:button} disabled={busy} onClick={()=>action(()=>call('configure',{activa_desde:config.activa_desde,revision:config.revision,datos_fijos:config.datos_fijos,partida_id:Number(partId),request_id:crypto.randomUUID()}))}>Guardar configuración de especialidad</button></div>
    {cfg&&!assignmentOnly&&<p className="text-xs text-slate-500">Si ya registraste cantidades, vincula sus pilas en la pestaña Conciliaciones. Esa vinculación no suma avance nuevamente.</p>}
   </div>}
+  {quality&&tab==='settings'&&cfg&&(state.can_configure||state.protocol_edit||state.can_quality===true)&&<SupplySettings key={`supplies:${partId}`} cfg={cfg} call={call} refresh={refresh} disabled={busy}/>}
   {(quality||settingsOnly)&&tab==='settings'&&cfg&&!assignmentOnly&&<SavedPileCoordinates key={`coordinates:${partId}`} elements={elements} workId={work.id} partId={Number(partId)} state={state} onSaved={refresh}/>}
   {(quality||settingsOnly)&&tab==='settings'&&cfg&&state.can_import&&!assignmentOnly&&<SpecialtyWorkbookImport key={`catalog-import:${partId}`} work={work} partId={Number(partId)} state={state} call={call} onSaved={refresh} catalogOnly/>}
   {tab==='settings'&&!cfg&&!assignmentOnly&&<p>Primero guarda la configuración de esta partida. A continuación podrás cargar aquí su archivo de coordenadas.</p>}

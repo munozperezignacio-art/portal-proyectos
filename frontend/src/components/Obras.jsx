@@ -5,6 +5,7 @@ import { proceduresForWorkArea, searchProcedures } from '../utils/ptsDepartments
 import { formatAttendanceHours } from '../utils/attendanceHoursFormat';
 import WorkFormsQr from './WorkFormsQr';
 import WorkMaterialsHistory from './WorkMaterialsHistory';
+import { WorkSupplyStatistics } from './SpecialtyMaterials';
 import {FORM_SUMMARY, RESPONSE_SUMMARY, allChecklistPages, summaryForm, summaryResponse, historicalPreventionForm, loadChecklistDetail} from '../utils/checklistHistory';
 import {movementDate} from '../utils/workMaterials';
 import {WorkFrontInput} from './WorkFronts';
@@ -24,6 +25,7 @@ import {marginIndicators,validBudgetMargin} from '../utils/budgetMargin';
 import {scheduleClosing} from '../utils/scheduleClosing';
 import { supabase } from '../supabaseClient';
 import { MATERIAL_UNITS, materialMovement } from '../utils/materialMovement';
+import { workSupplies, supplyMovement, isMissingSupplyColumn } from '../utils/specialtyMaterials';
 import {useMachineryCharge} from '../utils/useMachineryCharge';
 import {useReportDateConfirmation} from '../utils/useReportDateConfirmation';
 import { 
@@ -837,6 +839,16 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const [materialData, setMaterialData] = useState({ guia: '', tipoMovimiento: 'INGRESO', material: '', cantidad: '', unidad: '' });
   const [materialRevision, setMaterialRevision] = useState(0);
   const [materialEditing, setMaterialEditing] = useState(null);
+  // Fixed supplies of this work's specialties (Calidad → Configurar): selectable in the materials form.
+  const [materialSupplies, setMaterialSupplies] = useState([]);
+  useEffect(() => {
+    if (activeModal !== 'materiales' || !selectedObra?.id) return;
+    let active = true;
+    supabase.rpc('specialty_api', { p_work: selectedObra.id, p_action: 'state', p_data: {} })
+      .then(({ data }) => { if (active) setMaterialSupplies(workSupplies(data?.settings || [])); }, () => { if (active) setMaterialSupplies([]); });
+    return () => { active = false; };
+  }, [activeModal, selectedObra?.id]);
+  const materialSupply = materialSupplies.find(s => s.nombre === materialData.insumo);
 
   // Estados para Cuadrillas y Arriendos
   const [cuadrillasList, setCuadrillasList] = useState([]);
@@ -3218,14 +3230,15 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           fecha_movimiento: movementDate(materialData.fecha_movimiento),
           guia: materialData.guia || 'N/A',
           tipo_movimiento: materialData.tipoMovimiento,
-          ...materialMovement(materialData),
+          ...materialMovement({ ...materialData, unidad: materialSupply?.unidad || materialData.unidad }),
+          ...(materialSupplies.length || materialData.insumo ? supplyMovement(materialData, materialSupplies) : {}),
           ...costSupplierFields(materialData)
         };
       const { error } = materialEditing
         ? await supabase.from('inventario_materiales').update(payload).eq('id',materialEditing.id).eq('revision',materialEditing.revision).eq('empresa',user.empresa).eq('obra_nombre',selectedObra.nombre).select('id').single()
         : await supabase.from('inventario_materiales').insert([payload]);
 
-      if (error) throw error;
+      if (error) throw isMissingSupplyColumn(error) ? new Error('El enlace con insumos de especialidad aún no está habilitado en la base de datos. Registra el movimiento sin insumo o solicita habilitarlo.') : error;
 
       setMaterialRevision(value => value + 1);
       const warning=materialEditing?'':await notifyWorkRecord('material_registrado',`${materialData.tipoMovimiento}: ${materialData.material}. Cantidad: ${materialData.cantidad} ${materialData.unidad}. Guía: ${materialData.guia||'N/A'}.`);
@@ -4693,7 +4706,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
             <div className="space-y-4 animate-in fade-in duration-200">
               <WorkHeaderActions><div className="flex flex-wrap items-center gap-2">
                 <button
-                  onClick={() => { setMaterialEditing(null); setMaterialData({fecha_movimiento:'',guia:'',tipoMovimiento:'INGRESO',material:'',cantidad:'',unidad:'',proveedor_rut:'',proveedor_nombre:''}); setActiveModal('materiales'); setSuccessMsg(''); setErrorMsg(''); }}
+                  onClick={() => { setMaterialEditing(null); setMaterialData({fecha_movimiento:'',guia:'',tipoMovimiento:'INGRESO',insumo:'',material:'',cantidad:'',unidad:'',proveedor_rut:'',proveedor_nombre:''}); setActiveModal('materiales'); setSuccessMsg(''); setErrorMsg(''); }}
                   className="bg-cyan-900 hover:bg-cyan-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <Plus className="w-4 h-4" />
@@ -5076,6 +5089,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                       { id: 'prevencion', label: '🛡️ Prevención & HSE' },
                       { id: 'costos', label: '💰 Costos & EVM' },
                       { id: 'prediccion', label: '🔭 Proyección' },
+                      { id: 'materiales', label: '📦 Materiales por especialidad' },
                     ].map(tab => (
                       <button
                         key={tab.id}
@@ -6200,6 +6214,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     )}
 
                     {/* PESTAÑA 6: 📦 BODEGA (PRÓXIMAMENTE) */}
+                    {estadisticasTab === 'materiales' && <WorkSupplyStatistics key={selectedObra.id} work={selectedObra} user={user} cutoff={fCorteStr} parts={partidasList || []}
+                      partIds={filtroPartidaEstadisticas === 'GLOBAL' ? null : targetPartidas.map(p => p.id)} />}
                     {estadisticasTab === 'bodega' && (
                       <div className="p-12 text-center bg-slate-50 border border-dashed border-slate-300 rounded-2xl space-y-3">
                         <FileSpreadsheet className="w-12 h-12 text-slate-400 mx-auto" />
@@ -9340,14 +9356,27 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 </div>
               </div>
 
+              {(materialSupplies.length > 0 || materialData.insumo) && (
               <div>
-                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Material / Insumo</label>
+                <label htmlFor="material-insumo" className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Insumo de especialidad</label>
+                <select id="material-insumo" value={materialData.insumo || ''} onChange={e => { const supply = materialSupplies.find(s => s.nombre === e.target.value); setMaterialData({ ...materialData, insumo: e.target.value, unidad: supply ? supply.unidad : materialData.unidad }); }} className="w-full border border-slate-200 rounded-lg p-2.5 text-xs text-slate-800 focus:outline-none">
+                  <option value="">Sin insumo de especialidad</option>
+                  {materialData.insumo && !materialSupply && <option value={materialData.insumo}>{materialData.insumo} (ya no configurado)</option>}
+                  {materialSupplies.map(s => <option key={s.nombre} value={s.nombre}>{s.nombre} · {s.unidad}</option>)}
+                </select>
+                {materialSupply && <p className="mt-1 text-[11px] text-slate-500">Se suma a Estadísticas → Materiales por especialidad. La unidad es fija: {materialSupply.unidad}.</p>}
+              </div>
+              )}
+
+              <div>
+                <label htmlFor="material-nombre" className="block text-[10px] font-bold uppercase text-slate-500 mb-1">{materialSupply ? 'Material específico' : 'Material / Insumo'}</label>
                 <input
+                  id="material-nombre"
                   type="text"
                   required
                   value={materialData.material}
                   onChange={(e) => setMaterialData({ ...materialData, material: e.target.value })}
-                  placeholder="Ej. Cemento, Fierro 12mm, Combustible"
+                  placeholder={materialSupply ? `Ej. ${materialSupply.nombre} 3/4 chancada` : 'Ej. Cemento, Fierro 12mm, Combustible'}
                   className="w-full border border-slate-200 rounded-lg p-2.5 text-xs text-slate-800 focus:outline-none"
                 />
               </div>
@@ -9369,7 +9398,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               </div>
               <div>
                 <label htmlFor="material-unidad" className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Unidad de medida</label>
-                <select id="material-unidad" required value={materialData.unidad} onChange={e=>setMaterialData({...materialData,unidad:e.target.value})} className="w-full border border-slate-200 rounded-lg p-2.5 text-xs text-slate-800 focus:outline-none">
+                <select id="material-unidad" required disabled={!!materialSupply} value={materialSupply?.unidad || materialData.unidad} onChange={e=>setMaterialData({...materialData,unidad:e.target.value})} className="w-full border border-slate-200 rounded-lg p-2.5 text-xs text-slate-800 focus:outline-none disabled:bg-slate-100 disabled:text-slate-600">
                   <option value="">Selecciona unidad</option>
                   {MATERIAL_UNITS.map(unit=><option key={unit} value={unit}>{unit}</option>)}
                 </select>
