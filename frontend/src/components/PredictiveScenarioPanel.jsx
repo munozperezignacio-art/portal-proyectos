@@ -9,7 +9,6 @@ import FutureRatePanel from './FutureRatePanel';
 import CostFinishChart from './CostFinishChart';
 import { RATE_MODES } from '../utils/recentProductionForecast';
 import {costTotals,costStateLabel} from '../utils/costControl';
-import ProjectCompletionSimulator from './ProjectCompletionSimulator';
 import TargetDateProjection from './TargetDateProjection';
 import {scheduledProjectedCosts} from '../utils/projectedWorkCosts';
 
@@ -19,12 +18,11 @@ const money = value => new Intl.NumberFormat('es-CL', { style: 'currency', curre
 const dateKey = value => String(value || '').slice(0, 10);
 const validDate = value => { const date = new Date(`${dateKey(value)}T12:00:00`); return Number.isNaN(date.getTime()) ? null : date; };
 
-export default function PredictiveScenarioPanel({ obra, user, cutoff, baselineFinish, costBudget, actualCost, costError, holidays = [],  spi, cpi, actualProgress, plannedProgress, advances = [], costs = [],  productionParts = [], simulationEquipment=[],futureCosts:registeredFutureCosts=[],projectedCosts=null,machineryActual=0,futureCostThrough, scopeLabel='Obra completa', isGlobal=true, idleDays=[], onIdleDaysChanged, bac=null, costGaps='', laborActual=0, laborStart='' }) {
+export default function PredictiveScenarioPanel({ obra, user, cutoff, baselineFinish, costBudget, actualCost, costError, holidays = [],  spi, cpi, actualProgress, plannedProgress, advances = [], costs = [],  productionParts = [],futureCosts:registeredFutureCosts=[],projectedCosts=null,machineryActual=0,futureCostThrough, scopeLabel='Obra completa', isGlobal=true, idleDays=[], onIdleDaysChanged, bac=null, costGaps='', laborActual=0, laborStart='' }) {
   const [rateMode,setRateMode]=useState('proyectado');
   const [rateOverrides,setRateOverrides]=useState({});
   const [rateFactor,setRateFactor]=useState(100);
   const futureCosts=useMemo(()=>[...registeredFutureCosts,...scheduledProjectedCosts({items:projectedCosts,parts:productionParts,cutoff,baselineFinish,holidays})],[registeredFutureCosts,projectedCosts,productionParts,cutoff,baselineFinish,holidays]);
-  const [showSimulator,setShowSimulator]=useState(false);
   const [history, setHistory] = useState([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [historyMessage, setHistoryMessage] = useState('');
@@ -145,9 +143,6 @@ export default function PredictiveScenarioPanel({ obra, user, cutoff, baselineFi
     </section>
     <Collapsible title="Proyectar a una fecha objetivo" subtitle="Qué ritmo, venta y costo implica terminar en una fecha que tú eliges.">
       <TargetDateProjection key={`${obra?.id}:${cutoff}:${scopeLabel}`} parts={productionParts} reports={advances} cutoff={cutoff} baselineFinish={dateKey(baselineFinish)} holidays={holidays} actualCost={actualCost} costError={costError} futureCosts={futureCosts} costBudget={costBudget} budgetMargin={obra.margen_presupuestado_pct} futureCostThrough={futureCostThrough} machineryActual={machineryActual} idleDays={idleDays}/>
-    </Collapsible>
-    <Collapsible title="Simulador de término" subtitle="Fechas, calendario, rendimientos, equipos y costos futuros editables. No modifica datos." onToggle={setShowSimulator}>
-      {showSimulator&&<ProjectCompletionSimulator key={JSON.stringify([obra?.id,user?.empresa,cutoff,actualCost,productionParts.map(p=>[p.id,p.partida,p.quantity]),advances.map(r=>[r.id,r.cantidad,r.fecha||r.fecha_avance||r.created_at])])} cutoff={cutoff} baselineFinish={baselineFinish} actualCost={actualCost} costError={costError} costBudget={costBudget} holidays={holidays} productionParts={productionParts} advances={advances} costs={costs} equipment={simulationEquipment} futureCosts={futureCosts.filter(c=>c.categoria_proyeccion!=='Costos proyectados de partidas')} projectedCosts={projectedCosts} machineryActual={machineryActual} useWorkBaseline scopeLabel={scopeLabel}/>}
     </Collapsible>
     <Collapsible title="Registro de proyecciones y validación al cierre" subtitle="Se guarda una foto automática por semana; al cerrar la obra se mide el error real.">
       <RetrospectiveValidation history={history} message={historyMessage} onSave={saveSnapshot} onValidate={validateSnapshot}/>
