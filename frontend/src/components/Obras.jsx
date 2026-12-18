@@ -1,7 +1,7 @@
 import WorkFleetStatistics from './WorkFleetStatistics';
 import { companyLogoSrc } from '../utils/companyLogo';
 import { uploadFile, uploadDataUrl, removeUploaded, parseFileRef, signFileRefs, isDataUrl, fileMime, openStoredFile } from '../utils/storedFiles';
-import { proceduresForWorkArea } from '../utils/ptsDepartments';
+import { proceduresForWorkArea, searchProcedures } from '../utils/ptsDepartments';
 import { formatAttendanceHours } from '../utils/attendanceHoursFormat';
 import WorkFormsQr from './WorkFormsQr';
 import WorkMaterialsHistory from './WorkMaterialsHistory';
@@ -638,6 +638,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const [showPrevencionAssignedForms, setShowPrevencionAssignedForms] = useState(false);
   const [prevencionFormSearch, setPrevencionFormSearch] = useState('');
   const [procedimientosPrevencionObra, setProcedimientosPrevencionObra] = useState([]);
+  const [ptsObraSearch, setPtsObraSearch] = useState('');
   const [selectedPrevencionResponse, setSelectedPrevencionResponse] = useState(null);
   const [showIncidentFollowUp, setShowIncidentFollowUp] = useState(false);
   const [incidentFollowUpForm, setIncidentFollowUpForm] = useState({});
@@ -1658,8 +1659,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
         formulario: formById.get(String(response.formulario_id))
       })));
 
-      // PTS de los departamentos que incluyen el área de la obra (ficha → Área / Especialidad),
-      // más los que no tienen departamento (biblioteca corporativa).
+      // PTS que aplican al área de la obra (ficha → Área / Especialidad): por sus áreas propias
+      // o, si no tienen, por su departamento; más los de la biblioteca corporativa.
       const [{ data: pts, error: ptsError }, { data: departments, error: departmentsError }] = await Promise.all([
         supabase.from('prevencion_procedimientos').select('*').eq('empresa', user?.empresa || 'Obraxis').order('codigo'),
         supabase.from('prevencion_departamentos').select('id,nombre,areas').eq('empresa', user?.empresa || 'Obraxis'),
@@ -6277,12 +6278,46 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               )}
 
               {/* SUB-PESTAÑA 2: PROCEDIMIENTOS DE TRABAJO (PTS) */}
-              {prevObraSubTab === 'pts' && (
+              {prevObraSubTab === 'pts' && (() => {
+                const ptsFiltrados = searchProcedures(procedimientosPrevencionObra, ptsObraSearch);
+                const total = procedimientosPrevencionObra.length;
+                return (
                 <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-xs">
-                  <div className="flex items-center justify-between gap-3 border-b pb-2"><div><h4 className="font-bold text-xs uppercase tracking-wider text-slate-800">📑 Procedimientos de Trabajo Seguro</h4><p className="mt-1 text-xs text-slate-500">PTS de los departamentos que cubren el área de esta obra y de la biblioteca corporativa.</p></div><span className="rounded-lg bg-rose-50 px-2 py-1 text-xs font-black text-rose-800">{procedimientosPrevencionObra.length} vigentes</span></div>
-                  {procedimientosPrevencionObra.length ? <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{procedimientosPrevencionObra.map((pts, index) => <div key={pts.id || `${pts.codigo}-${index}`} className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1"><span className="inline-block rounded-md bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-900">{pts.codigo || 'PTS'}</span><h5 className="mt-1 text-xs font-bold text-slate-800">{pts.nombre || 'Procedimiento sin nombre'}</h5><p className="text-xs text-slate-500">Versión {pts.version || 'v1.0'} · {pts.departamento_nombre || 'Biblioteca corporativa'}</p>{pts.archivo_base64 && <button type="button" onClick={() => openStoredFile(supabase, pts.archivo_base64, pts.archivo_nombre || `${pts.codigo}.pdf`).catch(() => setPreventionLoadError('No se pudo descargar el procedimiento.'))} className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline cursor-pointer"><Download className="h-3.5 w-3.5" />Descargar última versión</button>}</div>)}</div> : <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center"><BookOpenCheck className="mx-auto h-7 w-7 text-slate-300" /><p className="mt-2 text-xs font-semibold text-slate-600">No hay PTS asociados a esta obra.</p><p className="mt-1 text-xs text-slate-500">Regístralos desde Prevención de Riesgos → Procedimientos (PTS).</p></div>}
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-2">
+                    <div><h4 className="font-bold text-xs uppercase tracking-wider text-slate-800">📑 Procedimientos de Trabajo Seguro</h4><p className="mt-1 text-xs text-slate-500">PTS que aplican al área de esta obra y de la biblioteca corporativa.</p></div>
+                    <span className="rounded-lg bg-rose-50 px-2 py-1 text-xs font-black text-rose-800">{ptsObraSearch.trim() ? `${ptsFiltrados.length} de ${total}` : `${total} vigentes`}</span>
+                  </div>
+                  {total ? <>
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                      <input type="search" value={ptsObraSearch} onChange={e => setPtsObraSearch(e.target.value)} aria-label="Buscar procedimiento" placeholder="Buscar por código, nombre o departamento…"
+                        className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400" />
+                    </div>
+                    {ptsFiltrados.length ? (
+                      <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                        {ptsFiltrados.map((pts, index) => (
+                          <li key={pts.id || `${pts.codigo}-${index}`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 hover:bg-slate-50 sm:flex-nowrap">
+                            <span className="w-28 shrink-0 font-mono text-xs font-bold text-rose-900">{pts.codigo || 'PTS'}</span>
+                            <div className="min-w-0 flex-1 basis-48">
+                              <p className="text-xs font-bold text-slate-800">{pts.nombre || 'Procedimiento sin nombre'}</p>
+                              <p className="text-xs text-slate-500">Versión {pts.version || 'v1.0'} · {pts.departamento_nombre || 'Biblioteca corporativa'}</p>
+                            </div>
+                            {pts.archivo_base64
+                              ? <button type="button" aria-label={`Descargar última versión de ${pts.codigo || pts.nombre}`} onClick={() => openStoredFile(supabase, pts.archivo_base64, pts.archivo_nombre || `${pts.codigo}.pdf`).catch(() => setPreventionLoadError('No se pudo descargar el procedimiento.'))} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/5 cursor-pointer"><Download className="h-3.5 w-3.5" aria-hidden="true" />Descargar</button>
+                              : <span className="shrink-0 text-xs italic text-slate-400">Sin documento</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center">
+                        <p className="text-xs font-semibold text-slate-600">Ningún procedimiento coincide con «{ptsObraSearch.trim()}».</p>
+                        <button type="button" onClick={() => setPtsObraSearch('')} className="mt-1 text-xs font-bold text-primary hover:underline cursor-pointer">Limpiar búsqueda</button>
+                      </div>
+                    )}
+                  </> : <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center"><BookOpenCheck className="mx-auto h-7 w-7 text-slate-300" /><p className="mt-2 text-xs font-semibold text-slate-600">No hay PTS asociados a esta obra.</p><p className="mt-1 text-xs text-slate-500">Regístralos desde Prevención de Riesgos → Procedimientos (PTS).</p></div>}
                 </div>
-              )}
+                );
+              })()}
 
               {/* SUB-PESTAÑA 3: INCIDENTES / INFORMES FLASH */}
               {prevObraSubTab === 'incidentes' && (
