@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {PGlite} from '@electric-sql/pglite';
 import {machineryCostControl} from '../src/utils/costControl.js';
-const sql=new URL('../../supabase/migrations/20261218140000_estado_real_equipos.sql',import.meta.url);
+const sql=new URL('../../supabase/migrations/20261218135103_estado_real_equipos.sql',import.meta.url);
 async function setup(){
  const db=new PGlite();
  await db.exec(`create schema private;create schema auth;create role anon;create role authenticated;create role service_role;
