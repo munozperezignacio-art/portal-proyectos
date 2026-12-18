@@ -35,6 +35,7 @@ import {
 import { canCreateObras } from '../utils/userLevel';
 import { sendSystemEmail } from '../utils/emailService';
 import { formatRut, formatNumberWithDots, parseNumberFromDots } from '../utils/rutUtils';
+import { formatDateCl, equipmentState, equipmentAssignedSince, meterParent, activeChargeSuspension, workerAssignedSince } from '../utils/assignedResources';
 import {costSupplierFields} from '../utils/costSupplier';
 import SupplierIdentityFields from './SupplierIdentityFields';
 import CostTaxDetail from './CostTaxDetail';
@@ -1450,6 +1451,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const attendancePeople=attendanceRoster(attendanceStaff.workId===selectedObra?.id?attendanceStaff.workers:[],attendanceStaff.workId===selectedObra?.id?attendanceStaff.links:[],selectedObra,attendanceAppliedDate,editingAttendanceRecord);
   const [maquinariaList, setMaquinariaList] = useState([]);
   const [maquinariaHistorialList, setMaquinariaHistorialList] = useState([]);
+  const [equipmentStatusHistory, setEquipmentStatusHistory] = useState([]);
+  // Solo informa suspensiones de cobro vigentes; si la consulta falla la tabla se muestra sin esa marca.
+  const loadEquipmentStatusHistory = async (equipmentIds) => {
+    const { data, error } = await supabase.from('maquinaria_estados_historial').select('id,equipo_id,desde,cobro_suspendido,cobro_reanudado_desde').eq('empresa', user.empresa).in('equipo_id', equipmentIds).order('id', { ascending: false });
+    setEquipmentStatusHistory(error ? [] : data || []);
+  };
   const [maquinariaUsoObra, setMaquinariaUsoObra] = useState([]);
   const [partidasList, setPartidasList] = useState([]);
   const calculatedAdvances=React.useMemo(()=>dependentProgress(partidasList,reportesAvanceList),[partidasList,reportesAvanceList]);
@@ -1922,7 +1929,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           uniqueWorkersMap.set(key, p);
         }
       });
-      const listPers = Array.from(uniqueWorkersMap.values());
+      const listPers = Array.from(uniqueWorkersMap.values()).map(p => ({...p,_assignedSince:workerAssignedSince(p,{...selectedObra,nombre:obraNombre,empresa:company},centerLinks||[])}));
       setPersonalCount(listPers.length);
       setPersonalAsignadoList(listPers);
       setPersonalList(listPers);
@@ -2023,7 +2030,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       const {data:qrWork,error:qrWorkError}=await supabase.from('obras').select('id').eq('empresa',user.empresa).eq('nombre',obraNombre).single();
       if(qrWorkError)throw qrWorkError;
       const [assignedPeriods,oldUses,oldMaintenance,oldChecks]=await Promise.all([
-        readAllMachineryRows(()=>supabase.from('maquinaria_periodos_costo').select('id,equipo_id,desde,hasta').eq('empresa',user.empresa).eq('obra_id',qrWork.id)),
+        readAllMachineryRows(()=>supabase.from('maquinaria_periodos_costo').select('id,equipo_id,desde,hasta,asignacion_id').eq('empresa',user.empresa).eq('obra_id',qrWork.id)),
         readAllMachineryRows(()=>supabase.from('maquinaria_uso_diario').select('id,equipo_id').eq('empresa',user.empresa).eq('obra_nombre',obraNombre)),
         readAllMachineryRows(()=>supabase.from('maquinaria_mantenciones').select('id,equipo_id').eq('empresa',user.empresa).eq('obra_nombre',obraNombre)),
         can(user,userPermissions,'formularios.formularios.ver')?readAllMachineryRows(()=>supabase.from('prevencion_respuestas').select('id,respuestas,prevencion_formularios!inner(empresa)').eq('prevencion_formularios.empresa',user.empresa).eq('proyecto_nombre',obraNombre)):Promise.resolve([]),
@@ -2031,12 +2038,14 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       const referencedIds=new Set([...assignedPeriods,...oldUses,...oldMaintenance].map(row=>String(row.equipo_id)));
       oldChecks.forEach(row=>{if(row.respuestas?._qr_identidad?.equipo_id)referencedIds.add(String(row.respuestas._qr_identidad.equipo_id));});
       const assignmentDay=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago'}).format(new Date());
-      const finalMaqObra=(allRemoteMaq||[]).filter(item=>isMatchObra(item.obra_nombre,obraNombre)||referencedIds.has(String(item.id))).map(item=>({...item,_historicalOnly:!isMatchObra(item.obra_nombre,obraNombre)&&!assignedPeriods.some(p=>String(p.equipo_id)===String(item.id)&&p.desde<=assignmentDay&&(!p.hasta||p.hasta>assignmentDay))}));
+      const finalMaqObra=(allRemoteMaq||[]).filter(item=>isMatchObra(item.obra_nombre,obraNombre)||referencedIds.has(String(item.id))).map(item=>({...item,_historicalOnly:!isMatchObra(item.obra_nombre,obraNombre)&&!assignedPeriods.some(p=>String(p.equipo_id)===String(item.id)&&p.desde<=assignmentDay&&(!p.hasta||p.hasta>assignmentDay))})).map(item=>({...item,_obraId:qrWork.id,_assignedSince:item._historicalOnly?null:equipmentAssignedSince(item,assignedPeriods,assignmentDay),_meterParent:meterParent(item,allRemoteMaq||[])}));
       setMaquinariaCount(finalMaqObra.filter(item => !item._historicalOnly).length);
       setMaquinariaList(finalMaqObra.filter(item => !item._historicalOnly));
       setMaquinariaHistorialList(finalMaqObra);
 
       const equipmentIds = finalMaqObra.map(item => item.id).filter(Boolean);
+      setEquipmentStatusHistory([]);
+      if (equipmentIds.length > 0) loadEquipmentStatusHistory(equipmentIds);
       if (equipmentIds.length > 0) {
         const [{ data: mantenciones }, { data: fallas }] = await Promise.all([
           supabase.from('maquinaria_mantenciones').select('*').eq('empresa', user?.empresa || 'OBRAXIS').eq('obra_nombre', obraNombre).in('equipo_id', equipmentIds).order('fecha', { ascending: false }),
@@ -4319,7 +4328,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                           <th className="p-2.5">Nombre Trabajador</th>
                           <th className="p-2.5">RUT</th>
                           <th className="p-2.5">Cargo / Especialidad</th>
-                          <th className="p-2.5">Estado</th>
+                          <th className="p-2.5">Asignado desde</th>
                           {canPersonnelActions && <th className="p-2.5 text-center">Acciones</th>}
                         </tr>
                       </thead>
@@ -4327,30 +4336,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         {personalList.map((p, idx) => (
                           <tr key={idx} className="hover:bg-slate-50">
                             <td className="p-2.5 font-bold text-slate-800">{p.nombre}</td>
-                            <td className="p-2.5 font-mono text-slate-600">{p.rut}</td>
+                            <td className="p-2.5 font-mono text-slate-600 whitespace-nowrap">{formatRut(p.rut) || '-'}</td>
                             <td className="p-2.5 font-semibold text-primary">{p.cargo}</td>
-                            <td className="p-2.5"><span className="text-xs bg-emerald-50 text-emerald-800 font-bold px-2 py-0.5 rounded-md border border-emerald-200">Activo en Faena</span></td>
+                            <td className="p-2.5 text-slate-700 whitespace-nowrap">{formatDateCl(p._assignedSince) || <span className="text-slate-400">Sin fecha</span>}</td>
                             {canPersonnelActions && (
                               <td className="p-2.5 text-center">
                                 <div className="flex items-center justify-center gap-1">
-                                    <button
-                                      type="button"
-                                      disabled={idx === 0}
-                                      onClick={() => handleReorderPartidaObra(idx, idx - 1)}
-                                      className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
-                                      title="Mover arriba"
-                                    >
-                                      ▲
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={idx === partidasList.length - 1}
-                                      onClick={() => handleReorderPartidaObra(idx, idx + 1)}
-                                      className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
-                                      title="Mover abajo"
-                                    >
-                                      ▼
-                                    </button>
                                   {canPersonnelEdit && <button
                                     onClick={() => handleEditWorkerFromObra(p)}
                                     className="p-1.5 text-blue-600 hover:text-primary hover:bg-blue-50 rounded-xl transition cursor-pointer"
@@ -4543,9 +4534,11 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             <th className="p-3">Tipo de Equipo</th>
                             <th className="p-3">Patente / Código</th>
                             <th className="p-3">Marca / Modelo</th>
+                            <th className="p-3">Asignado desde</th>
                             <th className="p-3">Lectura actual</th>
                             <th className="p-3">Costo Interno (Imputable)</th>
                             <th className="p-3">Estado</th>
+                            <th className="p-3 text-center">Acciones</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-150">
@@ -4554,13 +4547,19 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             const costoNum = parseFloat(rawCosto) || 0;
                             const unidadStr = m.unidad_costo_interno || m.unidad_tarifa || '$/día';
                             const lecturaUnidad = (m.planes_mantencion || []).some((plan) => plan.unidad === 'kilometros') ? 'km' : 'h';
+                            const estado = equipmentState(m);
+                            const suspension = m._historicalOnly ? null : activeChargeSuspension(equipmentStatusHistory, m.id);
 
                             return (
-                              <tr key={m.id || idx} onClick={() => setSelectedObraEquipment(m)} className="cursor-pointer hover:bg-blue-50 text-slate-800" title="Abrir ficha operativa del equipo">
+                              <tr key={m.id || idx} onClick={() => setSelectedObraEquipment(m)} className="cursor-pointer hover:bg-blue-50 text-slate-800">
                                 <td className="p-3 font-extrabold text-slate-900 uppercase">{m.tipo}</td>
                                 <td className="p-3 font-mono text-slate-700 font-bold">{m.patente || 'S/I'}</td>
                                 <td className="p-3 text-slate-600 font-medium">{m.marca || 'Cat / Estándar'}</td>
-                                <td className="p-3 font-bold text-slate-800">{Number(m.horometro_inicial || 0).toLocaleString('es-CL')} {lecturaUnidad}</td>
+                                <td className="p-3 text-slate-700 whitespace-nowrap">{formatDateCl(m._assignedSince) || <span className="text-slate-400">{m._historicalOnly ? 'Ya no asignado' : 'Sin fecha'}</span>}</td>
+                                <td className="p-3 font-bold text-slate-800">
+                                  {Number((m._meterParent || m).horometro_inicial || 0).toLocaleString('es-CL')} {lecturaUnidad}
+                                  {m._meterParent && <span className="block text-[10px] font-semibold text-blue-800">Horómetro de {m._meterParent.patente || m._meterParent.tipo}</span>}
+                                </td>
                                 <td className="p-3 font-extrabold text-amber-900 bg-amber-50/50">
                                   {costoNum > 0 ? (
                                     `${unidadStr.startsWith('UF/')?'UF ':'$'}${costoNum.toLocaleString('es-CL',{maximumFractionDigits:6})} / ${unidadStr.split('/')[1]}`
@@ -4569,10 +4568,21 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                   )}
                                 </td>
                                 <td className="p-3">
-                                  <span className="text-[10px] font-black px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-900 border border-emerald-300 uppercase">
-                                    {m._historicalOnly ? 'Histórico en esta obra' : m.estado_equipo || 'Operativo'}
-                                  </span>
-                                  <span className="ml-2 text-xs font-black text-primary">Ver ficha →</span>
+                                  {m._historicalOnly
+                                    ? <span className="text-xs font-bold px-2 py-0.5 rounded-md border bg-slate-100 text-slate-700 border-slate-200">Histórico en esta obra</span>
+                                    : <span className={`text-xs font-bold px-2 py-0.5 rounded-md border ${estado.className}`}>{estado.label}</span>}
+                                  {suspension && <span className="mt-1 block text-[10px] font-semibold text-amber-800">Cobro suspendido desde {formatDateCl(suspension.desde)}</span>}
+                                </td>
+                                <td className="p-3 text-center">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => { e.stopPropagation(); setSelectedObraEquipment(m); }}
+                                    className="p-1.5 text-blue-600 hover:text-primary hover:bg-blue-50 rounded-xl transition cursor-pointer"
+                                    title="Ver ficha del equipo"
+                                    aria-label={`Ver ficha del equipo ${m.patente || m.tipo || ''}`}
+                                  >
+                                    <FileText className="w-4 h-4" />
+                                  </button>
                                 </td>
                               </tr>
                             );
@@ -11600,6 +11610,16 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           canReadChecklists={recordPermission('maquinaria','ver') && can(user,userPermissions,'formularios.formularios.ver')}
           canDownloadChecklists={recordPermission('maquinaria','descargar') && can(user,userPermissions,'formularios.formularios.descargar')}
           equipment={selectedObraEquipment}
+          canChangeStatus={canEquipmentEdit && !selectedObraEquipment._historicalOnly}
+          statusWork={selectedObraEquipment._historicalOnly || !selectedObraEquipment._assignedSince ? null : { id: selectedObraEquipment._obraId, nombre: selectedObra?.nombre }}
+          onStatusChanged={(change) => {
+            const id = String(selectedObraEquipment.id);
+            const apply = list => list.map(item => String(item.id) === id ? { ...item, ...change } : item);
+            setSelectedObraEquipment(current => current && String(current.id) === id ? { ...current, ...change } : current);
+            setMaquinariaList(apply); setMaquinariaHistorialList(apply);
+            loadEquipmentStatusHistory(maquinariaHistorialList.map(item => item.id).filter(Boolean));
+            loadMachineryCharges(selectedObra.nombre);
+          }}
           usage={maquinariaUsoObra}
           user={user}
           deletePermissions={userPermissions}
