@@ -98,8 +98,11 @@ export function workAreas(works) {
 }
 
 /**
- * PTS que se ven en la prevención de una obra: los de departamentos que incluyen
- * el área de la obra, más los que no tienen departamento (biblioteca corporativa).
+ * PTS que se ven en la prevención de una obra.
+ * - «Todas las áreas»: en todas las obras.
+ * - Con áreas elegidas: solo en las obras de esas áreas.
+ * - Sin áreas elegidas: según su departamento (los que incluyen el área de la
+ *   obra), y los que no tienen departamento se ven en todas (biblioteca corporativa).
  */
 export function proceduresForWorkArea(procedures, departments, area) {
   const target = norm(area);
@@ -107,5 +110,34 @@ export function proceduresForWorkArea(procedures, departments, area) {
     .filter(d => target && (d.areas || []).some(item => norm(item) === target))
     .map(d => String(d.id)));
   const known = new Set((departments || []).map(d => String(d.id)));
-  return (procedures || []).filter(p => p.departamento_id == null || !known.has(String(p.departamento_id)) || matching.has(String(p.departamento_id)));
+  return (procedures || []).filter(p => {
+    if (p.todas_areas) return true;
+    const own = (p.areas || []).filter(item => norm(item));
+    if (own.length) return Boolean(target) && own.some(item => norm(item) === target);
+    return p.departamento_id == null || !known.has(String(p.departamento_id)) || matching.has(String(p.departamento_id));
+  });
+}
+
+/** Texto del alcance por áreas de un PTS. Sin áreas elegidas se muestra el texto histórico. */
+export function procedureAreasLabel(procedure) {
+  if (procedure?.todas_areas) return 'Todas las áreas';
+  const own = (procedure?.areas || []).map(item => String(item).trim()).filter(Boolean);
+  return own.length ? own.join(', ') : String(procedure?.area || '').trim();
+}
+
+/** Opciones de área para el formulario: las de las obras, las de los departamentos y las ya elegidas, sin repetir. */
+export function areaChoices(workAreaList, departments, selected) {
+  return workAreas([...(workAreaList || []), ...(departments || []).flatMap(d => d.areas || []), ...(selected || [])].map(tipo => ({ tipo })));
+}
+
+const plain = value => norm(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** Busca por código, nombre, versión o departamento, sin distinguir mayúsculas ni tildes. Cada palabra debe aparecer. */
+export function searchProcedures(procedures, query) {
+  const words = plain(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return procedures || [];
+  return (procedures || []).filter(p => {
+    const text = plain([p.codigo, p.nombre, p.version, p.departamento_nombre, procedureAreasLabel(p)].join(' '));
+    return words.every(word => text.includes(word));
+  });
 }

@@ -3,7 +3,7 @@ import { BookOpen, Plus, Settings, Pencil, FilePlus2, History, Trash2, Download 
 import { supabase } from '../supabaseClient';
 import { sendSystemEmail } from '../utils/emailService';
 import { removeUploaded, uploadFile, openStoredFile, parseFileRef, fileMime } from '../utils/storedFiles';
-import { ALL_DEPARTMENTS, workAreas, departmentTabs, filterByDepartment, alertRecipients, alertScopeLabel, alertEmail, chunk, parseEmails } from '../utils/ptsDepartments';
+import { ALL_DEPARTMENTS, workAreas, departmentTabs, filterByDepartment, alertRecipients, alertScopeLabel, alertEmail, chunk, parseEmails, procedureAreasLabel, areaChoices } from '../utils/ptsDepartments';
 
 // Botón de ícono con leyenda al pasar el mouse (o al enfocarlo con teclado).
 function IconButton({ label, icon: Icon, onClick, disabled, tone = 'default' }) {
@@ -79,6 +79,39 @@ function AreaPicker({ departmentName, value, options, onChange, disabled }) {
         <button type="button" disabled={disabled || !draft.trim()} onClick={() => add(draft)} className="rounded-lg border border-slate-200 px-2.5 text-xs font-bold text-primary cursor-pointer disabled:opacity-40">Agregar área</button>
       </div>
     </div>
+  );
+}
+
+// Áreas de obra a las que aplica un PTS: todas, o una o varias elegidas.
+function PtsAreasField({ todas, areas, options, onChange }) {
+  const has = area => areas.some(item => item.trim().toLowerCase() === area.trim().toLowerCase());
+  const toggle = area => onChange({ todas_areas: false, areas: has(area) ? areas.filter(item => item.trim().toLowerCase() !== area.trim().toLowerCase()) : [...areas, area] });
+  return (
+    <fieldset className="space-y-2">
+      <legend className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Áreas / Especialidades</legend>
+      <div className="flex flex-wrap gap-4 text-xs font-semibold text-slate-700">
+        <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="pts-areas-alcance" checked={todas} onChange={() => onChange({ todas_areas: true, areas })} />Todas las áreas</label>
+        <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="pts-areas-alcance" checked={!todas} onChange={() => onChange({ todas_areas: false, areas })} />Elegir áreas</label>
+      </div>
+      {!todas && (options.length ? (
+        <div role="group" aria-label="Áreas del procedimiento" className="flex flex-wrap gap-1.5">
+          {options.map(area => {
+            const on = has(area);
+            return (
+              <label key={area} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40 ${on ? 'border-primary bg-primary/10 text-primary' : 'border-slate-200 bg-white text-slate-600'}`}>
+                <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(area)} />
+                {on ? '✓ ' : ''}{area}
+              </label>
+            );
+          })}
+        </div>
+      ) : <p className="text-xs text-slate-500">Aún no hay áreas: se toman de «Área / Especialidad» en la ficha de cada obra.</p>)}
+      <p className="text-[11px] text-slate-500">
+        {todas ? 'Se verá en la Prevención de todas las obras.'
+          : areas.length ? `Se verá solo en las obras de ${areas.length === 1 ? 'esta área' : 'estas áreas'}.`
+          : 'Sin áreas elegidas: se verá en las obras que cubre su departamento (o en todas si no tiene departamento).'}
+      </p>
+    </fieldset>
   );
 }
 
@@ -169,7 +202,7 @@ function SettingsModal({ company, departments, alerts, areaOptions, onClose, onS
 
         {section === 'departamentos' ? (
           <section className="space-y-3">
-            <p className="text-xs text-slate-500">Cada departamento tiene su pestaña en la biblioteca. Sus áreas son las de «Área / Especialidad» en la ficha de obra: cada obra muestra en su Prevención los procedimientos de los departamentos que incluyen su área.</p>
+            <p className="text-xs text-slate-500">Cada departamento tiene su pestaña en la biblioteca. Sus áreas son las de «Área / Especialidad» en la ficha de obra: cada obra muestra en su Prevención los procedimientos de los departamentos que incluyen su área, salvo los que tengan áreas propias elegidas al registrarlos o editarlos.</p>
             <div className="flex gap-2">
               <input type="text" value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addDepartment(); } }}
                 aria-label="Nombre del nuevo departamento" placeholder="Ej. Mantención, Operaciones, Calidad…" maxLength={80}
@@ -232,7 +265,7 @@ function SettingsModal({ company, departments, alerts, areaOptions, onClose, onS
 
 const emptyForm = (count) => ({
   codigo: 'PTS-OBR-' + String(count + 1).padStart(3, '0'),
-  nombre: '', area: 'Construcción', version: 'v1.0', departamento_id: '',
+  nombre: '', area: '', areas: [], todas_areas: false, version: 'v1.0', departamento_id: '',
   archivo_nombre: '', archivo_base64: '', archivo_tamano: '',
 });
 
@@ -284,6 +317,7 @@ export default function ProcedimientosPts({ user, canView, canCreate, canEdit, c
       ...base,
       codigo: item?.codigo ?? base.codigo,
       nombre: item?.nombre ?? '', area: item?.area ?? base.area,
+      areas: item?.areas || [], todas_areas: Boolean(item?.todas_areas),
       departamento_id: item ? (item.departamento_id == null ? '' : String(item.departamento_id)) : presetDepartment,
       version: mode === 'revision' ? item.version.replace(/\d+$/, n => String(Number(n) + 1).padStart(n.length, '0')) : item?.version ?? base.version,
     });
@@ -322,9 +356,12 @@ export default function ProcedimientosPts({ user, canView, canCreate, canEdit, c
   async function submit(e) {
     e.preventDefault();
     if (busy || !form.nombre.trim() || !(source ? canEdit : canCreate)) return;
-    const { codigo, nombre, area, version } = form;
+    const { codigo, nombre, version } = form;
     const departamento_id = form.departamento_id === '' ? null : Number(form.departamento_id);
-    const metadata = { codigo: codigo.trim(), nombre: nombre.trim(), area, departamento_id };
+    const todas_areas = Boolean(form.todas_areas);
+    const areas = todas_areas ? [] : form.areas;
+    // «area» (texto) se mantiene al día para los avisos por correo y las versiones guardadas.
+    const metadata = { codigo: codigo.trim(), nombre: nombre.trim(), area: procedureAreasLabel({ todas_areas, areas, area: form.area }), areas, todas_areas, departamento_id };
     if (!metadata.codigo || !version.trim()) return notify('Indica código y versión.');
     if (modal === 'revision' && ((!form.archivo_file && !form.archivo_base64) || version.trim().toLowerCase() === source.version.trim().toLowerCase())) return notify('Indica una versión diferente y adjunta el documento actualizado.');
     setBusy(true);
@@ -454,22 +491,17 @@ export default function ProcedimientosPts({ user, canView, canCreate, canEdit, c
                     className="w-full rounded-lg border border-slate-200 p-2 text-xs font-bold text-primary" />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Área / Especialidad</label>
-                  <input type="text" value={form.area} onChange={e => setForm({ ...form, area: e.target.value })} placeholder="Estructuras, Excavaciones..."
-                    className="w-full rounded-lg border border-slate-200 p-2 text-xs text-slate-800" />
-                </div>
-                <div>
-                  <label htmlFor="pts-departamento" className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Departamento</label>
-                  <select id="pts-departamento" value={form.departamento_id} onChange={e => setForm({ ...form, departamento_id: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs font-semibold text-slate-800">
-                    <option value="">Sin departamento</option>
-                    {departments.map(item => <option key={item.id} value={String(item.id)}>{item.nombre}</option>)}
-                  </select>
-                  {!departments.length && <p className="mt-1 text-[11px] text-slate-500">Crea departamentos en Configuraciones.</p>}
-                </div>
+              <div>
+                <label htmlFor="pts-departamento" className="mb-1 block text-[11px] font-bold uppercase text-slate-500">Departamento</label>
+                <select id="pts-departamento" value={form.departamento_id} onChange={e => setForm({ ...form, departamento_id: e.target.value })}
+                  className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs font-semibold text-slate-800">
+                  <option value="">Sin departamento</option>
+                  {departments.map(item => <option key={item.id} value={String(item.id)}>{item.nombre}</option>)}
+                </select>
+                {!departments.length && <p className="mt-1 text-[11px] text-slate-500">Crea departamentos en Configuraciones.</p>}
               </div>
+              <PtsAreasField todas={form.todas_areas} areas={form.areas} options={areaChoices(areaOptions, departments, form.areas)}
+                onChange={patch => setForm({ ...form, ...patch })} />
 
               {modal === 'edit' ? <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">El documento se conserva. Para reemplazarlo, usa «Nueva versión».</p> : (
                 <div className="space-y-1.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3">
@@ -524,7 +556,7 @@ function PtsRow({ item, departmentName, canEdit, canDelete, versions, onEdit, on
       <tr className="align-middle hover:bg-slate-50">
         <td className="whitespace-nowrap p-2.5 font-mono font-bold text-rose-900">{item.codigo}</td>
         <td className="min-w-[220px] p-2.5 font-bold text-slate-800">{item.nombre}</td>
-        <td className="p-2.5 font-semibold text-slate-600">{item.area}</td>
+        <td className="p-2.5 font-semibold text-slate-600">{procedureAreasLabel(item)}</td>
         <td className="p-2.5">
           {departmentName
             ? <span className="whitespace-nowrap rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 font-bold text-sky-900">{departmentName}</span>

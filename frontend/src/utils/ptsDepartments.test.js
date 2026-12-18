@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseEmails, filterByDepartment, departmentTabs, alertRecipients, alertScopeLabel, chunk, alertEmail, workAreas, proceduresForWorkArea, ALL_DEPARTMENTS, NO_DEPARTMENT} from './ptsDepartments.js';
+import {parseEmails, filterByDepartment, departmentTabs, alertRecipients, alertScopeLabel, chunk, alertEmail, workAreas, proceduresForWorkArea, procedureAreasLabel, areaChoices, searchProcedures, ALL_DEPARTMENTS, NO_DEPARTMENT} from './ptsDepartments.js';
 
 const procedures = [{id: 1, departamento_id: 1}, {id: 2, departamento_id: null}, {id: 3, departamento_id: 2}, {id: 4, departamento_id: 99}];
 const departments = [{id: 1, nombre: 'Mantención'}, {id: 2, nombre: 'Operaciones'}];
@@ -54,4 +54,37 @@ test('la obra ve los PTS de los departamentos con su área y los sin departament
   assert.deepEqual(proceduresForWorkArea(pts, deps, 'Cimentaciones').map(p => p.id), ['a', 'b', 'd']);
   assert.deepEqual(proceduresForWorkArea(pts, deps, 'Edificación').map(p => p.id), ['b', 'd']);
   assert.deepEqual(proceduresForWorkArea(pts, deps, '').map(p => p.id), ['d']);
+});
+
+test('las áreas propias del PTS mandan sobre las del departamento', () => {
+  const deps = [{id: 1, areas: ['Cimentaciones']}];
+  const pts = [
+    {id: 'todas', departamento_id: 1, todas_areas: true, areas: []},
+    {id: 'edif', departamento_id: 1, areas: ['Edificación', ' Montaje ']},
+    {id: 'suelta', departamento_id: null, areas: ['Cimentaciones']},
+    {id: 'depto', departamento_id: 1, areas: []},
+  ];
+  assert.deepEqual(proceduresForWorkArea(pts, deps, 'Cimentaciones').map(p => p.id), ['todas', 'suelta', 'depto']);
+  assert.deepEqual(proceduresForWorkArea(pts, deps, 'montaje').map(p => p.id), ['todas', 'edif']);
+  assert.deepEqual(proceduresForWorkArea(pts, deps, '').map(p => p.id), ['todas']);
+});
+
+test('etiqueta de áreas de un PTS', () => {
+  assert.equal(procedureAreasLabel({todas_areas: true, areas: ['A']}), 'Todas las áreas');
+  assert.equal(procedureAreasLabel({areas: ['A', 'B'], area: 'viejo'}), 'A, B');
+  assert.equal(procedureAreasLabel({areas: [], area: 'PCM'}), 'PCM');
+  assert.equal(procedureAreasLabel({}), '');
+});
+
+test('opciones de área sin repetir', () => {
+  assert.deepEqual(areaChoices(['Montaje'], [{areas: ['montaje', 'Cimentaciones']}], ['Otra']), ['Cimentaciones', 'Montaje', 'Otra']);
+});
+
+test('buscador de procedimientos sin tildes ni mayúsculas', () => {
+  const list = [{id: 1, codigo: 'PC-PCM-03', nombre: 'Procedimiento de investigación de incidentes', version: '4'}, {id: 2, codigo: 'PC-OCM-11', nombre: 'Carga y descarga de equipos', departamento_nombre: 'Operaciones'}];
+  assert.deepEqual(searchProcedures(list, 'INVESTIGACION').map(p => p.id), [1]);
+  assert.deepEqual(searchProcedures(list, 'ocm carga').map(p => p.id), [2]);
+  assert.deepEqual(searchProcedures(list, 'operaciones').map(p => p.id), [2]);
+  assert.equal(searchProcedures(list, '  ').length, 2);
+  assert.equal(searchProcedures(list, 'nada').length, 0);
 });
