@@ -414,13 +414,14 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
   }
 
   return (
-    <div className={qrContext||specialtyContext?"w-full space-y-5 font-sans":"min-h-screen bg-slate-100/60 py-8 px-4 flex items-center justify-center font-sans"}>
-      <div className={qrContext?"w-full space-y-5":"bg-white border border-slate-200 rounded-3xl shadow-xl w-full max-w-2xl p-6 sm:p-8 space-y-6"}>
+    <div className={qrContext||specialtyContext||workQrContext?"w-full space-y-5 font-sans":"min-h-screen bg-slate-100/60 px-2 py-3 sm:px-4 sm:py-8 flex items-center justify-center font-sans"}>
+      {/* En el teléfono el formulario usa todo el ancho: sin fondos ni rellenos anidados que se coman los bordes. */}
+      <div className={qrContext?"w-full space-y-5":"w-full max-w-2xl space-y-5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:space-y-6 sm:rounded-3xl sm:p-8 sm:shadow-xl"}>
         
         {qrContext?<EquipmentFormHeader title={form.titulo} company={form.empresa} code={form.codigo} revision={form.revision}/>:<> {/* Cabecera corporativa del formulario público Obraxis */}
         <div className="border border-slate-300 rounded-2xl overflow-hidden grid grid-cols-1 sm:grid-cols-12">
           {/* Logo Empresa */}
-          <div className="sm:col-span-3 flex items-center justify-center p-4 border-b sm:border-b-0 sm:border-r border-slate-300 bg-white">
+          <div className="sm:col-span-3 flex items-center justify-center p-3 sm:p-4 border-b sm:border-b-0 sm:border-r border-slate-300 bg-white">
             {companyLogoSrc(formCompanyBranding) ? (
               <img 
                 src={companyLogoSrc(formCompanyBranding)} 
@@ -433,7 +434,7 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
           </div>
 
           {/* Título y Subtítulo Central */}
-          <div className="sm:col-span-6 flex flex-col justify-center p-4 border-b sm:border-b-0 sm:border-r border-slate-300 text-center bg-white">
+          <div className="sm:col-span-6 flex flex-col justify-center p-3 sm:p-4 border-b sm:border-b-0 sm:border-r border-slate-300 text-center bg-white">
             <div className="text-[9px] font-black text-slate-450 uppercase tracking-widest">REGISTRO OPERACIONAL DIGITAL</div>
             <h2 className="text-xs font-black text-primary uppercase tracking-wide mt-1">
               {form.titulo}
@@ -444,15 +445,15 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
           </div>
 
           {/* Metadatos de la Revisión */}
-          <div className="sm:col-span-3 flex flex-col justify-center p-4 text-[9px] text-slate-600 font-bold space-y-1 text-left sm:pl-6 bg-slate-50/50">
+          <div className="sm:col-span-3 flex flex-wrap gap-x-4 gap-y-1 sm:flex-col sm:flex-nowrap justify-center px-3 py-2 sm:p-4 text-[9px] text-slate-600 font-bold sm:space-y-1 text-left sm:pl-6 bg-slate-50/50">
             <div><span className="text-slate-400 font-normal">Código:</span> {form.codigo || 'N/A'}</div>
-            <div><span className="text-slate-400 font-normal">Fecha:</span> {form.fecha_revision || 'N/A'}</div>
+            <div><span className="text-slate-400 font-normal">Fecha rev.:</span> {form.fecha_revision || 'N/A'}</div>
             <div><span className="text-slate-400 font-normal">Revisión:</span> {form.revision || 'N/A'}</div>
           </div>
         </div>
 
         </>}
-        <form onSubmit={handleSubmit} className={qrContext?"equipment-qr-form space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm":"space-y-6"}>
+        <form onSubmit={handleSubmit} className={qrContext?"equipment-qr-form space-y-6 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5":"space-y-6"}>
           {error && <p role="alert" className="whitespace-pre-line rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           
           {/* Identificación del Terreno */}

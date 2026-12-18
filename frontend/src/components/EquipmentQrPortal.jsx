@@ -37,7 +37,7 @@ export default function EquipmentQrPortal({ equipment, identify, openAction, chi
     catch (failure) { setError(failure.message || 'No se pudo abrir esta opción.'); }
     finally { setBusy(false); }
   }
-  return <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900">
+  return <main className="min-h-screen bg-slate-50 px-2 py-4 text-slate-900 sm:px-4 sm:py-6">
     <div className="equipment-qr-layout mx-auto max-w-2xl space-y-5">
       <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <p className="text-xs font-bold uppercase tracking-wide text-indigo-800">{equipment.empresa}</p>

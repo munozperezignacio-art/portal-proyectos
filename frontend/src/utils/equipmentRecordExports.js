@@ -42,12 +42,12 @@ export async function equipmentRecordPdf(db, record, {company,equipment,workName
   if(record.kind==='Checklist'){
     record=await loadChecklistDetail(db,record,company);
     form=checklistForm(record);answers=record.respuestas;mainSignature=record.firma_url;
-    metadata={proyecto_nombre:record.proyecto_nombre||'',inspector:record.inspector||'',fecha:record.date};
+    metadata={proyecto_nombre:record.proyecto_nombre||'',inspector:record.inspector||'',fecha:record.date,registro:record.id};
   }else if(record.kind==='Mantención'){
     const values=[['fecha','Fecha',record.fecha],['equipo','Equipo',record.equipo_tipo||equipment.tipo],['patente','Código / patente',record.equipo_patente||equipment.patente],['tipo','Tipo de mantenimiento',record.tipo],['horometro','Lectura del medidor',record.horometro],['descripcion','Trabajo realizado',record.descripcion],['responsable','Responsable',record.responsable],['proveedor','Proveedor',record.proveedor],['registrado','Registrado por',record.registrado_por]];
     form={titulo:'REGISTRO DE MANTENIMIENTO DE MAQUINARIA',empresa:company,campos:values.map(([id,label])=>({id,label,type:'text'}))};
     answers=Object.fromEntries(values.map(([id,,v])=>[id,v??'No informado']));
-    metadata={proyecto_nombre:record.obra_nombre||'',inspector:record.responsable||record.registrado_por||'',fecha:record.date};
+    metadata={proyecto_nombre:record.obra_nombre||'',inspector:record.responsable||record.registrado_por||'',fecha:record.date,registro:record.id};
   }else throw Error('Tipo de registro no compatible.');
   const base64=await generateFormPdf({form,metadata,answers,mainSignature,companyLogo});
   return Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
