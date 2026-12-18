@@ -22,9 +22,12 @@ registro de `supabase_migrations.schema_migrations`.
 
 Después de cada migración deben ejecutarse `../tests/schema_invariants.sql` y
 `../tests/rls_multiempresa.sql`. La primera impide publicar tablas sin RLS,
-políticas abiertas o claves foráneas sin índice. Las cuatro tablas de intentos
-incluidas en su lista privada no tienen políticas de cliente deliberadamente:
-sólo `service_role` puede operar sobre ellas.
+políticas abiertas o claves foráneas sin índice. Las tablas de su lista privada
+(intentos, automatizaciones ENEX, QR de formularios y registros Trello) no tienen
+políticas de cliente deliberadamente: sólo `service_role` puede operar sobre
+ellas, y la prueba falla si `anon` o `authenticated` conservan permisos. La
+lectura abierta de `indicadores_economicos_cache` y `maquinaria_uf_valores` es
+intencional: son valores públicos de UF y moneda, sin datos de empresas.
 
 Las Edge Functions que usan autenticación personalizada mediante secretos de
 Vault están declaradas en `../config.toml`; desactivar `verify_jwt` en esos casos

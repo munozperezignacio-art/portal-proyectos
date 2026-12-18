@@ -22,6 +22,12 @@ begin
     into failures
   from pg_policies
   where schemaname = 'public'
+    -- Datos económicos de referencia (UF, dólar): lectura abierta para usuarios
+    -- autenticados de forma intencional. No contienen datos de empresas.
+    and not (
+      cmd = 'SELECT'
+      and tablename in ('indicadores_economicos_cache', 'maquinaria_uf_valores')
+    )
     and (
       coalesce(qual, '') ~* '^\s*(true|\(true\))\s*$'
       or coalesce(with_check, '') ~* '^\s*(true|\(true\))\s*$'
@@ -61,11 +67,31 @@ begin
     and c.relname not in (
       'auth_login_intentos',
       'correo_sistema_intentos',
+      'enex_automation_runs',
       'formulario_publico_intentos',
-      'subcontrato_portal_intentos'
+      'obra_formularios_qr',
+      'subcontrato_portal_intentos',
+      'trello_registros_config',
+      'trello_registros_envios',
+      'trello_registros_listas'
     );
 
   if failures is not null then
     raise exception 'Tablas RLS sin política fuera de la lista privada: %', failures;
+  end if;
+
+  -- Las tablas sin políticas sólo deben ser accesibles por service_role.
+  select string_agg(distinct format('%I.%I (%s)', g.table_schema, g.table_name, g.grantee), ', ')
+    into failures
+  from information_schema.role_table_grants g
+  join pg_class c on c.relname = g.table_name
+  join pg_namespace n on n.oid = c.relnamespace and n.nspname = g.table_schema
+  where g.table_schema = 'public'
+    and g.grantee in ('anon', 'authenticated')
+    and c.relrowsecurity
+    and not exists (select 1 from pg_policy p where p.polrelid = c.oid);
+
+  if failures is not null then
+    raise exception 'Tablas sin política con permisos de cliente: %', failures;
   end if;
 end $$;
