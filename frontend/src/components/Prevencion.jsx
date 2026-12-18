@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import RichText from './RichText';
 import { useHistoryState } from '../utils/moduleHistory';
 import { supabase } from '../supabaseClient';
@@ -13,7 +13,7 @@ import { can } from '../utils/permissionsCatalog';
 import {navigationSubmenuEnabled} from '../utils/roleNavigation';
 import { BRANDING_COLUMNS, companyLogoSrc, withLegacyLogo } from '../utils/companyLogo';
 import { storeDataUrlsDeep, removeUploaded } from '../utils/storedFiles';
-import {loadPreventionHistory, loadPreventionDetail, preventionLoads, preventionLoadError} from '../utils/preventionLoading';
+import {loadPreventionHistory, loadPreventionDetail, loadPreventionAlerts, filterPreventionHistory, preventionLoads, preventionLoadError} from '../utils/preventionLoading';
 import { 
   ShieldAlert, Plus, Save, Trash2, FileText, CheckCircle2,
   ChevronUp, ChevronDown, GripVertical, 
@@ -50,6 +50,12 @@ export default function Prevencion({ user, onBack, companyBranding }) {
   const [historyError, setHistoryError] = useState('');
   const [statisticsResponses, setStatisticsResponses] = useState(null);
   const [openingResponse, setOpeningResponse] = useState(null);
+  // Historial: registros con alerta, buscador, descarga y confirmación de borrado
+  const [alertResponseIds, setAlertResponseIds] = useState(() => new Set());
+  const [historyFilters, setHistoryFilters] = useState({ search: '', form: '', project: '', from: '', to: '', onlyAlerts: false });
+  const [downloadingResponse, setDownloadingResponse] = useState(null);
+  const [responseToDelete, setResponseToDelete] = useState(null);
+  const [deletingResponse, setDeletingResponse] = useState(false);
   const historyRequest = useRef(0);
   const detailRequest = useRef(0);
 
@@ -213,6 +219,8 @@ export default function Prevencion({ user, onBack, companyBranding }) {
   }, [user?.empresa, user?.id, permissionsLoading, canView, canCreate, canConfigure, activeSection]);
   useEffect(() => {
     setRespuestas([]);
+    setAlertResponseIds(new Set());
+    setResponseToDelete(null);
     setSelectedResponseDetail(null);
     setOpeningResponse(null);
   }, [user?.id, user?.empresa]);
@@ -290,6 +298,14 @@ export default function Prevencion({ user, onBack, companyBranding }) {
     }
   };
 
+  const setHistoryFilter = (key, value) => setHistoryFilters(prev => ({ ...prev, [key]: value }));
+  const clearHistoryFilters = () => setHistoryFilters({ search: '', form: '', project: '', from: '', to: '', onlyAlerts: false });
+  const historyFiltersActive = Boolean(historyFilters.search.trim() || historyFilters.form || historyFilters.project || historyFilters.from || historyFilters.to || historyFilters.onlyAlerts);
+  const filteredRespuestas = useMemo(() => filterPreventionHistory(respuestas, historyFilters, alertResponseIds), [respuestas, historyFilters, alertResponseIds]);
+  const historyFormOptions = useMemo(() => [...new Map(respuestas.map(r => [String(r.formulario_id), r.prevencion_formularios?.titulo || 'Formulario'])).entries()].sort((x, y) => x[1].localeCompare(y[1], 'es')), [respuestas]);
+  const historyProjectOptions = useMemo(() => [...new Set(respuestas.map(r => r.proyecto_nombre).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'es')), [respuestas]);
+  const alertsInHistory = useMemo(() => respuestas.filter(r => alertResponseIds.has(r.id)).length, [respuestas, alertResponseIds]);
+
   const fetchRespuestas = async () => {
     const request = ++historyRequest.current;
     setLoadingRespuestas(true);
@@ -298,6 +314,10 @@ export default function Prevencion({ user, onBack, companyBranding }) {
       const data = await loadPreventionHistory(supabase, user?.empresa);
       if (request !== historyRequest.current) return;
       setRespuestas(data || []);
+      // Las alertas se calculan aparte: si fallan, el historial igual se muestra.
+      loadPreventionAlerts(supabase, user?.empresa, data || [])
+        .then(ids => { if (request === historyRequest.current) setAlertResponseIds(ids); })
+        .catch(err => console.error('Error al calcular alertas del historial:', err?.message || 'Error desconocido'));
     } catch (err) {
       if (request !== historyRequest.current) return;
       setHistoryError(preventionLoadError(err));
@@ -321,45 +341,59 @@ export default function Prevencion({ user, onBack, companyBranding }) {
     }
   };
 
-  const handleDeleteRespuesta = async (respId) => {
-    if (!canDelete) { setErrorMsg('Tu perfil no está autorizado para eliminar registros.'); return; }
-    if (!window.confirm('¿Está seguro de que desea eliminar este registro de inspección? Esta acción no se puede deshacer.')) {
-      return;
-    }
+  const downloadResponsePdf = async (row) => {
+    if (downloadingResponse !== null) return;
+    setDownloadingResponse(row.id);
+    setErrorMsg('');
     try {
-      const { error } = await supabase
-        .from('prevencion_respuestas')
-        .delete()
-        .eq('id', respId);
-      if (error) throw error;
-      setRespuestas(prev => prev.filter(r => r.id !== respId));
-      if (selectedResponseDetail && selectedResponseDetail.id === respId) {
-        setSelectedResponseDetail(null);
-      }
-      setSuccessMsg('Registro de inspección eliminado con éxito');
-      setTimeout(() => setSuccessMsg(''), 4000);
+      const detail = await loadPreventionDetail(supabase, row.id, user?.empresa);
+      const [{ generateFormPdf }, { checklistForm }] = await Promise.all([import('../utils/pdfGenerator'), import('../utils/equipmentRecordExports')]);
+      const form = checklistForm(detail);
+      const base64 = await generateFormPdf({
+        form,
+        metadata: { proyecto_nombre: detail.proyecto_nombre || '', inspector: detail.inspector || '', registro: detail.id, fecha: detail.respuestas?._qr_identidad?.fecha || detail.created_at },
+        answers: detail.respuestas || {},
+        mainSignature: detail.firma_url,
+        companyLogo: companyLogoSrc(formCompanyBranding || companyBranding)
+      });
+      const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${(form.titulo || 'Inspeccion').replace(/[^a-zA-Z0-9]/g, '_')}_${new Date(detail.created_at || Date.now()).toISOString().slice(0, 10)}.pdf`;
+      link.click();
+      URL.revokeObjectURL(url);
     } catch (err) {
-      notify('Error al eliminar inspección: ' + err.message);
+      setErrorMsg('No se pudo descargar el PDF: ' + (err?.message || 'Error desconocido'));
+    } finally {
+      setDownloadingResponse(null);
     }
   };
 
-  const handleClearAllRespuestas = async () => {
-    if (!canDelete) { setErrorMsg('Tu perfil no está autorizado para eliminar registros.'); return; }
-    if (!window.confirm('⚠️ ¿ATENCIÓN: Está seguro de que desea eliminar TODO el historial de inspecciones? Esta acción borrará permanentemente todos los registros.')) {
-      return;
-    }
+  // El borrado siempre pasa por el cuadro de confirmación (responseToDelete).
+  const handleDeleteRespuesta = async () => {
+    const target = responseToDelete;
+    if (!target || deletingResponse) return;
+    if (!canDelete) { setResponseToDelete(null); setErrorMsg('Tu perfil no está autorizado para eliminar registros.'); return; }
+    setDeletingResponse(true);
     try {
       const { error } = await supabase
         .from('prevencion_respuestas')
         .delete()
-        .gt('id', 0);
+        .eq('id', target.id);
       if (error) throw error;
-      setRespuestas([]);
-      setSelectedResponseDetail(null);
-      setSuccessMsg('Se ha vaciado el historial completo de inspecciones');
+      setRespuestas(prev => prev.filter(r => r.id !== target.id));
+      if (selectedResponseDetail && selectedResponseDetail.id === target.id) {
+        setSelectedResponseDetail(null);
+      }
+      setResponseToDelete(null);
+      setSuccessMsg('Registro de inspección eliminado con éxito');
       setTimeout(() => setSuccessMsg(''), 4000);
     } catch (err) {
-      notify('Error al vaciar historial: ' + err.message);
+      setResponseToDelete(null);
+      notify('Error al eliminar inspección: ' + err.message);
+    } finally {
+      setDeletingResponse(false);
     }
   };
 
@@ -2530,23 +2564,68 @@ export default function Prevencion({ user, onBack, companyBranding }) {
           <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
               <h3 className="font-extrabold text-xs uppercase tracking-wider text-slate-800">
-                Historial de Inspecciones Enviadas ({respuestas.length})
+                Historial de Inspecciones Enviadas ({historyFiltersActive ? `${filteredRespuestas.length} de ${respuestas.length}` : respuestas.length})
               </h3>
-              {respuestas.length > 0 && (
-                <button
-                  onClick={handleClearAllRespuestas}
-                  className="bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 transition border border-rose-200 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Vaciar Historial</span>
-                </button>
-              )}
             </div>
+
+            {respuestas.length > 0 && (
+              <div className="mb-4 space-y-3" role="search" aria-label="Buscar en el historial">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={historyFilters.search}
+                    onChange={(e) => setHistoryFilter('search', e.target.value)}
+                    placeholder="Buscar por formulario, proyecto o inspector…"
+                    aria-label="Buscar inspecciones"
+                    className="w-full border border-slate-200 rounded-xl pl-9 pr-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <label className="block">
+                    <span className="block text-[9px] font-bold uppercase text-slate-450 mb-1">Formulario</span>
+                    <select value={historyFilters.form} onChange={(e) => setHistoryFilter('form', e.target.value)} className="w-full border border-slate-200 rounded-xl p-2 text-xs font-semibold text-slate-700 bg-white">
+                      <option value="">Todos</option>
+                      {historyFormOptions.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="block text-[9px] font-bold uppercase text-slate-450 mb-1">Proyecto / Faena</span>
+                    <select value={historyFilters.project} onChange={(e) => setHistoryFilter('project', e.target.value)} className="w-full border border-slate-200 rounded-xl p-2 text-xs font-semibold text-slate-700 bg-white">
+                      <option value="">Todos</option>
+                      {historyProjectOptions.map(name => <option key={name} value={name}>{name}</option>)}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="block text-[9px] font-bold uppercase text-slate-450 mb-1">Desde</span>
+                    <input type="date" value={historyFilters.from} max={historyFilters.to || undefined} onChange={(e) => setHistoryFilter('from', e.target.value)} className="w-full border border-slate-200 rounded-xl p-2 text-xs font-semibold text-slate-700 bg-white" />
+                  </label>
+                  <label className="block">
+                    <span className="block text-[9px] font-bold uppercase text-slate-450 mb-1">Hasta</span>
+                    <input type="date" value={historyFilters.to} min={historyFilters.from || undefined} onChange={(e) => setHistoryFilter('to', e.target.value)} className="w-full border border-slate-200 rounded-xl p-2 text-xs font-semibold text-slate-700 bg-white" />
+                  </label>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                    <input type="checkbox" checked={historyFilters.onlyAlerts} onChange={(e) => setHistoryFilter('onlyAlerts', e.target.checked)} />
+                    <AlertTriangle className="w-4 h-4 text-amber-600" aria-hidden="true" />
+                    <span>Solo con alerta ({alertsInHistory})</span>
+                  </label>
+                  {historyFiltersActive && (
+                    <button type="button" onClick={clearHistoryFilters} className="text-xs font-bold text-primary underline cursor-pointer">Limpiar filtros</button>
+                  )}
+                </div>
+              </div>
+            )}
 
             {loadingRespuestas && <div role="status" className="p-4 text-sm text-slate-500">Cargando historial…</div>}
             {respuestas.length === 0 ? (!historyError && !loadingRespuestas &&
               <div className="p-8 text-center text-xs text-slate-400 italic">
                 No hay inspecciones enviadas registradas en el sistema.
+              </div>
+            ) : filteredRespuestas.length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-400 italic">
+                Ninguna inspección coincide con la búsqueda o los filtros.
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -2558,14 +2637,21 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                       <th className="p-3.5">Inspector</th>
                       <th className="p-3.5">Fecha y Hora</th>
                       <th className="p-3.5 w-24 text-center">Firma</th>
-                      <th className="p-3.5 w-28 text-center">Acciones</th>
+                      <th className="p-3.5 w-32 text-center">Acciones</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-150">
-                    {respuestas.map((r) => (
+                    {filteredRespuestas.map((r) => (
                       <tr key={r.id} className="hover:bg-slate-50/50 transition">
                         <td className="p-3.5 font-bold text-slate-800 uppercase">
-                          {r.prevencion_formularios ? r.prevencion_formularios.titulo : 'Formulario'}
+                          <span className="flex items-start gap-2">
+                            {alertResponseIds.has(r.id) && (
+                              <span role="img" aria-label="Alerta: tiene respuestas marcadas para notificar" title="Tiene respuestas marcadas para notificar" className="shrink-0 mt-0.5 text-amber-600">
+                                <AlertTriangle className="w-4 h-4" aria-hidden="true" />
+                              </span>
+                            )}
+                            <span>{r.prevencion_formularios ? r.prevencion_formularios.titulo : 'Formulario'}</span>
+                          </span>
                           <span className="block text-xs text-primary font-bold mt-0.5">
                             {r.prevencion_formularios ? r.prevencion_formularios.categoria : ''}
                           </span>
@@ -2591,16 +2677,29 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                               disabled={openingResponse !== null}
                               className="p-1.5 text-primary hover:bg-primary/10 rounded-xl transition cursor-pointer"
                               title="Ver detalle completo"
+                              aria-label="Ver detalle completo"
                             >
                               {openingResponse === r.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
                             </button>
                             <button
-                              onClick={() => handleDeleteRespuesta(r.id)}
-                              className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
-                              title="Eliminar registro"
+                              onClick={() => downloadResponsePdf(r)}
+                              disabled={downloadingResponse !== null}
+                              className="p-1.5 text-primary hover:bg-primary/10 rounded-xl transition cursor-pointer disabled:opacity-50"
+                              title="Descargar PDF"
+                              aria-label="Descargar PDF"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              {downloadingResponse === r.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
                             </button>
+                            {canDelete && (
+                              <button
+                                onClick={() => setResponseToDelete(r)}
+                                className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
+                                title="Eliminar registro"
+                                aria-label="Eliminar registro"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -2609,6 +2708,33 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                 </table>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* CONFIRMACIÓN PARA ELIMINAR UN REGISTRO */}
+      {responseToDelete && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="confirmar-eliminar-titulo">
+          <div className="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl border border-slate-100 space-y-4">
+            <h3 id="confirmar-eliminar-titulo" className="font-extrabold text-slate-800 text-sm flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-rose-600" aria-hidden="true" />
+              <span>¿Eliminar este registro?</span>
+            </h3>
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs text-slate-700 space-y-1">
+              <p className="font-extrabold uppercase text-slate-800">{responseToDelete.prevencion_formularios?.titulo || 'Formulario'}</p>
+              <p>{responseToDelete.proyecto_nombre || '-'} · {responseToDelete.inspector || '-'}</p>
+              <p className="text-slate-500">{new Date(responseToDelete.created_at).toLocaleString('es-CL')}</p>
+            </div>
+            <p className="text-xs text-slate-600">El registro se borrará de forma permanente. Esta acción no se puede deshacer.</p>
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" autoFocus onClick={() => setResponseToDelete(null)} disabled={deletingResponse} className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-4 py-2 rounded-xl transition cursor-pointer">
+                Cancelar
+              </button>
+              <button type="button" onClick={handleDeleteRespuesta} disabled={deletingResponse} className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition cursor-pointer flex items-center gap-1.5 disabled:opacity-60">
+                {deletingResponse ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                <span>{deletingResponse ? 'Eliminando…' : 'Sí, eliminar'}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

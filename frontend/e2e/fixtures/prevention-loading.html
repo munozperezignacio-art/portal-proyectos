@@ -8,7 +8,7 @@ const permisos={'prevencion.registros.ver':true,'prevencion.registros.configurar
 const user={id:999,empresa:'PRUEBA',rol:'Prevención',permisos,modulos:'prevencion',submenus:'prevencion_cumplimiento'};
 supabase.from=table=>{
  const call={table,filters:[]};window.calls.push(call);
- const query={select(fields){call.fields=fields;return this;},eq(...args){call.filters.push(args);return this;},order(){return this;},range(start,end){call.range=[start,end];return this;},single(){call.single=true;return this;},maybeSingle(){call.single=true;return this;},then(resolve,reject){return Promise.resolve().then(()=>{
+ const query={select(fields){call.fields=fields;return this;},in(...args){call.filters.push(args);return this;},eq(...args){call.filters.push(args);return this;},order(){return this;},range(start,end){call.range=[start,end];return this;},single(){call.single=true;return this;},maybeSingle(){call.single=true;return this;},then(resolve,reject){return Promise.resolve().then(()=>{
  if(table==='roles')return {data:{nombre:'Prevención',permisos}};
  if(table==='usuarios')return {data:user};
  if(table==='prevencion_respuestas'){
