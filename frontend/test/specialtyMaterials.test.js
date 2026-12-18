@@ -89,7 +89,7 @@ test('migration adds the optional supply without touching existing movements', a
   const db = new PGlite();
   try {
     await db.exec("create table public.inventario_materiales(id integer, empresa text, obra_nombre text, material text); insert into public.inventario_materiales values(4,'E','O','GRAVA');");
-    const sql = readFileSync(new URL('../../supabase/migrations/20261218190000_materiales_insumo_especialidad.sql', import.meta.url), 'utf8');
+    const sql = readFileSync(new URL('../../supabase/migrations/20261218192102_materiales_insumo_especialidad.sql', import.meta.url), 'utf8');
     await db.exec(sql);
     await db.exec(sql);
     assert.deepEqual((await db.query('select id,material,insumo from public.inventario_materiales')).rows, [{ id: 4, material: 'GRAVA', insumo: null }]);
