@@ -2926,6 +2926,9 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
           onReportDeleted={id => setUsoList(current => current.filter(item => String(item.id) !== String(id)))}
         failures={fallasList}
         maintenance={mantencionesList}
+        canChangeStatus={canEdit}
+        statusWork={null}
+        onStatusChanged={change=>{const id=String(viewingEquip.id);setViewingEquip(current=>current&&String(current.id)===id?{...current,...change}:current);setMaquinaria(current=>current.map(item=>String(item.id)===id?{...item,...change}:item));}}
         onClose={() => setViewingEquip(null)}
         onUsage={allowed('uso','crear') ? () => { setUsoForm({ equipo_id: String(viewingEquip.id), equipo_patente: viewingEquip.patente || '', obra_nombre: '', fecha: '', horometro_inicial: String(viewingEquip.horometro_inicial || 0), horometro_final: '', combustible_cargado: '0', operador: '', operador_id: '', observaciones: '' }); setViewingEquip(null); setUsoModalOpen(true); } : undefined}
         onFailure={allowed('fallas','crear') ? () => { setFallaForm({ equipo_id: String(viewingEquip.id), fecha: '', severidad: 'Media', detuvo_equipo: true, horas_fuera_servicio: '', descripcion: '', causa: '', solucion: '', responsable: user?.nombre || user?.usuario || '' }); setViewingEquip(null); setFallaModalOpen(true); } : undefined}
