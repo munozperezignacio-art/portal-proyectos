@@ -76,3 +76,8 @@ export function preventionDetailEntries(detail) {
 
 export const countDetailImages = entries => entries.reduce((total, entry) => total
   + (entry.kind === 'images' ? entry.files.length : entry.kind === 'rows' ? entry.rows.reduce((sum, row) => sum + countDetailImages(row), 0) : 0), 0);
+
+// Preguntas cuya respuesta genera alerta, incluidas las de grupos repetibles.
+export const detailAlerts = entries => entries.flatMap(entry => entry.kind === 'rows'
+  ? entry.rows.flatMap((row, index) => detailAlerts(row).map(item => ({ ...item, label: `${entry.label} · Registro ${index + 1} · ${item.label}` })))
+  : entry.alert ? [{ label: entry.label, text: entry.text }] : []);

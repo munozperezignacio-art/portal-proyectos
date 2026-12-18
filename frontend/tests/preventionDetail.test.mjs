@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {preventionDetailEntries, countDetailImages} from '../src/utils/preventionDetail.js';
+import {preventionDetailEntries, countDetailImages, detailAlerts} from '../src/utils/preventionDetail.js';
 
 const png='data:image/png;base64,AAAA';
 const signed='https://x.supabase.co/storage/v1/object/sign/archivos-empresa/E/a.jpg?token=t';
@@ -52,4 +52,10 @@ test('falls back to the current template, the record signature and empty answers
   assert.deepEqual(entries.map(e=>e.text||e.kind),['Sin respuesta','Sin alternativas marcadas','images','Sin respuesta','Sin registros']);
   assert.deepEqual(preventionDetailEntries({}),[]);
   assert.deepEqual(preventionDetailEntries({respuestas:{observacion:'Contenido conservado'}}).map(e=>e.text),['Contenido conservado']);
+});
+test('alert summary lists flagged questions, including those inside repeated groups', () => {
+  assert.deepEqual(detailAlerts(preventionDetailEntries(detail)),[{label:'Sistema hidráulico · Mangueras',text:'Malo'}]);
+  const fields=[{id:'g',type:'repeater',label:'Cuadrilla',subFields:[{id:'apto',type:'radio',label:'Apto',options:['Sí','No'],notifyAnswers:['No']}]}];
+  assert.deepEqual(detailAlerts(preventionDetailEntries({respuestas:{g:[{apto:'Sí'},{apto:'No'}]},prevencion_formularios:{campos:fields}})),[{label:'Cuadrilla · Registro 2 · Apto',text:'No'}]);
+  assert.deepEqual(detailAlerts(preventionDetailEntries({respuestas:{g:[{apto:'Sí'}]},prevencion_formularios:{campos:fields}})),[]);
 });

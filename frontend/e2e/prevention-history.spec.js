@@ -84,6 +84,12 @@ test('el detalle muestra las preguntas y deja las imágenes ocultas hasta pedirl
   await expect(detail).toContainText('Estado del equipo');
   await expect(detail).toContainText('Detener');
   await expect(detail.getByRole('img', { name: 'Respuesta marcada para notificar' })).toHaveCount(1);
+  // La respuesta con alerta se destaca y se resume arriba.
+  const summary = detail.getByRole('region', { name: 'Resumen de alertas' });
+  await expect(summary).toContainText('1 respuesta genera alerta');
+  await expect(summary).toContainText('Estado del equipo: Detener');
+  await expect(detail.locator('[data-alerta]')).toHaveCount(1);
+  await expect(detail.locator('[data-alerta]')).toContainText('Genera alerta');
   await expect(detail).toContainText('Observación');
   await expect(detail).toContainText('Sin novedades');
   // Ni códigos internos ni datos en bruto.
@@ -96,4 +102,13 @@ test('el detalle muestra las preguntas y deja las imágenes ocultas hasta pedirl
   await expect(detail.getByRole('button', { name: 'Ver firma' })).toBeVisible();
   await detail.getByRole('button', { name: 'Mostrar todas las imágenes (2)' }).click();
   await expect(detail.locator('img')).toHaveCount(2);
+});
+
+test('un registro sin alertas no muestra el resumen', async ({ page }) => {
+  await open(page);
+  await page.locator('tbody tr').nth(1).getByRole('button', { name: 'Ver detalle completo' }).click();
+  const detail = page.locator('.fixed').filter({ hasText: 'Detalle de Inspección #2' });
+  await expect(detail).toContainText('Operativo');
+  await expect(detail.getByRole('region', { name: 'Resumen de alertas' })).toHaveCount(0);
+  await expect(detail.locator('[data-alerta]')).toHaveCount(0);
 });
