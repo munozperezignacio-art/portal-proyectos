@@ -105,84 +105,91 @@ grant execute on function private.obraxis_tiene_permiso(text[]) to authenticated
 -- <<< obraxis_tiene_permiso
 
 -- 1 a 4. Reglas permisivas corregidas (mismo nombre, misma operación).
-drop policy "acreditaciones_internas_empresa" on public.acreditaciones_internas;
-create policy "acreditaciones_internas_empresa" on public.acreditaciones_internas
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(acreditaciones_internas.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(acreditaciones_internas.empresa)));
-drop policy "acreditaciones_resumen_obra_manage" on public.acreditaciones_resumen_obra;
-create policy "acreditaciones_resumen_obra_manage" on public.acreditaciones_resumen_obra
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(acreditaciones_resumen_obra.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(acreditaciones_resumen_obra.empresa)));
-drop policy "arriendos_maquinaria_empresa" on public.arriendos_maquinaria;
-create policy "arriendos_maquinaria_empresa" on public.arriendos_maquinaria
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(arriendos_maquinaria.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(arriendos_maquinaria.empresa)));
-drop policy "avances_empresa_delete" on public.avances_produccion_partidas;
-create policy "avances_empresa_delete" on public.avances_produccion_partidas
-  as permissive for delete to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(avances_produccion_partidas.empresa)));
-drop policy "avances_empresa_insert" on public.avances_produccion_partidas;
-create policy "avances_empresa_insert" on public.avances_produccion_partidas
-  as permissive for insert to authenticated
-  with check (( SELECT private.obraxis_actor_can_access_company(avances_produccion_partidas.empresa)));
-drop policy "avances_empresa_select" on public.avances_produccion_partidas;
-create policy "avances_empresa_select" on public.avances_produccion_partidas
-  as permissive for select to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(avances_produccion_partidas.empresa)));
-drop policy "avances_empresa_update" on public.avances_produccion_partidas;
-create policy "avances_empresa_update" on public.avances_produccion_partidas
-  as permissive for update to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(avances_produccion_partidas.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(avances_produccion_partidas.empresa)));
-drop policy "bodega_bodegas_app_access" on public.bodega_bodegas;
-create policy "bodega_bodegas_app_access" on public.bodega_bodegas
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(bodega_bodegas.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(bodega_bodegas.empresa)));
-drop policy "bodega_movimientos_app_access" on public.bodega_movimientos;
-create policy "bodega_movimientos_app_access" on public.bodega_movimientos
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(bodega_movimientos.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(bodega_movimientos.empresa)));
-drop policy "bodega_productos_app_access" on public.bodega_productos;
-create policy "bodega_productos_app_access" on public.bodega_productos
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(bodega_productos.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(bodega_productos.empresa)));
-drop policy "calidad_nc_empresa_delete" on public.calidad_no_conformidades;
-create policy "calidad_nc_empresa_delete" on public.calidad_no_conformidades
-  as permissive for delete to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(calidad_no_conformidades.empresa)));
-drop policy "calidad_nc_empresa_insert" on public.calidad_no_conformidades;
-create policy "calidad_nc_empresa_insert" on public.calidad_no_conformidades
-  as permissive for insert to authenticated
-  with check (( SELECT private.obraxis_actor_can_access_company(calidad_no_conformidades.empresa)));
-drop policy "calidad_nc_empresa_select" on public.calidad_no_conformidades;
-create policy "calidad_nc_empresa_select" on public.calidad_no_conformidades
-  as permissive for select to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(calidad_no_conformidades.empresa)));
-drop policy "calidad_nc_empresa_update" on public.calidad_no_conformidades;
-create policy "calidad_nc_empresa_update" on public.calidad_no_conformidades
-  as permissive for update to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(calidad_no_conformidades.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(calidad_no_conformidades.empresa)));
-drop policy "clientes_portal_eventos_empresa_auth" on public.clientes_portal_eventos;
-create policy "clientes_portal_eventos_empresa_auth" on public.clientes_portal_eventos
-  as permissive for select to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(clientes_portal_eventos.empresa)));
-drop policy "clientes_portal_obras_empresa_auth" on public.clientes_portal_obras;
-create policy "clientes_portal_obras_empresa_auth" on public.clientes_portal_obras
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(clientes_portal_obras.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(clientes_portal_obras.empresa)));
-drop policy "clientes_portales_empresa_auth" on public.clientes_portales;
-create policy "clientes_portales_empresa_auth" on public.clientes_portales
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(clientes_portales.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(clientes_portales.empresa)));
+-- Reglas cuyo único requisito es la empresa: tabla|regla|operación.
+do $$
+declare
+  fila text;
+  p text[];
+  e text;
+begin
+  foreach fila in array array[
+    'acreditaciones_internas|acreditaciones_internas_empresa|all',
+    'acreditaciones_resumen_obra|acreditaciones_resumen_obra_manage|all',
+    'arriendos_maquinaria|arriendos_maquinaria_empresa|all',
+    'avances_produccion_partidas|avances_empresa_delete|delete',
+    'avances_produccion_partidas|avances_empresa_insert|insert',
+    'avances_produccion_partidas|avances_empresa_select|select',
+    'avances_produccion_partidas|avances_empresa_update|update',
+    'bodega_bodegas|bodega_bodegas_app_access|all',
+    'bodega_movimientos|bodega_movimientos_app_access|all',
+    'bodega_productos|bodega_productos_app_access|all',
+    'calidad_no_conformidades|calidad_nc_empresa_delete|delete',
+    'calidad_no_conformidades|calidad_nc_empresa_insert|insert',
+    'calidad_no_conformidades|calidad_nc_empresa_select|select',
+    'calidad_no_conformidades|calidad_nc_empresa_update|update',
+    'clientes_portal_eventos|clientes_portal_eventos_empresa_auth|select',
+    'clientes_portal_obras|clientes_portal_obras_empresa_auth|all',
+    'clientes_portales|clientes_portales_empresa_auth|all',
+    'compras_conciliaciones|compras_conciliaciones_empresa|all',
+    'costos_reales_obra|costos_reales_empresa_delete|delete',
+    'costos_reales_obra|costos_reales_empresa_insert|insert',
+    'costos_reales_obra|costos_reales_empresa_update|update',
+    'costos_reales_obra|empresa_interna_select|select',
+    'dte_configuracion|dte_config_empresa|all',
+    'dte_documentos_operacion|dte_documentos_empresa|all',
+    'dte_eventos|dte_eventos_empresa|all',
+    'dte_folios|dte_folios_empresa|all',
+    'gastos_rendicion_acciones|gastos_acciones_empresa|all',
+    'gastos_rendicion_items|gastos_items_empresa|all',
+    'gastos_rendiciones|gastos_rendiciones_empresa|all',
+    'last_planner_compromisos|lp_compromisos_delete|delete',
+    'last_planner_compromisos|lp_compromisos_select|select',
+    'last_planner_recursos|last_planner_empresa_delete|delete',
+    'last_planner_recursos|last_planner_empresa_insert|insert',
+    'last_planner_recursos|last_planner_empresa_select|select',
+    'last_planner_recursos|last_planner_empresa_update|update',
+    'maquinaria_arriendos|maquinaria_arriendos_empresa|all',
+    'maquinaria_fallas|maquinaria_fallas_authenticated_insert|insert',
+    'maquinaria_fallas|maquinaria_fallas_authenticated_select|select',
+    'maquinaria_mantenciones|maquinaria_mantenciones_authenticated_insert|insert',
+    'maquinaria_mantenciones|maquinaria_mantenciones_authenticated_select|select',
+    'obra_dias_sin_trabajo|dias_sin_trabajo_delete|delete',
+    'obra_dias_sin_trabajo|dias_sin_trabajo_select|select',
+    'partidas_obra|partidas_empresa_delete|delete',
+    'partidas_obra|partidas_empresa_insert|insert',
+    'partidas_obra|partidas_empresa_select|select',
+    'partidas_obra|partidas_empresa_update|update',
+    'predicciones_obra_historial|predicciones_empresa_delete|delete',
+    'predicciones_obra_historial|predicciones_empresa_select|select',
+    'predicciones_obra_historial|predicciones_empresa_update|update',
+    'rrhh_asignaciones_personal|rrhh_asignaciones_empresa_insert|insert',
+    'rrhh_asignaciones_personal|rrhh_asignaciones_empresa_select|select',
+    'rrhh_asignaciones_personal|rrhh_asignaciones_empresa_update|update',
+    'rrhh_centros_trabajo|rrhh_centros_trabajo_empresa|all',
+    'rrhh_formatos_documentos|rrhh_formatos_delete|delete',
+    'rrhh_formatos_documentos|rrhh_formatos_insert|insert',
+    'rrhh_formatos_documentos|rrhh_formatos_select|select',
+    'rrhh_formatos_documentos|rrhh_formatos_update|update',
+    'rrhh_nominas_mensuales|rrhh_nominas_empresa|all',
+    'rrhh_proyecciones_dotacion|rrhh_proyecciones_delete|delete',
+    'rrhh_proyecciones_dotacion|rrhh_proyecciones_insert|insert',
+    'rrhh_proyecciones_dotacion|rrhh_proyecciones_select|select',
+    'rrhh_proyecciones_dotacion|rrhh_proyecciones_update|update',
+    'subcontrato_contrato_items|subcontrato_contrato_items_empresa|all',
+    'subcontrato_contratos|subcontrato_contratos_empresa|all',
+    'subcontrato_ep_requisitos|ep_req_select|select',
+    'subcontrato_operacion_perfiles|subcontrato_operacion_perfiles_empresa|all'
+  ] loop
+    p := string_to_array(fila, '|');
+    e := format('( select private.obraxis_actor_can_access_company(%I.empresa) )', p[1]);
+    execute format('drop policy %I on public.%I', p[2], p[1]);
+    execute format('create policy %I on public.%I as permissive for %s to authenticated %s %s', p[2], p[1], p[3],
+      case when p[3] <> 'insert' then 'using (' || e || ')' else '' end,
+      case when p[3] in ('insert', 'update', 'all') then 'with check (' || e || ')' else '' end);
+  end loop;
+end $$;
+
+-- Reglas con condiciones propias.
 drop policy "collaborations visible to member companies" on public.colaboraciones_obra;
 create policy "collaborations visible to member companies" on public.colaboraciones_obra
   as permissive for select to authenticated
@@ -196,33 +203,6 @@ create policy "member companies update collaboration" on public.colaboraciones_o
   as permissive for update to authenticated
   using ((private.obraxis_actor_can_access_company(empresa_contratista) OR private.obraxis_actor_can_access_company(empresa_colaboradora)))
   with check ((private.obraxis_actor_can_access_company(empresa_contratista) OR private.obraxis_actor_can_access_company(empresa_colaboradora)));
-drop policy "compras_conciliaciones_empresa" on public.compras_conciliaciones;
-create policy "compras_conciliaciones_empresa" on public.compras_conciliaciones
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(compras_conciliaciones.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(compras_conciliaciones.empresa)));
-drop policy "costos_reales_empresa_delete" on public.costos_reales_obra;
-create policy "costos_reales_empresa_delete" on public.costos_reales_obra
-  as permissive for delete to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(costos_reales_obra.empresa)));
-drop policy "costos_reales_empresa_insert" on public.costos_reales_obra;
-create policy "costos_reales_empresa_insert" on public.costos_reales_obra
-  as permissive for insert to authenticated
-  with check (( SELECT private.obraxis_actor_can_access_company(costos_reales_obra.empresa)));
-drop policy "costos_reales_empresa_update" on public.costos_reales_obra;
-create policy "costos_reales_empresa_update" on public.costos_reales_obra
-  as permissive for update to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(costos_reales_obra.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(costos_reales_obra.empresa)));
-drop policy "empresa_interna_select" on public.costos_reales_obra;
-create policy "empresa_interna_select" on public.costos_reales_obra
-  as permissive for select to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(costos_reales_obra.empresa)));
-drop policy "dte_config_empresa" on public.dte_configuracion;
-create policy "dte_config_empresa" on public.dte_configuracion
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(dte_configuracion.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(dte_configuracion.empresa)));
 drop policy "dte_items_empresa" on public.dte_documento_items;
 create policy "dte_items_empresa" on public.dte_documento_items
   as permissive for all to authenticated
@@ -233,204 +213,33 @@ create policy "dte_referencias_empresa" on public.dte_documento_referencias
   as permissive for all to authenticated
   using ((EXISTS ( SELECT 1 FROM dte_documentos_operacion d WHERE ((d.id = dte_documento_referencias.documento_id) AND private.obraxis_actor_can_access_company(d.empresa)))))
   with check ((EXISTS ( SELECT 1 FROM dte_documentos_operacion d WHERE ((d.id = dte_documento_referencias.documento_id) AND private.obraxis_actor_can_access_company(d.empresa)))));
-drop policy "dte_documentos_empresa" on public.dte_documentos_operacion;
-create policy "dte_documentos_empresa" on public.dte_documentos_operacion
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(dte_documentos_operacion.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(dte_documentos_operacion.empresa)));
-drop policy "dte_eventos_empresa" on public.dte_eventos;
-create policy "dte_eventos_empresa" on public.dte_eventos
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(dte_eventos.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(dte_eventos.empresa)));
-drop policy "dte_folios_empresa" on public.dte_folios;
-create policy "dte_folios_empresa" on public.dte_folios
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(dte_folios.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(dte_folios.empresa)));
-drop policy "gastos_acciones_empresa" on public.gastos_rendicion_acciones;
-create policy "gastos_acciones_empresa" on public.gastos_rendicion_acciones
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(gastos_rendicion_acciones.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(gastos_rendicion_acciones.empresa)));
-drop policy "gastos_items_empresa" on public.gastos_rendicion_items;
-create policy "gastos_items_empresa" on public.gastos_rendicion_items
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(gastos_rendicion_items.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(gastos_rendicion_items.empresa)));
-drop policy "gastos_rendiciones_empresa" on public.gastos_rendiciones;
-create policy "gastos_rendiciones_empresa" on public.gastos_rendiciones
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(gastos_rendiciones.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(gastos_rendiciones.empresa)));
-drop policy "lp_compromisos_delete" on public.last_planner_compromisos;
-create policy "lp_compromisos_delete" on public.last_planner_compromisos
-  as permissive for delete to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(last_planner_compromisos.empresa)));
 drop policy "lp_compromisos_insert" on public.last_planner_compromisos;
 create policy "lp_compromisos_insert" on public.last_planner_compromisos
   as permissive for insert to authenticated
   with check (((creado_por = ( SELECT auth.uid() AS uid)) AND ( SELECT private.obraxis_actor_can_access_company(last_planner_compromisos.empresa)) AND (EXISTS ( SELECT 1 FROM obras o WHERE ((o.id = last_planner_compromisos.obra_id) AND (o.empresa = last_planner_compromisos.empresa))))));
-drop policy "lp_compromisos_select" on public.last_planner_compromisos;
-create policy "lp_compromisos_select" on public.last_planner_compromisos
-  as permissive for select to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(last_planner_compromisos.empresa)));
 drop policy "lp_compromisos_update" on public.last_planner_compromisos;
 create policy "lp_compromisos_update" on public.last_planner_compromisos
   as permissive for update to authenticated
   using (( SELECT private.obraxis_actor_can_access_company(last_planner_compromisos.empresa)))
   with check ((( SELECT private.obraxis_actor_can_access_company(last_planner_compromisos.empresa)) AND (EXISTS ( SELECT 1 FROM obras o WHERE ((o.id = last_planner_compromisos.obra_id) AND (o.empresa = last_planner_compromisos.empresa))))));
-drop policy "last_planner_empresa_delete" on public.last_planner_recursos;
-create policy "last_planner_empresa_delete" on public.last_planner_recursos
-  as permissive for delete to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(last_planner_recursos.empresa)));
-drop policy "last_planner_empresa_insert" on public.last_planner_recursos;
-create policy "last_planner_empresa_insert" on public.last_planner_recursos
-  as permissive for insert to authenticated
-  with check (( SELECT private.obraxis_actor_can_access_company(last_planner_recursos.empresa)));
-drop policy "last_planner_empresa_select" on public.last_planner_recursos;
-create policy "last_planner_empresa_select" on public.last_planner_recursos
-  as permissive for select to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(last_planner_recursos.empresa)));
-drop policy "last_planner_empresa_update" on public.last_planner_recursos;
-create policy "last_planner_empresa_update" on public.last_planner_recursos
-  as permissive for update to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(last_planner_recursos.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(last_planner_recursos.empresa)));
-drop policy "maquinaria_arriendos_empresa" on public.maquinaria_arriendos;
-create policy "maquinaria_arriendos_empresa" on public.maquinaria_arriendos
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(maquinaria_arriendos.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(maquinaria_arriendos.empresa)));
-drop policy "maquinaria_fallas_authenticated_insert" on public.maquinaria_fallas;
-create policy "maquinaria_fallas_authenticated_insert" on public.maquinaria_fallas
-  as permissive for insert to authenticated
-  with check (( SELECT private.obraxis_actor_can_access_company(maquinaria_fallas.empresa)));
-drop policy "maquinaria_fallas_authenticated_select" on public.maquinaria_fallas;
-create policy "maquinaria_fallas_authenticated_select" on public.maquinaria_fallas
-  as permissive for select to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(maquinaria_fallas.empresa)));
-drop policy "maquinaria_mantenciones_authenticated_insert" on public.maquinaria_mantenciones;
-create policy "maquinaria_mantenciones_authenticated_insert" on public.maquinaria_mantenciones
-  as permissive for insert to authenticated
-  with check (( SELECT private.obraxis_actor_can_access_company(maquinaria_mantenciones.empresa)));
-drop policy "maquinaria_mantenciones_authenticated_select" on public.maquinaria_mantenciones;
-create policy "maquinaria_mantenciones_authenticated_select" on public.maquinaria_mantenciones
-  as permissive for select to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(maquinaria_mantenciones.empresa)));
 drop policy "costos_proyectados_empresa" on public.obra_costos_proyectados;
 create policy "costos_proyectados_empresa" on public.obra_costos_proyectados
   as permissive for all to authenticated
   using (( SELECT private.obraxis_actor_can_access_company(obra_costos_proyectados.empresa)))
   with check ((( SELECT private.obraxis_actor_can_access_company(obra_costos_proyectados.empresa)) AND (EXISTS ( SELECT 1 FROM obras o WHERE ((o.id = obra_costos_proyectados.obra_id) AND (o.empresa = obra_costos_proyectados.empresa))))));
-drop policy "dias_sin_trabajo_delete" on public.obra_dias_sin_trabajo;
-create policy "dias_sin_trabajo_delete" on public.obra_dias_sin_trabajo
-  as permissive for delete to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(obra_dias_sin_trabajo.empresa)));
 drop policy "dias_sin_trabajo_insert" on public.obra_dias_sin_trabajo;
 create policy "dias_sin_trabajo_insert" on public.obra_dias_sin_trabajo
   as permissive for insert to authenticated
   with check (((creado_por = ( SELECT auth.uid() AS uid)) AND ( SELECT private.obraxis_actor_can_access_company(obra_dias_sin_trabajo.empresa)) AND (EXISTS ( SELECT 1 FROM obras o WHERE ((o.id = obra_dias_sin_trabajo.obra_id) AND (o.empresa = obra_dias_sin_trabajo.empresa)))) AND ((partida_id IS NULL) OR (EXISTS ( SELECT 1 FROM partidas_obra p WHERE ((p.id = obra_dias_sin_trabajo.partida_id) AND (p.obra_id = obra_dias_sin_trabajo.obra_id)))))));
-drop policy "dias_sin_trabajo_select" on public.obra_dias_sin_trabajo;
-create policy "dias_sin_trabajo_select" on public.obra_dias_sin_trabajo
-  as permissive for select to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(obra_dias_sin_trabajo.empresa)));
-drop policy "partidas_empresa_delete" on public.partidas_obra;
-create policy "partidas_empresa_delete" on public.partidas_obra
-  as permissive for delete to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(partidas_obra.empresa)));
-drop policy "partidas_empresa_insert" on public.partidas_obra;
-create policy "partidas_empresa_insert" on public.partidas_obra
-  as permissive for insert to authenticated
-  with check (( SELECT private.obraxis_actor_can_access_company(partidas_obra.empresa)));
-drop policy "partidas_empresa_select" on public.partidas_obra;
-create policy "partidas_empresa_select" on public.partidas_obra
-  as permissive for select to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(partidas_obra.empresa)));
-drop policy "partidas_empresa_update" on public.partidas_obra;
-create policy "partidas_empresa_update" on public.partidas_obra
-  as permissive for update to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(partidas_obra.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(partidas_obra.empresa)));
-drop policy "predicciones_empresa_delete" on public.predicciones_obra_historial;
-create policy "predicciones_empresa_delete" on public.predicciones_obra_historial
-  as permissive for delete to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(predicciones_obra_historial.empresa)));
 drop policy "predicciones_empresa_insert" on public.predicciones_obra_historial;
 create policy "predicciones_empresa_insert" on public.predicciones_obra_historial
   as permissive for insert to authenticated
   with check (((creado_por = ( SELECT auth.uid() AS uid)) AND ( SELECT private.obraxis_actor_can_access_company(predicciones_obra_historial.empresa))));
-drop policy "predicciones_empresa_select" on public.predicciones_obra_historial;
-create policy "predicciones_empresa_select" on public.predicciones_obra_historial
-  as permissive for select to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(predicciones_obra_historial.empresa)));
-drop policy "predicciones_empresa_update" on public.predicciones_obra_historial;
-create policy "predicciones_empresa_update" on public.predicciones_obra_historial
-  as permissive for update to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(predicciones_obra_historial.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(predicciones_obra_historial.empresa)));
-drop policy "rrhh_asignaciones_empresa_insert" on public.rrhh_asignaciones_personal;
-create policy "rrhh_asignaciones_empresa_insert" on public.rrhh_asignaciones_personal
-  as permissive for insert to authenticated
-  with check (( SELECT private.obraxis_actor_can_access_company(rrhh_asignaciones_personal.empresa)));
-drop policy "rrhh_asignaciones_empresa_select" on public.rrhh_asignaciones_personal;
-create policy "rrhh_asignaciones_empresa_select" on public.rrhh_asignaciones_personal
-  as permissive for select to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(rrhh_asignaciones_personal.empresa)));
-drop policy "rrhh_asignaciones_empresa_update" on public.rrhh_asignaciones_personal;
-create policy "rrhh_asignaciones_empresa_update" on public.rrhh_asignaciones_personal
-  as permissive for update to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(rrhh_asignaciones_personal.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(rrhh_asignaciones_personal.empresa)));
-drop policy "rrhh_centros_trabajo_empresa" on public.rrhh_centros_trabajo;
-create policy "rrhh_centros_trabajo_empresa" on public.rrhh_centros_trabajo
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(rrhh_centros_trabajo.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(rrhh_centros_trabajo.empresa)));
-drop policy "rrhh_formatos_delete" on public.rrhh_formatos_documentos;
-create policy "rrhh_formatos_delete" on public.rrhh_formatos_documentos
-  as permissive for delete to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(rrhh_formatos_documentos.empresa)));
-drop policy "rrhh_formatos_insert" on public.rrhh_formatos_documentos;
-create policy "rrhh_formatos_insert" on public.rrhh_formatos_documentos
-  as permissive for insert to authenticated
-  with check (( SELECT private.obraxis_actor_can_access_company(rrhh_formatos_documentos.empresa)));
-drop policy "rrhh_formatos_select" on public.rrhh_formatos_documentos;
-create policy "rrhh_formatos_select" on public.rrhh_formatos_documentos
-  as permissive for select to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(rrhh_formatos_documentos.empresa)));
-drop policy "rrhh_formatos_update" on public.rrhh_formatos_documentos;
-create policy "rrhh_formatos_update" on public.rrhh_formatos_documentos
-  as permissive for update to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(rrhh_formatos_documentos.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(rrhh_formatos_documentos.empresa)));
 drop policy "rrhh_nomina_items_empresa" on public.rrhh_nomina_items;
 create policy "rrhh_nomina_items_empresa" on public.rrhh_nomina_items
   as permissive for all to authenticated
   using ((EXISTS ( SELECT 1 FROM rrhh_nominas_mensuales n WHERE ((n.id = rrhh_nomina_items.nomina_id) AND private.obraxis_actor_can_access_company(n.empresa)))))
   with check ((EXISTS ( SELECT 1 FROM rrhh_nominas_mensuales n WHERE ((n.id = rrhh_nomina_items.nomina_id) AND private.obraxis_actor_can_access_company(n.empresa)))));
-drop policy "rrhh_nominas_empresa" on public.rrhh_nominas_mensuales;
-create policy "rrhh_nominas_empresa" on public.rrhh_nominas_mensuales
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(rrhh_nominas_mensuales.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(rrhh_nominas_mensuales.empresa)));
-drop policy "rrhh_proyecciones_delete" on public.rrhh_proyecciones_dotacion;
-create policy "rrhh_proyecciones_delete" on public.rrhh_proyecciones_dotacion
-  as permissive for delete to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(rrhh_proyecciones_dotacion.empresa)));
-drop policy "rrhh_proyecciones_insert" on public.rrhh_proyecciones_dotacion;
-create policy "rrhh_proyecciones_insert" on public.rrhh_proyecciones_dotacion
-  as permissive for insert to authenticated
-  with check (( SELECT private.obraxis_actor_can_access_company(rrhh_proyecciones_dotacion.empresa)));
-drop policy "rrhh_proyecciones_select" on public.rrhh_proyecciones_dotacion;
-create policy "rrhh_proyecciones_select" on public.rrhh_proyecciones_dotacion
-  as permissive for select to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(rrhh_proyecciones_dotacion.empresa)));
-drop policy "rrhh_proyecciones_update" on public.rrhh_proyecciones_dotacion;
-create policy "rrhh_proyecciones_update" on public.rrhh_proyecciones_dotacion
-  as permissive for update to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(rrhh_proyecciones_dotacion.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(rrhh_proyecciones_dotacion.empresa)));
 drop policy "empresa_interna_select" on public.subcontrato_asistencia;
 create policy "empresa_interna_select" on public.subcontrato_asistencia
   as permissive for select to authenticated
@@ -439,16 +248,6 @@ drop policy "empresa_interna_select" on public.subcontrato_avances;
 create policy "empresa_interna_select" on public.subcontrato_avances
   as permissive for select to authenticated
   using ((( SELECT private.obraxis_actor_can_access_company(subcontrato_avances.empresa)) OR ((contrato_colaborativo_id IS NOT NULL) AND (EXISTS ( SELECT 1 FROM contratos_colaborativos c WHERE ((c.id = subcontrato_avances.contrato_colaborativo_id) AND (private.obraxis_actor_can_access_company(c.empresa_contratista) OR private.obraxis_actor_can_access_company(c.empresa_colaboradora))))))));
-drop policy "subcontrato_contrato_items_empresa" on public.subcontrato_contrato_items;
-create policy "subcontrato_contrato_items_empresa" on public.subcontrato_contrato_items
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(subcontrato_contrato_items.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(subcontrato_contrato_items.empresa)));
-drop policy "subcontrato_contratos_empresa" on public.subcontrato_contratos;
-create policy "subcontrato_contratos_empresa" on public.subcontrato_contratos
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(subcontrato_contratos.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(subcontrato_contratos.empresa)));
 drop policy "ep_doc_insert" on public.subcontrato_ep_documentos;
 create policy "ep_doc_insert" on public.subcontrato_ep_documentos
   as permissive for insert to authenticated
@@ -474,10 +273,6 @@ drop policy "ep_req_insert" on public.subcontrato_ep_requisitos;
 create policy "ep_req_insert" on public.subcontrato_ep_requisitos
   as permissive for insert to authenticated
   with check (private.obraxis_permission(empresa, 'obras.subcontratos.configurar'::text));
-drop policy "ep_req_select" on public.subcontrato_ep_requisitos;
-create policy "ep_req_select" on public.subcontrato_ep_requisitos
-  as permissive for select to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(subcontrato_ep_requisitos.empresa)));
 drop policy "ep_req_update" on public.subcontrato_ep_requisitos;
 create policy "ep_req_update" on public.subcontrato_ep_requisitos
   as permissive for update to authenticated
@@ -487,11 +282,6 @@ drop policy "empresa_interna_select" on public.subcontrato_estados_pago;
 create policy "empresa_interna_select" on public.subcontrato_estados_pago
   as permissive for select to authenticated
   using ((( SELECT private.obraxis_actor_can_access_company(subcontrato_estados_pago.empresa)) OR ((contrato_colaborativo_id IS NOT NULL) AND (EXISTS ( SELECT 1 FROM contratos_colaborativos c WHERE ((c.id = subcontrato_estados_pago.contrato_colaborativo_id) AND (private.obraxis_actor_can_access_company(c.empresa_contratista) OR private.obraxis_actor_can_access_company(c.empresa_colaboradora))))))));
-drop policy "subcontrato_operacion_perfiles_empresa" on public.subcontrato_operacion_perfiles;
-create policy "subcontrato_operacion_perfiles_empresa" on public.subcontrato_operacion_perfiles
-  as permissive for all to authenticated
-  using (( SELECT private.obraxis_actor_can_access_company(subcontrato_operacion_perfiles.empresa)))
-  with check (( SELECT private.obraxis_actor_can_access_company(subcontrato_operacion_perfiles.empresa)));
 drop policy "ep_archivos_insert" on storage.objects;
 create policy "ep_archivos_insert" on storage.objects
   as permissive for insert to authenticated
