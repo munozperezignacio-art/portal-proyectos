@@ -27,3 +27,20 @@ export const priorityFor = item => {
   if (/pendiente|observad|mantenimiento|plazo/.test(code)) return 'media';
   return 'normal';
 };
+
+// Un aviso de actividad informa algo que ya se hizo (un reporte, un registro): se revisa, pero no exige
+// actuar. Todo lo demás es un pendiente o una alarma y requiere atención.
+const ACTIVITY_CODES = new Set([
+  'obra_reporte_avance', 'avance_registrado', 'obra_reporte_maquinaria', 'maquinaria_registrada',
+  'asistencia_registrada', 'material_registrado', 'mantenimiento_registrado', 'prevencion_registro_recibido',
+  'dte_recibido', 'resumen_diario_obra', 'estado_pago_cambio', 'ep_subcontrato_expediente_aprobado',
+]);
+
+export const kindFor = item => {
+  const explicit = String(item?.payload?.tipo_aviso || '').toLowerCase();
+  if (explicit === 'actividad' || explicit === 'atencion') return explicit;
+  const code = String(item?.evento_codigo || '').toLowerCase();
+  if (ACTIVITY_CODES.has(code)) return 'actividad';
+  if (/pendiente|alerta|vencid|vencimiento|falla|incidente|accidente|observad|rechaz/.test(code)) return 'atencion';
+  return /_registrad[oa]$|_recibid[oa]$|^obra_reporte_|_aprobad[oa]$|^resumen_/.test(code) ? 'actividad' : 'atencion';
+};
