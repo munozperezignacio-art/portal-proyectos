@@ -21,7 +21,7 @@ const moduleStyle = {
 
 const chip = active => `shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-bold transition ${active ? 'border-primary bg-primary text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-primary hover:text-primary'}`;
 
-export default function PlatformNotificationCenter({ user, onNavigate, compact = false }) {
+export default function PlatformNotificationCenter({ user, onNavigate, onItems, compact = false }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -67,6 +67,14 @@ export default function PlatformNotificationCenter({ user, onNavigate, compact =
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [load, open]);
+
+  // La pantalla de inicio reutiliza esta misma bandeja para no consultarla dos veces.
+  useEffect(() => { onItems?.(items); }, [items, onItems]);
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener('obraxis:open-notifications', show);
+    return () => window.removeEventListener('obraxis:open-notifications', show);
+  }, []);
 
   const unread = items.filter(item => !item.leida_at).length;
   // Los chips cuentan lo que hay en la pestaña activa, antes de elegir módulo.

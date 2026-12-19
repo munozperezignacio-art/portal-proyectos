@@ -1,4 +1,6 @@
 // Lógica del centro de notificaciones web: clasificación, filtros, agrupación y textos.
+import { priorityFor } from './notificationMeta.js';
+
 const startsWithAny = (value, prefixes) => prefixes.some(prefix => value.startsWith(prefix));
 
 export function notificationModule(code) {
@@ -19,14 +21,7 @@ export function notificationModule(code) {
   return 'Obras';
 }
 
-export function notificationPriority(item) {
-  const explicit = String(item?.payload?.prioridad || item?.payload?.priority || '').toLowerCase();
-  if (explicit) return explicit;
-  const code = String(item?.evento_codigo || '').toLowerCase();
-  if (/falla|vencid|incidente|accidente|rechaz|error|sobrecosto/.test(code)) return 'alta';
-  if (/pendiente|observad|mantenimiento|plazo/.test(code)) return 'media';
-  return 'normal';
-}
+export const notificationPriority = item => priorityFor(item || {});
 
 export const isImportant = item => ['alta', 'media'].includes(notificationPriority(item));
 
