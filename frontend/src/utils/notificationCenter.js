@@ -1,5 +1,5 @@
 // Lógica del centro de notificaciones web: clasificación, filtros, agrupación y textos.
-import { priorityFor } from './notificationMeta.js';
+import { kindFor, priorityFor } from './notificationMeta.js';
 
 const startsWithAny = (value, prefixes) => prefixes.some(prefix => value.startsWith(prefix));
 
@@ -23,7 +23,9 @@ export function notificationModule(code) {
 
 export const notificationPriority = item => priorityFor(item || {});
 
-export const isImportant = item => ['alta', 'media'].includes(notificationPriority(item));
+export const notificationKind = kindFor;
+// La actividad nunca se marca como importante: informa, no exige actuar.
+export const isImportant = item => kindFor(item) === 'atencion' && ['alta', 'media'].includes(notificationPriority(item));
 
 // El detalle llega con la obra al inicio y a veces repite el código del equipo; la obra ya se muestra aparte.
 export function notificationDetail(item) {
@@ -36,9 +38,10 @@ export function notificationDetail(item) {
   return text.replace(/([^·.\s][^·.]*?)\. \1(?= ·|$)/, '$1');
 }
 
-export function filterNotifications(items, { query = '', status = 'unread', module = 'Todos', importantOnly = false } = {}) {
+export function filterNotifications(items, { query = '', kind = 'all', status = 'unread', module = 'Todos', importantOnly = false } = {}) {
   const needle = query.trim().toLowerCase();
   return items.filter(item => {
+    if (kind !== 'all' && kindFor(item) !== kind) return false;
     if (status === 'unread' && item.leida_at) return false;
     if (module !== 'Todos' && notificationModule(item.evento_codigo) !== module) return false;
     if (importantOnly && !isImportant(item)) return false;

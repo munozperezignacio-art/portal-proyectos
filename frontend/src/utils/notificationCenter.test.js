@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dayLabel, filterNotifications, groupByDay, moduleCounts, notificationDetail, notificationModule, timeLabel, userDisplayName, userInitials } from './notificationCenter.js';
+import { dayLabel, filterNotifications, groupByDay, moduleCounts, notificationDetail, notificationKind, notificationModule, timeLabel, userDisplayName, userInitials } from './notificationCenter.js';
 
 const now = new Date(2026, 11, 19, 12, 0, 0);
 const at = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute).toISOString();
@@ -61,4 +61,17 @@ test('the person is shown by name, falling back to the login', () => {
   assert.equal(userInitials({ nombre: 'Ignacio Muñoz Pérez', usuario: 'imunoz' }), 'IM');
   assert.equal(userDisplayName({ nombre: '', usuario: 'imunoz' }), 'imunoz');
   assert.equal(userInitials({ usuario: 'imunoz' }), 'IM');
+});
+
+test('pending items and alarms are told apart from activity', () => {
+  assert.deepEqual(items.map(notificationKind), ['actividad', 'atencion', 'atencion', 'actividad']);
+  assert.equal(notificationKind({ evento_codigo: 'maquinaria_reporte_pendiente' }), 'atencion');
+  assert.equal(notificationKind({ evento_codigo: 'maquinaria_falla_reportada' }), 'atencion');
+  assert.equal(notificationKind({ evento_codigo: 'formulario_respuesta_alerta' }), 'atencion');
+  assert.equal(notificationKind({ evento_codigo: 'solicitudes_actualizacion' }), 'atencion');
+  assert.equal(notificationKind({ evento_codigo: 'prevencion_registro_recibido' }), 'actividad');
+  assert.equal(notificationKind({ evento_codigo: 'algo_nuevo_registrado' }), 'actividad');
+  assert.equal(notificationKind({ evento_codigo: 'algo_desconocido' }), 'atencion');
+  assert.deepEqual(filterNotifications(items, { kind: 'atencion' }).map(i => i.id), [2]);
+  assert.deepEqual(filterNotifications(items, { kind: 'actividad', status: 'all' }).map(i => i.id), [1, 4]);
 });

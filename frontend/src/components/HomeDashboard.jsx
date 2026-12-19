@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowRight, BellRing, Building2, History, Search, Star } from 'lucide-react';
-import { moduleFor, moduleIdFor, priorityFor } from '../utils/notificationMeta';
+import { kindFor, moduleFor, moduleIdFor, priorityFor } from '../utils/notificationMeta';
 import { timeAgo } from '../utils/recentActivity';
 
 // Clases completas para que Tailwind las detecte.
@@ -60,7 +60,7 @@ function ModuleCard({ module, favorite, pending, onToggleFavorite }) {
         {pending > 0 && (
           <span title={`${pending} aviso${pending === 1 ? '' : 's'} sin leer`} className="absolute -right-2 -top-2 flex min-h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-black text-white ring-2 ring-white">
             {pending > 99 ? '99+' : pending}
-            <span className="sr-only"> avisos sin leer</span>
+            <span className="sr-only"> avisos por atender</span>
           </span>
         )}
       </div>
@@ -92,7 +92,8 @@ export default function HomeDashboard({
   const favoriteModules = sorted.filter(module => favorites.includes(module.id));
   const otherModules = sorted.filter(module => !favorites.includes(module.id));
 
-  const unread = notifications.filter(item => !item.leida_at);
+  // La pantalla de inicio muestra solo pendientes y alarmas; la actividad queda en la campana.
+  const unread = notifications.filter(item => !item.leida_at && kindFor(item) === 'atencion');
   const pendingByModule = unread.reduce((totals, item) => {
     const id = moduleIdFor(item.evento_codigo);
     return { ...totals, [id]: (totals[id] || 0) + 1 };

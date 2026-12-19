@@ -10,7 +10,7 @@ test.beforeEach(async({page})=>{
 
 test('greets the user and lists pending notices by priority without a second inbox query',async({page})=>{
   const attention=page.getByRole('region',{name:'Requiere tu atención'});
-  await expect(attention.getByRole('button',{name:/Ver los 5/})).toBeVisible();
+  await expect(attention.getByRole('button',{name:/Ver los 4/})).toBeVisible();
   // Alta prioridad primero (más reciente arriba), después media; solo tres tarjetas.
   const notices=attention.locator('.grid > button');
   await expect(notices).toHaveCount(3);
@@ -19,11 +19,11 @@ test('greets the user and lists pending notices by priority without a second inb
   await expect(notices.nth(2)).toContainText('Checklist diario pendiente');
   expect(await page.evaluate(()=>window.calls.filter(call=>call.name==='notificaciones-moviles'&&call.action==='inbox').length)).toBe(1);
 
-  // Contadores por módulo: solo avisos sin leer.
+  // Contadores por módulo: solo avisos sin leer que requieren atención; la actividad no cuenta.
   const modules=page.getByRole('region',{name:'Módulos'});
-  await expect(modules.getByRole('button',{name:/Gestión de Maquinaria/})).toContainText('2 avisos sin leer');
-  await expect(modules.getByRole('button',{name:/Mis solicitudes/})).toContainText('1 avisos sin leer');
-  await expect(modules.getByRole('button',{name:/Bodega e Inventario/})).not.toContainText('avisos sin leer');
+  await expect(modules.getByRole('button',{name:/Gestión de Maquinaria/})).toContainText('2 avisos por atender');
+  await expect(modules.getByRole('button',{name:/Mis solicitudes/})).toContainText('1 avisos por atender');
+  await expect(modules.getByRole('button',{name:/Bodega e Inventario/})).not.toContainText('avisos por atender');
 });
 
 test('opening a pending notice marks it as read',async({page})=>{
