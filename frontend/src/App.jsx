@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { supabase,setRolePreviewReadOnly } from './supabaseClient';
 import { getAuthenticatedProfile } from './utils/auth';
+import { userDisplayName, userInitials } from './utils/notificationCenter';
 import {renameWorkScope} from './utils/projectProfile';
 import {prefetchEconomicIndicators} from './utils/economicIndicatorsCache';
 import { recoverFromStaleChunk } from './utils/staleChunkRecovery';
@@ -665,10 +666,10 @@ function App() {
         {/* User Info Card */}
         <div className="p-4 border-b border-slate-100 flex items-center gap-3">
           <div className="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs uppercase shadow-sm">
-            {user.usuario.substring(0, 2)}
+            {userInitials(user)}
           </div>
           <div className="flex-1 overflow-hidden">
-            <h4 className="text-xs font-bold text-slate-800 truncate">{user.usuario}</h4>
+            <h4 className="text-xs font-bold text-slate-800 truncate" title={userDisplayName(user)}>{userDisplayName(user)}</h4>
             <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider truncate">{user.rol}</p>
           </div>
           {!preview&&!mobileLayout&&<React.Suspense fallback={null}><PlatformNotificationCenter user={activeUserContext} onNavigate={openNotificationDestination}/></React.Suspense>}
@@ -819,10 +820,10 @@ function App() {
               {/* User info */}
               <div className="p-4 border-b border-slate-100 flex items-center gap-3">
                 <div className="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs uppercase">
-                  {user.usuario.substring(0, 2)}
+                  {userInitials(user)}
                 </div>
-                <div>
-                  <h4 className="text-xs font-bold text-slate-800">{user.usuario}</h4>
+                <div className="min-w-0">
+                  <h4 className="text-xs font-bold text-slate-800 truncate">{userDisplayName(user)}</h4>
                   <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{user.rol}</p>
                 </div>
               </div>
