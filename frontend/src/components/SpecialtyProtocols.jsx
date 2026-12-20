@@ -26,9 +26,13 @@ const common=[['plano','Plano / revisión'],['direccion','Dirección'],['mandant
 const execution=[['graduacion','Graduación del agregado'],['chancado','Chancado (%)'],['diametro','Diámetro (m)'],['desgaste','Desgaste Los Ángeles (%)'],['finos','Finos (%)'],['volumen_cuchara','Volumen del balde (m³)'],['criterio_control','Criterio de aceptación CST / BST']];
 const topo=[['sistema_coordenadas','Sistema de coordenadas'],['instrumento','Tipo de instrumento'],['marca','Marca'],['modelo','Modelo'],['serie','Número de serie'],['certificado','Certificado de calibración'],['fecha_calibracion','Fecha de calibración'],['descripcion','Descripción del control'],['terreno_natural_real','Terreno natural: cota terreno'],['terreno_natural_proyecto','Terreno natural: cota proyecto'],['plataforma_real','Plataforma: cota terreno'],['plataforma_proyecto','Plataforma: cota proyecto'],['sello_real','Nivel de sello: cota terreno'],['sello_proyecto','Nivel de sello: cota proyecto']];
 const checks=['pilas_grava','trazado_fundacion','estacas_principales','estacas_auxiliares','dimension_excavacion','verticalidad_paredes','estabilidad_paredes','anclaje','taludes_seguridad','sello_fundacion','perfiles_hincado','material_excavado'];
+// In Configurar one group shows at a time; elsewhere the groups stay as collapsible blocks.
+function Group({view,current,id,title,className,children}){
+ return view==='settings'?<div className={className} hidden={current!==id}><h5 className="text-sm font-extrabold text-slate-900">{title}</h5>{children}</div>:<details className={className}><summary>{title}</summary>{children}</details>;
+}
 export default function SpecialtyProtocols({state,cfg,sessions,elements,call,refresh,work,user,renderTopo,view='all',createSignal=0,onOpenTopography}){
  const [sessionId,setSessionId]=useState(''),[type,setType]=useState('ejecucion'),[ids,setIds]=useState([]),[correlative,setCorrelative]=useState(''),[fixed,setFixed]=useState({}),[editing,setEditing]=useState(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[preview,setPreview]=useState('');
- const [pileSearch,setPileSearch]=useState(''),[panel,setPanel]=useState(false),[filter,setFilter]=useState(''),[limit,setLimit]=useState(30);
+ const [pileSearch,setPileSearch]=useState(''),[panel,setPanel]=useState(false),[filter,setFilter]=useState(''),[limit,setLimit]=useState(30),[group,setGroup]=useState('background');
  const quality=state.can_quality===true;
  const selectedSession=sessions.find(s=>s.id===sessionId),available=elements.filter(e=>e.sesion_id===sessionId);
  const summary=protocolSummary(state,sessions,elements);
@@ -73,13 +77,14 @@ export default function SpecialtyProtocols({state,cfg,sessions,elements,call,ref
  return <div className="specialty-protocols space-y-4">
   {showSettings&&<>
   <div><h4 className={ui.title}>Datos de los protocolos</h4><p className="mt-1 text-xs text-slate-500">Se completan una vez y se usan en todos los protocolos nuevos de esta partida.</p></div>
-  <details className="protocol-section protocol-background"><summary>Antecedentes del proyecto</summary>{renderFields([...common,...execution.filter(([k])=>['diametro','volumen_cuchara','criterio_control'].includes(k))])}</details>
-  <details className="protocol-section protocol-aggregate"><summary>Información del árido · valores editables</summary>{renderFields(execution.filter(([k])=>['graduacion','chancado','desgaste','finos'].includes(k)))}</details>
-  <details className="protocol-section protocol-topography"><summary>Información de topografía</summary>
+  {view==='settings'&&<FilterChips label="Grupo de datos" value={group} onChange={setGroup} items={[['background','Antecedentes'],['aggregate','Árido'],['topography','Datos de topografía']]}/>}
+  <Group view={view} current={group} id="background" className="protocol-section protocol-background" title="Antecedentes del proyecto">{renderFields([...common,...execution.filter(([k])=>['diametro','volumen_cuchara','criterio_control'].includes(k))])}</Group>
+  <Group view={view} current={group} id="aggregate" className="protocol-section protocol-aggregate" title="Información del árido · valores editables">{renderFields(execution.filter(([k])=>['graduacion','chancado','desgaste','finos'].includes(k)))}</Group>
+  <Group view={view} current={group} id="topography" className="protocol-section protocol-topography" title="Información de topografía">
    {renderFields(topo.map(([key,label])=>[key,key==='plataforma_proyecto'?'Plataforma: cota de proyecto / control (m)':label]))}
    <p className="text-sm text-slate-600">La cota de plataforma de proyecto se usa como cota de control de las pilas en los nuevos protocolos topográficos.</p>
 <><fieldset className="mt-3 rounded-xl border border-slate-200 p-3"><legend className="px-1 text-xs font-bold text-slate-700">Ítem 3.2 · Puntos de referencia</legend>{[0,1,2,3].map(i=><div key={i} className="grid gap-2 md:grid-cols-4 mb-2">{['referencia','norte','este','elevacion'].map(k=><label key={k}>{k} {i+1}<input className={input} value={fixed.puntos_referencia?.[i]?.[k]||''} onChange={e=>{const points=[...(fixed.puntos_referencia||[])];points[i]={...points[i],[k]:e.target.value};setFixed({...fixed,puntos_referencia:points});}}/></label>)}</div>)}</fieldset><fieldset className="mt-3 rounded-xl border border-slate-200 p-3"><legend className="px-1 text-xs font-bold text-slate-700">Ítem 4 · Autocontrol</legend><div className="grid gap-3 md:grid-cols-3">{checks.map(k=><label key={k}>{k.replaceAll('_',' ')}<select className={input} value={fixed.autocontrol?.[k]||''} onChange={e=>setFixed({...fixed,autocontrol:{...fixed.autocontrol,[k]:e.target.value}})}><option value="">Sin verificar</option><option value="si">Sí</option><option value="no">No</option><option value="na">No aplica</option></select></label>)}</div></fieldset></>
-  </details>
+  </Group>
   <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap items-center gap-2"><span className={ui.label}>Ver formato en blanco</span>{[['ejecucion','Ejecución'],['topografia','Topografía']].map(([k,label])=><button type="button" key={k} className={button} disabled={busy} onClick={()=>draftPreview(k,true)}><Eye className="h-3.5 w-3.5"/>Vista previa · {label}</button>)}</div>
   {(quality||state.can_configure||state.protocol_edit)&&<button type="button" className={ui.primary} disabled={busy} onClick={()=>run(async()=>{await call('protocol_defaults',{partida_id:cfg.partida_id,datos_fijos:{...fixed,...(cfg.datos_fijos?.insumos?{insumos:cfg.datos_fijos.insumos}:{})},request_id:crypto.randomUUID()});setMessage('Configuración guardada: antecedentes, áridos y topografía.');})}>Guardar configuración</button>}</div>
   </>}

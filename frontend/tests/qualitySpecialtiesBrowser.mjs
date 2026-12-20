@@ -64,7 +64,8 @@ try{for(const width of [1440,390]){
  await page.getByText(/Partida: Pilas existentes/).waitFor();
  assert.equal(await page.getByRole('button',{name:'Guardar configuración',exact:true}).count(),0,'Setup hidden from protocol creation');
  await page.getByRole('button',{name:'Topografía',exact:true}).click();
- await page.getByText('2 pilas coinciden con los filtros.').waitFor();
+ await page.getByRole('heading',{name:'Pilas sin ejecutar',exact:true}).waitFor();
+ assert.equal(await page.getByRole('group',{name:'Plano de pilas de topografía'}).getByRole('button').count(),2,'The plan draws every pile');
  await page.getByRole('button',{name:'Conciliaciones',exact:true}).click();
  await page.getByText('No hay avances por cantidad pendientes en esta partida.').waitFor();
  await page.getByRole('button',{name:'Jornadas y protocolos',exact:true}).click();
@@ -72,6 +73,8 @@ try{for(const width of [1440,390]){
  assert.equal(await page.getByLabel('Jornada del protocolo').count(),0,'The create form stays in its side panel');
  await page.screenshot({path:`C:/Users/ignac/AppData/Local/Temp/quality-workflow-${width}.png`,fullPage:true});
  await page.getByRole('button',{name:'Configurar',exact:true}).click();
+ // Configurar opens on Registro; the pile catalogue is its own section and stays selected between visits.
+ await page.getByRole('button',{name:'Pilas y coordenadas',exact:true}).click();
  const saved=page.getByRole('region',{name:'Coordenadas guardadas',exact:true});
  for(let cycle=0;cycle<10;cycle++){
   assert.equal(await saved.count(),1,`Exactly one coordinates panel, cycle ${cycle}`);
@@ -92,13 +95,15 @@ try{for(const width of [1440,390]){
  assert.equal(await saved.locator('tbody tr td').nth(1).textContent(),'0');
  await saved.getByRole('button',{name:'Limpiar filtros'}).click();
  assert.equal(nativeWrites.length,1,'Browsing coordinates never writes data');
+ await page.getByRole('button',{name:'Registro',exact:true}).click();
  for(let cycle=0;cycle<3;cycle++){
   const save=page.getByRole('button',{name:'Guardar configuración de especialidad',exact:true});
   await save.click();
   await page.waitForFunction(()=>!Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Guardar configuración de especialidad')?.disabled);
   assert.equal(nativeWrites.length,cycle+2);
-  assert.equal(await saved.count(),1,'Refreshing after save keeps exactly one coordinates panel');
  }
+ await page.getByRole('button',{name:'Pilas y coordenadas',exact:true}).click();
+ assert.equal(await saved.count(),1,'Refreshing after save keeps exactly one coordinates panel');
  await saved.screenshot({path:`C:/Users/ignac/AppData/Local/Temp/saved-coordinates-${width}.png`});
  await page.getByRole('button',{name:'Volver a las especialidades de la obra'}).click();
  await page.getByRole('heading',{name:'Especialidades de la obra',exact:true}).waitFor();

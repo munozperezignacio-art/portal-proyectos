@@ -2,14 +2,15 @@ import React,{useCallback,useEffect,useMemo,useState} from 'react';
 import {workFronts} from './WorkFronts';
 import {supabase} from '../supabaseClient';
 import {createJournalStore,pileDiagram} from '../../../mobile/src/lib/specialtyJournal.mjs';
-import SpecialtyProtocols,{protocolSummary} from './SpecialtyProtocols';
+import SpecialtyProtocols,{protocolSummary,topographyDone} from './SpecialtyProtocols';
 import PilePlan from './PilePlan';
-import {Check,FileSpreadsheet,Lock,Plus,Settings} from 'lucide-react';
+import {Check,ClipboardList,FileSpreadsheet,Lock,MapPin,Package,Plus,Settings,SlidersHorizontal} from 'lucide-react';
 import {ui,Chip,FilterChips,Notice,SidePanel,SpecialtyHeader,UnderlineTabs,formatDay} from './QualityUi';
 import SpecialtyWorkbookImport from './SpecialtyWorkbookImport';
 import SpecialtyPileTopography from './SpecialtyPileTopography';
 import SavedPileCoordinates from './SavedPileCoordinates';
 import SpecialtyTopographyEntry from './SpecialtyTopographyEntry';
+import SpecialtyTopographyBoard from './SpecialtyTopographyBoard';
 import {SupplySettings} from './SpecialtyMaterials';
 import {configuredAdvanceParts,matchesPile,sortPiles} from '../utils/specialtyAdvance';
 
@@ -25,7 +26,7 @@ const executionFields=[['paladas','Paladas'],['volumen','Volumen m³'],['longitu
 export default function SpecialtyReports({work,user,parts=[],quality=false,settingsOnly=false,assignmentOnly=false,onSaved=()=>{},settingsRevision=0,onHistory,mode='journal',active=true,selectedPartId=null,onBack}){
  const [state,setState]=useState(empty),[partId,setPartId]=useState(''),[draft,setDraft]=useState(null),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
  const [tab,setTab]=useState(settingsOnly?'settings':quality?'protocols':mode),[config,setConfig]=useState({});
- const [createSignal,setCreateSignal]=useState(0),[topoDay,setTopoDay]=useState('');
+ const [createSignal,setCreateSignal]=useState(0),[topoDay,setTopoDay]=useState(''),[section,setSection]=useState('');
  useEffect(()=>{if(!quality&&!settingsOnly){setTab(mode);setNotice('');}},[mode,quality,settingsOnly]);
  const call=useCallback(async(action,data={})=>{const r=await supabase.rpc('specialty_api',{p_work:work.id,p_action:action,p_data:data});if(r.error)throw r.error;return r.data;},[work.id]);
  const refresh=useCallback(async()=>{try{const next=await call('state');setState(next);onHistory?.({workId:work.id,sessions:next.sessions,elements:next.elements,settings:next.settings,can_execute:next.can_execute,can_topography:next.can_topography});setNotice('');}catch(e){setNotice(e.message);}},[call,onHistory,work.id]);
@@ -56,6 +57,14 @@ export default function SpecialtyReports({work,user,parts=[],quality=false,setti
  const updatePile=(id,key,value)=>edit({...draft,datos:{...draft.datos,pilas:rows.map(p=>p.element_id===id?{...p,[key]:value}:p)}});
  const diagram=pileDiagram(elements,rows.filter(p=>p.terminada).map(p=>p.element_id));
  const summary=protocolSummary(state,sessions,elements),pendingDays=pendingReportDays(state.reports,sessions,partId);
+ // Configurar is split in sections so each one fits on a screen; a section only shows to who can use it.
+ const supplyNames=(cfg?.datos_fijos?.insumos||[]).map(i=>`${i.nombre} · ${i.unidad}`).join(', ');
+ const sections=[state.can_configure&&['general','Registro',cfg?`Desde ${formatDay(cfg.activa_desde)}`:'Sin configurar',SlidersHorizontal],
+  cfg&&['piles','Pilas y coordenadas',`${elements.length} pilas en el plano`,MapPin],
+  cfg&&(state.can_configure||state.protocol_edit||state.can_quality===true)&&['supplies','Insumos',supplyNames||'Sin insumo definido',Package],
+  cfg&&['protocols','Datos de los protocolos','Antecedentes, árido y topografía',ClipboardList]].filter(Boolean);
+ const sec=sections.some(x=>x[0]===section)?section:sections[0]?.[0];
+ const planTone=e=>!e.sesion_id?'idle':topographyDone(e)?'ok':'warn';
  const canSeeSettings=!!(state.can_configure||state.can_import||state.can_create_piles||state.can_edit_piles||state.protocol_edit||state.can_quality);
  if(settingsOnly&&!state.can_configure&&!state.can_import)return <p role="status">{notice||(!state.actor?'Cargando configuración…':'Tu rol necesita el permiso Obras → Especialidades de obra y coordenadas → Configurar o Importar.')}</p>;
  if(settingsOnly&&!parts.some(p=>!p.es_titulo))return <p>No hay partidas compatibles para configurar Pilas de grava. Agrega una partida medida en unidades al presupuesto de esta obra.</p>;
@@ -76,18 +85,22 @@ export default function SpecialtyReports({work,user,parts=[],quality=false,setti
   </SpecialtyHeader>}
   {notice&&!(journalView&&draft)&&(quality||journalView?<Notice>{notice}</Notice>:<p role="status" className="rounded-lg bg-amber-50 p-3 text-sm">{notice}</p>)}
   {!cfg&&tab!=='settings'&&<p>Esta partida no tiene una especialidad configurada. La configuración se administra en Calidad → Especialidades de la obra.</p>}
-  {(quality||settingsOnly)&&tab==='settings'&&state.can_configure&&<div className={quality?`${ui.card} space-y-3 p-5`:'space-y-4'}>
-   {quality&&<h4 className={ui.title}>Configurar Pilas de grava</h4>}
+  {quality&&tab==='settings'&&<nav aria-label="Secciones de configuración" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{sections.map(([id,title,hint,Icon])=><button type="button" key={id} aria-label={title} aria-current={sec===id?'page':undefined} onClick={()=>setSection(id)} className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition cursor-pointer ${sec===id?'border-blue-900 bg-blue-50':'border-slate-200 bg-white hover:bg-slate-50'}`}>
+   <span className={`rounded-xl p-2 ${sec===id?'bg-blue-900 text-white':'bg-slate-100 text-slate-600'}`}><Icon className="h-4 w-4"/></span>
+   <span className="min-w-0"><span className="block text-xs font-extrabold text-slate-900">{title}</span><span className="mt-0.5 block truncate text-[11px] text-slate-500">{hint}</span></span></button>)}</nav>}
+  {(quality?sec==='general':settingsOnly)&&tab==='settings'&&state.can_configure&&<div className={quality?`${ui.card} space-y-3 p-5`:'space-y-4'}>
+   {quality&&<h4 className={ui.title}>Registro de la especialidad</h4>}
    {!assignmentOnly&&<p className="text-sm text-slate-600">Configura el detalle por pila sin deshabilitar los reportes normales. Los permisos de cada rol autorizan las acciones en sus obras asignadas; las responsabilidades solo determinan el seguimiento de pendientes.</p>}
    <label className={quality?ui.label:'block'}>Inicio del registro por especialidad<input disabled={sessions.some(s=>s.estado!=='historica')} type="date" className={quality?ui.field:field} value={config.activa_desde||''} onChange={e=>setConfig({...config,activa_desde:e.target.value})}/></label>
    <p className="text-xs text-slate-500">Los días anteriores se concilian con sus reportes existentes; no vuelven a sumarse.</p>
    <div className={assignmentOnly?'flex justify-end gap-2 border-t border-slate-200 pt-4':''}><button className={assignmentOnly?'rounded-xl bg-blue-900 px-4 py-3 text-sm font-bold text-white disabled:opacity-50':quality?ui.primary:button} disabled={busy} onClick={()=>action(()=>call('configure',{activa_desde:config.activa_desde,revision:config.revision,datos_fijos:config.datos_fijos,partida_id:Number(partId),request_id:crypto.randomUUID()}))}>Guardar configuración de especialidad</button></div>
    {cfg&&!assignmentOnly&&<p className="text-xs text-slate-500">Si ya registraste cantidades, vincula sus pilas en la pestaña Conciliaciones. Esa vinculación no suma avance nuevamente.</p>}
   </div>}
-  {quality&&tab==='settings'&&cfg&&(state.can_configure||state.protocol_edit||state.can_quality===true)&&<SupplySettings key={`supplies:${partId}`} cfg={cfg} call={call} refresh={refresh} disabled={busy}/>}
-  {(quality||settingsOnly)&&tab==='settings'&&cfg&&!assignmentOnly&&<SavedPileCoordinates key={`coordinates:${partId}`} elements={elements} workId={work.id} partId={Number(partId)} state={state} onSaved={refresh}/>}
-  {(quality||settingsOnly)&&tab==='settings'&&cfg&&state.can_import&&!assignmentOnly&&<SpecialtyWorkbookImport key={`catalog-import:${partId}`} work={work} partId={Number(partId)} state={state} call={call} onSaved={refresh} catalogOnly/>}
-  {tab==='settings'&&!cfg&&!assignmentOnly&&<p>Primero guarda la configuración de esta partida. A continuación podrás cargar aquí su archivo de coordenadas.</p>}
+  {quality&&tab==='settings'&&sec==='supplies'&&cfg&&<SupplySettings key={`supplies:${partId}`} cfg={cfg} call={call} refresh={refresh} disabled={busy}/>}
+  {(quality?sec==='piles':settingsOnly)&&tab==='settings'&&cfg&&!assignmentOnly&&<SavedPileCoordinates key={`coordinates:${partId}`} elements={elements} workId={work.id} partId={Number(partId)} state={state} onSaved={refresh}/>}
+  {settingsOnly&&!quality&&tab==='settings'&&cfg&&state.can_import&&!assignmentOnly&&<SpecialtyWorkbookImport key={`catalog-import:${partId}`} work={work} partId={Number(partId)} state={state} call={call} onSaved={refresh} catalogOnly/>}
+  {quality&&sec==='piles'&&tab==='settings'&&cfg&&state.can_import&&<details className={`${ui.card} p-5`}><summary className="cursor-pointer text-sm font-extrabold text-slate-900">Cargar coordenadas desde un Excel</summary><div className="mt-4"><SpecialtyWorkbookImport key={`catalog-import:${partId}`} work={work} partId={Number(partId)} state={state} call={call} onSaved={refresh} catalogOnly/></div></details>}
+  {tab==='settings'&&!cfg&&!assignmentOnly&&(!quality||sec!=='general')&&<p>Primero guarda la configuración de esta partida. A continuación podrás cargar aquí su archivo de coordenadas.</p>}
   {quality&&cfg&&tab==='reconciliation'&&state.can_configure&&<section className="space-y-4">
    <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900"><strong>¿Qué es conciliar?</strong> Son avances que se reportaron solo por cantidad. Aquí indicas qué pilas fueron. El avance no se vuelve a sumar.</div>
    <div className={`${ui.card} p-5`}><h4 className={`${ui.title} mb-4`}>Avances por cantidad pendientes de identificar</h4>
@@ -132,10 +145,16 @@ export default function SpecialtyReports({work,user,parts=[],quality=false,setti
     </div>
    </>}
   </div>}
-  {quality&&cfg&&tab==='topography'&&<TopoInbox key={`topography:${partId}:${topoDay}`} initialDay={topoDay} sessions={sessions} elements={elements} disabled={!canTopo||busy} onSave={(e,datos)=>action(()=>call('topography',{partida_id:Number(partId),element_id:e.id,revision:e.revision_topografia,datos,request_id:crypto.randomUUID()}))}/>}
+  {quality&&cfg&&tab==='topography'&&<SpecialtyTopographyBoard key={`topography:${partId}:${topoDay}`} initialDay={topoDay} sessions={sessions} elements={elements} disabled={!canTopo} busy={busy} refresh={refresh} save={(e,datos)=>call('topography',{partida_id:Number(partId),element_id:e.id,revision:e.revision_topografia,datos,request_id:crypto.randomUUID()})}/>}
   {!quality&&!settingsOnly&&cfg&&tab==='topography'&&<SpecialtyTopographyEntry key={`entry:${partId}`} scope={`web-topography:${user.empresa}:${user.auth_user_id||user.id}:${work.id}:${partId}`} elements={elements} allowed={canTopo} call={call} refresh={refresh}/>}
   {cfg&&tab==='history'&&<><svg viewBox="0 0 600 400" className="max-h-96 w-full border rounded-xl" aria-label="Esquema de pilas por coordenadas">{diagram.map(e=><g key={e.id}><circle cx={e.x} cy={e.y} r="3" fill={e.status==='day'?'#10b981':e.status==='done'?'#243a80':'#d1d5db'}/><title>Pila {e.numero} · {e.frente||'Sin frente'}</title></g>)}</svg><p className="text-xs">Verde: jornada actual · Azul: ejecutada · Gris: pendiente.</p>{sessions.map(s=><details key={s.id} className="rounded-lg border p-3"><summary>{s.fecha.split('-').reverse().join('-')} · {s.estado} · {s.datos.pilas.filter(p=>p.terminada).length} pilas</summary><p className="text-sm mt-2">{s.datos.pilas.map(p=>elements.find(e=>e.id===p.element_id)?.numero).join(', ')}</p><p>{s.datos.observaciones}</p></details>)}</>}
-{cfg&&(quality||tab==='protocols')&&<div hidden={quality&&!['settings','protocols'].includes(tab)}><SpecialtyProtocols key={cfg.partida_id} view={quality?tab:'all'} createSignal={createSignal} onOpenTopography={day=>{setTopoDay(day);setTab('topography');}} work={work} user={user} state={state} cfg={cfg} sessions={sessions} elements={elements} call={call} refresh={refresh} renderTopo={e=><SpecialtyPileTopography mode="controls" key={e.id+':'+e.revision_topografia} element={e} disabled={!canTopo||busy} onSave={datos=>action(()=>call('topography',{partida_id:Number(partId),element_id:e.id,revision:e.revision_topografia,datos,request_id:crypto.randomUUID()}))}/>}/></div>}
+{quality&&cfg&&tab==='protocols'&&elements.length>0&&<div className={`${ui.card} grid gap-4 p-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]`}>
+   <PilePlan className="max-h-[300px]" elements={elements} label="Plano de avance de la partida" tone={planTone} onPick={p=>{const day=sessions.find(x=>x.id===p.sesion_id)?.fecha;if(day){setTopoDay(day);setTab('topography');}}} legend={[['ok','Ejecutada y medida'],['warn','Ejecutada sin topografía'],['idle','Por ejecutar']]}/>
+   <div className="space-y-3"><div><h4 className={ui.title}>Plano de la partida</h4><p className="mt-1 text-xs text-slate-500">Cada círculo es una pila en su coordenada. Toca una pila ejecutada para abrir la topografía de su jornada.</p></div>
+    <dl className="grid grid-cols-3 gap-2 text-center">{[['Medidas',elements.filter(e=>planTone(e)==='ok').length,'text-emerald-700'],['Sin topografía',elements.filter(e=>planTone(e)==='warn').length,'text-amber-700'],['Por ejecutar',elements.filter(e=>planTone(e)==='idle').length,'text-slate-700']].map(([label,n,color])=><div key={label} className="rounded-xl border border-slate-200 p-2.5"><dd className={`text-xl font-black tabular-nums ${color}`}>{n}</dd><dt className="mt-0.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">{label}</dt></div>)}</dl>
+    {canSeeSettings&&<button type="button" className={ui.link} onClick={()=>{setSection('piles');setTab('settings');}}>Ver coordenadas y editar pilas</button>}</div>
+  </div>}
+{cfg&&(quality||tab==='protocols')&&<div hidden={quality&&!(tab==='protocols'||(tab==='settings'&&sec==='protocols'))}><SpecialtyProtocols key={cfg.partida_id} view={quality?tab:'all'} createSignal={createSignal} onOpenTopography={day=>{setTopoDay(day);setTab('topography');}} work={work} user={user} state={state} cfg={cfg} sessions={sessions} elements={elements} call={call} refresh={refresh} renderTopo={e=><SpecialtyPileTopography mode="controls" key={e.id+':'+e.revision_topografia} element={e} disabled={!canTopo||busy} onSave={datos=>action(()=>call('topography',{partida_id:Number(partId),element_id:e.id,revision:e.revision_topografia,datos,request_id:crypto.randomUUID()}))}/>}/></div>}
  </section>;
 }
 
@@ -224,25 +243,5 @@ function PendingReports({workId,reports=[],sessions,config,elements,call,refresh
   </SidePanel>}
  </>;
 }
-const missing=v=>v==null||String(v).trim()==='';
-const historicalFields=['cota_inicial','cota_final','cst','bst','norte_real','este_real','cota_real','cota_diseno','deformacion','profundidad_control'];
-export function TopoInbox({sessions,elements,disabled,onSave,initialDay=''}){
- const [day,setDay]=useState(initialDay),[search,setSearch]=useState(''),[onlyPending,setOnlyPending]=useState(!!initialDay),[limit,setLimit]=useState(40);
- const bySession=new Map(sessions.map(s=>[s.id,s]));
- const historical=new Map(sessions.filter(s=>s.estado==='historica').flatMap(s=>(s.datos?.pilas||[]).map(p=>[p.element_id,p.origen_excel||p])));
- const isPending=e=>{const s=bySession.get(e.sesion_id),t=e.topografia||{},h=historical.get(e.id)||{};return !!s&&(missing(t.cota_inicial)||missing(t.cota_final)||historicalFields.some(k=>missing(t[k])&&!missing(h[k])));};
- const inScope=sortPiles(elements).filter(e=>(!day||bySession.get(e.sesion_id)?.fecha===day)&&matchesPile(e,search));
- const rows=inScope.filter(e=>!onlyPending||isPending(e));
- return <section aria-label="Topografía por pila" className={`${ui.card} space-y-4 p-5`}>
-  <div><h4 className={ui.title}>Topografía por pila</h4><p className="mt-1 text-xs text-slate-500">Completa las cotas inicial y final o revisa mediciones históricas aún no incorporadas. Para agregar datos antes de la ejecución, muestra todas las pilas.</p></div>
-  <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"><label className={ui.label}>Jornada<select className={ui.field} value={day} onChange={e=>{setDay(e.target.value);setLimit(40);}}><option value="">Todas las jornadas</option>{[...new Set(sessions.map(s=>s.fecha))].sort().reverse().map(d=><option key={d} value={d}>{formatDay(d)}</option>)}</select></label>
-  <label className={ui.label}>Número de pila<input className={ui.field} type="search" placeholder="Ej.: 101" value={search} onChange={e=>{setSearch(e.target.value);setLimit(40);}}/></label>
-  <FilterChips label="Filtrar pilas" value={onlyPending?'pending':'all'} onChange={v=>{setOnlyPending(v==='pending');setLimit(40);}} items={[['pending','Pendientes',inScope.filter(isPending).length],['all','Todas',inScope.length]]}/></div>
-  <p role="status" className="text-xs text-slate-500">{rows.length} pilas coinciden con los filtros.</p>{disabled&&<Notice>Tu rol necesita permiso de edición de topografía para guardar mediciones.</Notice>}
-  <div className="space-y-2">{rows.slice(0,limit).map(e=><TopoRow key={e.id+':'+e.revision_topografia} element={e} historical={historical.get(e.id)} disabled={disabled} onSave={datos=>onSave(e,datos)} badge={!bySession.get(e.sesion_id)?<Chip>Sin ejecutar</Chip>:isPending(e)?<Chip tone="warn">Pendiente</Chip>:<Chip tone="ok"><Check className="h-3 w-3"/>Completa</Chip>}/>)}</div>
-  {rows.length>limit&&<div className="text-center"><button type="button" className={ui.button} onClick={()=>setLimit(limit+40)}>Ver más pilas</button></div>}
- </section>;
-}
-function TopoRow({element,disabled,onSave,historical={},badge}){
- return <SpecialtyPileTopography element={element} disabled={disabled} onSave={onSave} historical={historical} badge={badge}/>;
-}
+// Kept under its former name for the harnesses that mount the topography view on its own.
+export const TopoInbox=SpecialtyTopographyBoard;
