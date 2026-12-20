@@ -7,7 +7,7 @@ hacer tiene que estar en las reglas de la base (RLS), no sólo en la interfaz.
 
 Estado tras las migraciones `20261220000527_cerrar_acceso_directo_reglas`,
 `20261220002227_cerrar_acceso_directo_permisos_rol` y
-`20261220020000_alcance_por_obra`:
+`20261220021832_alcance_por_obra`:
 
 | Capa | Qué garantiza |
 |---|---|
@@ -57,7 +57,7 @@ catálogo: si se cambia una, hay que cambiar la otra.
 
 `usuarios.obras` guarda las obras asignadas a cada usuario: `todas` o una lista
 de nombres. La pantalla de Obras ya filtraba con esa lista; desde
-`20261220020000_alcance_por_obra` también lo hace la base.
+`20261220021832_alcance_por_obra` también lo hace la base.
 
 - `private.obraxis_obras_ajenas()` y `private.obraxis_obras_ajenas_ids()`
   devuelven las obras de la empresa que el usuario **no** tiene asignadas. Vacío
@@ -152,7 +152,7 @@ las imprime.
 El cierre va en dos pasos, porque las reglas por fila no pueden ocultar columnas
 y la tabla la leen la web y la aplicación móvil ya instaladas.
 
-**Paso 1 (migración `20261220030000_remuneraciones_lectura_autorizada`).** No
+**Paso 1 (migración `20261220021914_remuneraciones_lectura_autorizada`).** No
 quita nada. Crea dos vistas `security_invoker` y deja de pedir `select('*')` a
 la tabla desde las pantallas que no muestran sueldos:
 

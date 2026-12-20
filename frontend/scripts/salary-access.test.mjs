@@ -30,7 +30,7 @@ async function database() {
     insert into public.maestro_personal(id, empresa, obra_nombre, nombre, sueldo_base, numero_cuenta, otras_asignaciones) values
       (1,'TEST A','Obra A','Propia',900000,'111','[{"nombre":"Bono"}]'),(2,'TEST A','Obra B','Ajena',800000,'222','[]'),
       (3,'TEST A',null,'Sin obra',700000,'333','[]'),(4,'TEST B','Obra ajena','Otra empresa',600000,'444','[]');`);
-  await db.exec(await read('migrations/20261220030000_remuneraciones_lectura_autorizada.sql'));
+  await db.exec(await read('migrations/20261220021914_remuneraciones_lectura_autorizada.sql'));
   return db;
 }
 
