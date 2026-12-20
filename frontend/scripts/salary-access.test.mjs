@@ -16,7 +16,7 @@ async function database() {
     create table if not exists public.config_empresa(empresa text primary key, modulos_activos text);
     alter table public.roles add column if not exists archivado boolean default false;
     ${slice(await read('migrations/20261220000527_cerrar_acceso_directo_reglas.sql'), 'obraxis_tiene_permiso')}
-    ${slice(await read('migrations/20261220020000_alcance_por_obra.sql'), 'alcance por obra: funciones')}
+    ${slice(await read('migrations/20261220021832_alcance_por_obra.sql'), 'alcance por obra: funciones')}
     create table public.maestro_personal(id integer primary key, obra_nombre text, nombre text, rut text, cargo text, inicio text,
       termino text, colacion numeric, movilizacion numeric, created_at timestamptz default now(), empresa text, fono text, email text,
       centro_trabajo text, area text, sueldo_base numeric, tipo_contrato text, fecha_inicio_contrato date,
