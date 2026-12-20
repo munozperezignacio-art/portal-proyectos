@@ -5,8 +5,8 @@ usuario. Cualquier usuario puede usar esa misma sesión para consultar la base
 directamente, sin pasar por las pantallas. Por eso lo que cada rol puede ver o
 hacer tiene que estar en las reglas de la base (RLS), no sólo en la interfaz.
 
-Estado tras las migraciones `20261219170000_cerrar_acceso_directo_reglas` y
-`20261219170100_cerrar_acceso_directo_permisos_rol`:
+Estado tras las migraciones `20261220000527_cerrar_acceso_directo_reglas` y
+`20261220002227_cerrar_acceso_directo_permisos_rol`:
 
 | Capa | Qué garantiza |
 |---|---|
