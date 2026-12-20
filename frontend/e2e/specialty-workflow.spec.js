@@ -37,15 +37,15 @@ test('jornada → topografía → protocolo, sin duplicar avance',async({page})=
  expect((await db.query('select count(*)::int n,sum(cantidad) total from avances_produccion_partidas')).rows[0]).toEqual({n:1,total:'1'});
  await page.getByLabel('Usuario de prueba').selectOption('3');await page.getByRole('button',{name:'Ir a Calidad'}).click();
  await page.getByRole('button',{name:'Topografía',exact:true}).click();
- await page.locator('summary').filter({hasText:'Pila 101'}).click();
- await page.getByLabel('Cota inicial (m)').fill('10');await page.getByLabel('Cota final (m)').fill('4');
+ // The day's grid takes the levels of its piles; nothing has to be opened pile by pile.
+ await page.getByLabel('Cota inicial (m) · Pila 101').fill('10');await page.getByLabel('Cota final (m) · Pila 101').fill('4');
  await page.getByRole('button',{name:'Guardar topografía'}).click();
  await expect.poll(async()=>(await db.query("select count(*)::int n from private.specialty_elements where topografia->>'cota_final'='4'")).rows[0].n).toBe(1);
  await db.exec("set test.quality_permissions='obras.calidad.ver,obras.calidad.crear,obras.calidad.revisar,obras.calidad.aprobar'");
  await page.getByLabel('Usuario de prueba').selectOption('4');
  // Project background (plano, mandante) is set once in Configurar and is required to approve.
  await page.getByRole('button',{name:'Configurar',exact:true}).click();
- await page.locator('summary').filter({hasText:'Antecedentes del proyecto'}).click();
+ await page.getByRole('button',{name:'Datos de los protocolos',exact:true}).click();
  await page.getByLabel('Plano / revisión').fill('PL-01');await page.getByLabel('Mandante',{exact:true}).fill('Cliente QA');
  await page.getByRole('button',{name:'Guardar configuración',exact:true}).click();
  await expect(page.getByText('Configuración guardada: antecedentes, áridos y topografía.')).toBeVisible();
