@@ -5,14 +5,16 @@ usuario. Cualquier usuario puede usar esa misma sesión para consultar la base
 directamente, sin pasar por las pantallas. Por eso lo que cada rol puede ver o
 hacer tiene que estar en las reglas de la base (RLS), no sólo en la interfaz.
 
-Estado tras las migraciones `20261220000527_cerrar_acceso_directo_reglas` y
-`20261220002227_cerrar_acceso_directo_permisos_rol`:
+Estado tras las migraciones `20261220000527_cerrar_acceso_directo_reglas`,
+`20261220002227_cerrar_acceso_directo_permisos_rol` y
+`20261220020000_alcance_por_obra`:
 
 | Capa | Qué garantiza |
 |---|---|
 | Empresa | Nadie lee ni escribe filas de otra empresa. Sólo el superusuario de Obraxis ve todas. |
 | Módulo | Un permiso sólo cuenta si la empresa tiene contratado el módulo y, para usuarios con accesos propios, si lo tienen asignado. |
 | Rol | Leer datos sensibles exige el permiso `ver` de un menú que los muestra. Crear, modificar o eliminar exige algún permiso de escritura de un menú que trabaja con esa tabla. |
+| Obra | Una fila ligada a una obra que el usuario no tiene asignada (`usuarios.obras`) no se lee ni se modifica, salvo desde un módulo de empresa que trabaja con todas las obras. |
 | Visitante sin sesión | El rol `anon` no tiene permisos sobre tablas ni funciones. Lo público pasa por Edge Functions. |
 
 La función `private.obraxis_tiene_permiso(text[])` evalúa los permisos igual que
@@ -36,10 +38,109 @@ catálogo: si se cambia una, hay que cambiar la otra.
 - Dentro de un mismo menú la base no distingue crear de editar o eliminar,
   salvo en las tablas que ya tenían reglas específicas (avances, reportes de
   maquinaria, Enex, haberes, imputaciones).
-- La restricción por obra (`usuarios.obras`) sólo se aplica en las tablas que ya
-  la tenían. En el resto, un usuario ve las obras de toda su empresa.
+- El alcance por obra no cubre el historial de equipos (reportes de uso, fallas,
+  mantenciones, reservas, períodos y decisiones de costo de maquinaria) ni los
+  registros de prevención: la pantalla de la obra muestra el historial completo
+  del equipo, también el de obras anteriores. Tampoco cubre los maestros de
+  empresa (`maestro_personal`, `inventario_maquinaria`), que las pantallas de
+  obra usan para elegir personal y equipos.
+- Las tablas hijas sin columna de obra (`calidad_recepcion_controles`,
+  `subcontrato_contrato_items`, `subcontrato_ep_documentos`,
+  `subcontrato_ep_historial`) siguen sólo las reglas de empresa y de rol.
+- Quien tiene permiso `ver` en un menú de otro módulo lee la ficha completa de
+  todas las obras de su empresa, porque esos módulos listan las obras en sus
+  selectores. Para cerrarlo hay que darles una lista sólo con nombres.
 - Las reglas son por fila, no por columna: quien puede leer `maestro_personal`
   ve también sueldo y datos bancarios aunque no tenga `obras.sueldos.ver`.
+
+## Alcance por obra
+
+`usuarios.obras` guarda las obras asignadas a cada usuario: `todas` o una lista
+de nombres. La pantalla de Obras ya filtraba con esa lista; desde
+`20261220020000_alcance_por_obra` también lo hace la base.
+
+- `private.obraxis_obras_ajenas()` y `private.obraxis_obras_ajenas_ids()`
+  devuelven las obras de la empresa que el usuario **no** tiene asignadas. Vacío
+  para `todas` y para el superusuario.
+- Cada tabla de la lista tiene cuatro reglas restrictivas (`*_obra_select`,
+  `_insert`, `_update`, `_delete`). La fila pasa si su obra no está entre las
+  ajenas, o si el usuario tiene permiso en un menú de empresa que trabaja esa
+  tabla con todas las obras. `admin.usuarios` y `admin.permisos` cuentan siempre.
+- Una fila sin obra, o con un texto que no es una obra de la empresa, no se
+  filtra por obra.
+- Las funciones que reciben la obra por parámetro y sólo comprobaban empresa y
+  rol llaman antes a `private.obraxis_exigir_obra`.
+- Los disparadores que se ejecutan con la sesión del usuario y necesitan
+  resolver una obra cualquiera usan `private.obraxis_obra_id` y
+  `private.obraxis_obra_nombre`, no la tabla `obras`.
+
+Al agregar una tabla con `obra_nombre` u `obra_id`, sumarla a la lista de la
+migración (en una migración nueva) con los menús de empresa que la leen y la
+escriben. `frontend/scripts/work-scope.test.mjs` recorre esa lista.
+
+| Tabla | Columna | Menús de empresa que leen todas las obras | Menús de empresa que escriben en todas |
+|---|---|---|---|
+| `obras` | `nombre` | `presupuestos.presupuestos`, `rrhh.imputaciones`, `rrhh.personal`, `rrhh.proyeccion`, `rrhh.estadisticas`, `maquinaria.inventario`, `maquinaria.arriendos`, `maquinaria.uso`, `maquinaria.fallas`, `maquinaria.mantenimiento`, `maquinaria.reservas`, `maquinaria.asignaciones`, `maquinaria.estadisticas`, `bodega.inventario`, `bodega.estadisticas`, `prevencion.registros`, `prevencion.procedimientos`, `prevencion.estadisticas`, `acreditaciones.subcontratos`, `formularios.formularios`, `facturacion.documentos`, `facturacion.compras`, `facturacion.ventas`, `facturacion.maestros`, `facturacion.tributario`, `gastos.rendiciones`, `clientes.portales`, `mandante.proyectos`, `mandante.contratos`, `mandante.acreditaciones` y los permisos `maquinaria.enex.importar`, `maquinaria.enex.editar`, `maquinaria.enex.enviar` | `facturacion.documentos`, `facturacion.compras`, `facturacion.ventas`, `facturacion.maestros`, `facturacion.tributario` |
+| `acreditaciones_internas` | `obra_nombre` | `acreditaciones.subcontratos`, `rrhh.personal` | `acreditaciones.subcontratos` |
+| `acreditaciones_proveedores` | `obra_asociada` | `acreditaciones.subcontratos` | `acreditaciones.subcontratos` |
+| `acreditaciones_subcontratos` | `obra_asociada` | `acreditaciones.subcontratos` | `acreditaciones.subcontratos` |
+| `acreditaciones_resumen_obra` | `obra_nombre` | `acreditaciones.subcontratos` | `acreditaciones.subcontratos` |
+| `asistencia_personal` | `obra_nombre` | `rrhh.personal`, `rrhh.imputaciones`, `rrhh.proyeccion`, `rrhh.estadisticas` | `rrhh.personal` |
+| `avances_produccion_partidas` | `obra_nombre` |  |  |
+| `bitacora_eventos_obra` | `obra_nombre` |  |  |
+| `calidad_no_conformidades` | `obra_nombre` |  |  |
+| `calidad_pac` | `obra_nombre` |  |  |
+| `calidad_rdi` | `obra_nombre` |  |  |
+| `calidad_recepciones_partidas` | `obra_nombre` |  |  |
+| `condiciones_pago_obra` | `obra_nombre` | `facturacion.documentos`, `facturacion.compras`, `facturacion.ventas`, `facturacion.maestros`, `facturacion.tributario` | `facturacion.documentos`, `facturacion.compras`, `facturacion.ventas`, `facturacion.maestros`, `facturacion.tributario` |
+| `copiloto_obra_consultas` | `obra_nombre` |  |  |
+| `costos_reales_obra` | `obra_nombre` | `facturacion.documentos`, `facturacion.compras`, `facturacion.ventas`, `facturacion.maestros`, `facturacion.tributario`, `gastos.rendiciones`, `presupuestos.presupuestos` | `facturacion.compras`, `gastos.rendiciones` |
+| `estados_pago_obra` | `obra_nombre` | `facturacion.documentos`, `facturacion.compras`, `facturacion.ventas`, `facturacion.maestros`, `facturacion.tributario` | `facturacion.documentos`, `facturacion.compras`, `facturacion.ventas`, `facturacion.maestros`, `facturacion.tributario` |
+| `facturacion_documentos` | `obra_nombre` | `facturacion.documentos`, `facturacion.compras`, `facturacion.ventas`, `facturacion.maestros`, `facturacion.tributario` | `facturacion.documentos`, `facturacion.compras`, `facturacion.ventas`, `facturacion.maestros`, `facturacion.tributario` |
+| `inventario_materiales` | `obra_nombre` | `bodega.inventario` | `bodega.inventario` |
+| `last_planner_recursos` | `obra_nombre` |  |  |
+| `last_planner_compromisos` | `obra_id` |  |  |
+| `libro_obra_digital` | `obra_nombre` |  |  |
+| `obra_cuadrillas` | `obra_nombre` |  |  |
+| `obra_presupuestos` | `obra_nombre` | `presupuestos.presupuestos` | `presupuestos.presupuestos` |
+| `partidas_obra` | `obra_nombre` | `presupuestos.presupuestos` | `presupuestos.presupuestos` |
+| `predicciones_obra_historial` | `obra_nombre` |  |  |
+| `rrhh_asignaciones_personal` | `obra_nombre` | `rrhh.personal`, `rrhh.imputaciones`, `rrhh.proyeccion`, `rrhh.estadisticas` | `rrhh.personal` |
+| `rrhh_nomina_items` | `obra_nombre` | `rrhh.personal`, `rrhh.imputaciones`, `rrhh.proyeccion`, `rrhh.estadisticas` | `rrhh.imputaciones`, `rrhh.personal` |
+| `rrhh_proyecciones_dotacion` | `obra_nombre` | `rrhh.personal`, `rrhh.imputaciones`, `rrhh.proyeccion`, `rrhh.estadisticas` | `rrhh.proyeccion` |
+| `subcontrato_contratos` | `obra_nombre` | `acreditaciones.subcontratos` |  |
+| `subcontrato_asistencia` | `obra_nombre` | `acreditaciones.subcontratos` |  |
+| `subcontrato_avances` | `obra_nombre` | `acreditaciones.subcontratos` |  |
+| `subcontrato_estados_pago` | `obra_nombre` | `acreditaciones.subcontratos` |  |
+| `subcontrato_ep_requisitos` | `obra_nombre` | `acreditaciones.subcontratos` |  |
+| `subcontrato_operacion_perfiles` | `obra_id` |  |  |
+| `obra_costos_proyectados` | `obra_id` |  |  |
+| `obra_dias_sin_trabajo` | `obra_id` |  |  |
+| `obra_jornadas_historial` | `obra_id` | `rrhh.personal`, `rrhh.imputaciones` |  |
+| `obra_liquidaciones` | `obra_id` |  |  |
+| `obra_liquidaciones_partidas` | `obra_id` |  |  |
+| `obra_trello_vinculos` | `obra_id` |  |  |
+
+Funciones con verificación de obra: `guardar_correos_obra`,
+`guardar_jornada_obra`, `asignar_personal_obra_lote` (libre para
+`rrhh.personal`), `imputar_gastos_importados` (libre para `gastos.rendiciones` y
+`facturacion.compras`), `asignar_equipos_historicos`, `baja_equipo_obra`,
+`reasignar_equipos_con_registros` y `cambiar_estado_equipo` (libres para los
+menús de Maquinaria que asignan equipos).
+
+Para quitar sólo esta capa sin tocar datos:
+
+```sql
+do $$
+declare p record;
+begin
+  for p in select tablename, policyname from pg_policies
+            where schemaname = 'public' and policyname ~ '_obra_(select|insert|update|delete)$'
+  loop
+    execute format('drop policy %I on public.%I', p.policyname, p.tablename);
+  end loop;
+end $$;
+```
 
 ## Cómo revertir sólo la capa de rol
 
