@@ -58,15 +58,20 @@ try {for(const width of [1440,390]){
  assert.equal(await page.locator('.protocol-pile').count(),1);
  assert.equal(await page.getByLabel('Cota inicial (m)',{exact:true}).count(),0);
  assert.equal(await page.getByLabel('referencia',{exact:true}).count(),0);
+ // Each action edits only its own data, with its own save.
+ assert.equal(await page.getByLabel('Tipo de ensayo',{exact:true}).count(),0);
+ await page.getByLabel('Comentarios de esta pila',{exact:true}).fill('Control de pila 13');
+ await page.getByRole('button',{name:'Guardar comentario',exact:true}).click();
+ assert.equal((await page.evaluate(()=>window.calls)).find(c=>c.action==='topography').data.observaciones,'Control de pila 13');
  await page.getByRole('button',{name:/^Agregar BST \/ CST · Pila/}).first().click();
- await page.getByRole('button',{name:'Guardar BST / CST y comentario',exact:true}).click();
+ assert.equal(await page.getByLabel('Comentarios de esta pila',{exact:true}).count(),0);
+ await page.getByRole('button',{name:'Guardar BST / CST',exact:true}).click();
  await page.getByRole('alert').filter({hasText:'Selecciona BST o CST'}).waitFor();
  await page.getByLabel('Tipo de ensayo',{exact:true}).selectOption('BST');
  await page.getByLabel('Deformación (cm)',{exact:true}).fill('0,2');
  await page.getByLabel('Profundidad de control (m)',{exact:true}).fill('1.5');
- await page.getByLabel('Comentarios de esta pila',{exact:true}).fill('Control de pila 13');
- await page.getByRole('button',{name:'Guardar BST / CST y comentario',exact:true}).click();
- const pileCall=(await page.evaluate(()=>window.calls)).find(c=>c.action==='topography');
+ await page.getByRole('button',{name:'Guardar BST / CST',exact:true}).click();
+ const pileCall=(await page.evaluate(()=>window.calls)).filter(c=>c.action==='topography').at(-1);
  assert.equal(pileCall.data.tipo_control,'BST');
  assert.equal(pileCall.data.deformacion,'0.2');
  assert.equal(pileCall.data.referencia,'Referencia antigua');
@@ -83,7 +88,7 @@ try {for(const width of [1440,390]){
  assert.equal(await page.getByLabel('Finos (%)',{exact:true}).inputValue(),'< 2%');
  assert.equal(await page.getByLabel('Correlativo automático',{exact:false}).inputValue(),'1');
  assert.equal(await page.getByLabel('Jornada del protocolo').isDisabled(),true);
- assert.equal((await page.evaluate(()=>window.calls)).length,3,'Opening an existing draft must not write data');
+ assert.equal((await page.evaluate(()=>window.calls)).length,4,'Opening an existing draft must not write data');
  await page.locator('.specialty-protocols').first().screenshot({path:`C:/Users/ignac/AppData/Local/Temp/protocol-setup-${width}.png`});
  assert.deepEqual(errors,[]);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
