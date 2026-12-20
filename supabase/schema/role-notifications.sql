@@ -121,6 +121,8 @@ begin
  on conflict(empresa,obra_id,event_key) do nothing returning id into event_id;
  if event_id is null then return; end if;
  perform private.route_role_notification(p_company,p_code,work_name,p_title,p_payload,event_id::text);
+ -- Los reportes de maquinaria se avisan solo cuando faltan (maquinaria_reporte_pendiente).
+ if p_code='obra_reporte_maquinaria' then return; end if;
  insert into public.notificaciones_entregas(empresa,obra_nombre,evento_codigo,canal,destinatario,asunto,estado,payload,enviada_at)
  select p_company,work_name,p_code,'Plataforma',u.id::text,p_title,'Enviada',
  p_payload||jsonb_build_object('event_id',event_id,'obra_id',p_work,'operational_event',true,'push_enabled',true),now()
