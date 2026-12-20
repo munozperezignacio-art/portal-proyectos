@@ -23,7 +23,7 @@ try {for(const width of [1440,390]){
   (DOM.default||DOM).createRoot(mount).render((React.default||React).createElement(Component,{
    state:{protocol_create:true,protocol_edit:true,protocols:[{id:'old',sesion_id:'a',tipo:'ejecucion',fecha:'2026-11-16',correlativo:'1',estado:'borrador',revision:3,snapshot:{pilas:[],fijos:{finos:'< 2%'}}}],fronts:['Frente Principal']},
    cfg:{partida_id:1,datos_fijos:{}},sessions,elements:[{id:'p',sesion_id:'b',numero:13,etapa:'General'}],
-   call:async(action,data)=>window.calls.push({action,data}),refresh:async()=>{},work:{nombre:'Prueba'},user:{empresa:'TEST'},renderTopo:e=>(React.default||React).createElement(Pile,{key:e.id,mode:'controls',element:{...e,topografia:{referencia:'Referencia antigua',cota_diseno:'98.5'}},onSave:async data=>window.calls.push({action:'topography',data})})
+   call:async(action,data)=>window.calls.push({action,data}),refresh:async()=>{},work:{nombre:'Prueba'},user:{empresa:'TEST'},renderTopo:(e,o={})=>(React.default||React).createElement(Pile,{key:e.id+(o.focus||''),startOpen:o.startOpen,focus:o.focus,mode:'controls',element:{...e,topografia:{referencia:'Referencia antigua',cota_diseno:'98.5'}},onSave:async data=>window.calls.push({action:'topography',data})})
   }));
  });
  await page.getByText('Antecedentes del proyecto',{exact:true}).click();
@@ -33,21 +33,32 @@ try {for(const width of [1440,390]){
  await page.getByLabel('Finos (%)',{exact:true}).fill('< 4%');
  await page.getByText('Información de topografía',{exact:true}).click();
  await page.getByLabel('Plataforma: cota de proyecto / control (m)',{exact:true}).fill('99.48');
+ // Reference points are added one at a time; the printed format keeps its four rows.
+ assert.equal(await page.getByLabel(/^Referencia \d$/).count(),1);
+ await page.getByLabel('Referencia 1',{exact:true}).fill('PR-1');
+ await page.getByRole('button',{name:'Agregar referencia',exact:true}).click();
+ await page.getByLabel('Referencia 2',{exact:true}).fill('PR-2');
+ await page.getByRole('button',{name:'Agregar referencia',exact:true}).click();
+ await page.getByRole('button',{name:'Quitar referencia 3',exact:true}).click();
+ assert.equal(await page.getByLabel(/^Referencia \d$/).count(),2);
  const topographyBox=await page.locator('.protocol-topography').boundingBox();
  const saveBox=await page.getByRole('button',{name:'Guardar configuración',exact:true}).boundingBox();
  assert.ok(saveBox.y>=topographyBox.y+topographyBox.height,'Save must follow all three settings blocks');
  await page.getByRole('button',{name:'Guardar configuración',exact:true}).click();
  assert.equal((await page.evaluate(()=>window.calls))[0].data.datos_fijos.plataforma_proyecto,'99.48');
+ assert.deepEqual((await page.evaluate(()=>window.calls))[0].data.datos_fijos.puntos_referencia.map(p=>p.referencia),['PR-1','PR-2']);
  // The day without a protocol offers «Crear» on its own row; the side panel opens with that day and its piles.
  await page.getByRole('button',{name:'Crear protocolo de ejecución · 24-11-2026'}).click();
  assert.equal(await page.getByLabel('Jornada del protocolo').inputValue(),'b');
  assert.equal(await page.getByLabel('Correlativo automático',{exact:false}).inputValue(),'2');
  await page.getByRole('checkbox').check();
- await page.getByText('BST / CST y comentarios por pila',{exact:true}).click();
- await page.locator('.protocol-pile > summary').click();
+ // No pile editor is listed: controls and comments open from the small actions of a pile's row.
+ assert.equal(await page.locator('.protocol-pile').count(),0);
+ await page.getByRole('button',{name:/^Agregar comentario · Pila/}).first().click();
+ assert.equal(await page.locator('.protocol-pile').count(),1);
  assert.equal(await page.getByLabel('Cota inicial (m)',{exact:true}).count(),0);
  assert.equal(await page.getByLabel('referencia',{exact:true}).count(),0);
- await page.getByRole('button',{name:'Agregar BST / CST',exact:true}).click();
+ await page.getByRole('button',{name:/^Agregar BST \/ CST · Pila/}).first().click();
  await page.getByRole('button',{name:'Guardar BST / CST y comentario',exact:true}).click();
  await page.getByRole('alert').filter({hasText:'Selecciona BST o CST'}).waitFor();
  await page.getByLabel('Tipo de ensayo',{exact:true}).selectOption('BST');

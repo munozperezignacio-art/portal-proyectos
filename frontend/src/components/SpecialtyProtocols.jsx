@@ -4,12 +4,25 @@ import {loadSpecialtyProtocolPdf,downloadSpecialtyProtocol} from '../utils/speci
 import {protocolDefaults,protocolDayNumber} from '../utils/specialtyProtocolSetup';
 import './SpecialtyProtocols.css';
 import ProtocolReviewAction from './ProtocolReviewAction';
-import {Check,Download,Eye,Pencil,Plus} from 'lucide-react';
+import {Check,Download,Eye,Gauge,MessageSquare,Pencil,Plus,X} from 'lucide-react';
 import {ui,Chip,FilterChips,Notice,SidePanel,formatDay} from './QualityUi';
 const input='w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white';
 const button=ui.button;
 const present=v=>v!=null&&String(v).trim()!=='';
 export const topographyDone=e=>present(e.topografia?.cota_inicial)&&present(e.topografia?.cota_final);
+const refFields=[['referencia','Referencia'],['norte','Norte'],['este','Este'],['elevacion','Elevación']];
+// The printed format keeps four rows; here only the points in use are shown and others are added one by one.
+function ReferencePoints({points,onChange,max=4}){
+ const filled=points.reduce((n,p,i)=>refFields.some(([k])=>present(p?.[k]))?i+1:n,0);
+ const [extra,setExtra]=useState(0),rows=Math.min(max,Math.max(1,filled,extra));
+ const set=(i,k,v)=>{const next=[...points];next[i]={...next[i],[k]:v};onChange(next);};
+ const remove=i=>{onChange(points.filter((_,j)=>j!==i));setExtra(Math.max(1,rows-1));};
+ return <fieldset className="mt-3 rounded-xl border border-slate-200 p-3"><legend className="px-1 text-xs font-bold text-slate-700">Ítem 3.2 · Puntos de referencia</legend>
+  {Array.from({length:rows},(_,i)=><div key={i} className="mb-2 flex items-end gap-2"><div className="grid min-w-0 flex-1 gap-2 md:grid-cols-4">{refFields.map(([k,label])=><label key={k}>{label} {i+1}<input aria-label={`${label} ${i+1}`} className={input} value={points[i]?.[k]||''} onChange={e=>set(i,k,e.target.value)}/></label>)}</div>{rows>1&&<button type="button" aria-label={`Quitar referencia ${i+1}`} title="Quitar referencia" className="mb-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700" onClick={()=>remove(i)}><X size={16}/></button>}</div>)}
+  <div className="flex flex-wrap items-center gap-3">{rows<max&&<button type="button" className={`${ui.button} inline-flex items-center gap-1.5`} onClick={()=>setExtra(rows+1)}><Plus size={15}/>Agregar referencia</button>}<span className="text-xs text-slate-500">{rows} de {max}. Las que no uses quedan en blanco en el protocolo impreso.</span></div>
+ </fieldset>;
+}
+const controlOnly=['tipo_control','deformacion','cst','bst','profundidad_control'];
 const reviewed=p=>p.revision_revisada===p.revision&&!!p.revisado_at;
 const typeNames={ejecucion:'Ejecución',topografia:'Topografía'};
 // What is still owed for a closed day: its execution protocol, drafts to review or approve, and pile topography.
@@ -32,7 +45,7 @@ function Group({view,current,id,title,className,children}){
 }
 export default function SpecialtyProtocols({state,cfg,sessions,elements,call,refresh,work,user,renderTopo,view='all',createSignal=0,onOpenTopography}){
  const [sessionId,setSessionId]=useState(''),[type,setType]=useState('ejecucion'),[ids,setIds]=useState([]),[correlative,setCorrelative]=useState(''),[fixed,setFixed]=useState({}),[editing,setEditing]=useState(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[preview,setPreview]=useState('');
- const [pileSearch,setPileSearch]=useState(''),[panel,setPanel]=useState(false),[filter,setFilter]=useState(''),[limit,setLimit]=useState(30),[group,setGroup]=useState('background');
+ const [pileSearch,setPileSearch]=useState(''),[panel,setPanel]=useState(false),[filter,setFilter]=useState(''),[limit,setLimit]=useState(30),[group,setGroup]=useState('background'),[pileEdit,setPileEdit]=useState(null);
  const quality=state.can_quality===true;
  const selectedSession=sessions.find(s=>s.id===sessionId),available=elements.filter(e=>e.sesion_id===sessionId);
  const summary=protocolSummary(state,sessions,elements);
@@ -47,7 +60,7 @@ export default function SpecialtyProtocols({state,cfg,sessions,elements,call,ref
  const pickSession=id=>{setSessionId(id);setIds(elements.filter(e=>e.sesion_id===id).map(e=>e.id));setPileSearch('');};
  const create=(id='',kind='ejecucion')=>{setEditing(null);setType(kind);pickSession(id||summary.days.find(d=>!d.protocols.some(p=>p.tipo===kind))?.session.id||'');if(editing)setFixed(protocolDefaults(cfg.datos_fijos));setMessage('');setPanel(true);};
  const edit=p=>{setEditing(p);setSessionId(p.sesion_id);setType(p.tipo);setCorrelative(p.correlativo);setIds(p.snapshot.pilas.map(e=>e.id));setFixed({...p.snapshot.fijos,usar_cota_plataforma:true});setPileSearch('');setMessage('Editando borrador. Los cambios se aplican únicamente al guardar. Revisa la cota de plataforma en Información de topografía.');setPanel(true);};
- const clear=()=>{setEditing(null);setSessionId('');setIds([]);setCorrelative('');setFixed(protocolDefaults(cfg.datos_fijos));setPanel(false);};
+ const clear=()=>{setPileEdit(null);setEditing(null);setSessionId('');setIds([]);setCorrelative('');setFixed(protocolDefaults(cfg.datos_fijos));setPanel(false);};
  const firstSignal=React.useRef(createSignal);
  useEffect(()=>{if(createSignal!==firstSignal.current){firstSignal.current=createSignal;create();}},[createSignal]);
  const showPreview=async p=>{setBusy(true);setMessage('');try{const doc=await loadSpecialtyProtocolPdf(p);setPreview(URL.createObjectURL(doc.output('blob')));}catch(e){setMessage(e.message);}finally{setBusy(false);}};
@@ -83,7 +96,7 @@ export default function SpecialtyProtocols({state,cfg,sessions,elements,call,ref
   <Group view={view} current={group} id="topography" className="protocol-section protocol-topography" title="Información de topografía">
    {renderFields(topo.map(([key,label])=>[key,key==='plataforma_proyecto'?'Plataforma: cota de proyecto / control (m)':label]))}
    <p className="text-sm text-slate-600">La cota de plataforma de proyecto se usa como cota de control de las pilas en los nuevos protocolos topográficos.</p>
-<><fieldset className="mt-3 rounded-xl border border-slate-200 p-3"><legend className="px-1 text-xs font-bold text-slate-700">Ítem 3.2 · Puntos de referencia</legend>{[0,1,2,3].map(i=><div key={i} className="grid gap-2 md:grid-cols-4 mb-2">{['referencia','norte','este','elevacion'].map(k=><label key={k}>{k} {i+1}<input className={input} value={fixed.puntos_referencia?.[i]?.[k]||''} onChange={e=>{const points=[...(fixed.puntos_referencia||[])];points[i]={...points[i],[k]:e.target.value};setFixed({...fixed,puntos_referencia:points});}}/></label>)}</div>)}</fieldset><fieldset className="mt-3 rounded-xl border border-slate-200 p-3"><legend className="px-1 text-xs font-bold text-slate-700">Ítem 4 · Autocontrol</legend><div className="grid gap-3 md:grid-cols-3">{checks.map(k=><label key={k}>{k.replaceAll('_',' ')}<select className={input} value={fixed.autocontrol?.[k]||''} onChange={e=>setFixed({...fixed,autocontrol:{...fixed.autocontrol,[k]:e.target.value}})}><option value="">Sin verificar</option><option value="si">Sí</option><option value="no">No</option><option value="na">No aplica</option></select></label>)}</div></fieldset></>
+<><ReferencePoints points={fixed.puntos_referencia||[]} onChange={points=>setFixed({...fixed,puntos_referencia:points})}/><fieldset className="mt-3 rounded-xl border border-slate-200 p-3"><legend className="px-1 text-xs font-bold text-slate-700">Ítem 4 · Autocontrol</legend><div className="grid gap-3 md:grid-cols-3">{checks.map(k=><label key={k}>{k.replaceAll('_',' ')}<select className={input} value={fixed.autocontrol?.[k]||''} onChange={e=>setFixed({...fixed,autocontrol:{...fixed.autocontrol,[k]:e.target.value}})}><option value="">Sin verificar</option><option value="si">Sí</option><option value="no">No</option><option value="na">No aplica</option></select></label>)}</div></fieldset></>
   </Group>
   <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap items-center gap-2"><span className={ui.label}>Ver formato en blanco</span>{[['ejecucion','Ejecución'],['topografia','Topografía']].map(([k,label])=><button type="button" key={k} className={button} disabled={busy} onClick={()=>draftPreview(k,true)}><Eye className="h-3.5 w-3.5"/>Vista previa · {label}</button>)}</div>
   {(quality||state.can_configure||state.protocol_edit)&&<button type="button" className={ui.primary} disabled={busy} onClick={()=>run(async()=>{await call('protocol_defaults',{partida_id:cfg.partida_id,datos_fijos:{...fixed,...(cfg.datos_fijos?.insumos?{insumos:cfg.datos_fijos.insumos}:{})},request_id:crypto.randomUUID()});setMessage('Configuración guardada: antecedentes, áridos y topografía.');})}>Guardar configuración</button>}</div>
@@ -115,9 +128,19 @@ export default function SpecialtyProtocols({state,cfg,sessions,elements,call,ref
    {!selectedSession&&<p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">Al elegir la jornada se marcan todas sus pilas. Luego puedes quitar las que no correspondan.</p>}
    {selectedSession&&<fieldset className="space-y-2"><legend className={ui.label}>Pilas del protocolo ({ids.length} de {available.length})</legend>
     <div className="flex flex-wrap items-center gap-2"><input aria-label="Buscar pila del día" className={`${ui.field} !mt-0 min-w-0 flex-1`} placeholder="Buscar pila" value={pileSearch} onChange={e=>setPileSearch(e.target.value)}/><button type="button" className={button} onClick={()=>setIds(available.map(e=>e.id))}>Seleccionar todas las pilas del día</button><button type="button" className={button} disabled={!ids.length} onClick={()=>setIds([])}>Quitar todas</button></div>
-    <div className="max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">{available.filter(e=>matchesPile(e,pileSearch)).map(e=><label key={e.id} className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2.5 text-sm"><span className="flex items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-blue-900" checked={ids.includes(e.id)} onChange={ev=>setIds(ev.target.checked?[...ids,e.id]:ids.filter(id=>id!==e.id))}/><span><strong className="text-slate-900">Pila {e.numero}</strong> <span className="text-slate-500">· {e.frente||'Sin frente'}</span></span></span>{!topographyDone(e)&&<Chip tone="warn">Sin topografía</Chip>}</label>)}{!available.length&&<p className="p-3 text-sm text-slate-500">Esta jornada no tiene pilas vinculadas.</p>}</div>
+    <div className="max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">{available.filter(e=>matchesPile(e,pileSearch)).map(e=>{
+     const hasControl=controlOnly.some(k=>present(e.topografia?.[k])),hasComment=present(e.topografia?.observaciones),name=`Pila ${e.numero}`;
+     // Controls and comments are optional per pile: two small row actions open the editor for that pile only.
+     const act=(kind,on,label,Icon)=><button type="button" aria-label={`${label} · ${name}`} title={label} aria-pressed={pileEdit?.id===e.id&&pileEdit.kind===kind} disabled={busy} onClick={()=>{if(!ids.includes(e.id))setIds([...ids,e.id]);setPileEdit({id:e.id,kind});}} className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition ${pileEdit?.id===e.id&&pileEdit.kind===kind?'border-blue-900 bg-blue-900 text-white':on?'border-blue-200 bg-blue-50 text-blue-900':'border-transparent text-slate-400 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-700'}`}><Icon size={15}/></button>;
+     return <div key={e.id} className="flex items-center justify-between gap-2 px-3 py-1.5 text-sm"><label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-1"><input type="checkbox" className="h-4 w-4 accent-blue-900" checked={ids.includes(e.id)} onChange={ev=>{setIds(ev.target.checked?[...ids,e.id]:ids.filter(id=>id!==e.id));if(!ev.target.checked&&pileEdit?.id===e.id)setPileEdit(null);}}/><span><strong className="text-slate-900">{name}</strong> <span className="text-slate-500">· {e.frente||'Sin frente'}</span></span></label><span className="flex shrink-0 items-center gap-1">{!topographyDone(e)&&<Chip tone="warn">Sin topografía</Chip>}{act('control',hasControl,hasControl?'Editar BST / CST':'Agregar BST / CST',Gauge)}{act('comment',hasComment,hasComment?'Editar comentario':'Agregar comentario',MessageSquare)}</span></div>;})}{!available.length&&<p className="p-3 text-sm text-slate-500">Esta jornada no tiene pilas vinculadas.</p>}</div>
+    {available.length>0&&<p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500"><span className="inline-flex items-center gap-1"><Gauge size={13}/> BST / CST</span><span className="inline-flex items-center gap-1"><MessageSquare size={13}/> Comentario</span><span>Son opcionales: agrégalos solo en las pilas que los necesitan.</span></p>}
    </fieldset>}
-   {ids.length>0&&<details className="protocol-section"><summary>BST / CST y comentarios por pila</summary><p className="my-2 text-sm text-slate-600">Las cotas y coordenadas se registran por separado en Topografía. No necesitas completarlas para guardar un BST/CST.</p><div className="space-y-3">{available.filter(e=>ids.includes(e.id)).map(renderTopo)}</div></details>}
+   {(()=>{
+    const e=pileEdit&&available.find(x=>x.id===pileEdit.id);
+    return e?<section key={e.id+pileEdit.kind} ref={el=>el?.scrollIntoView?.({block:'nearest',behavior:'smooth'})} aria-label="BST / CST y comentarios por pila" className="protocol-section space-y-2">
+     <div className="flex items-center justify-between gap-2"><h5 className="text-sm font-extrabold text-slate-900">{pileEdit.kind==='control'?'BST / CST':'Comentario'} · Pila {e.numero}</h5><button type="button" aria-label="Cerrar edición de la pila" className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100" onClick={()=>setPileEdit(null)}><X size={16}/></button></div>
+     {renderTopo(e,{startOpen:true,focus:pileEdit.kind})}
+    </section>:null;})()}
   </SidePanel>}
   {preview&&<div role="dialog" aria-modal="true" aria-label="Vista previa del protocolo" className="fixed inset-0 z-[100] flex flex-col gap-2 bg-white p-4"><div className="flex items-center justify-between"><a href={preview} target="_blank" rel="noreferrer" className={button}>Abrir PDF en otra pestaña</a><button type="button" autoFocus className={button} onClick={()=>setPreview('')}>Cerrar vista previa</button></div><iframe title="Vista previa del protocolo" src={preview} className="w-full flex-1"/></div>}
  </div>;
