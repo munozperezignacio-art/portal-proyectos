@@ -377,7 +377,7 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
 
   const fetchPersonal = async () => {
     try {
-      const { data, error } = await supabase.from('maestro_personal').select('*').order('nombre');
+      const { data, error } = await supabase.from('maestro_personal').select('id,empresa,nombre,rut,cargo,obra_nombre,inicio,termino,fono,email,area,centro_trabajo,centro_trabajo_id,centro_gestion_id,centro_gestion_defecto_id,tipo_contrato,fecha_inicio_contrato,fecha_vencimiento_contrato,fecha_asig,horas_semanales,causal_termino_contrato,afp,prevision_salud,estado,created_at').order('nombre');
       if (error) throw error;
       setPersonalList(data || []);
     } catch (e) {

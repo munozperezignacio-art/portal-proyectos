@@ -61,7 +61,7 @@ supabase.from=table=>{
     if(table==='costos_reales_obra'&&mutation){window.costSaves.push(mutation);if(window.failCost)return {data:null,error:{message:'Fallo simulado'}};const row={...mutation.data,id:7};window.costRows=[row];return {data:row,error:null};}
     if(table==='costos_reales_obra')return {data:window.costRows,error:null};
     if(table==='obra_liquidaciones'&&chartCosts)return {data:[{id:9,fecha:chartToday,periodo:chartToday.slice(0,7),monto_real:200,obra_liquidaciones_partidas:[{partida_id:2,partida:budgetRows[1].partida,monto_imputado:200}]}],error:null};
-    return {data:table==='asistencia_personal'?window.attendanceRows:table==='obras'?[work]:table==='usuarios'?user:table==='partidas_obra'&&budget?budgetRows:table==='maestro_personal'&&multiCenterWork?workStaff:table==='rrhh_personal_centros_detalle'&&multiCenterWork?workLinks:single?null:[],error:null};};
+    return {data:table==='asistencia_personal'?window.attendanceRows:table==='obras'?[work]:table==='usuarios'?user:table==='partidas_obra'&&budget?budgetRows:table.startsWith('maestro_personal')&&multiCenterWork?workStaff:table==='rrhh_personal_centros_detalle'&&multiCenterWork?workLinks:single?null:[],error:null};};
   const chain=new Proxy({}, {get:(_target,key)=>key==='then'?(resolve=>Promise.resolve(result()).then(resolve)):
     (...args)=>{if(key==='eq'&&args[0]==='id')targetId=args[1];if(key==='single'||key==='maybeSingle')single=true;if(key==='insert'||key==='update'||key==='upsert')mutation={action:key,data:args[0]};return chain;}});
   return chain;

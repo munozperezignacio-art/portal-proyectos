@@ -1925,11 +1925,15 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     setPersonalList([]);setPersonalAsignadoList([]);setPersonalCount(0);setAttendanceStaff({workId:null,workers:[],links:[]});
     try {
       const company=selectedObra?.empresa||user.empresa;
-      const [{data:allPers,error:staffError},{data:centerLinks,error:centerError}]=await Promise.all([
-        supabase.from('maestro_personal').select(canViewSalary?'*':'id,empresa,nombre,rut,cargo,obra_nombre,centro_gestion_id,centro_gestion_defecto_id,centro_trabajo,centro_trabajo_id,estado,fecha_asig,fecha_inicio_contrato,fecha_vencimiento_contrato').eq('empresa',company),
-        supabase.from('rrhh_personal_centros_detalle').select('*').eq('empresa',company)
+      const [{data:staffRows,error:staffError},{data:centerLinks,error:centerError},{data:payRows,error:payError}]=await Promise.all([
+        supabase.from('maestro_personal').select('id,empresa,nombre,rut,cargo,obra_nombre,inicio,termino,fono,email,area,centro_trabajo,centro_trabajo_id,centro_gestion_id,centro_gestion_defecto_id,tipo_contrato,fecha_inicio_contrato,fecha_vencimiento_contrato,fecha_asig,horas_semanales,causal_termino_contrato,afp,prevision_salud,estado,created_at').eq('empresa',company),
+        supabase.from('rrhh_personal_centros_detalle').select('*').eq('empresa',company),
+        // Las remuneraciones sólo se leen con «Ver sueldos de personal», desde la vista que la base autoriza.
+        canViewSalary?supabase.from('maestro_personal_completo').select('*').eq('empresa',company):{data:[]}
       ]);
-      if(staffError||centerError)throw staffError||centerError;
+      if(staffError||centerError||payError)throw staffError||centerError||payError;
+      const payById=new Map((payRows||[]).map(row=>[row.id,row]));
+      const allPers=(staffRows||[]).map(row=>payById.get(row.id)||row);
       setAttendanceStaff({workId:selectedObra?.id,workers:allPers||[],links:centerLinks||[]});
       const rawListPers = (allPers || []).filter(p => workerAssignedToWork(p,{...selectedObra,nombre:obraNombre,empresa:company},centerLinks||[]));
       
