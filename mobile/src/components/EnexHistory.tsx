@@ -39,21 +39,21 @@ export default function EnexHistory({company}:{company:string}){
     <View style={{borderWidth:1,borderColor:colors.line,borderRadius:12,overflow:'hidden'}}>
      <ScrollView horizontal showsHorizontalScrollIndicator accessibilityLabel="Tabla de asignaciones realizadas">
       <View>
-       <View style={{flexDirection:'row',backgroundColor:colors.soft}}>{columns.map((column,index)=><Text key={column.title} accessibilityRole="header" style={{width:column.width,padding:12,fontSize:12,fontWeight:'700',color:colors.muted,textAlign:index===1||index===2?'right':'left'}}>{column.title}</Text>)}</View>
+       <View style={{flexDirection:'row',backgroundColor:colors.soft}}>{columns.map((column,index)=><Text key={column.title} accessibilityRole="header" style={{width:column.width,padding:12,fontSize:13,fontWeight:'700',color:colors.muted,textAlign:index===1||index===2?'right':'left'}}>{column.title}</Text>)}</View>
        {data.rows.map((r,index)=><View key={r.id} style={{flexDirection:'row',borderTopWidth:1,borderColor:colors.line,backgroundColor:index%2?colors.soft:colors.surface}}>
         <View style={{width:columns[0].width,padding:12,gap:6}}>
          <Text style={{color:colors.blue,fontWeight:'700'}}>{r.vehicle}</Text><Text style={{color:colors.ink}}>Documento {r.document}</Text>
-         <Text style={{color:colors.muted,fontSize:12}}>{r.date.replace('T',' ')}</Text><Text style={{color:colors.muted,fontSize:12,textTransform:'capitalize'}}>{r.portal}</Text>
+         <Text style={{color:colors.muted,fontSize:13}}>{r.date.replace('T',' ')}</Text><Text style={{color:colors.muted,fontSize:13,textTransform:'capitalize'}}>{r.portal}</Text>
         </View>
         <Text accessibilityLabel={`${(Number(r.liters_milli)/1000).toLocaleString('es-CL',{maximumFractionDigits:3})} litros`} style={{width:columns[1].width,padding:12,color:colors.ink,textAlign:'right',fontVariant:['tabular-nums']}}>{(Number(r.liters_milli)/1000).toLocaleString('es-CL',{maximumFractionDigits:3})}</Text>
         <Text accessibilityLabel={`${Number(r.amount).toLocaleString('es-CL')} pesos`} style={{width:columns[2].width,padding:12,color:colors.ink,textAlign:'right',fontVariant:['tabular-nums']}}>${Number(r.amount).toLocaleString('es-CL')}</Text>
-        <View style={{width:columns[3].width,padding:12,gap:6}}><Text style={{color:colors.ink}}>{r.station||'Sin información'}</Text>{r.station_commune?<Text style={{color:colors.muted,fontSize:12}}>{r.station_commune}</Text>:null}</View>
+        <View style={{width:columns[3].width,padding:12,gap:6}}><Text style={{color:colors.ink}}>{r.station||'Sin información'}</Text>{r.station_commune?<Text style={{color:colors.muted,fontSize:13}}>{r.station_commune}</Text>:null}</View>
         <View style={{width:columns[4].width,padding:12,gap:8}}>
          <Text style={{color:colors.ink,fontWeight:'700'}}>{r.center_name?[r.center_code,r.center_name].filter(Boolean).join(' · '):'Sin centro registrado'}</Text>
          {r.work_name?<Text style={{color:colors.ink}}>Obra: {r.work_name}</Text>:null}
-         <Text style={{color:colors.muted,fontSize:12}}>Asignada el {new Date(r.assigned_at).toLocaleString('es-CL',{timeZone:'America/Santiago'})}</Text>
+         <Text style={{color:colors.muted,fontSize:13}}>Asignada el {new Date(r.assigned_at).toLocaleString('es-CL',{timeZone:'America/Santiago'})}</Text>
          {r.note?<Text style={{color:colors.ink}}>Observación: {r.note}</Text>:null}
-         {!r.is_current?<Text style={{color:colors.muted,fontSize:12}}>Modificada posteriormente. Aquí se muestra la asignación que tú realizaste.</Text>:null}
+         {!r.is_current?<Text style={{color:colors.muted,fontSize:13}}>Modificada posteriormente. Aquí se muestra la asignación que tú realizaste.</Text>:null}
         </View>
        </View>)}
       </View>
