@@ -4,15 +4,16 @@ import {readdirSync,readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
 
 const dir=new URL('../../supabase/migrations/',import.meta.url);
-const migration=readFileSync(new URL(readdirSync(dir).find(name=>name.endsWith('_avisos_maquinaria_solo_faltantes.sql')),dir),'utf8');
+const load=suffix=>readFileSync(new URL(readdirSync(dir).find(name=>name.endsWith(suffix)),dir),'utf8');
+const migration=load('_avisos_maquinaria_solo_faltantes.sql')+'\n'+load('_avisos_maquinaria_correo_regla_original.sql');
 
 test('SQL: avisos de maquinaria solo por faltantes, con desfase en días hábiles',async t=>{
  const db=new PGlite();
  try{
-  await db.exec(`create schema private;create role anon;create role authenticated;create role service_role;
+  await db.exec(`create schema private;create schema auth;create table auth.users(id uuid primary key,deleted_at timestamptz,banned_until timestamptz);create role anon;create role authenticated;create role service_role;
    create table obras(id int primary key,empresa text,nombre text,estado text default 'Activa',fecha_termino_real date);
    create table roles(id int primary key,empresa text,nombre text,rol_base text,archivado boolean default false);
-   create table usuarios(id int primary key,empresa text,usuario text,rol text,rol_base text,obras text,auth_user_id uuid);
+   create table usuarios(id int primary key,empresa text,usuario text,rol text,rol_base text,obras text,auth_user_id uuid,correo text,nombre text);
    create table role_notifications(empresa text,role_id int,settings jsonb,updated_at timestamptz,primary key(empresa,role_id));
    create table inventario_maquinaria(id int primary key,empresa text,patente text,tipo text,obra_nombre text,fecha_asig date,created_at timestamptz default now(),reporte_obligatorio boolean default false,checklist_obligatorio boolean default false,obligaciones_desde date,checklist_formulario_id int);
    create table maquinaria_periodos_costo(empresa text,equipo_id int,obra_id int,desde date,hasta date);
@@ -36,14 +37,23 @@ test('SQL: avisos de maquinaria solo por faltantes, con desfase en días hábile
     join private.equipment_pending_rows(p_day) p on p.empresa=u.empresa$$;
    insert into obras(id,empresa,nombre) values(1,'A','Asturias');
    insert into roles(id,empresa,nombre,rol_base) values(1,'A','Administrador de Empresa','Administrador Empresa'),(2,'A','Supervisor','Personalizado');
-   insert into usuarios values(1,'A','admin','Administrador de Empresa',null,'todas','00000000-0000-0000-0000-000000000001'),(2,'A','sup','Supervisor',null,'Asturias',null);
-   insert into role_notifications values('A',1,'{"maquinaria_reporte_pendiente":{"email":true,"web":false,"mobile":false}}',now()),('A',2,'{"maquinaria_reporte_pendiente":{"email":true,"web":false,"mobile":false}}',now());
+   insert into auth.users(id) values('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002');
+   insert into usuarios values(1,'A','admin','Administrador de Empresa',null,'todas','00000000-0000-0000-0000-000000000001','admin@example.test','Admin'),(2,'A','sup','Supervisor',null,'Asturias','00000000-0000-0000-0000-000000000002','sup@example.test','Sup');
+   insert into role_notifications values('A',1,'{"maquinaria_reporte_pendiente":{"email":true,"web":false,"mobile":false,"works":"all","equipment":"all"}}',now()),('A',2,'{"maquinaria_reporte_pendiente":{"email":true,"web":false,"mobile":false,"works":"assigned","equipment":"all"}}',now());
    insert into prevencion_formularios values(1,'A','[]');
    insert into inventario_maquinaria(id,empresa,patente,tipo,obra_nombre,fecha_asig,reporte_obligatorio,checklist_obligatorio,obligaciones_desde) values(1,'A','PIL-02','Piloteadora','Asturias','2026-12-01',true,true,'2026-12-14');`);
   await db.exec(migration);
-  const pending=async day=>(await db.query('select clase,fecha::text fecha from private.equipment_pending_rows($1) order by clase,fecha',[day])).rows.map(r=>r.clase+' '+r.fecha.slice(5));
+  // La campana usa un día hábil más de desfase que el correo.
+  const pending=async day=>(await db.query('select clase,fecha::text fecha from private.equipment_pending_rows_lagged($1,2,1) order by clase,fecha',[day])).rows.map(r=>r.clase+' '+r.fecha.slice(5));
+  const mail=async day=>(await db.query('select clase,fecha::text fecha from private.equipment_pending_rows($1) order by clase,fecha',[day])).rows.map(r=>r.clase+' '+r.fecha.slice(5));
 
-  await t.test('el checklist se reclama al día hábil siguiente y el reporte a los dos días hábiles',async()=>{
+  await t.test('el correo conserva su regla: reportes hasta ayer y checklist hasta hoy',async()=>{
+   assert.deepEqual(await mail('2026-12-14'),['Checklist 12-14']);
+   assert.deepEqual(await mail('2026-12-15'),['Checklist 12-14','Checklist 12-15','Reporte 12-14']);
+   // Lunes 21: el reporte del viernes ya cuenta, igual que antes.
+   const monday=await mail('2026-12-21');assert.ok(monday.includes('Reporte 12-18'));assert.ok(monday.includes('Checklist 12-21'));assert.ok(!monday.includes('Reporte 12-21'));
+  });
+  await t.test('en la campana el checklist se reclama al día hábil siguiente y el reporte a los dos días hábiles',async()=>{
    // Semana del lunes 14 al viernes 18 de diciembre de 2026, sin ningún registro.
    assert.deepEqual(await pending('2026-12-14'),[]);
    assert.deepEqual(await pending('2026-12-15'),['Checklist 12-14']);
@@ -72,7 +82,10 @@ test('SQL: avisos de maquinaria solo por faltantes, con desfase en días hábile
   await t.test('la campana de faltantes se activa solo para el administrador y dice qué falta',async()=>{
    const web=(await db.query("select role_id,settings->'maquinaria_reporte_pendiente'->>'web' web from role_notifications order by role_id")).rows;
    assert.deepEqual(web,[{role_id:1,web:'true'},{role_id:2,web:'false'}]);
-   await db.query("select private.collect_equipment_pending_mail('2026-12-16T14:00:00Z')");
+   const jobs=(await db.query("select private.collect_equipment_pending_mail('2026-12-16T14:00:00Z') jobs")).rows[0].jobs;
+   // El correo del mismo día incluye además el reporte de ayer y el checklist de hoy.
+   const sent=jobs.find(j=>j.recipient==='admin@example.test').payload.items.map(i=>i.clase+' '+i.fecha.slice(5)).sort();
+   assert.deepEqual(sent,['Checklist 12-14','Checklist 12-15','Checklist 12-16','Reporte 12-14','Reporte 12-15']);
    const notices=(await db.query('select usuario_id,payload from private.equipment_pending_platform')).rows;
    assert.equal(notices.length,1);assert.equal(notices[0].usuario_id,1);
    assert.equal(notices[0].payload.detalle,'Falta reporte del 14-12. Falta checklist del 14-12, 15-12.');
