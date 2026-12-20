@@ -85,7 +85,7 @@ try{for(const width of [1440,390]){
  assert.equal(await saved.count(),1,'No accumulated panels after ten tab changes');
  await saved.getByText('Mostrando 2 de 2 pilas guardadas.').waitFor();
  assert.equal(await saved.locator('tbody tr').count(),2);
- await saved.getByLabel('Filtrar por frente').selectOption('TORRE A');
+ await saved.getByLabel('Filtrar por estructura').selectOption('TORRE A');
  assert.equal(await saved.locator('tbody tr').count(),1);
  await saved.getByLabel('Buscar pila').fill('99999');
  await saved.getByText('No hay pilas que coincidan con los filtros.').waitFor();

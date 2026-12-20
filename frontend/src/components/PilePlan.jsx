@@ -20,15 +20,22 @@ function radius(points){
  for(let i=0;i<points.length&&nearest>2;i++)for(let j=i+1;j<points.length;j++){const d=Math.hypot(points[i].x-points[j].x,points[i].y-points[j].y);if(d>0&&d<nearest)nearest=d;}
  return Math.max(1.2,Math.min(base,nearest*0.42));
 }
-export default function PilePlan({elements,pickedIds=[],isTaken=e=>!!e.sesion_id,onPick,tone,label='Plano de pilas',legend=['Elegidas','Disponibles','Ya registradas'],className='max-h-[420px]'}){
- const [zoom,setZoom]=useState(1);
- const points=useMemo(()=>pileDiagram(elements,[]),[elements]);
+const frontOf=e=>e.frente||'Sin frente';
+export default function PilePlan({elements,pickedIds=[],isTaken=e=>!!e.sesion_id,onPick,tone,label='Plano de pilas',legend=['Elegidas','Disponibles','Ya registradas'],className='max-h-[420px]',front,onFront}){
+ const [zoom,setZoom]=useState(1),[ownFront,setOwnFront]=useState('');
+ // Drawing one structure at a time rescales the plan to it, so its piles come out larger.
+ const fronts=useMemo(()=>[...new Set(elements.map(frontOf))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true})),[elements]);
+ const current=fronts.includes(front??ownFront)?(front??ownFront):'';
+ const setFront=value=>{setZoom(1);setOwnFront(value);onFront?.(value);};
+ const points=useMemo(()=>pileDiagram(current?elements.filter(e=>frontOf(e)===current):elements,[]),[elements,current]);
  const r=useMemo(()=>radius(points),[points]);
  if(!points.length)return <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Las pilas de esta partida no tienen coordenadas para dibujar el plano. Agrégalas por número.</p>;
  const picked=new Set(pickedIds);
  const entries=tone?legend:[['picked',legend[0]],['idle',legend[1]],['mute',legend[2]]];
  const numbered=r*zoom>=8,dense=r<6;
  return <div className="space-y-2">
+  {fronts.length>1&&(fronts.length<=5?<div role="group" aria-label="Estructura del plano" className="flex flex-wrap gap-1.5">{[['','Todas'],...fronts.map(f=>[f,f])].map(([value,text])=><button type="button" key={value} aria-pressed={current===value} onClick={()=>setFront(value)} className={`rounded-full border px-3 py-1 text-[11px] font-bold cursor-pointer ${current===value?'border-blue-900 bg-blue-900 text-white':'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'}`}>{text}<span className="ml-1 font-normal opacity-80">{value?elements.filter(e=>frontOf(e)===value).length:elements.length}</span></button>)}</div>
+   :<label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Estructura del plano<select aria-label="Estructura del plano" className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal normal-case tracking-normal text-slate-900" value={current} onChange={e=>setFront(e.target.value)}><option value="">Todas las estructuras ({elements.length})</option>{fronts.map(f=><option key={f} value={f}>{f} ({elements.filter(e=>frontOf(e)===f).length})</option>)}</select></label>)}
   <div className="relative">
    <div className={`${className} overflow-auto rounded-xl border border-slate-200 bg-slate-50`}>
     <svg viewBox="0 0 600 400" role="group" aria-label={label} className={zoom===1?`${className} w-full`:'max-w-none'} style={zoom===1?undefined:{width:`${zoom*100}%`}}>
