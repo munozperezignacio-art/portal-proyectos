@@ -152,7 +152,7 @@ las imprime.
 El cierre va en dos pasos, porque las reglas por fila no pueden ocultar columnas
 y la tabla la leen la web y la aplicación móvil ya instaladas.
 
-**Paso 1 (migración `20261220030000_remuneraciones_lectura_autorizada`).** No
+**Paso 1 (migración `20261220021914_remuneraciones_lectura_autorizada`).** No
 quita nada. Crea dos vistas `security_invoker` y deja de pedir `select('*')` a
 la tabla desde las pantallas que no muestran sueldos:
 
