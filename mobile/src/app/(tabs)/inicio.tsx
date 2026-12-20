@@ -12,6 +12,7 @@ import { AppearanceSettings } from '@/components/AppearanceSettings';
 import { UpdateRecommendation, UpdateSettings } from '@/components/AppUpdates';
 import { useAppUpdates } from '@/lib/useAppUpdates';
 import { BuildVersion } from '@/components/BuildVersion';
+import { TodayStatus } from '@/components/TodayStatus';
 
 import { can, canUse } from '@/lib/types';
 import { fetchNotificationInbox } from '@/lib/notifications';
@@ -62,7 +63,7 @@ export default function Home() {
       { text: 'Activar', onPress: () => void setBiometricEnabled(true) },
     ]);
   }, [biometricOfferPending, dismissBiometricOffer, setBiometricEnabled]);
-  useEffect(() => { if (profile) void fetchNotificationInbox(profile.id).then(rows => setUnread(rows.filter(row => !row.leida_at).length)).catch(() => undefined); }, [profile]);
+  useFocusEffect(useCallback(() => { if (profile) void fetchNotificationInbox(profile.id).then(rows => setUnread(rows.filter(row => !row.leida_at).length)).catch(() => undefined); }, [profile]));
   return <Screen>
     <View style={s.brandRow}>
       <Text style={s.brand} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>OBRAXIS</Text>
@@ -76,6 +77,7 @@ export default function Home() {
     </View>
     <View><Text style={s.greeting}>Hola, {profile?.nombre || profile?.usuario}</Text><Text style={s.greetingText}>Tu espacio de trabajo en terreno.</Text></View>
     <View style={s.company}><View style={s.companyIcon}><Ionicons name="business-outline" size={21} color={colors.blue}/></View><View style={s.flex}><Text style={s.companyName}>{profile?.empresa}</Text><Text style={s.companyRole}>{profile?.cargo || profile?.rol || 'Usuario'}</Text></View></View>
+    <TodayStatus unread={unread}/>
     <UpdateRecommendation updates={updates}/>
     <Text accessibilityRole="header" style={s.sectionTitle}>Accesos de trabajo</Text>
     <View style={s.moduleGrid}>{modules.filter(item => visible(item[4])).map(item => <View style={s.gridItem} key={item[0]}><Card onPress={() => router.push(item[3] as never)}><View style={s.moduleTop}><View style={s.moduleIcon}><Ionicons name={item[2]} size={22} color={colors.blue}/></View><Ionicons name="arrow-forward-outline" size={17} color={colors.muted}/></View><Text style={s.moduleTitle}>{item[0]}</Text><Text numberOfLines={2} style={[s.moduleText,{minHeight:36}]}>{item[1]}</Text></Card></View>)}{modules.filter(item => visible(item[4])).length % 2 === 1 && <View style={s.gridItem}/>}</View>
