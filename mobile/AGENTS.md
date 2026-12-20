@@ -15,6 +15,10 @@
   estructura y botón de acceso en la pestaña Avance (`ProgressActivities.tsx`,
   `ShareDailyProgress.tsx`, `WorkPartReports.tsx`, `lib/progressShare.mjs`). La web
   ya usa el mensaje nuevo; las APK anteriores siguen enviando el formato antiguo.
+- Incluir las mejoras visuales para terreno (20-12-2026, versión 1.0.21): letra mínima
+  de 12-13 px, texto secundario más oscuro, botones de al menos 44 px e Inicio con
+  resumen de conexión, registros por enviar y avisos (`TodayStatus.tsx`,
+  `lib/todayStatus.mjs`).
 
 ## Proceso de publicación
 

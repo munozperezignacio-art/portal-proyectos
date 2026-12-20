@@ -44,5 +44,5 @@ export default function Works() {
     })}
   </Screen>;
 }
-const createStyles = (colors: ThemeColors) => StyleSheet.create({count:{fontSize:12,color:colors.muted},top:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},workIcon:{width:38,height:38,borderRadius:10,backgroundColor:colors.blueSoft,alignItems:'center',justifyContent:'center'},heading:{flexDirection:'row',alignItems:'center',gap:12},description:{flex:1,minWidth:0,gap:6},name:{fontSize:16,lineHeight:23,fontWeight:'600',color:colors.ink},meta:{fontSize:13,lineHeight:20,color:colors.muted}});
+const createStyles = (colors: ThemeColors) => StyleSheet.create({count:{fontSize:13,color:colors.muted},top:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},workIcon:{width:38,height:38,borderRadius:10,backgroundColor:colors.blueSoft,alignItems:'center',justifyContent:'center'},heading:{flexDirection:'row',alignItems:'center',gap:12},description:{flex:1,minWidth:0,gap:6},name:{fontSize:16,lineHeight:23,fontWeight:'600',color:colors.ink},meta:{fontSize:13,lineHeight:20,color:colors.muted}});
 

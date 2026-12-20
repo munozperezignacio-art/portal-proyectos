@@ -173,14 +173,14 @@ export default function SubcontractDetail() {
 }
 const createStyles = (colors:ThemeColors) => StyleSheet.create({
   back: { flexDirection: "row", alignItems: "center", gap: 7 },
-  backText: { fontSize: 12, fontWeight: "800", color: colors.ink },
+  backText: { fontSize: 13, fontWeight: "800", color: colors.ink },
   top: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
   name: { fontSize: 14, fontWeight: "900", color: colors.ink },
-  meta: { fontSize:12, color: colors.muted, lineHeight:18 },
-  date: { fontSize:12, fontWeight: "800", color: colors.muted },
+  meta: { fontSize:13, color: colors.muted, lineHeight:18 },
+  date: { fontSize:13, fontWeight: "800", color: colors.muted },
   metric: { fontSize: 23, fontWeight: "900", color: colors.green },
 });

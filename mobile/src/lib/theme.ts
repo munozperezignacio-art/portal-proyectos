@@ -1,6 +1,6 @@
 export const lightColors = {
   navy: '#172554', blue: '#1E3A8A', orange: '#C65D12', green: '#16734B',
-  red: '#B4233F', amber: '#985B0C', ink: '#0F172A', muted: '#64748B',
+  red: '#B4233F', amber: '#985B0C', ink: '#0F172A', muted: '#526079',
   line: '#E2E8F0', soft: '#F8FAFC', white: '#FFFFFF',
   blueSoft: '#EFF6FF', greenSoft: '#ECFDF5', amberSoft: '#FFFBEB', redSoft: '#FFF1F2',
   surface: '#FFFFFF', primary: '#1E3A8A', onPrimary: '#FFFFFF', danger: '#B4233F', success: '#16734B',
