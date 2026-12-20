@@ -7,6 +7,10 @@ import {progressShareFiles,downloadProgressDiagrams} from '../utils/progressShar
 const input='w-full min-w-0 rounded-xl border border-slate-300 bg-white p-2.5 text-sm text-slate-800 focus:border-blue-800 focus:ring-2 focus:ring-blue-100';
 const norm=s=>String(s||'').trim().toLocaleLowerCase();
 const loadReport=async id=>{const {data,error}=await supabase.rpc('report_progress_activities',{p_report:id});if(error)throw error;return {...data,reportId:id};};
+// Hora en formato 24 horas, sin AM/PM: se escriben solo los números (1430 queda 14:30).
+const typedTime=value=>{const d=String(value).replace(/\D/g,'').slice(0,4);return d.length>2?d.slice(0,2)+':'+d.slice(2):d;};
+const finishedTime=value=>{const d=String(value).replace(/\D/g,'');const full=d.length===1?'0'+d+'00':d.length===2?d+'00':d.length===3?'0'+d:d;return full.length===4?full.slice(0,2)+':'+full.slice(2):'';};
+function TimeField({label,value,disabled,onChange}){return <input aria-label={label} type="text" inputMode="numeric" autoComplete="off" placeholder="00:00" maxLength={5} value={value} disabled={disabled} className={input+' font-mono'} onChange={e=>onChange(typedTime(e.target.value))} onBlur={e=>{const done=finishedTime(e.target.value);if(done!==value)onChange(done);}}/>;}
 // Muestra *negritas* como llegarán a WhatsApp.
 function Preview({text}){return <div className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-sm text-slate-800">{text.split(/\*([^*\n]+)\*/).map((part,i)=>i%2?<strong key={i}>{part}</strong>:part)}</div>;}
 
@@ -76,12 +80,12 @@ export default function ProgressActivities({work,date,reportId=null,reports=[],p
  const total=totalMinutes(rows);
  return <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
   <h4 className="font-bold text-blue-950">Actividades del día · {date.split('-').reverse().join('-')}</h4>
-  <p className="text-xs text-slate-500">{draft?'Anota qué se hizo y a qué hora. Se guardan junto con el reporte.':'Un solo registro para toda la jornada, sin importar desde qué reporte se abra.'}</p>
+  <p className="text-xs text-slate-500">{draft?'Anota qué se hizo y a qué hora, en formato 24 horas. Se guardan junto con el reporte.':'Un solo registro para toda la jornada. Horas en formato 24 horas: escribe 1430 para 14:30.'}</p>
   {busy&&<p role="status">Cargando…</p>}
   <datalist id={list}>{partOptions.map(p=><option key={'p'+p.id} value={p.partida}/>)}{meta?.catalog.filter(c=>!partOptions.some(p=>norm(p.partida)===norm(c.nombre))).map(c=><option key={c.nombre} value={c.nombre}/>)}</datalist>
   {rows.map((r,i)=>{const locked=!canEdit||(draft&&r.report_id!=null),bad=showIssue(i);return <div key={i} className={`grid gap-2 rounded-xl border p-3 sm:grid-cols-[110px_110px_1fr_auto] ${bad?'border-red-300 bg-red-50':'border-slate-200 bg-slate-50'}`}>
-   <label className="text-xs font-semibold">Inicio<input aria-label={`Inicio ${i+1}`} type="time" value={r.inicio} disabled={locked} className={input} onChange={e=>update(i,{inicio:e.target.value})}/></label>
-   <label className="text-xs font-semibold">Término<input aria-label={`Término ${i+1}`} type="time" value={r.termino} disabled={locked} className={input} onChange={e=>update(i,{termino:e.target.value})}/></label>
+   <label className="text-xs font-semibold">Inicio<TimeField label={`Inicio ${i+1}`} value={r.inicio} disabled={locked} onChange={v=>update(i,{inicio:v})}/></label>
+   <label className="text-xs font-semibold">Término<TimeField label={`Término ${i+1}`} value={r.termino} disabled={locked} onChange={v=>update(i,{termino:v})}/></label>
    <div className="space-y-1"><label className="text-xs font-semibold">Actividad<input aria-label={`Actividad ${i+1}`} list={list} maxLength={300} placeholder="Escribe o elige. Ej.: Charla y HCR" className={input} disabled={locked} value={r.actividad} onChange={e=>rename(i,e.target.value)}/></label>
     {bad?<p role="alert" className="text-xs font-semibold text-red-800">{issues[i]}</p>:<p className="text-xs text-slate-500">{activityMinutes(r)>0?durationText(activityMinutes(r)):'Completa el horario'}{r.partida_id?' · Partida de la obra':''}</p>}</div>
    <button type="button" disabled={locked} aria-label={`Quitar actividad ${i+1}`} className="self-center rounded-lg p-2 text-red-700 hover:bg-red-50 disabled:opacity-40" onClick={()=>change(rows.filter((_,j)=>j!==i))}><Trash2 size={18}/></button>

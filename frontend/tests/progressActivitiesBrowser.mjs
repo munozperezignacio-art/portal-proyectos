@@ -9,6 +9,8 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.CH
  const rows=[['08:00','08:30','Charla y HCR'],['08:30','13:00','Pilas de grava'],['13:00','14:00','Almuerzo'],['14:00','18:00','Pilas de grava']];
  for(let i=0;i<rows.length;i++){await page.getByRole('button',{name:'Agregar actividad',exact:true}).click();if(i)assert.equal(await page.getByLabel(`Inicio ${i+1}`,{exact:true}).inputValue(),rows[i-1][1]);await page.getByLabel(`Inicio ${i+1}`,{exact:true}).fill(rows[i][0]);await page.getByLabel(`Término ${i+1}`,{exact:true}).fill(rows[i][1]);await page.getByLabel(`Actividad ${i+1}`,{exact:true}).fill(rows[i][2]);}
  await page.getByText('Total registrado: 10 h').waitFor();await page.getByText('4 h 30 min · Partida de la obra').waitFor();
+ // Formato 24 horas sin AM/PM: basta escribir los números.
+ await page.getByLabel('Término 4',{exact:true}).fill('1800');assert.equal(await page.getByLabel('Término 4',{exact:true}).inputValue(),'18:00');await page.getByLabel('Término 4',{exact:true}).fill('18');await page.getByLabel('Actividad 4',{exact:true}).focus();assert.equal(await page.getByLabel('Término 4',{exact:true}).inputValue(),'18:00');
  // Cerrar con cambios avisa en vez de perderlos.
  await page.keyboard.press('Escape');await page.getByText('Tienes actividades sin guardar.').waitFor();await page.getByRole('button',{name:'Seguir editando'}).click();assert.equal(await page.getByLabel('Inicio 4',{exact:true}).inputValue(),'14:00');
  // Un solo paso: guarda y abre WhatsApp.
