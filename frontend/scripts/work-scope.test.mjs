@@ -7,7 +7,7 @@ import { securityDatabase, asUser, actorId } from './security-db.mjs';
 // (usuarios.obras). La base debe aplicar el mismo alcance: una fila ligada a una
 // obra no asignada no se lee ni se modifica consultando la base directamente.
 const roleMigration = new URL('../../supabase/migrations/20261220000527_cerrar_acceso_directo_reglas.sql', import.meta.url);
-const scopeMigration = new URL('../../supabase/migrations/20261220020000_alcance_por_obra.sql', import.meta.url);
+const scopeMigration = new URL('../../supabase/migrations/20261220021832_alcance_por_obra.sql', import.meta.url);
 
 const slice = (sql, name) => sql.slice(sql.indexOf(`-- >>> ${name}`), sql.indexOf(`-- <<< ${name}`));
 const tableRows = sql => [...slice(sql, 'alcance por obra: reglas').matchAll(/^\s+'([a-z_]+)\|([a-z_]+)\|([ni])\|([^|']*)\|([^|']*)(?:\|[^|']*)?'/gm)]
