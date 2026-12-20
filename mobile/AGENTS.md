@@ -10,6 +10,11 @@
   del día anterior y permitir volver a revisar o confirmar el envío.
 - La web y el QR ya recibieron esta mejora; su distribución en Android queda
   pendiente de compilar, probar y publicar mediante el proceso indicado abajo.
+- Incluir también el "Reporte del día" (20-12-2026): actividades por hora unificadas
+  por fecha, selector de hora rápido, mensaje de WhatsApp nuevo con avance por
+  estructura y botón de acceso en la pestaña Avance (`ProgressActivities.tsx`,
+  `ShareDailyProgress.tsx`, `WorkPartReports.tsx`, `lib/progressShare.mjs`). La web
+  ya usa el mensaje nuevo; las APK anteriores siguen enviando el formato antiguo.
 
 ## Proceso de publicación
 

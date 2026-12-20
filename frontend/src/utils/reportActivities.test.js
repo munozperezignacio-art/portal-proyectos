@@ -1,8 +1,16 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {PGlite} from '@electric-sql/pglite';import {progressShareMessage} from './progressShare.mjs';
-test('web and APK share the exact template with two decimals and historical totals',()=>{
+import {test} from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {PGlite} from '@electric-sql/pglite';import {progressShareMessage,structureTotals,greeting} from './progressShare.mjs';
+test('web and APK share the exact template: compact lines, structures and greeting by hour',()=>{
  assert.equal(readFileSync(new URL('./progressShare.mjs',import.meta.url),'utf8').replace(/\r/g,''),readFileSync(new URL('../../../mobile/src/lib/progressShare.mjs',import.meta.url),'utf8').replace(/\r/g,''));
+ const rows=[{inicio:'08:00',termino:'18:00',actividad:'Pilas',partida_id:10}];
  const entries=[{part:{partida:'Pilas',cantidad:300,unidad:'UND'},history:[{fecha:'2026-11-19',cantidad:10},{fecha:'2026-11-20',cantidad:16},{fecha:'2026-11-21',cantidad:500}]}];
- const text=progressShareMessage('Lonco','2026-11-20','- 08:00 - 18:00 Pilas',entries,'Normal');for(const v of ['Avance del día: 5,33 %','Avance acumulado: 8,67 %','Total unidades ejecutadas día: 16,00 UND','Pendiente de instalación: 274,00 UND','Total partida: 300,00 UND','Observaciones\nNormal','Que tengas un buen día,'])assert.ok(text.includes(v),v);
+ const text=progressShareMessage('Lonco','2026-11-20',rows,entries,'Normal',{sender:'Ana',now:new Date('2026-11-20T21:00:00Z')});
+ for(const v of ['Buenas tardes. Reporte de avance del *20-11-2026*, obra *Lonco*.','*Actividades del día* (10 h)\n08:00 a 18:00 · Pilas (10 h)','*Pilas*: 16 UND hoy (5,33 %)\nAcumulado 26 de 300 UND (8,67 %) · Faltan 274 UND','*Observaciones*\nNormal','Saludos, Ana'])assert.ok(text.includes(v),v);
+ assert.equal(greeting(new Date('2026-11-20T12:00:00Z')),'Buenos días');assert.equal(greeting(new Date('2026-11-21T01:00:00Z')),'Buenas noches');
+ assert.ok(progressShareMessage('Lonco','2026-11-20',rows,[{part:{partida:'Moldaje',unidad:'m2'},history:[{fecha:'2026-11-20',cantidad:4.5}]}]).includes('*Moldaje*: 4,5 m2 hoy\nAcumulado 4,5 m2 · Sin base presupuestada'));
+ const byFront=[{part:{id:10,partida:'Pilas',cantidad:300,unidad:'UND'},history:[{fecha:'2026-11-19',cantidad:22,frente:'Edificio A'},{fecha:'2026-11-20',cantidad:18,frente:'Edificio A'},{fecha:'2026-11-20',cantidad:7,frente:'Edificio B'},{fecha:'2026-11-18',cantidad:5,frente:'Edificio C'}]}];
+ const structures=structureTotals([...Array(120).fill({partida_id:10,frente:'Edificio A'}),...Array(180).fill({partida_id:10,frente:'Edificio B'})]);
+ assert.ok(progressShareMessage('Lonco','2026-11-20',rows,byFront,'',{structures}).includes('*Pilas*: 25 UND hoy (8,33 %)\n- Edificio A: 18 UND hoy · acumulado 40 de 120 UND (33,33 %)\n- Edificio B: 7 UND hoy · acumulado 7 de 180 UND (3,89 %)\nTotal proyecto: 52 de 300 UND (17,33 %) · Faltan 248 UND'));
+ assert.ok(progressShareMessage('Lonco','2026-11-20',rows,byFront,'').includes('- Edificio A: 18 UND hoy · acumulado 40 UND\n'));
 });
 test('activities are isolated between two reports of the same work and day',async()=>{
  const db=new PGlite();try{
