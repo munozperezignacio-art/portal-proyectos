@@ -35,3 +35,12 @@ export function pushEnabled(delivery) {
   const rule = delivery.notificaciones_reglas;
   return rule ? Boolean(rule.activa && rule.canal_push) : delivery.payload?.push_enabled === true;
 }
+
+// A phone only gets push for events created after it was registered: a reinstall or a new
+// phone creates a new device row and must not receive the last days of history at once.
+export function createdAfterRegistration(delivery, device) {
+  const registered = Date.parse(device?.created_at ?? '');
+  const created = Date.parse(delivery?.created_at ?? '');
+  if (!Number.isFinite(registered)) return true;
+  return Number.isFinite(created) && created >= registered;
+}

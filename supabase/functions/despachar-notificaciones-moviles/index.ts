@@ -2,7 +2,7 @@ import {dispatchRoleEmails} from '../_shared/roleNotificationEmails.ts';
 import {enrichNotification} from '../_shared/notificationContext.mjs';
 import {notificationText} from '../_shared/notificationText.mjs';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
-import { notificationRecipient, pushEnabled } from "../_shared/notificationRecipients.mjs";
+import { createdAfterRegistration, notificationRecipient, pushEnabled } from "../_shared/notificationRecipients.mjs";
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 Deno.serve(async req => {
   try {
@@ -49,6 +49,8 @@ Deno.serve(async req => {
         const { devices, profileMap } = audience;
         for (const device of devices) {
           if (deactivated.has(device.id) || claimed.has(delivery.id + ":" + device.id)) continue;
+          // History from before this phone was registered stays in the in-app inbox only.
+          if (!createdAfterRegistration(delivery, device)) continue;
           const profile: any = profileMap.get(String(device.perfil_id));
           if (!profile || profile.auth_user_id !== device.auth_user_id || !notificationRecipient(delivery, profile)) continue;
           // The unique key reserves the send BEFORE contacting Expo, including concurrent workers.
