@@ -10,6 +10,9 @@ Implementación local, noviembre 2026. No generar ni publicar APK sin nueva auto
   centros y opciones vinculadas. El catálogo se descarga automáticamente al iniciar,
   volver a primer plano, entrar al listado o recuperar conexión, solo si pasaron
   24 horas desde el último intento. La marca persiste por empresa/usuario.
+  La descarga usa hasta cuatro solicitudes a la vez, guarda el avance cada ocho
+  formularios y conserva la copia anterior de los que fallen. Una descarga cortada
+  o incompleta se reintenta a los 10 minutos; solo una completa espera 24 horas.
   «Actualizar ahora» permite adelantar la descarga. Un fallo conserva el catálogo
   anterior y permite reintento manual; no genera consultas repetitivas.
 - Completar, fotografiar, firmar y recuperar borradores sin conexión.

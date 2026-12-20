@@ -20,6 +20,11 @@
   resumen de conexión, registros por enviar y avisos (`TodayStatus.tsx`,
   `lib/todayStatus.mjs`).
 
+- Incluir la descarga resistente de formularios sin conexión (20-12-2026): avance
+  guardado, solicitudes en paralelo, reintento a los 10 minutos y progreso visible
+  (`lib/offlineForms.mjs`, `lib/formService.ts`, `OfflineWorkForms.tsx`). La 1.0.21
+  pierde toda la descarga si se interrumpe y no reintenta en 24 horas.
+
 ## Proceso de publicación
 
 Para generar APK usa únicamente `npm run mobile:apk` desde la raíz del repositorio.
