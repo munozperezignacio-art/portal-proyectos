@@ -1,16 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { 
   LogOut, LayoutDashboard, Building2, Users, Truck, ShieldAlert, Settings, Info, Menu, X, Loader2,
-  Layers, Handshake, Receipt, Coins, ClipboardCheck, Boxes, BadgeCheck,
-  Hammer, ChevronLeft, ChevronRight, Search, Star
+  Layers, Handshake, Receipt, Coins, Boxes, BadgeCheck,
+  Hammer, ChevronLeft, ChevronRight, Award, ClipboardList, Inbox, Landmark
 } from 'lucide-react';
 import { supabase,setRolePreviewReadOnly } from './supabaseClient';
 import { getAuthenticatedProfile } from './utils/auth';
+import { userDisplayName, userInitials } from './utils/notificationCenter';
 import {renameWorkScope} from './utils/projectProfile';
 import {prefetchEconomicIndicators} from './utils/economicIndicatorsCache';
 import { recoverFromStaleChunk } from './utils/staleChunkRecovery';
 import useUserPermissions from './utils/useUserPermissions';
 import RoleExplorer from './components/RoleExplorer';
+import HomeDashboard from './components/HomeDashboard';
+import {readRecent, pushRecent} from './utils/recentActivity';
 import {moduleHasViewAccess} from './utils/companyPermissions';
 import {ENEX_PENDING_PATH, canOpenPersonalFuel} from './utils/enexNavigation';
 import {moduleFromSearch, moduleUrl, moduleState, nextModuleEntry, isDashboardPath} from './utils/moduleHistory';
@@ -174,6 +177,20 @@ function App() {
   const modulePermissions=preview?.role.permisos|| (preview?{}:actualPermissions);
   const activeUserContext=useMemo(()=>!baseUserContext?null:preview?{...baseUserContext,rol:preview.role.nombre,rol_base:preview.role.rol_base||preview.role.nombre,permisos:preview.role.permisos||{},modulos:preview.nav.modulos.join(','),submenus:preview.nav.submenus.join(','),_hereda_accesos_rol:true,_rolePreview:true}:{...baseUserContext,...navigation},[baseUserContext,navigation,preview]);
 
+  // Bandeja de avisos que comparte el centro de notificaciones con la pantalla de inicio.
+  const [inboxItems, setInboxItems] = useState([]);
+  const [recents, setRecents] = useState([]);
+  // "Continuar donde quedaste": últimos módulos y obras abiertos en este navegador.
+  useEffect(() => { setRecents(readRecent(user?.id)); }, [user?.id]);
+  useEffect(() => {
+    if (!user?.id || preview || ['dashboard', 'admin', 'combustibles'].includes(currentModule)) return;
+    setRecents(pushRecent(user.id, { type: 'module', id: currentModule }));
+  }, [currentModule, user?.id, preview]);
+  useEffect(() => {
+    if (!user?.id || preview || currentModule !== 'obras' || !oxObra?.nombre) return;
+    setRecents(pushRecent(user.id, { type: 'obra', id: oxObra.nombre }));
+  }, [oxObra?.nombre, currentModule, user?.id, preview]);
+
   // Favoritos guardados en localStorage
   const [favorites, setFavorites] = useState(() => {
     const saved = localStorage.getItem('obraxis_favorites');
@@ -328,6 +345,17 @@ function App() {
     navigateTo('/');
   };
 
+  // Abrir un pendiente desde el inicio lo marca como leído, igual que desde la campana.
+  const openAttentionItem = (notification) => {
+    if (!notification.leida_at && activeUserContext?.id) {
+      setInboxItems(items => items.map(item => item.id === notification.id ? { ...item, leida_at: new Date().toISOString() } : item));
+      supabase.functions.invoke('notificaciones-moviles', { body: { action: 'read', perfil_id: activeUserContext.id, client_channel: 'web', entrega_id: notification.id } })
+        .then(() => window.dispatchEvent(new Event('obraxis:notifications')))
+        .catch(() => {});
+    }
+    openNotificationDestination(notification);
+  };
+
   const openNotificationDestination = (notification) => {
     if(notification?.payload?.has_record){setNotificationRecord(notification);return;}
     if(notification?.evento_codigo==='enex_pendiente'){setCurrentModule('combustibles');navigateTo(ENEX_PENDING_PATH);return;}
@@ -476,6 +504,7 @@ function App() {
   const allModulesList = [
     {
       id: 'obras',
+      tone: 'blue',
       title: 'Proyectos y Obras Activas',
       description: 'Control diario de producción, asistencia, maquinaria e inventario en faena.',
       icon: <Building2 className="w-5 h-5" />,
@@ -484,6 +513,7 @@ function App() {
     },
     {
       id: 'rrhh',
+      tone: 'violet',
       title: 'Recursos Humanos',
       description: 'Control de personal, asignación de trabajadores a proyectos y fichas.',
       icon: <Users className="w-5 h-5" />,
@@ -492,6 +522,7 @@ function App() {
     },
     {
       id: 'maquinaria',
+      tone: 'amber',
       title: 'Gestión de Maquinaria',
       description: 'Alta de equipos, asignación directa, disponibilidad y requerimientos.',
       icon: <Truck className="w-5 h-5" />,
@@ -500,6 +531,7 @@ function App() {
     },
     {
       id: 'prevencion',
+      tone: 'rose',
       title: 'Prevención, Calidad y Medio Ambiente',
       description: 'Reportes de seguridad, observaciones en terreno y control de incidentes.',
       icon: <ShieldAlert className="w-5 h-5" />,
@@ -508,15 +540,17 @@ function App() {
     },
     {
       id: 'formularios_capacitaciones',
+      tone: 'cyan',
       title: 'Formularios y Capacitaciones',
       sidebarTitle: 'Formularios y Capacitación',
       description: 'Gestor dinámico de formularios, listas de chequeo, charlas de seguridad y capacitaciones.',
-      icon: <ClipboardCheck className="w-5 h-5" />,
-      sidebarIcon: <ClipboardCheck className="w-4 h-4" />,
+      icon: <ClipboardList className="w-5 h-5" />,
+      sidebarIcon: <ClipboardList className="w-4 h-4" />,
       action: () => { setSelectedObraName(null); setCurrentModule('formularios_capacitaciones'); }
     },
     {
       id: 'acreditaciones',
+      tone: 'emerald',
       title: 'Acreditaciones',
       description: 'Gestión de acreditaciones de personal y maquinaria para ingreso a faenas.',
       icon: <BadgeCheck className="w-5 h-5" />,
@@ -525,14 +559,16 @@ function App() {
     },
     {
       id: 'calidad',
+      tone: 'indigo',
       title: 'Calidad Global',
       description: 'Vista corporativa de PAC, RDI y no conformidades entre todas las obras.',
-      icon: <ClipboardCheck className="w-5 h-5" />,
-      sidebarIcon: <ClipboardCheck className="w-4 h-4" />,
+      icon: <Award className="w-5 h-5" />,
+      sidebarIcon: <Award className="w-4 h-4" />,
       action: () => { setSelectedObraName(null); setCurrentModule('calidad'); }
     },
     {
       id: 'bodega',
+      tone: 'orange',
       title: 'Bodega e Inventario',
       description: 'Control de inventario, stock mínimo, entradas y salidas de herramientas.',
       icon: <Boxes className="w-5 h-5" />,
@@ -541,6 +577,7 @@ function App() {
     },
     {
       id: 'presupuestos',
+      tone: 'teal',
       title: 'Presupuestos',
       description: 'Gestión de estimaciones de costos, diagramas Gantt y recursos del proyecto.',
       icon: <Layers className="w-5 h-5" />,
@@ -549,6 +586,7 @@ function App() {
     },
     {
       id: 'clientes',
+      tone: 'sky',
       title: 'Gestión de Clientes',
       description: 'Seguimiento de relaciones comerciales, contactos y propuestas.',
       icon: <Handshake className="w-5 h-5" />,
@@ -557,14 +595,16 @@ function App() {
     },
     {
       id: 'mandante',
+      tone: 'slate',
       title: 'Gestión del Mandante',
       description: 'Control contractual para mandantes y propietarios, con empresas conectadas, portales externos y acreditaciones.',
-      icon: <Building2 className="w-5 h-5" />,
-      sidebarIcon: <Building2 className="w-4 h-4" />,
+      icon: <Landmark className="w-5 h-5" />,
+      sidebarIcon: <Landmark className="w-4 h-4" />,
       action: () => { setSelectedObraName(null); setCurrentModule('mandante'); }
     },
     {
       id: 'facturacion',
+      tone: 'green',
       title: 'Facturación Electrónica',
       description: 'Emisión de facturas electrónicas, control tributario y cobros integrados.',
       icon: <Receipt className="w-5 h-5" />,
@@ -573,6 +613,7 @@ function App() {
     },
     {
       id: 'gastos',
+      tone: 'yellow',
       title: 'Rendición de Gastos',
       description: 'Control y aprobación de rendiciones, caja chica e informes de viáticos.',
       icon: <Coins className="w-5 h-5" />,
@@ -597,10 +638,7 @@ function App() {
     }
     return true;
   });
-  visibleModules.unshift({ id: 'solicitudes', title: 'Mis solicitudes', description: 'Solicitar recursos, responder y consultar tu historial.', icon: <ClipboardCheck className="w-5 h-5"/>, sidebarIcon: <ClipboardCheck className="w-4 h-4"/>, action: () => setCurrentModule('solicitudes') });
-  const dashboardModules = visibleModules
-    .filter(module => `${module.title} ${module.description}`.toLowerCase().includes(moduleSearch.trim().toLowerCase()))
-    .sort((left, right) => Number(favorites.includes(right.id)) - Number(favorites.includes(left.id)) || left.title.localeCompare(right.title));
+  visibleModules.unshift({ id: 'solicitudes', tone: 'fuchsia', title: 'Mis solicitudes', description: 'Solicitar recursos, responder y consultar tu historial.', icon: <Inbox className="w-5 h-5"/>, sidebarIcon: <Inbox className="w-4 h-4"/>, action: () => setCurrentModule('solicitudes') });
   const canAccessAdmin=(modulosPermitidos.includes('admin') || (user.rol_base || user.rol || '').toLowerCase()==='superusuario') && moduleHasViewAccess(activeUserContext,modulePermissions,'admin');
   const personalFuelAccess = canOpenPersonalFuel(activeUserContext, Boolean(preview));
   const canAccessCurrentModule=currentModule==='dashboard' || (currentModule==='combustibles'?personalFuelAccess:currentModule==='admin'?canAccessAdmin:visibleModules.some(module=>module.id===currentModule));
@@ -665,13 +703,13 @@ function App() {
         {/* User Info Card */}
         <div className="p-4 border-b border-slate-100 flex items-center gap-3">
           <div className="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs uppercase shadow-sm">
-            {user.usuario.substring(0, 2)}
+            {userInitials(user)}
           </div>
           <div className="flex-1 overflow-hidden">
-            <h4 className="text-xs font-bold text-slate-800 truncate">{user.usuario}</h4>
+            <h4 className="text-xs font-bold text-slate-800 truncate" title={userDisplayName(user)}>{userDisplayName(user)}</h4>
             <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider truncate">{user.rol}</p>
           </div>
-          {!preview&&!mobileLayout&&<React.Suspense fallback={null}><PlatformNotificationCenter user={activeUserContext} onNavigate={openNotificationDestination}/></React.Suspense>}
+          {!preview&&!mobileLayout&&<React.Suspense fallback={null}><PlatformNotificationCenter user={activeUserContext} onNavigate={openNotificationDestination} onItems={setInboxItems}/></React.Suspense>}
         </div>
 
         {/* Menu Navigation Links */}
@@ -759,7 +797,7 @@ function App() {
             <h1 className="text-sm font-bold text-white uppercase tracking-wider">Obraxis</h1>
           </div>
           <div className="flex items-center gap-2">
-            {!preview&&mobileLayout&&<React.Suspense fallback={null}><PlatformNotificationCenter compact user={activeUserContext} onNavigate={openNotificationDestination}/></React.Suspense>}
+            {!preview&&mobileLayout&&<React.Suspense fallback={null}><PlatformNotificationCenter compact user={activeUserContext} onNavigate={openNotificationDestination} onItems={setInboxItems}/></React.Suspense>}
             <span className="text-[10px] font-bold bg-white/15 px-2.5 py-1 rounded-full uppercase">{activeUserContext?.empresa || 'Obraxis'}</span>
           </div>
         </header>
@@ -819,10 +857,10 @@ function App() {
               {/* User info */}
               <div className="p-4 border-b border-slate-100 flex items-center gap-3">
                 <div className="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs uppercase">
-                  {user.usuario.substring(0, 2)}
+                  {userInitials(user)}
                 </div>
-                <div>
-                  <h4 className="text-xs font-bold text-slate-800">{user.usuario}</h4>
+                <div className="min-w-0">
+                  <h4 className="text-xs font-bold text-slate-800 truncate">{userDisplayName(user)}</h4>
                   <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{user.rol}</p>
                 </div>
               </div>
@@ -891,55 +929,20 @@ function App() {
           {preview&&<div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><div><strong>Ver como {preview.role.nombre} · Solo lectura</strong><p className="mt-1 text-xs">Esta vista no permite crear, editar, eliminar ni enviar registros. Tu sesión sigue siendo la de administrador.</p></div><button type="button" onClick={()=>switchRole(null)} className="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-bold">Volver a mi rol</button></div>}
           <React.Suspense fallback={<ModuleLoader />}>
           {currentModule!=='dashboard' && modulePermissionsLoading ? <ModuleLoader/> : !canAccessCurrentModule ? <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950">Este módulo no está habilitado para tu empresa o perfil. <button type="button" onClick={()=>setCurrentModule('dashboard')} className="ml-2 font-bold underline">Volver al inicio</button></div> : currentModule === 'dashboard' ? (
-            <div className="space-y-6">
-                  {/* Dashboard Banner/Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-5 sm:p-6 border border-slate-200 rounded-3xl shadow-xs">
-                <div>
-                  <h2 className="text-xl font-bold text-slate-800">Módulos de Gestión</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">Selecciona un módulo para comenzar a trabajar.</p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <span className="text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 px-3 py-1.5 rounded-xl uppercase tracking-wide">
-                    Empresa: {activeUserContext?.empresa || 'Obraxis'}
-                  </span>
-                  <span className="text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 px-3 py-1.5 rounded-xl uppercase tracking-wide">
-                    Rol: {user.rol}
-                  </span>
-                </div>
-              </div>
-
-              {/* Grid de Módulos (Forma rectangular, sin imágenes) */}
-              <div className="relative max-w-xl"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={moduleSearch} onChange={event => setModuleSearch(event.target.value)} placeholder="Buscar un módulo o una tarea…" className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-800 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" /></div>
-              <p className="text-xs text-slate-500">{favorites.length ? 'Los módulos marcados con estrella aparecen primero.' : 'Marca con estrella los módulos que utilizas a diario.'}</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-                {dashboardModules.map((m) => (
-                  <div
-                    key={m.id}
-                    onClick={m.action}
-                    className="group bg-white border border-slate-250 rounded-2xl p-5 shadow-xs hover:shadow-md hover:border-primary hover:-translate-y-1 transition-all duration-300 cursor-pointer relative overflow-hidden flex items-start gap-4 min-h-[110px]"
-                  >
-                    {/* Favorito: el título reserva espacio para el botón. */}
-                    <button onClick={event => toggleFavorite(event, m.id)} title={favorites.includes(m.id) ? 'Quitar de favoritos' : 'Agregar a favoritos'} className={`absolute right-3 top-3 rounded-xl p-1.5 transition ${favorites.includes(m.id) ? 'bg-amber-100 text-amber-600' : 'text-slate-300 hover:bg-slate-100 hover:text-amber-500'}`}><Star className={`h-4 w-4 ${favorites.includes(m.id) ? 'fill-current' : ''}`} /></button>
-                    
-                    {/* Icono del Módulo */}
-                    <div className="shrink-0 p-3.5 bg-primary/10 text-primary rounded-xl group-hover:bg-primary group-hover:text-white transition-all duration-300 mt-1">
-                      {m.icon}
-                    </div>
-
-                    {/* Info del Módulo */}
-                    <div className="min-w-0 flex-1 space-y-1 pl-1">
-                      <h3 className="pr-8 text-balance break-words font-extrabold text-slate-800 text-xs tracking-wide leading-snug group-hover:text-primary transition uppercase">
-                        {m.title}
-                      </h3>
-                      <p className="text-xs text-slate-500 leading-normal">
-                        {m.description}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {!dashboardModules.length && <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">No encontramos un módulo con ese nombre. Prueba con “obras”, “seguridad” o “personal”.</div>}
-            </div>
+            <HomeDashboard
+              user={activeUserContext}
+              empresa={activeUserContext?.empresa}
+              modules={visibleModules}
+              favorites={favorites}
+              onToggleFavorite={toggleFavorite}
+              search={moduleSearch}
+              onSearch={setModuleSearch}
+              notifications={preview ? [] : inboxItems}
+              onOpenNotification={openAttentionItem}
+              onShowAllNotifications={() => window.dispatchEvent(new Event('obraxis:open-notifications'))}
+              recents={recents}
+              onOpenObra={(name) => { setSelectedObraName(name); setCurrentModule('obras'); }}
+            />
           ) : currentModule === 'solicitudes' ? (
             <Solicitudes key={`${activeUserContext.empresa}:${activeUserContext.id}`} user={activeUserContext} initialRequestId={notificationRequestId}/>
           ) : currentModule === 'obras' ? (
