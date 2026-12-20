@@ -380,7 +380,7 @@ function Personal({ user, onBack }) {
     try {
       // 1. Supabase es la fuente única de la ficha del trabajador.
       const { data: dataPers, error: errPers } = await supabase
-        .from('maestro_personal')
+        .from('maestro_personal_completo')
         .select('*')
         .eq('empresa', user?.empresa || 'Obraxis')
         .order('nombre', { ascending: true });
@@ -693,14 +693,14 @@ function Personal({ user, onBack }) {
     try {
       let savedResult = null;
       if (editingWorker) {
-        const { data: uData, error: uErr } = await supabase.from('maestro_personal').update(fullDataToSave).eq('id', editingWorker.id).select();
+        const { data: uData, error: uErr } = await supabase.from('maestro_personal').update(fullDataToSave).eq('id', editingWorker.id).select('id');
         if (uErr) throw uErr;
-        savedResult = uData ? uData[0] : { id: editingWorker.id, ...fullDataToSave };
+        savedResult = { ...editingWorker, ...fullDataToSave, id: uData?.[0]?.id ?? editingWorker.id };
         setSuccessMsg('Ficha de trabajador actualizada correctamente.');
       } else {
-        const { data: iData, error: iErr } = await supabase.from('maestro_personal').insert([fullDataToSave]).select();
+        const { data: iData, error: iErr } = await supabase.from('maestro_personal').insert([fullDataToSave]).select('id,created_at');
         if (iErr) throw iErr;
-        savedResult = iData ? iData[0] : { ...fullDataToSave };
+        savedResult = { ...fullDataToSave, ...(iData?.[0] || {}) };
         setSuccessMsg('Trabajador registrado en la Ficha Empresa con éxito.');
       }
 

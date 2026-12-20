@@ -142,6 +142,45 @@ begin
 end $$;
 ```
 
+## Remuneraciones del personal
+
+Las columnas reservadas de `maestro_personal` son `sueldo_base`, `colacion`,
+`movilizacion`, `gratificacion`, `otras_asignaciones`, `banco`, `tipo_cuenta` y
+`numero_cuenta`. `afp` y `prevision_salud` quedan legibles porque Acreditaciones
+las imprime.
+
+El cierre va en dos pasos, porque las reglas por fila no pueden ocultar columnas
+y la tabla la leen la web y la aplicación móvil ya instaladas.
+
+**Paso 1 (migración `20261220021914_remuneraciones_lectura_autorizada`).** No
+quita nada. Crea dos vistas `security_invoker` y deja de pedir `select('*')` a
+la tabla desde las pantallas que no muestran sueldos:
+
+| Vista | Entrega | A quién |
+| --- | --- | --- |
+| `maestro_personal_completo` | la fila completa | `rrhh.personal`, `rrhh.imputaciones`, `rrhh.proyeccion` o `rrhh.estadisticas` con `ver`; o `obras.sueldos.ver` sólo en las obras asignadas |
+| `maestro_personal_asignaciones` | `id`, `empresa`, `otras_asignaciones` | los anteriores, y `obras.haberes` con `crear`, `editar` o `descargar` en las obras asignadas |
+
+Personal y la ficha de obra leen los sueldos desde las vistas. Acreditaciones,
+la ficha de obra sin permiso de sueldos y la ficha de trabajador de la
+aplicación móvil piden a la tabla una lista explícita de columnas.
+
+**Paso 2 (`supabase/pendientes/ocultar_remuneraciones_columna.sql`, sin
+aplicar).** Retira a `authenticated` la lectura de la tabla y la devuelve
+columna por columna sin las reservadas. Desde ahí un `select('*')` directo a
+`maestro_personal` falla. Aplicarlo sólo cuando estén en uso la web de este
+cambio y una versión de la aplicación móvil que la incluya, porque las
+versiones anteriores piden `*` y dejarían de cargar el personal.
+
+Al agregar una columna a `maestro_personal`: recrear las dos funciones
+`private.maestro_personal_*` y sus vistas (devuelven el tipo de la tabla), y
+después del paso 2 agregar la columna al `grant select (...)` si no es
+reservada.
+
+Límite conocido: la escritura de estas columnas sigue dependiendo de las reglas
+por fila de la tabla (empresa y rol). Quien puede editar la ficha de un
+trabajador puede cambiar su sueldo aunque no lo vea.
+
 ## Cómo revertir sólo la capa de rol
 
 Las reglas de rol son adicionales. Quitarlas devuelve la base al control por
