@@ -142,6 +142,77 @@ begin
 end $$;
 ```
 
+## Remuneraciones del personal
+
+Las columnas reservadas de `maestro_personal` son `sueldo_base`, `colacion`,
+`movilizacion`, `gratificacion`, `otras_asignaciones`, `banco`, `tipo_cuenta` y
+`numero_cuenta`. `afp` y `prevision_salud` quedan legibles porque Acreditaciones
+las imprime.
+
+El cierre va en dos pasos, porque las reglas por fila no pueden ocultar columnas
+y la tabla la leen la web y la aplicación móvil ya instaladas.
+
+**Paso 1 (migración `20261220021914_remuneraciones_lectura_autorizada`).** No
+quita nada. Crea dos vistas `security_invoker` y deja de pedir `select('*')` a
+la tabla desde las pantallas que no muestran sueldos:
+
+| Vista | Entrega | A quién |
+| --- | --- | --- |
+| `maestro_personal_completo` | la fila completa | `rrhh.personal`, `rrhh.imputaciones`, `rrhh.proyeccion` o `rrhh.estadisticas` con `ver`; o `obras.sueldos.ver` sólo en las obras asignadas |
+| `maestro_personal_asignaciones` | `id`, `empresa`, `otras_asignaciones` | los anteriores, y `obras.haberes` con `crear`, `editar` o `descargar` en las obras asignadas |
+
+Personal y la ficha de obra leen los sueldos desde las vistas. Acreditaciones,
+la ficha de obra sin permiso de sueldos y la ficha de trabajador de la
+aplicación móvil piden a la tabla una lista explícita de columnas.
+
+**Paso 2 (`supabase/pendientes/ocultar_remuneraciones_columna.sql`, sin
+aplicar).** Retira a `authenticated` la lectura de la tabla y la devuelve
+columna por columna sin las reservadas. Desde ahí un `select('*')` directo a
+`maestro_personal` falla. Aplicarlo sólo cuando estén en uso la web de este
+cambio y una versión de la aplicación móvil que la incluya, porque las
+versiones anteriores piden `*` y dejarían de cargar el personal.
+
+Al agregar una columna a `maestro_personal`: recrear las dos funciones
+`private.maestro_personal_*` y sus vistas (devuelven el tipo de la tabla), y
+después del paso 2 agregar la columna al `grant select (...)` si no es
+reservada.
+
+Límite conocido: la escritura de estas columnas sigue dependiendo de las reglas
+por fila de la tabla (empresa y rol). Quien puede editar la ficha de un
+trabajador puede cambiar su sueldo aunque no lo vea.
+
+## Gestión del Mandante y configuración de correos
+
+La migración `20261220022200_rol_mandante_y_correos` agrega la capa de rol a las
+tablas que habían quedado sólo con la regla de empresa:
+
+| Tablas | Lectura | Escritura |
+| --- | --- | --- |
+| `mandante_*` (13 tablas) | `ver` en `mandante.proyectos`, `mandante.contratos` o `mandante.acreditaciones` | permiso de escritura en esos menús |
+| `config_correos` | cualquier usuario de la empresa | permiso de escritura en `admin.usuarios`, `admin.permisos`, `prevencion.registros` o `prevencion.procedimientos` |
+
+Las funciones `informes-mandante`, `sincronizar-mandante` y
+`recordatorios-mandante` operan con la llave de servicio y antes sólo comparaban
+la empresa. Ahora leen el contrato (o las obligaciones) con la sesión del
+usuario, así que valen las mismas reglas de la base. El camino automático con
+credencial de cron no cambia. Hay que desplegarlas después de aplicar la
+migración.
+
+Revisión de las demás funciones (38 en total): las que reciben una sesión
+verifican empresa y permiso antes de usar la llave de servicio; `copiloto-obra`
+verifica además la obra asignada; las públicas exigen un token del enlace o una
+credencial de cron. `ox-modulos` responde por módulo con conteos de toda la
+empresa, sin alcance por obra.
+
+Quedan sólo con la regla de empresa, a propósito:
+
+- Las tablas compartidas con empresas colaboradoras (`contratos_colaborativos*`,
+  `colaboraciones_obra`, `subcontrato_asistencia`, `subcontrato_avances`,
+  `subcontrato_estados_pago`): la colaboradora escribe sin tener el módulo de
+  Obras y una regla de rol la dejaría fuera.
+- `prevencion_cumplimiento_registros` y `prevencion_capacitaciones_intentos`:
+  las llena cualquier trabajador desde la aplicación móvil.
+
 ## Cómo revertir sólo la capa de rol
 
 Las reglas de rol son adicionales. Quitarlas devuelve la base al control por

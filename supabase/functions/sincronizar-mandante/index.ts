@@ -27,13 +27,14 @@ Deno.serve(async req=>{
     const cronSecret=req.headers.get("x-cron-secret")||"";
     let profile:{empresa:string|null;nombre?:string;usuario?:string}={empresa:null};
     let automatic=false;
+    let auth:any=null;
     if(cronSecret){
       const {data:valid}=await db.rpc("validar_cron_mandante",{p_secret:cronSecret});
       if(valid!==true)return reply({error:"Credencial de automatización no válida."},401);
       automatic=true; profile={empresa:null,nombre:"Motor de sincronización Obraxis",usuario:"cron.mandante"};
     }else{
     const authHeader=req.headers.get("Authorization")||"";
-    const auth=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_ANON_KEY")!,{global:{headers:{Authorization:authHeader}},auth:{persistSession:false}});
+    auth=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_ANON_KEY")!,{global:{headers:{Authorization:authHeader}},auth:{persistSession:false}});
     const {data:{user},error:userError}=await auth.auth.getUser();
     if(userError||!user)return reply({error:"Sesión no válida."},401);
       const {data:userProfile}=await auth.from("usuarios").select("empresa,nombre,usuario").eq("auth_user_id",user.id).maybeSingle();
@@ -42,6 +43,7 @@ Deno.serve(async req=>{
     const {data:contract,error:contractError}=await db.from("mandante_contratos").select("*").eq("id",contractId).maybeSingle();
     if(contractError||!contract)return reply({error:"Contrato no encontrado."},404);
     if(!automatic&&(!profile?.empresa||![contract.empresa_mandante,contract.empresa_obraxis_vinculada].includes(profile.empresa)))return reply({error:"No tienes acceso a este contrato."},403);
+    if(!automatic){const {data:visible}=await auth.from("mandante_contratos").select("id").eq("id",contract.id).maybeSingle();if(!visible)return reply({error:"No tienes acceso a este contrato."},403);}
     if(contract.modalidad!=="Empresa Obraxis"||!contract.empresa_obraxis_vinculada||!contract.obra_contratista_id)return reply({error:"El contrato no está enlazado a una obra de otra empresa Obraxis."},409);
     let created=0,skipped=0; const errors:string[]=[]; const counts:Record<string,number>={};
     if(contract.exige_acreditacion&&contract.paquetes?.acreditaciones===true){

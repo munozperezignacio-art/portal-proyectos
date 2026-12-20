@@ -20,7 +20,7 @@ export async function loadEarningsExport(db,{empresa,obra,workIds=null,workerIds
  // Fetch only allocations for the already-authorized roster; never salary fields.
  const ids=[...people.keys()];
  if(ids.length){
-  const allocations=await exportPages(()=>db.from('maestro_personal').select('id,otras_asignaciones').eq('empresa',empresa).in('id',ids).order('id'));
+  const allocations=await exportPages(()=>db.from('maestro_personal_asignaciones').select('id,otras_asignaciones').eq('empresa',empresa).in('id',ids).order('id'));
   for(const person of allocations){const worker=people.get(String(person.id));if(!worker)continue;
    for(const row of person.otras_asignaciones||[]){
     // Older allocations retain their paid-days calculation in payroll until explicitly configured.

@@ -27,7 +27,7 @@ test('configured personal monthly allocations export full or actual marked days,
  const allocations=[{nombre:'Fijo',monto:200000,desde:'2026-10',calculo:'completo'},{nombre:'Variable',monto:300000,desde:'2026-10',calculo:'marcajes'}];
  const marks=['2026-10-10','2026-10-22','2026-10-22','2026-11-02','2026-11-21','2026-11-22'].map(fecha_marcacion=>({id:1,rut:'19',asistencia:'PRESENTE',fecha_marcacion}));
  const bounds={};
- const db={from(table){const q={select:()=>q,eq:()=>q,in:()=>q,gte:(key,value)=>{if(table==='asistencia_personal')bounds.from=value;return q;},lte:(key,value)=>{if(table==='asistencia_personal')bounds.to=value;return q;},order:()=>q,range:async()=>({data:table==='maestro_personal'?[{id:1,otras_asignaciones:allocations}]:table==='asistencia_personal'?marks:[]})};return q;}};
+ const db={from(table){const q={select:()=>q,eq:()=>q,in:()=>q,gte:(key,value)=>{if(table==='asistencia_personal')bounds.from=value;return q;},lte:(key,value)=>{if(table==='asistencia_personal')bounds.to=value;return q;},order:()=>q,range:async()=>({data:table==='maestro_personal_asignaciones'?[{id:1,otras_asignaciones:allocations}]:table==='asistencia_personal'?marks:[]})};return q;}};
  const result=await loadEarningsExport(db,{empresa:'TEST',workers:[worker],workIds:['32'],workerIds:['1'],from,to});
  assert.deepEqual(bounds,{from:'2026-10-01',to:'2026-11-30'});
  assert.equal(result.earnings.length,4);assert.equal(result.earnings.reduce((s,h)=>s+h.amount,0),650000);
