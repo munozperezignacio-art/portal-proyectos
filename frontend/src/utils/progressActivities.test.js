@@ -1,7 +1,20 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {PGlite} from '@electric-sql/pglite';
-import {activityText,activityMinutes,validateActivities,dailyProgressMessage} from './progressActivities.js';
+import {activityText,activityIssues,durationText,totalMinutes,mergeDayActivities,activitiesByReport,sameActivities,validateActivities,dailyProgressMessage} from './progressActivities.js';
 const rows=[{inicio:'08:00',termino:'08:30',actividad:'Charla y HCR',partida_id:null},{inicio:'08:30',termino:'13:00',actividad:'Pilas de grava',partida_id:10},{inicio:'13:00',termino:'14:00',actividad:'Almuerzo',partida_id:null},{inicio:'14:00',termino:'18:00',actividad:'Pilas de grava',partida_id:10}];
-test('activity durations and WhatsApp text use individual persisted intervals',()=>{assert.equal(rows.reduce((n,r)=>n+activityMinutes(r),0),600);assert.equal(activityText(rows).split('\n')[0],'- 08:00 - 08:30 Charla y HCR');assert.doesNotThrow(()=>validateActivities(rows));assert.throws(()=>validateActivities([{...rows[0],termino:'07:00'}]));assert.throws(()=>validateActivities([rows[0],{...rows[1],inicio:'08:15'}]));assert.match(dailyProgressMessage('Lonco','2026-11-20',rows,[]),/14:00 - 18:00 Pilas de grava/);});
+test('activity durations, per-row issues and WhatsApp text',()=>{
+ assert.equal(totalMinutes(rows),600);assert.equal(durationText(600),'10 h');assert.equal(durationText(135),'2 h 15 min');assert.equal(durationText(30),'30 min');
+ assert.equal(activityText(rows).split('\n')[0],'08:00 a 08:30 · Charla y HCR (30 min)');
+ assert.doesNotThrow(()=>validateActivities(rows));assert.throws(()=>validateActivities([{...rows[0],termino:'07:00'}]),/Actividad 1: El término debe ser posterior/);
+ assert.deepEqual(activityIssues([rows[0],{...rows[1],inicio:'08:15'},{inicio:'',termino:'',actividad:''}]),['','Se cruza con 08:00 a 08:30 Charla y HCR.','Falta el nombre de la actividad.']);
+ assert.match(dailyProgressMessage('Lonco','2026-11-20',rows,[]),/\*Actividades del día\* \(10 h\)\n08:00 a 08:30 · Charla y HCR \(30 min\)[^]*14:00 a 18:00 · Pilas de grava \(4 h\)/);
+});
+test('one day view over several reports: merge, dedupe and save back to each report',()=>{
+ const states=[{reportId:41,entries:[rows[0],rows[1]]},{reportId:42,entries:[rows[0],rows[3]]}];
+ const day=mergeDayActivities(states);assert.deepEqual(day.map(r=>[r.inicio,r.report_id]),[['08:00',41],['08:30',41],['14:00',42]]);
+ const wanted=activitiesByReport([...day,{inicio:'13:00',termino:'14:00',actividad:' Almuerzo ',partida_id:null}],[41,42],41);
+ assert.deepEqual(wanted[41].map(r=>r.actividad),['Charla y HCR','Pilas de grava','Almuerzo']);assert.deepEqual(wanted[42].map(r=>r.inicio),['14:00']);
+ assert.equal(sameActivities(wanted[42],states[1].entries),false);assert.equal(sameActivities(wanted[42],[{...rows[3],minutos:240}]),true);
+});
 test('SQL journal: reopen, catalog, minutes, atomic validation, revision and permissions',async()=>{
  const db=new PGlite();try{
  await db.exec(`create schema private;create schema auth;create role anon;create role authenticated;create function auth.uid() returns uuid language sql as $$ select '00000000-0000-0000-0000-000000000001'::uuid $$;

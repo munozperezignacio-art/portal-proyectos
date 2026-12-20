@@ -1,2 +1,14 @@
+export type DayActivity={inicio:string;termino:string;actividad:string;partida_id:number|null;report_id?:number|null};
 export function productionDate(row:Record<string,any>):string;
-export function progressShareMessage(workName:string,date:string,activities:string,entries:{part:Record<string,any>;history:Record<string,any>[]}[],notes?:string):string;
+export function activityMinutes(row:{inicio:string;termino:string}):number;
+export function durationText(minutes:number):string;
+export function totalMinutes(rows:DayActivity[]):number;
+export function sortActivities<T extends {inicio:string}>(rows:T[]):T[];
+export function activityIssues(rows:DayActivity[]):string[];
+export function mergeDayActivities(states:{reportId:number;entries:Record<string,any>[]}[]):DayActivity[];
+export function activitiesByReport(rows:DayActivity[],reportIds:number[],target:number):Record<number,{inicio:string;termino:string;actividad:string;partida_id:number|null}[]>;
+export function sameActivities(a:Record<string,any>[],b:Record<string,any>[]):boolean;
+export function activityText(rows:DayActivity[]):string;
+export function greeting(now?:Date):string;
+export function progressShareMessage(workName:string,date:string,activities:DayActivity[],entries:{part:Record<string,any>;history:Record<string,any>[]}[],notes?:string,options?:{sender?:string;now?:Date;structures?:Record<string,Record<string,number>>}):string;
+export function structureTotals(elements:Record<string,any>[]):Record<string,Record<string,number>>;

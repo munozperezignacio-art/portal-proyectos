@@ -1,7 +1,7 @@
 import {reportDiagram} from '../../../mobile/src/lib/reportDiagram.mjs';
-export async function progressShareFiles(db,work,date,partIds){
+// `data` es el estado de la especialidad (elementos y jornadas) ya cargado por quien llama.
+export async function progressShareFiles(data,work,date,partIds){
  if(!partIds.length)return [];
- const {data,error}=await db.rpc('specialty_api',{p_work:work.id,p_action:'state',p_data:{}});if(error)throw error;
  const files=[];
  for(const id of partIds){
   const points=reportDiagram(data.elements||[],data.sessions||[],id,date);if(!points.length)continue;

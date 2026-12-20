@@ -16,6 +16,8 @@ import CornerNotice from './CornerNotice';
 import { isSuccessNotice } from '../utils/noticeTone';
 import ObraSubmoduleHeader from './ObraSubmoduleHeader';
 import ReportActivitiesAction from './ReportActivitiesAction';
+import {productionDate} from '../utils/progressShare.mjs';
+import {validateActivities} from '../utils/progressActivities';
 import { CHILEAN_HOLIDAYS } from '../utils/chileanHolidays';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useHistoryState } from '../utils/moduleHistory';
@@ -802,6 +804,10 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const [advanceReportDate,setAdvanceReportDate] = useState('');
   const [advanceReportOrder,setAdvanceReportOrder] = useState('desc');
   useEffect(()=>{setAdvanceReportDate('');setAdvanceReportOrder('desc');},[selectedObra?.id,selectedObra?.nombre]);
+  // Fecha del botón "Reporte del día": la filtrada si tiene reportes; si no, la más reciente con reportes.
+  const dailyReportDate=React.useMemo(()=>{const dates=reportesAvanceList.map(productionDate).filter(Boolean);return dates.includes(advanceReportDate)?advanceReportDate:dates.sort().at(-1)||'';},[reportesAvanceList,advanceReportDate]);
+  const avanceActivitiesDraft=React.useRef([]);
+  React.useEffect(()=>{avanceActivitiesDraft.current=[];},[activeModal]);
   const visibleAdvanceReports=React.useMemo(()=>filterAdvanceReports(reportesAvanceList,{date:advanceReportDate,order:advanceReportOrder}),[reportesAvanceList,advanceReportDate,advanceReportOrder]);
   const [, setRdisBitacoraList] = useState([]);
   const [, setEstadosPagoBitacoraList] = useState([]);
@@ -2470,6 +2476,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const submitAvance = async (e) => {
     e.preventDefault();
     if (!avanceFecha) { setErrorMsg('Selecciona la fecha del reporte antes de enviar.'); return; }
+    const draftActivities = editingRecordId ? [] : avanceActivitiesDraft.current;
+    if (draftActivities.length) {
+      const dayReportIds = new Set(reportesAvanceList.filter(r => productionDate(r) === avanceFecha).map(r => Number(r.id)));
+      try { validateActivities([...draftActivities, ...(await Promise.all([...dayReportIds].map(async id => (await supabase.rpc('report_progress_activities', { p_report: id })).data?.entries || []))).flat()]); }
+      catch (activityError) { setErrorMsg('Actividades del día: ' + activityError.message.replace(/^Actividad \d+: /, '')); return; }
+    }
     if (!(editingRecordId ? canAdvanceEdit : canAdvanceCreate)) {
       setErrorMsg('Tu rol no tiene permiso para esta acción en Avances.');
       return;
@@ -2533,6 +2545,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
       // --- DISPARAR NOTIFICACIÓN VÍA CORREO ELECTRÓNICO CON RESEND ---
       let notificationWarning = '';
+      // Las actividades anotadas al crear el reporte se guardan en el primer reporte recién creado.
+      if (draftActivities.length) {
+        const { error: activityError } = await supabase.rpc('report_progress_activities', { p_report: savedReports[0].id, p_entries: draftActivities.map(({ inicio, termino, actividad, partida_id }) => ({ inicio, termino, actividad, partida_id: partida_id ?? null })), p_revision: 0 });
+        if (activityError) notificationWarning += ` El reporte quedó guardado, pero no las actividades del día: ${activityError.message}. Agrégalas desde "Reporte del día".`;
+        else avanceActivitiesDraft.current = [];
+      }
       try {
         const obraNombre = selectedObra?.nombre || 'Obra';
         let companyEmailConfig = {};
@@ -2635,7 +2653,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           }
         }
       } catch (emailErr) {
-        notificationWarning = ` El reporte quedó guardado, pero no se completó el correo: ${emailErr.message}`;
+        notificationWarning += ` El reporte quedó guardado, pero no se completó el correo: ${emailErr.message}`;
         console.warn("Aviso al enviar notificación por correo:", emailErr.message);
       }
 
@@ -3946,6 +3964,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
                   <AdvanceReportDateFilter date={advanceReportDate} order={advanceReportOrder} onDateChange={setAdvanceReportDate} onOrderChange={setAdvanceReportOrder} shown={visibleAdvanceReports.length} total={reportesAvanceList.length}/>
 
+                  {dailyReportDate && <ReportActivitiesAction prominent work={selectedObra} date={dailyReportDate} reports={reportesAvanceList} parts={partidasList} sender={user?.nombre||user?.usuario||''}/>}
+
                   {reportesAvanceList.length === 0 ? (
                     <div className="p-8 text-center bg-slate-50 border border-dashed border-slate-200 rounded-2xl space-y-2">
                       <FileSpreadsheet className="w-8 h-8 text-slate-300 mx-auto" />
@@ -3990,7 +4010,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                   </details>}
                                 </td>
                                 <td className="p-2.5 font-mono font-bold text-emerald-700">{Number(r.cantidad||0).toLocaleString('es-CL',{minimumFractionDigits:2,maximumFractionDigits:2})} {r.unidad || 'UND'}</td>
-                                <td className="p-2.5 text-slate-700 italic">{r.observaciones || 'Sin comentarios'}<ReportActivitiesAction work={selectedObra} report={r} reports={reportesAvanceList} parts={partidasList}/></td>
+                                <td className="p-2.5 text-slate-700 italic">{r.observaciones || 'Sin comentarios'}<ReportActivitiesAction work={selectedObra} report={r} reports={reportesAvanceList} parts={partidasList} sender={user?.nombre||user?.usuario||''}/></td>
                                 {canAdvanceActions && (
                                   <td className="p-2.5 text-center">
                                     <div className="flex items-center justify-center gap-1">
@@ -9035,7 +9055,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               </div>
 
               {/* LISTA DINÁMICA DE PARTIDAS */}
-              {editingRecordId&&avanceFecha&&<ProgressActivities reportId={editingRecordId} work={selectedObra} date={avanceFecha} share={false}/>}
+              {avanceFecha&&(editingRecordId
+                ?<ProgressActivities reportId={editingRecordId} work={selectedObra} date={avanceFecha} reports={reportesAvanceList} parts={partidasList} share={false}/>
+                :<ProgressActivities draft onDraft={rows=>{avanceActivitiesDraft.current=rows;}} work={selectedObra} date={avanceFecha} reports={reportesAvanceList} parts={partidasList} share={false}/>)}
               <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-1">
                 {avanceItems.map((item, idx) => (
                   <div key={idx} className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-3 relative">
