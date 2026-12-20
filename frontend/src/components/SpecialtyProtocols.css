@@ -12,3 +12,7 @@
 .protocol-pile button:disabled{opacity:.45;cursor:not-allowed}
 .protocol-section input:focus,.protocol-section select:focus,.protocol-pile input:focus,.protocol-pile select:focus,.protocol-pile textarea:focus{outline:2px solid #1e3a8a;outline-offset:2px}
 @media(max-width:700px){.protocol-fields{grid-template-columns:1fr}.protocol-section{padding:12px 14px}}
+.protocol-pile.protocol-pile-flat{border:0;padding:0;background:transparent}
+.protocol-pile-flat .protocol-control{margin:0 0 12px}
+.protocol-pile-flat>button:first-child{margin-top:0}
+.protocol-control-title{font-size:12px;font-weight:800;color:#0f172a;margin-bottom:10px}
