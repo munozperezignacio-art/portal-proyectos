@@ -183,7 +183,7 @@ trabajador puede cambiar su sueldo aunque no lo vea.
 
 ## Gestión del Mandante y configuración de correos
 
-La migración `20261220040000_rol_mandante_y_correos` agrega la capa de rol a las
+La migración `20261220022200_rol_mandante_y_correos` agrega la capa de rol a las
 tablas que habían quedado sólo con la regla de empresa:
 
 | Tablas | Lectura | Escritura |

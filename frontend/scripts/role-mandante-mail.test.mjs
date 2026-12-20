@@ -7,7 +7,7 @@ import { securityDatabase, asUser } from './security-db.mjs';
 // empresa: cualquier usuario de la empresa podía leerlas y modificarlas
 // consultando la base. La base debe exigir el mismo permiso que la pantalla.
 const roleMigration = new URL('../../supabase/migrations/20261220000527_cerrar_acceso_directo_reglas.sql', import.meta.url);
-const migration = new URL('../../supabase/migrations/20261220040000_rol_mandante_y_correos.sql', import.meta.url);
+const migration = new URL('../../supabase/migrations/20261220022200_rol_mandante_y_correos.sql', import.meta.url);
 const slice = (sql, name) => sql.slice(sql.indexOf(`-- >>> ${name}`), sql.indexOf(`-- <<< ${name}`));
 const tableRows = sql => [...slice(sql, 'rol mandante y correos: reglas').matchAll(/^\s+'([a-z_]+)\|([^|']*)\|([^|']*)'/gm)]
   .map(([, table, read, write]) => ({ table, read, write }));
