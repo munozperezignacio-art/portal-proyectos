@@ -704,7 +704,12 @@ function Personal({ user, onBack }) {
         setSuccessMsg('Trabajador registrado en la Ficha Empresa con éxito.');
       }
 
-      await recordAssignmentPeriod({
+      // Saving other fields (allowances, bank, contract) must not touch the destination history.
+      const destinationChanged = !editingWorker
+        || (editingWorker.obra_nombre || null) !== fullDataToSave.obra_nombre
+        || String(editingWorker.centro_gestion_id ?? '') !== String(fullDataToSave.centro_gestion_id ?? '')
+        || String(editingWorker.fecha_asig || '').substring(0, 10) !== fullDataToSave.fecha_asig;
+      if (destinationChanged) await recordAssignmentPeriod({
         workerId: savedResult.id,
         nombre: fullDataToSave.nombre,
         rut: fullDataToSave.rut,
