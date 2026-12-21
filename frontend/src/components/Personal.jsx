@@ -10,7 +10,7 @@ import useUserPermissions from '../utils/useUserPermissions';
 import { can } from '../utils/permissionsCatalog';
 import { 
   Users, Search, Plus, Edit, Trash2, Loader2, UserPlus,
-  FileText, DollarSign, Upload, FileUp, Sparkles, RefreshCw, Calculator, BookOpen, Download, Printer, BarChart3, CalendarRange
+  FileText, DollarSign, Upload, FileUp, Sparkles, RefreshCw, Calculator, BookOpen, Download, Printer, BarChart3, CalendarRange, ListChecks
 } from 'lucide-react';
 import { HrStatistics } from './OperationalStatistics';
 import WorkforceProjection from './WorkforceProjection';
@@ -27,6 +27,7 @@ import {toggleVisibleWorkers,workerMatchesSearch} from '../utils/workerAssignmen
 import { workerContractSummary } from '../utils/workerImport.js';
 import WorkerDossierPanel from './WorkerDossierPanel';
 import WorkerAllowancesEditor from './WorkerAllowancesEditor';
+import WorkerEarningsOverview from './WorkerEarningsOverview';
 import {validateAllowances, allowanceTotals, allowanceMonth} from '../utils/workerAllowances';
 
 const afpCommissionRates = {
@@ -809,6 +810,7 @@ function Personal({ user, onBack }) {
             </button>
 
             {can(user, permissions, 'rrhh.imputaciones.ver') && <button onClick={() => setActiveSubmodule('imputaciones')} className="p-6 bg-white border border-slate-200 hover:border-amber-600 rounded-2xl text-left space-y-3"><CalendarRange className="h-7 w-7 text-amber-700"/><h4 className="font-extrabold text-sm">Asignaciones y distribución de costos</h4><p className="text-xs text-slate-500">Pendientes de imputación, sin asistencia, aprobación y reasignación por centro de gestión.</p></button>}
+            <button type="button" onClick={() => setActiveSubmodule('asignaciones_trabajador')} className="p-6 bg-white border border-slate-200 hover:border-amber-600 rounded-2xl text-left space-y-3"><ListChecks className="h-7 w-7 text-amber-700"/><h4 className="font-extrabold text-sm">Asignaciones por trabajador</h4><p className="text-xs text-slate-500">Haberes de la ficha RRHH y de cada obra por trabajador y mes, con los conceptos repetidos marcados.</p></button>
             {/* Rectángulo 2: Asignar Personal a Obra */}
             <button
               onClick={() => setActiveSubmodule('asignar_obra')}
@@ -1030,6 +1032,7 @@ function Personal({ user, onBack }) {
 
       {activeSubmodule === 'imputaciones' && can(user, permissions, 'rrhh.imputaciones.ver') && <PersonnelAllocations user={user} personal={personal} obras={obras} centrosGestion={centrosGestion}/>}
       {/* SUBMÓDULO 2: ASIGNAR PERSONAL A OBRA */}
+      {activeSubmodule === 'asignaciones_trabajador' && <WorkerEarningsOverview company={user.empresa} workers={personal} canDeleteObra={can(user, permissions, 'obras.haberes.editar')} onEditWorker={canEdit ? handleOpenEditModal : undefined} />}
       {activeSubmodule === 'asignar_obra' && (
         <div className="space-y-4 animate-in fade-in duration-200">
           <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-4">
