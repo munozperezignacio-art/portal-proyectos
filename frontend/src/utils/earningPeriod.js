@@ -32,8 +32,9 @@ export function earningForExport(earning,marks,from,to){
  if(earning.workId!=null){const {included,base,amount}=workEarningShare(earning,marks,start,end,from,to);
   return {...earning,amount,note:`${vigencia}. Proporcional a días trabajados en la obra: ${included}/${base} días hábiles; base $${earning.amount}`};}
  if(!earning.proportional)return {...earning,note:`${vigencia}. Monto completo`};
+ // Base = días hábiles de la vigencia, not days marked so far: marks after the download date don't exist yet,
+ // so a marked-days base made each partial month look complete (e.g. 1-20 Dec counted as 100%).
  const days=[...new Set(marks.filter(m=>rut(m.rut)&&rut(m.rut)===rut(earning.worker.rut)&&m.fecha_marcacion>=start&&m.fecha_marcacion<=end&&worked(m)).map(m=>m.fecha_marcacion))];
- if(!days.length)throw Error(`No se puede calcular «${earning.name}» de ${earning.worker.nombre}: no hay días trabajados registrados en su vigencia (${start} al ${end}).`);
- const included=days.filter(d=>d>=from&&d<=to).length;
- return {...earning,amount:workedDaysProration(earning.amount,included,days.length),note:`${vigencia}. Proporcional: ${included}/${days.length} días trabajados; base $${earning.amount}`};
+ const base=Math.max(1,businessDays(start,end)),included=Math.min(base,days.filter(d=>d>=from&&d<=to).length);
+ return {...earning,amount:workedDaysProration(earning.amount,included,base),note:`${vigencia}. Proporcional: ${included}/${base} días hábiles trabajados; base $${earning.amount}`};
 }

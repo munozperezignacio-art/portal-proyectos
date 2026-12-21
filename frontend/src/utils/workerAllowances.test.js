@@ -39,11 +39,12 @@ test('each allocation saves its mode; worked days are unique marks, not paid day
  marks.push({rut:'19',fecha_marcacion:'2026-11-03',asistencia:'AUSENTE'},{rut:'29',fecha_marcacion:'2026-11-04',asistencia:'PRESENTE'});
  const attendance=attendanceSummary(worker,marks,'2026-11');assert.equal(attendance.present,2);
  const payroll=calculatePayroll(worker,attendance,{periodo:'2026-11'},{dias_pagados:30});
- assert.deepEqual(payroll.allowances.map(r=>r.amount),[90000,60000]);
- assert.equal(payroll.allowances[0].workedDays,2);assert.equal(payroll.allowances[0].periodWorkedDays,2);
+ // Nov 2026 has 21 business days: 2 worked → 90000 × 2/21.
+ assert.deepEqual(payroll.allowances.map(r=>r.amount),[8571,60000]);
+ assert.equal(payroll.allowances[0].workedDays,2);assert.equal(payroll.allowances[0].periodWorkedDays,21);
  assert.equal(payroll.allowances[0].amount,earningForExport({worker,date:'2026-11',name:selected[0].nombre,amount:90000,proportional:true},marks,'2026-11-01','2026-11-30').amount);
  assert.deepEqual(allowanceTotals(worker,'2026-11',0,0).details.map(r=>r.amount),[0,60000]);
- assert.match(allowanceTotals(worker,'2026-11',0,0).errors[0],/No hay días trabajados/);
+ assert.deepEqual(allowanceTotals(worker,'2026-11',0,0).errors,[]);
  assert.deepEqual(allowanceTotals(worker,'2026-11',30,31).details.map(r=>r.amount),[90000,60000]);
  assert.equal(allowanceTotals(worker,'2027-01',30,30).nonTaxable,0);
 });
@@ -52,8 +53,8 @@ test('payroll and export share rounding and partial/full-period ratios, not paid
  const marks=['01','02','03'].map(day=>({rut:'1-9',asistencia:'PRESENTE',fecha_marcacion:`2026-11-${day}`}));
  const partial=allowanceTotals(worker,'2026-11',30,1,3).details[0];
  const exported=earningForExport({worker,date:'2026-11',name:'Bono',amount:100001,proportional:true},marks,'2026-11-03','2026-11-30');
- assert.equal(partial.amount,33334);assert.equal(partial.amount,exported.amount);
- for(const n of [1,18,31])assert.equal(allowanceTotals(worker,'2026-11',0,n,n).taxable,100001);
+ assert.equal(partial.amount,4762);assert.equal(partial.amount,exported.amount);
+ for(const n of [21,25,31])assert.equal(allowanceTotals(worker,'2026-11',0,n).taxable,100001);
 });
 test('closed and paid payroll reads the frozen calculation without altering saved data',()=>{
  const items=[{trabajador_id:1,calculo:{workerId:1,nombre:'Histórico',allowances:[{amount:6000}],totalAssets:606000}}];
