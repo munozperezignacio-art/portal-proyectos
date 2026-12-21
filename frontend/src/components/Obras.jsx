@@ -84,7 +84,7 @@ import { scheduleDelay } from '../utils/scheduleDelay';
 import WorkProgressReference from './WorkProgressReference';
 import { forecastModel } from '../utils/forecastModel';
 import { readAllPages } from '../utils/monthlyWorkerReport';
-import { workedHours, totalWorkedHours, weeklyEarnedProgress, laborProductivity, safetyIndicators } from '../utils/workStatistics';
+import { workedHours, totalWorkedHours, weeklyEarnedProgress, laborProductivity, crewProductivity, safetyIndicators } from '../utils/workStatistics';
 import { scheduledProjectedCosts } from '../utils/projectedWorkCosts';
 import PartidaProgressSummary from './PartidaProgressSummary';
 import useSignatureCanvas from '../utils/useSignatureCanvas';
@@ -2599,6 +2599,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
             <tr style="border-bottom: 1px solid #e2e8f0;">
               <td style="padding: 10px; font-weight: bold; color: #1e293b;">${escapeEmailText(item.partida)}</td>
               <td style="padding: 10px; color: #475569;">${escapeEmailText(item.frente || 'Frente Principal')}</td>
+              <td style="padding: 10px; color: #475569;">${escapeEmailText(cuadrillasList.find(c => String(c.id) === String(item.cuadrilla_id))?.nombre || 'Sin cuadrilla')}</td>
               <td style="padding: 10px; font-weight: bold; color: #047857; text-align: right;">${escapeEmailText(item.cantidad)} ${escapeEmailText(item.unidad || 'UND')}</td>
             </tr>
           `).join('');
@@ -2621,6 +2622,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   <tr style="background-color: #1e3a8a; color: #ffffff; text-align: left; font-size: 11px; text-transform: uppercase;">
                     <th style="padding: 10px;">Partida</th>
                     <th style="padding: 10px;">Frente</th>
+                    <th style="padding: 10px;">Cuadrilla</th>
                     <th style="padding: 10px; text-align: right;">Cantidad Avance</th>
                   </tr>
                 </thead>
@@ -3986,6 +3988,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             <th className="p-2.5">Día / Fecha</th>
                             <th className="p-2.5">Supervisor</th>
                             <th className="p-2.5">Frente</th>
+                            <th className="p-2.5">Cuadrilla</th>
                             <th className="p-2.5">Partida</th>
                             <th className="p-2.5">Cantidad</th>
                             <th className="p-2.5">Comentarios / Observaciones</th>
@@ -3993,7 +3996,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-150 text-xs">
-                          {!visibleAdvanceReports.length && <tr><td colSpan={canAdvanceActions?7:6} className="p-6 text-center text-slate-500">No hay reportes de avance para la fecha seleccionada. Puedes limpiar la fecha para ver todos.</td></tr>}
+                          {!visibleAdvanceReports.length && <tr><td colSpan={canAdvanceActions?8:7} className="p-6 text-center text-slate-500">No hay reportes de avance para la fecha seleccionada. Puedes limpiar la fecha para ver todos.</td></tr>}
                           {visibleAdvanceReports.map((r) => {
                             const fechaStr = advanceReportDateLabel(r);
                             const jornada = specialtyHistory?.workId===selectedObra.id && specialtyHistory.sessions.find(s=>s.report_ids?.includes(r.id));
@@ -4002,6 +4005,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                                 <td className="p-2.5 font-mono font-bold text-slate-700">{fechaStr}</td>
                                 <td className="p-2.5 font-semibold text-slate-800">{r.supervisor || 'Supervisor'}</td>
                                 <td className="p-2.5 font-medium text-slate-600">{r.frente || 'Frente Principal'}</td>
+                                <td className="p-2.5 font-medium text-slate-600">{r.cuadrilla_nombre || <span className="text-slate-400">Sin cuadrilla</span>}</td>
                                 <td className="p-2.5 font-bold text-primary">{r.partida}
                                   {jornada && <details className="mt-1 font-normal"><summary className="cursor-pointer">Detalle de la jornada</summary>
                                     <ReportPileDiagram history={specialtyHistory} session={jornada}/>
@@ -5785,6 +5789,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         {(() => { const productivity = laborProductivity({ parts: targetPartidas, reports: filteredAvances, attendance: filteredAsistencia, cutoff: fCorteStr }); const covered = productivity.reduce((sum, row) => sum + row.measured, 0), total = productivity.reduce((sum, row) => sum + row.reports, 0); return <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-3">
                           <div><h4 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider">Productividad por partida (HH por unidad)</h4><p className="text-xs text-slate-500 mt-0.5">Horas hombre por unidad ejecutada. Las horas salen de la asistencia de los miembros de la cuadrilla ese día, repartidas entre las partidas que reportó. Menos HH por unidad es mejor. {total > 0 ? `${covered} de ${total} reportes tienen cuadrilla con asistencia para medir.` : ''}</p></div>
                           {productivity.some(row => row.hhPerUnit != null) ? <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-xs"><thead className="border-b bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2">Partida</th><th className="p-2 text-right">Cantidad medida</th><th className="p-2 text-right">HH</th><th className="p-2 text-right">HH / unidad</th><th className="p-2 text-right">Tendencia</th></tr></thead><tbody>{productivity.filter(row => row.hhPerUnit != null).sort((a, b) => b.hours - a.hours).map(row => <tr key={row.id ?? row.partida} className="border-b last:border-0"><td className="p-2 font-bold">{row.partida}</td><td className="p-2 text-right">{row.quantity.toLocaleString('es-CL', { maximumFractionDigits: 2 })} {row.unidad}</td><td className="p-2 text-right">{Math.round(row.hours).toLocaleString('es-CL')}</td><td className="p-2 text-right font-black">{row.hhPerUnit.toLocaleString('es-CL', { maximumFractionDigits: 2 })}</td><td className={`p-2 text-right font-bold ${row.trendPct == null ? 'text-slate-400' : row.trendPct > 10 ? 'text-rose-700' : row.trendPct < -10 ? 'text-emerald-700' : 'text-slate-600'}`}>{row.trendPct == null ? 'Pocos datos' : `${row.trendPct > 0 ? '+' : ''}${row.trendPct.toFixed(0)}% ${row.trendPct > 10 ? '(empeora)' : row.trendPct < -10 ? '(mejora)' : ''}`}</td></tr>)}</tbody></table></div> : <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Para medir productividad, los reportes de avance deben indicar la cuadrilla y sus miembros deben tener asistencia ese día.</p>}
+                        </div>; })()}
+
+                        {(() => { const crews = crewProductivity({ parts: targetPartidas, reports: filteredAvances, attendance: filteredAsistencia, cutoff: fCorteStr }); const fmt = (value, digits = 2) => value == null ? '—' : value.toLocaleString('es-CL', { maximumFractionDigits: digits }); return <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-3">
+                          <div><h4 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider">Avance y rendimiento por cuadrilla</h4><p className="text-xs text-slate-500 mt-0.5">Cantidad que informó cada cuadrilla en cada partida, días con avance y HH por unidad cuando sus integrantes tienen asistencia. Si dos cuadrillas trabajan la misma partida, cada una aparece por separado.</p></div>
+                          {crews.length ? <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-xs"><thead className="border-b bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="p-2">Cuadrilla</th><th className="p-2">Partida</th><th className="p-2 text-right">Avance</th><th className="p-2 text-right">Días</th><th className="p-2 text-right">Promedio / día</th><th className="p-2 text-right">HH</th><th className="p-2 text-right">HH / unidad</th></tr></thead><tbody>{crews.map(row => <tr key={row.key} className={`border-b last:border-0 ${row.crewId ? '' : 'text-slate-500'}`}><td className="p-2 font-bold">{row.crew}</td><td className="p-2">{row.partida}</td><td className="p-2 text-right font-bold">{fmt(row.quantity)} {row.unidad}</td><td className="p-2 text-right">{row.days}</td><td className="p-2 text-right">{fmt(row.perDay)}</td><td className="p-2 text-right">{row.hours > 0 ? Math.round(row.hours).toLocaleString('es-CL') : '—'}</td><td className="p-2 text-right font-black">{fmt(row.hhPerUnit)}</td></tr>)}</tbody></table></div> : <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">No hay avances en el período seleccionado.</p>}
+                          {crews.some(row => !row.crewId) && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">"Sin cuadrilla" es avance informado sin indicar quién lo ejecutó. Su costo de mano de obra se reparte entre toda la dotación presente en la obra.</p>}
                         </div>; })()}
 
                         <div className="bg-white p-4 border border-slate-200 rounded-2xl shadow-xs space-y-3">
