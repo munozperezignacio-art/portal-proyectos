@@ -5,3 +5,8 @@ export function crewForNewPile(rows?:Row[],crews?:Crew[]):string;
 export function missingCrewPiles(rows?:Row[],crews?:Crew[]):Row[];
 export function crewName(crews?:Crew[],crewId?:unknown):string;
 export function pilesByCrew(rows?:Row[],crews?:Crew[]):{id:string;nombre:string;count:number}[];
+export function journalCrewKey(session:Row|null|undefined,crews?:Crew[]):string;
+export function defaultJournalCrew(crews?:Crew[]):string;
+export function findJournal(sessions:Row[]|undefined,options:{partId:unknown;date:string;crew?:string;crews?:Crew[]}):{session:Row|null;blocked:string;shared?:boolean};
+export function blockingReports(reports:Row[]|undefined,options:{partId:unknown;date:string;crew?:string}):Row[];
+export function elementCrew(element:Row|undefined,sessions?:Row[],crews?:Crew[]):string;

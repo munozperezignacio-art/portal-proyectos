@@ -802,13 +802,14 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const [personalAsignadoList, setPersonalAsignadoList] = useState([]);
   const [reportesAvanceList, setReportesAvanceList] = useState([]);
   const [advanceReportDate,setAdvanceReportDate] = useState('');
+  const [advanceReportCrew,setAdvanceReportCrew] = useState('');
   const [advanceReportOrder,setAdvanceReportOrder] = useState('desc');
   useEffect(()=>{setAdvanceReportDate('');setAdvanceReportOrder('desc');},[selectedObra?.id,selectedObra?.nombre]);
   // Fecha del botón "Reporte del día": la filtrada si tiene reportes; si no, la más reciente con reportes.
   const dailyReportDate=React.useMemo(()=>{const dates=reportesAvanceList.map(productionDate).filter(Boolean);return dates.includes(advanceReportDate)?advanceReportDate:dates.sort().at(-1)||'';},[reportesAvanceList,advanceReportDate]);
   const avanceActivitiesDraft=React.useRef([]);
   React.useEffect(()=>{avanceActivitiesDraft.current=[];},[activeModal]);
-  const visibleAdvanceReports=React.useMemo(()=>filterAdvanceReports(reportesAvanceList,{date:advanceReportDate,order:advanceReportOrder}),[reportesAvanceList,advanceReportDate,advanceReportOrder]);
+  const visibleAdvanceReports=React.useMemo(()=>filterAdvanceReports(reportesAvanceList,{date:advanceReportDate,order:advanceReportOrder}).filter(r=>!advanceReportCrew||(advanceReportCrew==='none'?r.cuadrilla_id==null:String(r.cuadrilla_id)===advanceReportCrew)),[reportesAvanceList,advanceReportDate,advanceReportOrder,advanceReportCrew]);
   const [, setRdisBitacoraList] = useState([]);
   const [, setEstadosPagoBitacoraList] = useState([]);
   const [eventosBitacoraList, setEventosBitacoraList] = useState([]);
@@ -858,6 +859,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
   // Estados para Cuadrillas y Arriendos
   const [cuadrillasList, setCuadrillasList] = useState([]);
+  const [crewUserOptions, setCrewUserOptions] = useState([]);
+  // Cuadrilla propuesta para el usuario: la única de la obra, o la única donde está asignado.
+  const myCrewId = () => { if (cuadrillasList.length === 1) return String(cuadrillasList[0].id); const mine = cuadrillasList.filter(c => user?.auth_user_id && (c.usuarios || []).includes(user.auth_user_id)); return mine.length === 1 ? String(mine[0].id) : ''; };
   const [showCuadrillaModal, setShowCuadrillaModal] = useState(false);
   const [crewSaving,setCrewSaving]=useState(false);
   const [crewError,setCrewError]=useState('');
@@ -2833,12 +2837,13 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       nombre: c.nombre,
       lider: c.lider || '',
       especialidad: c.especialidad || 'General',
-      miembros: c.miembros || []
+      miembros: c.miembros || [],
+      usuarios: c.usuarios || []
     });
     setShowCuadrillaModal(true);
   };
   const handleNewCuadrilla=()=>{
-    setCuadrillaData({nombre:'',lider:'',especialidad:'Hormigón',miembros:[]});setCrewError('');setCrewReason('');
+    setCuadrillaData({nombre:'',lider:'',especialidad:'Hormigón',miembros:[],usuarios:[]});setCrewError('');setCrewReason('');
     setCrewFrom(new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'}));setShowCuadrillaModal(true);
   };
 
@@ -3100,7 +3105,15 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
         p_miembros:cuadrillaData.miembros||[],p_desde:crewFrom,p_motivo:crewReason.trim()
       });
       if(error)throw error;
-      setCuadrillasList(prev=>[...prev.filter(c=>c.id!==data.cuadrilla.id),data.cuadrilla]);
+      let savedCrew=data.cuadrilla;
+      // Usuarios que registran por esta cuadrilla: la app y la web les proponen su cuadrilla.
+      const wantedUsers=[...new Set(cuadrillaData.usuarios||[])].sort(),currentUsers=[...new Set(savedCrew.usuarios||[])].sort();
+      if(wantedUsers.join(',')!==currentUsers.join(',')){
+        const assigned=await supabase.rpc('asignar_usuarios_cuadrilla',{p_empresa:user.empresa,p_obra:selectedObra.id,p_id:savedCrew.id,p_usuarios:wantedUsers});
+        if(assigned.error)throw new Error(`La cuadrilla se guardó, pero no sus usuarios: ${assigned.error.message}`);
+        savedCrew=assigned.data;
+      }
+      setCuadrillasList(prev=>[...prev.filter(c=>c.id!==savedCrew.id),savedCrew]);
       setShowCuadrillaModal(false);
       setSuccessMsg(`Cuadrilla guardada desde ${crewFrom}. ${data.reportes_vinculados} reportes vinculados considerados para imputación automática. Se conservan las aprobaciones manuales.`);
       setCrewNotice(`Cuadrilla guardada desde ${crewFrom}. ${data.reportes_vinculados} reportes vinculados considerados para imputación automática. Se conservan las aprobaciones manuales.`);
@@ -3186,6 +3199,18 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     setEditingRecordId(null);
     setArriendoData({ equipo: '', patente: '', proveedor: '', costo: '', unidad_costo: '$/mes', tipo_condicion_minima: 'sin_minimo', cantidad_minima: '', modalidad_dias: 'laborales', fechaInicio: '', fechaTermino: '', observaciones: '' });
   };
+
+  // Usuarios con acceso a la obra, para asignarlos a una cuadrilla.
+  useEffect(() => {
+    if (!showCuadrillaModal || !selectedObra?.nombre || !user?.empresa) return;
+    let active = true;
+    supabase.from('usuarios').select('auth_user_id,nombre,usuario,obras').eq('empresa', user.empresa).then(({ data }) => {
+      if (!active) return;
+      const work = selectedObra.nombre.trim().toLowerCase();
+      setCrewUserOptions((data || []).filter(u => u.auth_user_id && String(u.obras || '').split(',').some(v => ['todas', work].includes(v.trim().toLowerCase()))).sort((a, b) => String(a.nombre || a.usuario).localeCompare(String(b.nombre || b.usuario), 'es')));
+    });
+    return () => { active = false; };
+  }, [showCuadrillaModal, selectedObra?.nombre, user?.empresa]);
 
   // Cargar Cuadrillas y Arriendos desde localStorage cuando cambia la obra
   useEffect(() => {
@@ -3800,7 +3825,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
                   {canAdvanceCreate&&<button
                     disabled={!canAdvanceCreate}
-                    onClick={() => { setEditingRecordId(null); setAvanceFecha(''); setAvanceItems([{ frente: 'Frente Principal', partida_id: null, partida: '', unidad: 'UND', cantidad: '', cuadrilla_id: '', observaciones: '' }]); setActiveModal('avance'); setSuccessMsg(''); setErrorMsg(''); }}
+                    onClick={() => { setEditingRecordId(null); setAvanceFecha(''); setAvanceItems([{ frente: 'Frente Principal', partida_id: null, partida: '', unidad: 'UND', cantidad: '', cuadrilla_id: myCrewId(), observaciones: '' }]); setActiveModal('avance'); setSuccessMsg(''); setErrorMsg(''); }}
                     className="bg-primary hover:bg-primary-hover text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer transition shadow-xs"
                   >
                     <Plus className="w-4 h-4" />
@@ -3965,6 +3990,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   </div>
 
                   <AdvanceReportDateFilter date={advanceReportDate} order={advanceReportOrder} onDateChange={setAdvanceReportDate} onOrderChange={setAdvanceReportOrder} shown={visibleAdvanceReports.length} total={reportesAvanceList.length}/>
+                  {cuadrillasList.length > 0 && <label className="mt-2 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">Cuadrilla<select aria-label="Filtrar avances por cuadrilla" className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold" value={advanceReportCrew} onChange={e => setAdvanceReportCrew(e.target.value)}><option value="">Todas las cuadrillas</option>{cuadrillasList.map(c => <option key={c.id} value={String(c.id)}>{c.nombre}</option>)}<option value="none">Sin cuadrilla</option></select></label>}
 
                   {dailyReportDate && <ReportActivitiesAction prominent work={selectedObra} date={dailyReportDate} reports={reportesAvanceList} parts={partidasList} sender={user?.nombre||user?.usuario||''}/>}
 
@@ -3974,7 +4000,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                       <p className="text-xs text-slate-500">No hay reportes de avance registrados en esta obra aún.</p>
                       <button
                         disabled={!canAdvanceCreate}
-                        onClick={() => { setEditingRecordId(null); setAvanceFecha(''); setAvanceItems([{ frente: 'Frente Principal', partida_id: null, partida: '', unidad: 'UND', cantidad: '', cuadrilla_id: '', observaciones: '' }]); setActiveModal('avance'); setSuccessMsg(''); setErrorMsg(''); }}
+                        onClick={() => { setEditingRecordId(null); setAvanceFecha(''); setAvanceItems([{ frente: 'Frente Principal', partida_id: null, partida: '', unidad: 'UND', cantidad: '', cuadrilla_id: myCrewId(), observaciones: '' }]); setActiveModal('avance'); setSuccessMsg(''); setErrorMsg(''); }}
                         className="text-xs text-primary font-bold hover:underline cursor-pointer"
                       >
                         + Ingresar el primer reporte de avance
@@ -9749,6 +9775,22 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         </label>
                       );
                     })}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Usuarios que registran por esta cuadrilla ({(cuadrillaData.usuarios || []).length})</label>
+                <p className="mb-1.5 text-xs text-slate-500">Por ejemplo, su supervisor o capataz. Al registrar avance o abrir una jornada de pilas, la app y la web le proponen esta cuadrilla.</p>
+                {!crewUserOptions.length ? <p className="text-xs text-slate-400 italic">No hay usuarios con acceso a esta obra.</p> : (
+                  <div className="max-h-36 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+                    {crewUserOptions.map(u => { const checked = (cuadrillaData.usuarios || []).includes(u.auth_user_id); return (
+                      <label key={u.auth_user_id} className="flex items-center gap-2 p-2 text-xs cursor-pointer hover:bg-slate-50">
+                        <input type="checkbox" className="rounded-md border-slate-300 text-amber-600 cursor-pointer" checked={checked} onChange={() => setCuadrillaData({ ...cuadrillaData, usuarios: checked ? (cuadrillaData.usuarios || []).filter(id => id !== u.auth_user_id) : [...(cuadrillaData.usuarios || []), u.auth_user_id] })}/>
+                        <span className="font-semibold text-slate-800">{u.nombre || u.usuario}</span>
+                        {cuadrillasList.some(c => c.id !== cuadrillaData.id && (c.usuarios || []).includes(u.auth_user_id)) && <span className="text-[11px] text-slate-400">también en otra cuadrilla</span>}
+                      </label>
+                    ); })}
                   </div>
                 )}
               </div>

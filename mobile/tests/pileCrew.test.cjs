@@ -22,3 +22,26 @@ test('Las pilas terminadas se cuentan por cuadrilla',async()=>{
  assert.deepEqual(pilesByCrew(rows,crews),[{id:'10',nombre:'Cuadrilla A',count:2},{id:'20',nombre:'Cuadrilla B',count:1}]);
  assert.deepEqual(pilesByCrew([{terminada:true}],[crews[0]]),[{id:'10',nombre:'Cuadrilla A',count:1}]);
 });
+test('Cada cuadrilla abre su jornada del día y una jornada compartida no convive con ellas',async()=>{
+ const {findJournal,defaultJournalCrew,journalCrewKey}=await load();
+ const sessions=[{id:'a',partida_id:1,fecha:'2026-12-21',estado:'abierta',cuadrilla_id:10}];
+ assert.equal(findJournal(sessions,{partId:1,date:'2026-12-21',crew:'10',crews}).session.id,'a');
+ assert.deepEqual(findJournal(sessions,{partId:1,date:'2026-12-21',crew:'20',crews}),{session:null,blocked:''});
+ assert.match(findJournal(sessions,{partId:1,date:'2026-12-21',crew:'',crews}).blocked,/Elige tu cuadrilla/);
+ const shared=[{id:'s',partida_id:1,fecha:'2026-12-21',estado:'abierta',cuadrilla_id:null}];
+ assert.equal(findJournal(shared,{partId:1,date:'2026-12-21',crew:'20',crews}).session.id,'s');
+ assert.match(findJournal([{...sessions[0],estado:'cerrada'}],{partId:1,date:'2026-12-21',crew:'10',crews}).blocked,/ya está registrada/);
+ assert.equal(journalCrewKey({cuadrilla_id:null},[crews[0]]),'10');
+ assert.equal(defaultJournalCrew([{...crews[0]},{...crews[1],mia:true}]),'20');
+ assert.equal(defaultJournalCrew(crews),'');
+});
+test('Un avance por cantidad solo bloquea la jornada de su cuadrilla',async()=>{
+ const {blockingReports,elementCrew}=await load();
+ const reports=[{id:1,partida_id:1,fecha:'2026-12-21',cuadrilla_id:10},{id:2,partida_id:1,fecha:'2026-12-21',cuadrilla_id:20,specialty_session_id:'x'},{id:3,partida_id:1,fecha:'2026-12-21'}];
+ assert.deepEqual(blockingReports(reports,{partId:1,date:'2026-12-21',crew:'20'}).map(r=>r.id),[3]);
+ assert.deepEqual(blockingReports(reports,{partId:1,date:'2026-12-21',crew:'10'}).map(r=>r.id),[1,3]);
+ const sessions=[{id:'j',cuadrilla_id:null,datos:{pilas:[{element_id:'e1',cuadrilla_id:'20'}]}},{id:'k',cuadrilla_id:10,datos:{pilas:[]}}];
+ assert.equal(elementCrew({id:'e1',sesion_id:'j'},sessions,crews),'20');
+ assert.equal(elementCrew({id:'e2',sesion_id:'k'},sessions,crews),'10');
+ assert.equal(elementCrew({id:'e3'},sessions,crews),'');
+});

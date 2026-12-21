@@ -3,8 +3,13 @@ export const protocolDefaults = values => ({
   finos: '< 5%', criterio_control: '< 5 mm', ...values, usar_cota_plataforma: true,
 });
 
+// Correlativo por día. Si ese día tiene varias jornadas (una por cuadrilla), se distinguen como 3.1, 3.2…
 export function protocolDayNumber(sessions, sessionId) {
-  const day = sessions.find(s => s.id === sessionId)?.fecha;
-  const dates = [...new Set(sessions.filter(s => s.estado !== 'abierta').map(s => s.fecha))].sort();
-  return day && dates.includes(day) ? String(dates.indexOf(day) + 1) : '';
+  const closed = sessions.filter(s => s.estado !== 'abierta');
+  const session = closed.find(s => s.id === sessionId);
+  if (!session) return '';
+  const dates = [...new Set(closed.map(s => s.fecha))].sort();
+  const number = String(dates.indexOf(session.fecha) + 1);
+  const sameDay = closed.filter(s => s.fecha === session.fecha).sort((a, b) => String(a.cuadrilla_id ?? '').localeCompare(String(b.cuadrilla_id ?? ''), 'es', { numeric: true }) || String(a.id).localeCompare(String(b.id)));
+  return sameDay.length > 1 ? `${number}.${sameDay.indexOf(session) + 1}` : number;
 }
