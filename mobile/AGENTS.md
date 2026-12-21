@@ -20,6 +20,21 @@
   resumen de conexión, registros por enviar y avisos (`TodayStatus.tsx`,
   `lib/todayStatus.mjs`).
 
+- Incluir la descarga resistente de formularios sin conexión (20-12-2026): avance
+  guardado, solicitudes en paralelo, reintento a los 10 minutos y progreso visible
+  (`lib/offlineForms.mjs`, `lib/formService.ts`, `OfflineWorkForms.tsx`). La 1.0.21
+  pierde toda la descarga si se interrumpe y no reintenta en 24 horas.
+
+- Incluir el rediseño para terreno (21-12-2026, versión 1.0.22): Inicio con la obra
+  activa (recordada por usuario, con selector si hay más de una), accesos rápidos y
+  lista de atención (`lib/homeSummary.mjs`, `lib/workData.ts`); barra inferior con
+  pastilla; obra, estadísticas, ingreso y notificaciones agrupadas con el estilo
+  nuevo. `lib/workData.ts` guarda la obra completa en el teléfono para verla sin
+  conexión, y `cachedLoad` hace lo mismo con Prevención.
+- En las partidas con pilas configuradas, "Registrar avance" abre la selección de
+  pilas en vez de pedir una cantidad (`WorkEntryActions.tsx`,
+  `SpecialtyAdvanceNavigator.tsx`), para que el avance y el plano no se separen.
+
 ## Proceso de publicación
 
 Para generar APK usa únicamente `npm run mobile:apk` desde la raíz del repositorio.

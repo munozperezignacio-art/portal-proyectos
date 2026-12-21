@@ -6,8 +6,9 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/auth/AuthProvider';
-import { Badge, Card, Empty, ErrorBox, Header, Loading, Progress, Screen, Segments, SearchField } from '@/components/ui';
+import { Badge, Card, Empty, ErrorBox, Header, Loading, OfflineNote, Progress, Screen, Segments, SearchField } from '@/components/ui';
 import { useSupabaseList } from '@/hooks/useSupabaseList';
+import { cachedLoad, savedAtLabel } from '@/lib/workData';
 import { supabase } from '@/lib/supabase';
 import { isFileRef, signedFileUrl } from '@/lib/storedFiles.mjs';
 
@@ -26,7 +27,9 @@ export default function Forms(){
   const{profile}=useAuth();
   const canView=can(profile,'formularios.formularios.ver')||can(profile,'prevencion.registros.ver'),canCreate=can(profile,'formularios.formularios.crear')||can(profile,'prevencion.registros.crear');
   const[tab,setTab]=useState('asignados');const[q,setQ]=useState('');
+  const[offline,setOffline]=useState('');
   const state=useSupabaseList<Row>(async()=>{
+   const copy=await cachedLoad(profile!,'prevencion',async()=>{
     const[f,r,a,p]=await Promise.all([
       supabase.from('prevencion_formularios').select('id,titulo,descripcion,categoria,codigo,revision,publico_token,created_at').eq('empresa',profile!.empresa).order('created_at',{ascending:false}),
       supabase.from('prevencion_respuestas').select('id,formulario_id,proyecto_nombre,inspector,created_at,prevencion_formularios!inner(titulo,categoria,empresa)').eq('prevencion_formularios.empresa',profile!.empresa).order('created_at',{ascending:false}).limit(100),
@@ -36,7 +39,10 @@ export default function Forms(){
     if(f.error)throw f.error;if(r.error)throw r.error;if(a.error)throw a.error;if(p.error)throw p.error;
     const assignmentIds=(a.data||[]).map((x:Row)=>x.id);let logs:Row[]=[];
     if(assignmentIds.length){const result=await supabase.from('prevencion_cumplimiento_registros').select('*').in('asignacion_id',assignmentIds).order('fecha_cumplimiento',{ascending:false});if(result.error)throw result.error;logs=result.data||[]}
-    return[{forms:f.data||[],answers:r.data||[],assignments:a.data||[],procedures:p.data||[],logs}];
+    return {forms:f.data||[],answers:r.data||[],assignments:a.data||[],procedures:p.data||[],logs};
+   });
+   setOffline(copy.offline?`Sin conexión. Prevención como quedó guardada el ${savedAtLabel(copy.savedAt)}. Los formularios sin conexión se completan desde la obra.`:'');
+   return[copy.value];
   },`${profile?.empresa}:${profile?.id}`);
   const data=state.data[0]||{forms:[],answers:[],assignments:[],procedures:[],logs:[]};
   const formById=useMemo(()=>new Map(data.forms.map((x:Row)=>[Number(x.id),x])),[data.forms]);
@@ -51,7 +57,7 @@ export default function Forms(){
     <Header title="Prevención y formularios" subtitle="Cumplimiento, registros y procedimientos en terreno." icon="shield-checkmark-outline"/>
     <Segments value={tab} options={[{key:'asignados',label:'Mis asignados'},{key:'cumplimiento',label:'Cumplimiento'},{key:'procedimientos',label:'Procedimientos'},{key:'biblioteca',label:'Biblioteca'},{key:'registros',label:'Registros'}]} onChange={setTab}/>
     {(tab==='biblioteca'||tab==='registros')&&<SearchField value={q} onChangeText={setQ} placeholder="Buscar formulario"/>}
-    <ErrorBox text={state.error}/>
+    <OfflineNote text={offline}/><ErrorBox text={state.error}/>
     {tab==='procedimientos'&&<Card onPress={()=>router.push('/procedimiento/impact')}><Badge tone="amber">Borrador para revisión técnica</Badge><Text style={s.name}>PC-MN-06 · Armado de equipo Impact</Text><Text style={s.meta}>Manual visual · 20 pasos · Fotografías ampliables · Disponible sin conexión</Text><View style={s.action}><Ionicons name="book-outline" size={18} color={colors.blue}/><Text style={s.actionText}>Abrir paso a paso</Text></View></Card>}
     {state.loading&&!state.data.length?<Loading/>:tab==='asignados'?(
       !assignments.length?<Empty text="No tienes formularios preventivos asignados."/>:assignments.map((x:Row)=><Card key={x.id} onPress={canCreate&&x.form?.publico_token?()=>openAssignment(x):undefined}><View style={s.top}><Badge tone={x.completed?'green':x.optional?'blue':'amber'}>{x.completed?'Completado':x.optional?'Opcional':'Pendiente'}</Badge><Text style={s.rev}>{x.frecuencia}</Text></View><Text style={s.name}>{x.form?.titulo||x.registro_nombre}</Text><Text style={s.meta}>{x.form?.codigo||'Registro preventivo'} · {dueText(x)}</Text>{canCreate&&x.form?.publico_token?<View style={s.action}><Ionicons name={x.completed?'refresh':'play-circle'} size={17} color={colors.blue}/><Text style={s.actionText}>{x.completed?'Realizar nuevamente':'Realizar ahora'}</Text></View>:<Text style={s.unavailable}>{canCreate?'Formulario no publicado':'Solo lectura'}</Text>}</Card>)
