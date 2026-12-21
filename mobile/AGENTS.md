@@ -35,7 +35,11 @@
   jornada). En las partidas con pilas ofrece además, como opción, el registro pila
   por pila para usar durante el día (`WorkEntryActions.tsx`,
   `SpecialtyAdvanceNavigator.tsx`). Decisión de Ignacio (21-12-2026): no obligar el
-  registro por pilas, porque un listado largo hace que no se informe.
+  registro por pilas, porque un listado largo hace que no se informe. Vale el que
+  ocurra primero: si la jornada de pilas de ese día ya se cerró, la app no deja
+  informar otra cantidad en esa partida (`closedDays`); si la cantidad se informó
+  primero, el servidor rechaza la jornada de esa fecha. Una jornada abierta no
+  bloquea el informe de cantidad.
 
 ## Proceso de publicación
 
