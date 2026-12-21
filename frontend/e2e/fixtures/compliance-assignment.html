@@ -1,0 +1,12 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body class="bg-slate-50"><div id="fixture" class="mx-auto max-w-6xl p-4"></div><p id="notice" role="status" class="p-4 text-sm"></p><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';
+import ComplianceAssignmentPanel from '../../src/components/ComplianceAssignmentPanel.jsx';
+import {supabase} from '../../src/supabaseClient.js';
+import '../../src/index.css';
+const users=[{id:23,nombre:'Ana Soto',usuario:'asoto',cargo:'Supervisora de terreno',rol:'Supervisor',obras:'Edificio Norte'},{id:30,nombre:'Luis Rojas',usuario:'lrojas',cargo:'Capataz',rol:'Capataz',obras:'Puente Sur'},{id:40,nombre:'Paula Díaz',usuario:'pdiaz',cargo:'Supervisora',rol:'Supervisor',obras:'Todas'},{id:41,nombre:'Marco Vera',usuario:'mvera',cargo:'Supervisor',rol:'Supervisor',obras:'Puente Sur'}];
+const forms=[{id:9,codigo:'F-01',titulo:'Charla diaria de 5 minutos'},{id:34,codigo:'F-02',titulo:'Inspección de terreno'}];
+const assignments=[{id:1,usuario_id:23,formulario_id:9,trabajador_nombre:'Ana Soto',trabajador_rut:'asoto',registro_nombre:'Charla diaria de 5 minutos',frecuencia:'Diario',hora_limite:'09:00:00',activo:true,pausa_desde:'2020-01-01',pausa_motivo:'Vacaciones'},{id:2,usuario_id:30,formulario_id:34,trabajador_nombre:'Luis Rojas',trabajador_rut:'lrojas',registro_nombre:'Inspección de terreno',frecuencia:'Semanal',dia_semana:4,hora_limite:'17:00:00',activo:true,vigente_desde:'2026-01-01',vigente_hasta:'2099-12-31'}];
+window.writes=[];
+supabase.from=table=>({insert(rows){window.writes.push({table,op:'insert',rows});return Promise.resolve({error:null});},update(values){return {eq(_,id){window.writes.push({table,op:'update',values,id});return Promise.resolve({error:null});}};},delete(){return {eq(_,id){window.writes.push({table,op:'delete',id});return Promise.resolve({error:null});}};}});
+createRoot(document.getElementById('fixture')).render(React.createElement(ComplianceAssignmentPanel,{company:'PRUEBA',users,forms,assignments,canCreate:true,canEdit:true,canDelete:true,onChanged(){window.changed=(window.changed||0)+1;},notify(message){document.getElementById('notice').textContent=message;}}));
+</script></body></html>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { complianceStatus, complianceSummary, compliancePeriodStart, complianceDueText } from './myCompliance.js';
+import { complianceStatus, complianceSummary, compliancePeriodStart, complianceDueText, complianceInForce, compliancePaused, complianceWorkday } from './myCompliance.js';
 
 const at = (day, time = '10:00') => new Date(`${day}T${time}:00`);
 const daily = { id: 1, formulario_id: 9, frecuencia: 'Diario', hora_limite: '17:00:00', trabajador_nombre: 'Ana Soto' };
@@ -61,4 +61,30 @@ test('el texto del vencimiento usa los valores por defecto del aviso', () => {
   assert.equal(complianceDueText(daily), 'Lun–Vie · 17:00');
   assert.equal(complianceDueText({ frecuencia: 'Semanal' }), 'Jueves · 17:00');
   assert.equal(complianceDueText(monthly), 'Día 20 · 12:00');
+});
+
+test('un diario es opcional en feriado', () => {
+  assert.equal(complianceWorkday(at('2026-12-25')), false);
+  assert.equal(complianceWorkday(at('2026-12-24')), true);
+  assert.equal(complianceStatus(daily, [], [], at('2026-12-25', '18:00')), 'opcional');
+});
+
+test('la pausa suspende la exigencia y termina sola en su fecha', () => {
+  const paused = { ...daily, pausa_desde: '2026-12-14', pausa_hasta: '2026-12-18' };
+  assert.equal(complianceStatus(paused, [], [], at('2026-12-17', '18:00')), 'pausado');
+  assert.equal(complianceStatus(paused, [], [], at('2026-12-21', '18:00')), 'atrasado');
+  assert.equal(compliancePaused({ pausa_desde: '2026-12-14' }, '2027-03-01'), true);
+  assert.equal(compliancePaused({ pausa_hasta: '2026-12-18' }, '2026-12-17'), false);
+  const summary = complianceSummary([paused, weekly], [], [], [], at('2026-12-17', '18:00'));
+  assert.deepEqual(summary.items.map(item => item.status), ['atrasado', 'pausado']);
+  assert.equal(summary.todo, 1);
+});
+
+test('fuera de sus fechas de inicio y término la asignación no se muestra ni se exige', () => {
+  const ranged = { ...daily, vigente_desde: '2026-12-10', vigente_hasta: '2026-12-20' };
+  assert.equal(complianceInForce(ranged, '2026-12-09'), false);
+  assert.equal(complianceInForce(ranged, '2026-12-20'), true);
+  assert.equal(complianceInForce(daily, '2026-12-09'), true);
+  assert.equal(complianceSummary([ranged], [], [], [], at('2026-12-21')).items.length, 0);
+  assert.equal(complianceSummary([ranged], [], [], [], at('2026-12-15')).items.length, 1);
 });

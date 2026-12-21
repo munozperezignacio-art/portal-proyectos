@@ -6,7 +6,7 @@ import {processFormAlerts} from './forms.ts';
 import {complianceRecipients,compliancePlatformNotices,renderCompliancePendingEmail} from '../_shared/compliancePendingEmail.mjs';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-import {allocationNotices,types} from './allocations.ts';
+import {allocationNotices,types,holidays} from './allocations.ts';
 const EVENTS = [...Object.keys(types),'avance_reporte_pendiente', 'maquinaria_reporte_pendiente', 'reportes_diarios_pendientes', 'prevencion_cumplimiento_pendiente'];
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const localParts = (value = new Date()) => {
@@ -126,7 +126,7 @@ Deno.serve(async (req) => {
 
 async function processCompliancePending(db: any, rule: any, local: { date: string; time: string }, now: Date) {
   const [{ data: assignments, error: assignmentError }, { data: users }, { data: mailConfig }] = await Promise.all([
-    db.from('prevencion_cumplimiento_asignaciones').select('id,empresa,usuario_id,formulario_id,trabajador_nombre,registro_nombre,frecuencia,hora_limite,dia_semana,dia_mes').eq('empresa', rule.empresa).eq('activo', true).eq('notificar_pendiente', true),
+    db.from('prevencion_cumplimiento_asignaciones').select('*').eq('empresa', rule.empresa).eq('activo', true).eq('notificar_pendiente', true),
     db.from('usuarios').select('id,nombre,correo,rol').eq('empresa', rule.empresa),
     db.from('config_empresa').select('email_sender').eq('empresa', 'Obraxis').maybeSingle()
   ]);
@@ -137,7 +137,10 @@ async function processCompliancePending(db: any, rule: any, local: { date: strin
   const dayOfMonth = today.getUTCDate();
   const due = (assignments || []).filter((item: any) => {
     if (String(item.hora_limite || '17:00').slice(0, 5) > local.time) return false;
-    if (item.frecuencia === 'Diario') return weekday >= 1 && weekday <= 5;
+    // Fuera de sus fechas de vigencia o en pausa (vacaciones, licencia) no se exige ni se avisa.
+    if ((item.vigente_desde && local.date < item.vigente_desde) || (item.vigente_hasta && local.date > item.vigente_hasta)) return false;
+    if (item.pausa_desde && local.date >= item.pausa_desde && (!item.pausa_hasta || local.date <= item.pausa_hasta)) return false;
+    if (item.frecuencia === 'Diario') return weekday >= 1 && weekday <= 5 && !(holidays as string[]).includes(local.date);
     if (item.frecuencia === 'Semanal') return weekday >= Number(item.dia_semana || 4) && weekday <= 5;
     if (item.frecuencia === 'Mensual') return dayOfMonth >= Number(item.dia_mes || 20);
     return false;

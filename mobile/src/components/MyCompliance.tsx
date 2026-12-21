@@ -29,7 +29,7 @@ export function MyCompliance() {
     void (async () => {
       try {
         const copy = await cachedLoad<Saved>(profile, 'mis-cumplimientos', async () => {
-          const assigned = await supabase.from('prevencion_cumplimiento_asignaciones').select('id,formulario_id,registro_nombre,trabajador_nombre,frecuencia,hora_limite,dia_semana,dia_mes,activo').eq('empresa', profile.empresa).eq('usuario_id', Number(profile.id)).eq('activo', true);
+          const assigned = await supabase.from('prevencion_cumplimiento_asignaciones').select('*').eq('empresa', profile.empresa).eq('usuario_id', Number(profile.id)).eq('activo', true);
           if (assigned.error) throw assigned.error;
           const assignments: Row[] = assigned.data || [];
           if (!assignments.length) return { assignments, logs: [], forms: [], responses: [] };
@@ -54,8 +54,8 @@ export function MyCompliance() {
   }, [profile]));
 
   if (!items.length) return null;
-  const tones = { atrasado: [colors.redSoft, colors.red], pendiente: [colors.amberSoft, colors.amber], opcional: [colors.blueSoft, colors.blue], completado: [colors.greenSoft, colors.green] } as const;
-  const icons = { atrasado: 'alert-circle-outline', pendiente: 'time-outline', opcional: 'ellipse-outline', completado: 'checkmark-circle-outline' } as const;
+  const tones = { atrasado: [colors.redSoft, colors.red], pendiente: [colors.amberSoft, colors.amber], opcional: [colors.blueSoft, colors.blue], pausado: [colors.blueSoft, colors.muted], completado: [colors.greenSoft, colors.green] } as const;
+  const icons = { atrasado: 'alert-circle-outline', pendiente: 'time-outline', opcional: 'ellipse-outline', pausado: 'pause-circle-outline', completado: 'checkmark-circle-outline' } as const;
   const open = (item: ComplianceItem) => router.push({ pathname: '/formulario/[id]', params: { id: String(item.formulario_id), asignacionId: String(item.id) } });
   return <>
     <View style={s.head}><Text accessibilityRole="header" style={s.title}>Mis cumplimientos de prevención</Text><Text style={s.count}>{todo ? `${todo} por hacer` : 'Al día'}</Text></View>

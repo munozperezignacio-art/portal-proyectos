@@ -1,6 +1,6 @@
 import { complianceDay, compliancePeriodStart, complianceSummary } from './myCompliance.js';
 
-const ASSIGNMENT_FIELDS = 'id,formulario_id,registro_nombre,trabajador_nombre,frecuencia,hora_limite,dia_semana,dia_mes,activo';
+const ASSIGNMENT_FIELDS = '*';
 
 /**
  * Cumplimientos asignados a la persona que inició sesión. No depende del módulo de

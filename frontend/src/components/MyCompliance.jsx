@@ -8,6 +8,7 @@ const STATUS_STYLES = {
   atrasado: 'bg-rose-100 text-rose-700',
   pendiente: 'bg-amber-100 text-amber-800',
   opcional: 'bg-sky-100 text-sky-700',
+  pausado: 'bg-slate-100 text-slate-600',
   completado: 'bg-emerald-100 text-emerald-700',
 };
 const CARD_STYLES = {
@@ -53,8 +54,8 @@ export default function MyCompliance({ user }) {
             </div>
             <p className="mt-1 text-xs text-slate-500">{item.frecuencia} · {item.due}</p>
             {item.form?.publico_token ? (
-              <button type="button" onClick={() => window.location.assign(complianceFormUrl(item))} className={`mt-3 min-h-10 w-full rounded-xl px-3 py-2 text-xs font-black transition ${item.status === 'completado' ? 'border border-slate-300 bg-white text-slate-700 hover:border-primary hover:text-primary' : 'bg-primary text-white hover:bg-primary-hover'}`}>
-                {item.status === 'completado' ? 'Realizar nuevamente' : 'Realizar ahora'}
+              <button type="button" onClick={() => window.location.assign(complianceFormUrl(item))} className={`mt-3 min-h-10 w-full rounded-xl px-3 py-2 text-xs font-black transition ${item.status === 'completado' || item.status === 'pausado' ? 'border border-slate-300 bg-white text-slate-700 hover:border-primary hover:text-primary' : 'bg-primary text-white hover:bg-primary-hover'}`}>
+                {item.status === 'completado' ? 'Realizar nuevamente' : item.status === 'pausado' ? 'Realizar de todos modos' : 'Realizar ahora'}
               </button>
             ) : <p className="mt-3 text-xs font-bold text-rose-600">El formulario todavía no está publicado. Avisa a Prevención.</p>}
           </div>
