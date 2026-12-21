@@ -1,4 +1,4 @@
-import { countChileanBusinessDays, productionMetrics } from './workStatistics';
+import { countChileanBusinessDays, lastClosedBusinessDay, productionMetrics } from './workStatistics';
 
 type Row = Record<string, any>;
 export type StatisticsPeriod = '7' | '30' | 'all';
@@ -23,7 +23,9 @@ export function statisticsDashboard(data:Row,period:StatisticsPeriod,cutoff=loca
   const starts=[...parts.filter(p=>!p.es_titulo).map(p=>dateOnly(p.baselineStart||p.fecha_inicio)),...dated.map(reportDate),...attendance.map(attendanceDate),dateOnly(data.work?.fecha_inicio_real||data.work?.fecha_inicio)].filter(v=>validDate(v)&&v<=cutoff).sort();
   const start=period==='all'?(starts[0]||cutoff):moveDate(cutoff,-(Number(period)-1));
   const previous=moveDate(start,-1);
-  const current=productionMetrics(parts,dated,cutoff), before=productionMetrics(parts,dated,previous);
+  // El día en curso no se exige en el plan hasta que termine.
+  const planAt=(date:string)=>date>=localToday()?lastClosedBusinessDay(localToday()):date;
+  const current=productionMetrics(parts,dated,cutoff,planAt(cutoff)), before=productionMetrics(parts,dated,previous);
   const budget=current.detail.reduce((sum,p)=>sum+positive(p.budget),0);
   const hasBase=budget>0;
   const hasPlan=hasBase&&current.detail.filter(p=>p.budget>0).every(p=>validDate(dateOnly(p.fecha_inicio)));
@@ -32,7 +34,7 @@ export function statisticsDashboard(data:Row,period:StatisticsPeriod,cutoff=loca
   const points:string[]=[];
   const span=Math.max(0,Math.round((new Date(`${cutoff}T12:00:00`).getTime()-new Date(`${start}T12:00:00`).getTime())/86400000));
   for(let i=0;i<Math.min(6,span+1);i++)points.push(moveDate(start,Math.round(span*i/Math.max(1,Math.min(6,span+1)-1))));
-  const evolution=points.map(date=>({date,...productionMetrics(parts,dated,date)}));
+  const evolution=points.map(date=>({date,...productionMetrics(parts,dated,date,planAt(date))}));
   // Keep the latest correction for each worker/day, independent of server ordering.
   const unique=new Map<string,Row>();
   attendance.forEach((row,index)=>{
