@@ -23,8 +23,8 @@ export default function WorkerBatch({title,workers,onApply,period,inline=false,s
  {form.scope==='dia'&&<label>Fecha <input required type="date" min={period+'-01'} max={period+'-'+new Date(Number(period.slice(0,4)),Number(period.slice(5)),0).getDate()} onChange={e=>field('day',e.target.value)}/></label>}
  <p className="text-xs text-slate-500">Las fechas indican la vigencia de esta asignación. Puedes registrar otras asignaciones con sus propias vigencias.</p>
  <label>Nombre del haber <input required maxLength={120} onChange={e=>field('name',e.target.value)}/></label>
- <label className="flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 p-3"><input type="checkbox" checked={!!form.proportional} onChange={e=>field('proportional',e.target.checked)}/>Proporcional a días trabajados en la descarga</label>
- <small>Sin marcar: monto completo cuando la vigencia cruza la descarga. Marcado: monto × días trabajados del rango ÷ días trabajados de toda la vigencia.</small>
+ {workOnly?<p className="rounded-xl border border-slate-300 bg-slate-50 p-3 text-xs">Se paga proporcional a los días trabajados en esta obra: monto × días con marcaje presente en la obra ÷ días hábiles de la vigencia (lunes a viernes sin feriados, máximo el monto completo). Estar asignado a la obra no basta.</p>:<><label className="flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 p-3"><input type="checkbox" checked={!!form.proportional} onChange={e=>field('proportional',e.target.checked)}/>Proporcional a días trabajados en la descarga</label>
+ <small>Sin marcar: monto completo cuando la vigencia cruza la descarga. Marcado: monto × días trabajados del rango ÷ días trabajados de toda la vigencia.</small></>}
  <label>Monto por trabajador ($) <input type="number" min="1" step="1" required onChange={e=>field('amount',e.target.value)}/></label>
  <label>Tipo <select onChange={e=>field('type',e.target.value)}><option>Imponible</option><option>No imponible</option></select></label></>:<>
  <p>Solo se modifican los campos que completes.</p>
