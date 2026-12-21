@@ -2,17 +2,15 @@
   "schema": 1,
   "platform": "android",
   "packageName": "cl.obraxis.terreno",
-  "version": "1.0.25",
-  "build": 46,
-  "apkUrl": "https://expo.dev/artifacts/eas/mAcojDbSYgf7fn8eUl64cUsykyqnd2hMZbyM3u-vEJA.apk",
-  "sha256": "a94a53304bac52d87a5809530e9c25e93b360a4f0028b0a149f7b58dcba23cc1",
-  "commit": "9f516282d409c94ba6fad2c8300369580c140881",
-  "sourceHash": "c768a1415f96bf3d328c8f0c359b7ee52ce9dd0c3d0b20bd2619885a78b47fa3",
-  "publishedAt": "2026-12-21T15:49:17.811Z",
+  "version": "1.0.26",
+  "build": 47,
+  "apkUrl": "https://expo.dev/artifacts/eas/j0-gETRlX0dA0Bx8bTiLmDqNx7a-tpq7vyxFOLJwJ0w.apk",
+  "sha256": "9eaf3438ff94aebc9d13f8103ec590f2dbd117dc9a4f8e26699044983c45505d",
+  "commit": "fea5cc30f5993eecabf1c66f1f7b0a482082b9f9",
+  "sourceHash": "b1be8db6dd199c44f2b9c7d4bf103698ef2d72880857b01d3f9d600550ffbf7f",
+  "publishedAt": "2026-12-21T18:00:50.796Z",
   "notes": [
-    "Pilas: al terminar una pila su tarjeta se pliega y se puede reabrir tocándola.",
-    "BST/CST y comentario por pila, en Ejecución y en Topografía.",
-    "Topografía propone primero las pilas ejecutadas que aún no tienen mediciones.",
-    "Inicio muestra Mis cumplimientos de prevención."
+    "Avance de pilas por cuadrilla: elige la cuadrilla al iniciar la jornada.",
+    "Cada pila queda asociada a la cuadrilla que la ejecutó."
   ]
 }
