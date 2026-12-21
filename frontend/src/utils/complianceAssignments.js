@@ -51,3 +51,35 @@ export function pauseChange({ from, until, reason } = {}) {
   if (until && until < from) throw new Error('El término de la pausa no puede ser anterior a su inicio.');
   return { pausa_desde: from, pausa_hasta: until || null, pausa_motivo: String(reason || '').trim().slice(0, 200) || null };
 }
+
+/** Asignaciones agrupadas por trabajador, en orden alfabético, para mostrarlas juntas. */
+export function groupAssignments(assignments) {
+  const groups = new Map();
+  for (const item of assignments || []) {
+    const key = String(item.usuario_id ?? item.trabajador_rut ?? item.trabajador_nombre);
+    if (!groups.has(key)) groups.set(key, { key, name: item.trabajador_nombre || 'Responsable', rut: item.trabajador_rut || '', items: [] });
+    groups.get(key).items.push(item);
+  }
+  return [...groups.values()].sort((left, right) => left.name.localeCompare(right.name, 'es'))
+    .map(group => ({ ...group, items: group.items.sort((left, right) => String(left.registro_nombre).localeCompare(String(right.registro_nombre), 'es')) }));
+}
+
+/**
+ * Cambio para editar una asignación sin perder su historial: frecuencia, día, hora, aviso y vigencia.
+ * La persona y el formulario no cambian; para eso se crea otra asignación.
+ */
+export function editChange(assignment, { frequency, limit, weekday, monthDay, notify, from, until }, existing = []) {
+  if (!['Diario', 'Semanal', 'Mensual'].includes(frequency)) throw new Error('Selecciona una frecuencia.');
+  if (!/^\d{2}:\d{2}/.test(String(limit || ''))) throw new Error('Indica la hora límite.');
+  if (from && until && until < from) throw new Error('La fecha de término no puede ser anterior a la de inicio.');
+  const repeated = (existing || []).some(item => Number(item.id) !== Number(assignment.id) && item.activo !== false && Number(item.usuario_id) === Number(assignment.usuario_id)
+    && Number(item.formulario_id) === Number(assignment.formulario_id) && item.frecuencia === frequency);
+  if (repeated) throw new Error(`Esta persona ya tiene ese formulario con frecuencia ${frequency.toLowerCase()}.`);
+  const dated = from || until || assignment.vigente_desde || assignment.vigente_hasta;
+  return {
+    frecuencia: frequency, hora_limite: String(limit).slice(0, 5),
+    dia_semana: frequency === 'Semanal' ? Number(weekday) || 4 : null, dia_mes: frequency === 'Mensual' ? Math.min(28, Math.max(1, Number(monthDay) || 20)) : null,
+    notificar_pendiente: notify !== false,
+    ...(dated ? { vigente_desde: from || null, vigente_hasta: until || null } : {}),
+  };
+}

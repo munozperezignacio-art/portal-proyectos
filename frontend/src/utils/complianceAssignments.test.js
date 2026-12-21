@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assignmentRoles, assignmentWorks, filterAssignmentUsers, buildAssignments, pauseChange } from './complianceAssignments.js';
+import { assignmentRoles, assignmentWorks, filterAssignmentUsers, buildAssignments, pauseChange, groupAssignments, editChange } from './complianceAssignments.js';
 
 const users = [
   { id: 23, nombre: 'Ana Soto', usuario: 'asoto', rol: 'Supervisor', obras: 'Edificio Norte, Puente Sur', trabajador_rut: '1-9' },
@@ -40,4 +40,31 @@ test('la pausa se guarda con su motivo y se borra al reanudar', () => {
   assert.deepEqual(pauseChange({ from: '2026-12-22' }), { pausa_desde: '2026-12-22', pausa_hasta: null, pausa_motivo: null });
   assert.deepEqual(pauseChange(), { pausa_desde: null, pausa_hasta: null, pausa_motivo: null });
   assert.throws(() => pauseChange({ from: '2026-12-22', until: '2026-12-01' }), /pausa/);
+});
+
+test('la lista agrupa las asignaciones por trabajador en orden alfabético', () => {
+  const groups = groupAssignments([
+    { id: 1, usuario_id: 30, trabajador_nombre: 'Luis Rojas', registro_nombre: 'Observación' },
+    { id: 2, usuario_id: 23, trabajador_nombre: 'Ana Soto', registro_nombre: 'Inspección' },
+    { id: 3, usuario_id: 23, trabajador_nombre: 'Ana Soto', registro_nombre: 'Charla diaria' },
+  ]);
+  assert.deepEqual(groups.map(group => [group.name, group.items.map(item => item.id)]), [['Ana Soto', [3, 2]], ['Luis Rojas', [1]]]);
+});
+
+test('editar cambia frecuencia, día, hora, aviso y vigencia sin tocar persona ni formulario', () => {
+  const current = { id: 5, usuario_id: 23, formulario_id: 9, frecuencia: 'Diario', hora_limite: '17:00:00' };
+  assert.deepEqual(editChange(current, { frequency: 'Semanal', limit: '09:30', weekday: '2', notify: false }), { frecuencia: 'Semanal', hora_limite: '09:30', dia_semana: 2, dia_mes: null, notificar_pendiente: false });
+  assert.deepEqual(editChange(current, { frequency: 'Mensual', limit: '12:00:00', monthDay: '15', notify: true, until: '2027-03-31' }), { frecuencia: 'Mensual', hora_limite: '12:00', dia_semana: null, dia_mes: 15, notificar_pendiente: true, vigente_desde: null, vigente_hasta: '2027-03-31' });
+  // Quitar las fechas de una asignación que las tenía las deja vacías.
+  assert.deepEqual(editChange({ ...current, vigente_desde: '2026-12-01' }, { frequency: 'Diario', limit: '17:00' }).vigente_desde, null);
+});
+
+test('editar rechaza duplicados, fechas invertidas y datos incompletos', () => {
+  const current = { id: 5, usuario_id: 23, formulario_id: 9, frecuencia: 'Diario' };
+  const existing = [current, { id: 6, usuario_id: 23, formulario_id: 9, frecuencia: 'Semanal', activo: true }];
+  assert.throws(() => editChange(current, { frequency: 'Semanal', limit: '17:00' }, existing), /ya tiene ese formulario/);
+  assert.equal(editChange(current, { frequency: 'Diario', limit: '08:00' }, existing).hora_limite, '08:00');
+  assert.throws(() => editChange(current, { frequency: 'Diario', limit: '17:00', from: '2026-12-22', until: '2026-12-01' }), /término/);
+  assert.throws(() => editChange(current, { frequency: 'Diario', limit: '' }), /hora/);
+  assert.throws(() => editChange(current, { frequency: 'Anual', limit: '17:00' }), /frecuencia/);
 });

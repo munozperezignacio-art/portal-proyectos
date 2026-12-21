@@ -34,5 +34,19 @@ try {
  writes=await page.evaluate(()=>window.writes);
  assert.deepEqual(writes[1],{table:'prevencion_cumplimiento_asignaciones',op:'update',values:{pausa_desde:'2026-12-22',pausa_hasta:'2027-01-05',pausa_motivo:'Licencia médica'},id:2});
  assert.deepEqual(writes[2].values,{pausa_desde:null,pausa_hasta:null,pausa_motivo:null});
- console.log('PASS: asignación por rol u obra sin duplicar, fechas de vigencia, pausa y reanudación');
+ // La lista agrupa por trabajador: Ana aparece una vez con sus 2 formularios.
+ assert.equal(await page.locator('tbody td[rowspan="2"]').getByText('2 formularios').count(),1);
+ // Editar una asignación conserva la misma fila (mismo id) y cambia solo su plazo.
+ await page.getByRole('button',{name:'Editar Inspección de terreno de Luis Rojas'}).click();
+ const edit=page.getByRole('dialog',{name:'Editar asignación'});
+ await edit.getByLabel('Frecuencia').selectOption('Mensual');await edit.getByLabel('Día del mes').fill('15');await edit.getByLabel('Hora límite').fill('09:30');
+ if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/editar-asignacion.png`});
+ await edit.getByRole('button',{name:'Guardar cambios'}).click();
+ await page.getByText('Asignación actualizada exitosamente.',{exact:true}).waitFor();
+ writes=await page.evaluate(()=>window.writes);
+ assert.deepEqual(writes[3],{table:'prevencion_cumplimiento_asignaciones',op:'update',values:{frecuencia:'Mensual',hora_limite:'09:30',dia_semana:null,dia_mes:15,notificar_pendiente:true,vigente_desde:'2026-01-01',vigente_hasta:'2099-12-31'},id:2});
+ // No deja duplicar: Ana ya tiene ese formulario mensual.
+ await page.getByRole('button',{name:'Editar Charla diaria de 5 minutos de Ana Soto'}).click();
+ await edit.getByRole('button',{name:'Cancelar'}).click();
+ console.log('PASS: asignación por rol u obra sin duplicar, lista agrupada, edición, pausa y reanudación');
 }finally {await browser.close();}

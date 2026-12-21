@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Loader2, Pause, Play, Plus, Trash2 } from 'lucide-react';
+import { Loader2, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { complianceDay, complianceInForce, compliancePaused } from '../utils/myCompliance';
-import { assignmentRoles, assignmentWorks, buildAssignments, filterAssignmentUsers, pauseChange } from '../utils/complianceAssignments';
+import { assignmentRoles, assignmentWorks, buildAssignments, editChange, filterAssignmentUsers, groupAssignments, pauseChange } from '../utils/complianceAssignments';
 
 const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const field = 'w-full border border-slate-250 rounded-xl p-2.5 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-primary';
@@ -28,6 +28,8 @@ export default function ComplianceAssignmentPanel({ company, users, forms, assig
   const [warn, setWarn] = useState(true);
   const [saving, setSaving] = useState(false);
   const [pausing, setPausing] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const groups = useMemo(() => groupAssignments(assignments), [assignments]);
 
   const today = complianceDay();
   const visible = useMemo(() => filterAssignmentUsers(users, { role, work, search }), [users, role, work, search]);
@@ -76,6 +78,19 @@ export default function ComplianceAssignmentPanel({ company, users, forms, assig
     if (error) { notify('Error al guardar la pausa: ' + error.message); return; }
     notify(values.pausa_desde ? 'Pausa guardada exitosamente.' : 'Asignación reanudada exitosamente.');
     setPausing(null);
+    onChanged();
+  };
+
+  const saveEdit = async change => {
+    if (!canEdit) { notify('Tu perfil no está autorizado para modificar asignaciones.'); return; }
+    let values;
+    try { values = editChange(editing, change, assignments); } catch (error) { notify(error.message); return; }
+    setSaving(true);
+    const { error } = await supabase.from('prevencion_cumplimiento_asignaciones').update(values).eq('id', editing.id);
+    setSaving(false);
+    if (error) { notify('Error al guardar los cambios: ' + error.message); return; }
+    notify('Asignación actualizada exitosamente.');
+    setEditing(null);
     onChanged();
   };
 
@@ -167,15 +182,15 @@ export default function ComplianceAssignmentPanel({ company, users, forms, assig
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-655 font-bold text-[10px] uppercase tracking-wider sticky top-0 z-10">
-                    <th className="p-3">Trabajador</th><th className="p-3">Registro Operacional</th><th className="p-3">Frecuencia y vigencia</th><th className="p-3 w-24 text-center">Acciones</th>
+                    <th className="p-3">Trabajador</th><th className="p-3">Registro Operacional</th><th className="p-3">Frecuencia y vigencia</th><th className="p-3 w-32 text-center">Acciones</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-150 font-semibold text-slate-700">
-                  {assignments.map(item => {
+                  {groups.flatMap(group => group.items.map((item, index) => {
                     const paused = compliancePaused(item, today), inForce = complianceInForce(item, today);
                     return (
                       <tr key={item.id} className="hover:bg-slate-55">
-                        <td className="p-3"><span className="block font-bold text-slate-800 uppercase">{item.trabajador_nombre}</span><span className="block text-xs text-slate-450 font-mono">{item.trabajador_rut}</span></td>
+                        {index === 0 && <td className="p-3 align-top border-r border-slate-100" rowSpan={group.items.length}><span className="block font-bold text-slate-800 uppercase">{group.name}</span><span className="block text-xs text-slate-450 font-mono">{group.rut}</span><span className="mt-1 block text-[11px] font-normal text-slate-500">{group.items.length === 1 ? '1 formulario' : `${group.items.length} formularios`}</span></td>}
                         <td className="p-3 uppercase text-slate-800">{item.registro_nombre}</td>
                         <td className="p-3">
                           <span className="text-[10px] font-black uppercase bg-slate-100 text-slate-550 px-2 py-0.5 rounded-md">{item.frecuencia}</span>
@@ -184,12 +199,13 @@ export default function ComplianceAssignmentPanel({ company, users, forms, assig
                           {item.pausa_desde && <span className={`mt-1 block text-xs ${paused ? 'font-bold text-sky-700' : 'text-slate-500'}`}>{paused ? 'En pausa' : 'Pausa'} {shortDate(item.pausa_desde)}{item.pausa_hasta ? ` al ${shortDate(item.pausa_hasta)}` : ' sin término'}{item.pausa_motivo ? ` · ${item.pausa_motivo}` : ''}</span>}
                         </td>
                         <td className="p-3 text-center whitespace-nowrap">
+                          {canEdit && <button type="button" onClick={() => setEditing(item)} className="p-2 text-slate-700 hover:bg-slate-100 rounded-xl transition cursor-pointer" title="Editar frecuencia, plazo y vigencia" aria-label={`Editar ${item.registro_nombre} de ${item.trabajador_nombre}`}><Pencil className="w-4 h-4" /></button>}
                           {canEdit && <button type="button" onClick={() => setPausing(item)} className="p-2 text-sky-700 hover:bg-sky-50 rounded-xl transition cursor-pointer" title={item.pausa_desde ? 'Cambiar o quitar la pausa' : 'Pausar por vacaciones o licencia'} aria-label={`${item.pausa_desde ? 'Cambiar la pausa de' : 'Pausar'} ${item.registro_nombre} de ${item.trabajador_nombre}`}>{paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}</button>}
                           {canDelete && <button type="button" onClick={() => remove(item)} className="p-2 text-red-600 hover:bg-red-50 rounded-xl transition cursor-pointer" title="Eliminar asignación" aria-label={`Eliminar ${item.registro_nombre} de ${item.trabajador_nombre}`}><Trash2 className="w-4 h-4" /></button>}
                         </td>
                       </tr>
                     );
-                  })}
+                  }))}
                 </tbody>
               </table>
             </div>
@@ -197,6 +213,7 @@ export default function ComplianceAssignmentPanel({ company, users, forms, assig
         )}
       </div>
 
+      {editing && <EditDialog key={`edit-${editing.id}`} assignment={editing} saving={saving} onCancel={() => setEditing(null)} onSave={saveEdit} />}
       {pausing && <PauseDialog key={pausing.id} assignment={pausing} today={today} saving={saving} onCancel={() => setPausing(null)} onSave={savePause} />}
     </div>
   );
@@ -222,6 +239,44 @@ function PauseDialog({ assignment, today, saving, onCancel, onSave }) {
           {assignment.pausa_desde && <button type="button" disabled={saving} onClick={() => onSave()} className="mr-auto min-h-10 rounded-xl border border-slate-300 px-3 text-xs font-bold text-slate-700 hover:border-primary hover:text-primary">Reanudar ahora</button>}
           <button type="button" onClick={onCancel} className="min-h-10 rounded-xl px-3 text-xs font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
           <button type="button" disabled={saving || !from} onClick={() => onSave({ from, until, reason })} className="min-h-10 rounded-xl bg-primary px-4 text-xs font-black text-white hover:bg-primary-hover disabled:opacity-60">Guardar pausa</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EditDialog({ assignment, saving, onCancel, onSave }) {
+  const [frequency, setFrequency] = useState(assignment.frecuencia || 'Diario');
+  const [limit, setLimit] = useState(String(assignment.hora_limite || '17:00').slice(0, 5));
+  const [weekday, setWeekday] = useState(String(assignment.dia_semana || 4));
+  const [monthDay, setMonthDay] = useState(String(assignment.dia_mes || 20));
+  const [from, setFrom] = useState(assignment.vigente_desde || '');
+  const [until, setUntil] = useState(assignment.vigente_hasta || '');
+  const [warn, setWarn] = useState(assignment.notificar_pendiente !== false);
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" role="dialog" aria-modal="true" aria-label="Editar asignación">
+      <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-xl">
+        <div>
+          <h4 className="text-sm font-black text-slate-800">Editar asignación</h4>
+          <p className="mt-1 text-xs text-slate-500">{assignment.registro_nombre} · {assignment.trabajador_nombre}. Se conserva el historial. Para cambiar la persona o el formulario, crea otra asignación.</p>
+        </div>
+        <label className="space-y-1 block"><span className={label}>Frecuencia</span>
+          <select value={frequency} onChange={event => setFrequency(event.target.value)} className={field}><option value="Diario">Diario</option><option value="Semanal">Semanal</option><option value="Mensual">Mensual</option></select></label>
+        <div className={`grid gap-3 ${frequency === 'Diario' ? 'grid-cols-1' : 'grid-cols-2'}`}>
+          {frequency === 'Semanal' && <label className="space-y-1"><span className={label}>Día de aviso</span>
+            <select value={weekday} onChange={event => setWeekday(event.target.value)} className={field}>{[1, 2, 3, 4, 5].map(day => <option key={day} value={day}>{WEEKDAYS[day]}</option>)}</select></label>}
+          {frequency === 'Mensual' && <label className="space-y-1"><span className={label}>Día del mes</span>
+            <input type="number" min="1" max="28" value={monthDay} onChange={event => setMonthDay(event.target.value)} className={field} /></label>}
+          <label className="space-y-1"><span className={label}>Hora límite</span><input type="time" value={limit} onChange={event => setLimit(event.target.value)} className={field} /></label>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="space-y-1"><span className={label}>Rige desde (opcional)</span><input type="date" value={from} onChange={event => setFrom(event.target.value)} className={field} /></label>
+          <label className="space-y-1"><span className={label}>Rige hasta (opcional)</span><input type="date" value={until} min={from || undefined} onChange={event => setUntil(event.target.value)} className={field} /></label>
+        </div>
+        <label className="flex items-start gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={warn} onChange={event => setWarn(event.target.checked)} className="mt-0.5" /><span>Avisar si continúa pendiente al llegar su plazo.</span></label>
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onCancel} className="min-h-10 rounded-xl px-3 text-xs font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+          <button type="button" disabled={saving} onClick={() => onSave({ frequency, limit, weekday, monthDay, notify: warn, from, until })} className="min-h-10 rounded-xl bg-primary px-4 text-xs font-black text-white hover:bg-primary-hover disabled:opacity-60">Guardar cambios</button>
         </div>
       </div>
     </div>
