@@ -2,17 +2,17 @@
   "schema": 1,
   "platform": "android",
   "packageName": "cl.obraxis.terreno",
-  "version": "1.0.18",
-  "build": 36,
-  "apkUrl": "https://expo.dev/artifacts/eas/iwUGexChyxMMh3QglXa0ERt_6cvVMkCwXF8aL7Odlkw.apk",
-  "sha256": "15a0c326c02614c6bcb8b492e30e184a9cab837f68aa7157d7746aafed2e85d5",
-  "commit": "8a583142af756d1614ee5b758d49fb201e4f6792",
-  "sourceHash": "64e0b7e55bc74dfc2f29520fb8043be4c177542290093b1daaf39eb40f50cd40",
-  "publishedAt": "2026-11-29T02:30:10.497Z",
+  "version": "1.0.24",
+  "build": 45,
+  "apkUrl": "https://expo.dev/artifacts/eas/NjiGTo2TXGj1VWH65B65CNFzqEuT6Gyd0b1Qrtsy43Y.apk",
+  "sha256": "0bee63ff66e2933b42349c8a5af08cfaa359ec614ef5229ab8e53e12e56013b4",
+  "commit": "ed6b42b5fc4a00857624e778d0e23ce3e9a0929b",
+  "sourceHash": "948931ff911b7b9992197fc26d6449959494c3417d3b20b5a43831525189fc0c",
+  "publishedAt": "2026-12-21T11:44:00.770Z",
   "notes": [
-    "Avance por especialidad: selecciona la partida y su tipo de registro, sin botones duplicados.",
-    "Ejecución y topografía de pilas con registros sin conexión y sincronización al recuperar internet.",
-    "Registros operacionales y Prevención con formularios descargables; al finalizar quedan bloqueados para edición.",
-    "Otros tipos de registro configurables por especialidad, vinculados a sus formularios y permisos."
+    "Inicio, obra, estadísticas e ingreso con nuevo diseño, y barra inferior más cómoda para terreno.",
+    "Obra completa, formularios y Prevención disponibles sin conexión.",
+    "Registrar avance acepta cantidad en todas las partidas; el registro pila por pila es opcional.",
+    "El plan se mide hasta el último día hábil cerrado y las notificaciones se agrupan por día."
   ]
 }
