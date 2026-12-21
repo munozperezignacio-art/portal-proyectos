@@ -32,6 +32,8 @@ test('jornadas: permisos, cierre único, repetición, conflictos y aislamiento',
  const save={...payload,request_id:'20000000-0000-4000-8000-000000000001'};
  assert.equal((await call('save',save)).revision,1);
  assert.equal((await call('save',save)).revision,1,'lost response retry does not change revision');
+ // Una jornada todavía abierta no impide informar una cantidad ese día (se revierte para seguir la prueba).
+ await db.exec("begin;insert into avances_produccion_partidas(obra_id,partida_id,partida,created_at,cantidad) values(1,1,'Pilas','2026-01-01T12:00:00Z',1);rollback");
  await assert.rejects(call('save',{...save,fecha:'2026-01-02'}),/reutilizado/);
  await assert.rejects(call('save',payload),/Conflicto/);
  await db.exec("set test.uid='00000000-0000-4000-8000-000000000001'");
@@ -41,8 +43,8 @@ test('jornadas: permisos, cierre único, repetición, conflictos y aislamiento',
  assert.equal((await db.query('select count(*)::int n,sum(cantidad) total from avances_produccion_partidas')).rows[0].n,1);
  await assert.rejects(call('close',{...payload,id:'10000000-0000-4000-8000-000000000002',fecha:'2026-01-02'}),/ya ejecutada/);
  await assert.rejects(call('state',{},2),/No autorizado/);
- // Since adc77b3 manual numeric progress is allowed, but never on a date that already has a specialty session.
- await assert.rejects(db.exec("insert into avances_produccion_partidas(obra_id,partida_id,partida,created_at,cantidad) values(1,1,'Pilas','2026-01-01T12:00:00Z',1)"),/Ya existe una jornada por especialidad/);
+ // Manual numeric progress is allowed, but never on a date whose specialty session is already closed or reconciled.
+ await assert.rejects(db.exec("insert into avances_produccion_partidas(obra_id,partida_id,partida,created_at,cantidad) values(1,1,'Pilas','2026-01-01T12:00:00Z',1)"),/ya quedó registrado al cerrar la jornada/);
  await assert.rejects(db.exec('delete from avances_produccion_partidas'),/vinculado/);
  await db.exec("set test.uid='00000000-0000-4000-8000-000000000001';insert into avances_produccion_partidas(obra_id,partida_id,partida,created_at,cantidad) values(1,1,'Pilas','2025-12-01T12:00:00Z',1)");
  await call('catalog',{partida_id:1,rows:[{etapa:'1',numero:'2',norte:2,este:2,longitud_diseno:6}]});
