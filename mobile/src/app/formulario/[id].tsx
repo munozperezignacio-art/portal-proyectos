@@ -13,6 +13,7 @@ import { invokeResilient } from '@/lib/offlineQueue';
 import { supabase } from '@/lib/supabase';
 import {OfflineFormLauncher} from '@/components/OfflineFormLauncher';
 import {visibleFormFields} from '@/lib/formRules.mjs';
+import {complianceDay} from '@/lib/compliance.mjs';
 
 
 type Row=Record<string,any>;
@@ -51,11 +52,12 @@ function AssignedFormFill(){
     if(missing.length)return Alert.alert('Faltan respuestas',`Completa: ${missing.map(field=>field.label).join(', ')}`);
     setSaving(true);setError('');
     const signature=fields.find(field=>field.type==='signature');
-    const result=await invokeResilient('formulario-publico',{action:'enviar',token:String(form.publico_token),centro_gestion_id:center?.id||null,obra_id:center?.obra_id||null,proyecto_nombre:center?.obra_nombre||'Nivel empresa',inspector:profile?.nombre||profile?.usuario||'Usuario Obraxis',respuestas:answers,firma_url:signature?answers[signature.id]||null:null});
+    const result=await invokeResilient('formulario-publico',{action:'enviar',token:String(form.publico_token),centro_gestion_id:center?.id||null,obra_id:center?.obra_id||null,proyecto_nombre:center?.obra_nombre||'Nivel empresa',inspector:profile?.nombre||profile?.usuario||'Usuario Obraxis',respuestas:answers,firma_url:signature?answers[signature.id]||null:null,...(asignacionId?{asignacion_id:Number(asignacionId),fecha_cumplimiento:complianceDay()}:{})});
     setSaving(false);
     if(result.error){setError(result.error.message);return}
-    if(result.queued){Alert.alert('Formulario pendiente','Quedó guardado en el dispositivo y se enviará automáticamente al recuperar conexión.',[{text:'Aceptar',onPress:()=>router.back()}]);return}
-    if(asignacionId){
+    if(result.queued){Alert.alert('Formulario pendiente',asignacionId?'Quedó guardado en el dispositivo. Al recuperar conexión se enviará y tu cumplimiento quedará registrado con la fecha de hoy.':'Quedó guardado en el dispositivo y se enviará automáticamente al recuperar conexión.',[{text:'Aceptar',onPress:()=>router.back()}]);return}
+    // El servidor marca el cumplimiento en el mismo envío; el respaldo cubre una función aún no actualizada.
+    if(asignacionId&&result.data?.cumplimiento!==true){
       const now=new Date();
       const fechaLocal=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
       const{data:existing}=await supabase.from('prevencion_cumplimiento_registros').select('id').eq('asignacion_id',Number(asignacionId)).eq('fecha_cumplimiento',fechaLocal).maybeSingle();

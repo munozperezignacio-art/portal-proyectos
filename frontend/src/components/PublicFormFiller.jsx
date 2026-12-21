@@ -9,6 +9,7 @@ import { fillSections } from './fillSections.mjs';
 import { workQuestion } from '../../../supabase/functions/_shared/formFields.mjs';
 import { supabase } from '../supabaseClient';
 import { complianceActorName, markComplianceDone } from '../utils/myComplianceData';
+import { complianceDay } from '../utils/myCompliance';
 import { removeHiddenAnswers, visibleFormFields, validateFormAnswers } from '../../../supabase/functions/_shared/formFields.mjs';
 import { 
   Send, CheckCircle2, AlertCircle, Loader2, Plus
@@ -367,14 +368,16 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
           proyecto_nombre: fillMetadata.proyecto_nombre.trim() || null,
           inspector: fillMetadata.inspector.trim() || 'Trabajador Terreno',
           respuestas: finalAnswers,
-          firma_url: mainSignatureDataUrl || null
+          firma_url: mainSignatureDataUrl || null,
+          ...(assignmentId ? { asignacion_id: Number(assignmentId), fecha_cumplimiento: complianceDay() } : {})
         }
       });
 
       if (insErr) throw insErr;
       if (result?.error) throw new Error(result.error);
 
-      if (assignmentId) setAssignmentMarked(await markComplianceDone(supabase, assignmentId, form.id).catch(() => false));
+      // El servidor lo marca en el mismo envío; el respaldo cubre una función aún no actualizada.
+      if (assignmentId) setAssignmentMarked(result?.cumplimiento === true || await markComplianceDone(supabase, assignmentId, form.id).catch(() => false));
       setSubmittedSuccess(true);
     } catch (err) {
       setError('Error al enviar respuestas: ' + err.message);

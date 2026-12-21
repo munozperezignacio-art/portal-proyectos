@@ -13,11 +13,9 @@ import { supabase } from '@/lib/supabase';
 import { isFileRef, signedFileUrl } from '@/lib/storedFiles.mjs';
 
 import { can } from '@/lib/types';
+import { complianceStatus } from '@/lib/compliance.mjs';
 
 type Row=Record<string,any>;
-const localDate=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
-const mondayOf=(date=new Date())=>{const d=new Date(date);const day=d.getDay()||7;d.setDate(d.getDate()-day+1);d.setHours(0,0,0,0);return d};
-const inCurrentPeriod=(row:Row,date:string)=>{if(!date)return false;if(row.frecuencia==='Diario')return date===localDate();const value=new Date(`${date}T12:00:00`),now=new Date();if(row.frecuencia==='Semanal'){const start=mondayOf(now),end=new Date(start);end.setDate(end.getDate()+7);return value>=start&&value<end}return value.getFullYear()===now.getFullYear()&&value.getMonth()===now.getMonth()};
 const dueText=(row:Row)=>row.frecuencia==='Semanal'?`${['','Lunes','Martes','Miércoles','Jueves','Viernes'][Number(row.dia_semana)||4]} · ${String(row.hora_limite||'17:00').slice(0,5)}`:row.frecuencia==='Mensual'?`Día ${row.dia_mes||20} · ${String(row.hora_limite||'17:00').slice(0,5)}`:`Lun–Vie · ${String(row.hora_limite||'17:00').slice(0,5)}`;
 
 export default function Forms(){
@@ -46,7 +44,7 @@ export default function Forms(){
   },`${profile?.empresa}:${profile?.id}`);
   const data=state.data[0]||{forms:[],answers:[],assignments:[],procedures:[],logs:[]};
   const formById=useMemo(()=>new Map(data.forms.map((x:Row)=>[Number(x.id),x])),[data.forms]);
-  const assignments=useMemo(()=>data.assignments.map((x:Row)=>({...x,form:formById.get(Number(x.formulario_id)),completed:data.logs.some((log:Row)=>Number(log.asignacion_id)===Number(x.id)&&log.estado==='Cumple'&&inCurrentPeriod(x,log.fecha_cumplimiento)),optional:x.frecuencia==='Diario'&&[0,6].includes(new Date().getDay())})),[data.assignments,data.logs,formById]);
+  const assignments=useMemo(()=>data.assignments.map((x:Row)=>({...x,form:formById.get(Number(x.formulario_id)),completed:complianceStatus(x,data.logs,data.answers)==='completado',optional:x.frecuencia==='Diario'&&[0,6].includes(new Date().getDay())})),[data.assignments,data.logs,data.answers,formById]);
   const mandatory=assignments.filter((x:Row)=>!x.optional),completed=mandatory.filter((x:Row)=>x.completed),pending=mandatory.filter((x:Row)=>!x.completed),percent=mandatory.length?completed.length/mandatory.length*100:0;
   const filtered=useMemo(()=>data.forms.filter((x:Row)=>`${x.titulo} ${x.codigo} ${x.categoria}`.toLowerCase().includes(q.toLowerCase())),[q,data.forms]);
   const openProcedure=async(item:Row)=>{const{data:document,error}=await supabase.from('prevencion_procedimientos').select('archivo_base64').eq('id',item.id).eq('empresa',profile!.empresa).maybeSingle();if(error)return Alert.alert('No fue posible cargarlo',error.message);const source=document?.archivo_base64;if(!source)return Alert.alert('Documento no adjunto','Este procedimiento solo tiene su ficha registrada.');try{const url=isFileRef(source)?await signedFileUrl(supabase,source,{expiresIn:600}):source.startsWith('data:')||source.startsWith('http')?source:`data:application/pdf;base64,${source}`;await Linking.openURL(url)}catch{Alert.alert('No fue posible abrirlo','El archivo debe volver a cargarse desde la plataforma web.')}};

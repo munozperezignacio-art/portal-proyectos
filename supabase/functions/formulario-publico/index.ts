@@ -9,6 +9,7 @@ import {resolveWorkQr,workQrAction} from '../_shared/workQr.ts';
 import {workFormEligible,workFormAutofill,prepareWorkQrForm} from '../_shared/workForms.mjs';
 import {actorField,actorAutofill} from '../_shared/formActor.mjs';
 import {resolveFormActor} from '../_shared/formActor.ts';
+import {markAssignedCompliance} from '../_shared/complianceMark.mjs';
 
 const cors={"Access-Control-Allow-Origin":"https://www.obraxis.cl","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -306,6 +307,8 @@ Deno.serve(async(req)=>{
       if(usageError)throw usageError;
       await db.from("inventario_maquinaria").update({horometro_inicial:final}).eq("id",equipment.id).eq("empresa",form.empresa);
     }
-    await log(true);return json({id:saved.id});
+    // Formulario abierto desde un cumplimiento asignado: queda marcado en el mismo envío.
+    const cumplimiento=body?.asignacion_id?await markAssignedCompliance(db,{jwt:(req.headers.get('authorization')||'').replace(/^Bearer\s+/i,''),form,assignmentId:body.asignacion_id,date:body.fecha_cumplimiento,responseId:saved.id}):false;
+    await log(true);return json({id:saved.id,cumplimiento});
   }catch(error){console.error(error);return json({error:error instanceof Error?error.message:"Error inesperado"},500);}
 });
