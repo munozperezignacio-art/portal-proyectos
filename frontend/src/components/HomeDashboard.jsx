@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, BellRing, Building2, History, Search, Star } from 'lucide-react';
 import { kindFor, moduleFor, moduleIdFor, priorityFor } from '../utils/notificationMeta';
 import { timeAgo } from '../utils/recentActivity';
+import MyCompliance from './MyCompliance';
 
 // Clases completas para que Tailwind las detecte.
 const TONES = {
@@ -138,6 +139,8 @@ export default function HomeDashboard({
           : <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">No encontramos un módulo con ese nombre. Prueba con “obras”, “seguridad” o “personal”.</div>
       ) : (
         <>
+          <MyCompliance user={user} />
+
           {attention.length > 0 && (
             <section aria-label="Requiere tu atención" className="space-y-2.5">
               <SectionTitle

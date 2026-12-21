@@ -8,6 +8,7 @@ import { groupQuestions } from './questionMatrixRows.mjs';
 import { fillSections } from './fillSections.mjs';
 import { workQuestion } from '../../../supabase/functions/_shared/formFields.mjs';
 import { supabase } from '../supabaseClient';
+import { complianceActorName, markComplianceDone } from '../utils/myComplianceData';
 import { removeHiddenAnswers, visibleFormFields, validateFormAnswers } from '../../../supabase/functions/_shared/formFields.mjs';
 import { 
   Send, CheckCircle2, AlertCircle, Loader2, Plus
@@ -58,6 +59,9 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
   const [submitting, setSubmitting] = useState(false);
   const [pendingImages, setPendingImages] = useState(0);
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
+  // Cumplimiento asignado: el enlace de "Mis cumplimientos" trae la asignación a marcar.
+  const [assignmentId] = useState(() => qrContext || workQrContext || specialtyContext ? null : new URLSearchParams(window.location.search).get('asignacion'));
+  const [assignmentMarked, setAssignmentMarked] = useState(null);
 
   // Firmas Canvas
   const mainCanvasRef = useRef(null);
@@ -168,6 +172,16 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
       loadPublicForm();
     }
   }, [formToken, loadPublicForm]);
+
+  // Propone como responsable a quien abrió el formulario desde su cumplimiento asignado.
+  useEffect(() => {
+    if (!assignmentId || !form || actor) return;
+    let live = true;
+    complianceActorName(supabase).then(name => {
+      if (live && name) setFillMetadata(current => current.inspector ? current : { ...current, inspector: name });
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [assignmentId, form, actor]);
 
   useEffect(() => {
     if (!form?.personalPorCentro || !fillMetadata.centro_gestion_id) return;
@@ -360,6 +374,7 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
       if (insErr) throw insErr;
       if (result?.error) throw new Error(result.error);
 
+      if (assignmentId) setAssignmentMarked(await markComplianceDone(supabase, assignmentId, form.id).catch(() => false));
       setSubmittedSuccess(true);
     } catch (err) {
       setError('Error al enviar respuestas: ' + err.message);
@@ -408,6 +423,12 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
               Muchas gracias. El formulario "{form.titulo}" ha sido registrado correctamente en la plataforma de Prevención de Riesgos.
             </p>
           </div>
+          {assignmentId && <>
+            <p role="status" className={`rounded-xl p-3 text-xs font-bold ${assignmentMarked ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>
+              {assignmentMarked ? 'Tu cumplimiento de este periodo quedó registrado.' : 'El formulario se envió, pero no pudimos marcar tu cumplimiento. Avisa a Prevención para que lo registre.'}
+            </p>
+            <button type="button" onClick={() => window.location.assign(window.location.origin + window.location.pathname)} className="min-h-11 w-full rounded-xl bg-primary px-4 py-2 text-sm font-black text-white hover:bg-primary-hover">Volver a Obraxis</button>
+          </>}
         </div>
       </div>
     );

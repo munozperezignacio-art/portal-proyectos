@@ -17,6 +17,7 @@ import { UpdateRecommendation, UpdateSettings } from '@/components/AppUpdates';
 import { useAppUpdates } from '@/lib/useAppUpdates';
 import { BuildVersion } from '@/components/BuildVersion';
 import { TodayStatus } from '@/components/TodayStatus';
+import { MyCompliance } from '@/components/MyCompliance';
 
 import { can, canUse } from '@/lib/types';
 import { fetchNotificationInbox } from '@/lib/notifications';
@@ -139,6 +140,7 @@ export default function Home() {
     {current?.offline && <OfflineNote text={current.savedAt ? `Sin conexión. Datos de la obra guardados el ${savedAtLabel(current.savedAt)}.` : 'Sin conexión. Se muestra la última copia guardada.'}/>}
     {seesWorks && active && quick.length > 0 && <><Text accessibilityRole="header" style={s.sectionTitle}>Registrar ahora</Text><View style={s.quickRow}>{quick.map(item => <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={`${item.label} en ${active.nombre}`} onPress={() => openWork(item.params)} style={({pressed})=>[s.quick,pressed&&{backgroundColor:colors.pressed}]}><View style={s.quickIcon}><Ionicons name={item.icon} size={24} color={colors.blue}/></View><Text style={s.quickLabel} numberOfLines={2}>{item.label}</Text></Pressable>)}</View></>}
     <TodayStatus/>
+    <MyCompliance/>
     <UpdateRecommendation updates={updates}/>
     {attention.length > 0 && <><Text accessibilityRole="header" style={s.sectionTitle}>Requiere tu atención</Text><View style={s.list}>{attention.map((item, index) => <Pressable key={item.key} accessibilityRole="button" onPress={() => openWork({ seccion: item.section })} style={({pressed})=>[s.listRow,index>0&&s.listLine,pressed&&{opacity:.6}]}><View style={[s.listIcon,{backgroundColor:tones[item.tone][0]}]}><Ionicons name={item.icon as keyof typeof Ionicons.glyphMap} size={20} color={tones[item.tone][1]}/></View><View style={s.flex}><Text style={s.moduleTitle}>{item.title}</Text><Text style={s.moduleText} numberOfLines={1}>{item.detail}</Text></View><Ionicons name="chevron-forward" size={18} color={colors.muted}/></Pressable>)}</View></>}
     <Text accessibilityRole="header" style={s.sectionTitle}>Más accesos</Text>
