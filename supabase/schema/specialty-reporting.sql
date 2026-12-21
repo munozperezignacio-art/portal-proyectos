@@ -271,8 +271,8 @@ begin
  if tg_op='DELETE' then return old;end if;
  if new.specialty_session_id is not null then
   if current_setting('obraxis.specialty_write',true) is distinct from new.specialty_session_id::text then raise exception 'El avance por especialidad se genera únicamente al cerrar la jornada';end if;
- elsif exists(select 1 from private.specialty_sessions s join public.partidas_obra p on p.id=s.partida_id where s.obra_id=new.obra_id and (s.partida_id=new.partida_id or (new.partida_id is null and lower(trim(p.partida))=lower(trim(new.partida)))) and s.fecha=(new.created_at at time zone 'America/Santiago')::date) then
-  raise exception 'Ya existe una jornada por especialidad o conciliada para esta partida y fecha. Revisa el historial antes de registrar otro avance';
+ elsif exists(select 1 from private.specialty_sessions s join public.partidas_obra p on p.id=s.partida_id where s.obra_id=new.obra_id and (s.partida_id=new.partida_id or (new.partida_id is null and lower(trim(p.partida))=lower(trim(new.partida)))) and s.fecha=(new.created_at at time zone 'America/Santiago')::date and s.estado<>'abierta') then
+  raise exception 'El avance de esta partida y fecha ya quedó registrado al cerrar la jornada por especialidad. No se puede informar otra cantidad';
  end if;
  return new;
 end $$;
