@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeClock, workedHours, totalWorkedHours, weeklyEarnedProgress, laborProductivity, reportLaborHours, safetyIndicators, plannerPerformance, weekStart } from './workStatistics.js';
+import { normalizeClock, workedHours, totalWorkedHours, weeklyEarnedProgress, laborProductivity, crewProductivity, reportLaborHours, safetyIndicators, plannerPerformance, weekStart } from './workStatistics.js';
 import { buildExecutiveReportHtml } from './executiveReportHtml.js';
 
 test('clock formats with a.m./p.m. are normalized to 24 h', () => {
@@ -75,4 +75,24 @@ test('executive report CPI and EAC are cost based and need the budget margin', (
   const withMargin = buildExecutiveReportHtml({ ...base, margins: { Obra: 20 } }).indicators;
   assert.equal(withMargin.ev, 500); assert.equal(withMargin.ac, 400);
   assert.equal(withMargin.cpi, 1); assert.equal(withMargin.eac, 800);
+});
+
+test('crew productivity separates two crews on the same item and keeps unassigned progress apart', () => {
+  const parts = [{ id: 1, partida: 'Pilas', unidad: 'UND' }];
+  const reports = [
+    { partida_id: 1, fecha: '2026-11-02', cantidad: 6, cuadrilla_id: 10, cuadrilla_nombre: 'Cuadrilla A', cuadrilla_miembros: ['Ana'] },
+    { partida_id: 1, fecha: '2026-11-02', cantidad: 4, cuadrilla_id: 20, cuadrilla_nombre: 'Cuadrilla B', cuadrilla_miembros: ['Beto'] },
+    { partida_id: 1, fecha: '2026-11-03', cantidad: 2, cuadrilla_id: 10, cuadrilla_nombre: 'Cuadrilla A', cuadrilla_miembros: ['Ana'] },
+    { partida_id: 1, fecha: '2026-11-03', cantidad: 3 },
+  ];
+  const attendance = [
+    { fecha: '2026-11-02', trabajador: 'Ana', asistencia: 'PRESENTE', horas_ordinarias: 9 },
+    { fecha: '2026-11-02', trabajador: 'Beto', asistencia: 'PRESENTE', horas_ordinarias: 8 },
+  ];
+  const rows = crewProductivity({ parts, reports, attendance, cutoff: '2026-11-30' });
+  assert.deepEqual(rows.map(r => [r.crew, r.quantity, r.days]), [['Cuadrilla A', 8, 2], ['Cuadrilla B', 4, 1], ['Sin cuadrilla', 3, 1]]);
+  assert.equal(rows[0].hhPerUnit, 9 / 6);
+  assert.equal(rows[0].perDay, 4);
+  assert.equal(rows[1].hhPerUnit, 2);
+  assert.equal(rows[2].hhPerUnit, null);
 });

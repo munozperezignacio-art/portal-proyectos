@@ -16,3 +16,9 @@ test('editable defaults preserve existing saved values',()=>{
  assert.equal(value.criterio_control,'< 5 mm');
  assert.deepEqual(existing,{finos:'< 3%',diametro:'0.66'});
 });
+test('two crew journals on the same day get distinct correlatives',()=>{
+ const sessions=[{id:'x',fecha:'2026-11-16',estado:'cerrada'},{id:'b2',fecha:'2026-11-24',estado:'cerrada',cuadrilla_id:20},{id:'b1',fecha:'2026-11-24',estado:'historica',cuadrilla_id:10}];
+ assert.equal(protocolDayNumber(sessions,'x'),'1');
+ assert.equal(protocolDayNumber(sessions,'b1'),'2.1');
+ assert.equal(protocolDayNumber(sessions,'b2'),'2.2');
+});

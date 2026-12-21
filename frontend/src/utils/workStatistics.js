@@ -124,6 +124,35 @@ export function laborProductivity({ parts = [], reports = [], attendance = [], c
 }
 
 /**
+ * Avance y rendimiento por cuadrilla y partida. Cada fila suma la cantidad
+ * que esa cuadrilla informó en la partida y, cuando hay asistencia de sus
+ * integrantes, las HH y las HH por unidad. Los reportes sin cuadrilla quedan
+ * agrupados aparte para que se vea cuánto avance no tiene responsable.
+ */
+export function crewProductivity({ parts = [], reports = [], attendance = [], cutoff }) {
+  const executable = parts.filter(p => !p.es_titulo && !['TITULO','GRUPO'].includes(p.unidad));
+  const scoped = reports.filter(r => day(r) && day(r) <= cutoff && number(r.cantidad) > 0);
+  const hoursOf = reportLaborHours(scoped, attendance.filter(m => String(m.fecha || m.created_at || '').slice(0,10) <= cutoff));
+  const rows = new Map();
+  for (const r of scoped) {
+    const part = executable.find(p => matchesWorkReport(r, p));
+    if (!part) continue;
+    const crew = r.cuadrilla_id != null ? String(r.cuadrilla_id) : '';
+    const key = `${crew}|${part.id ?? part.partida}`;
+    const row = rows.get(key) || { key, crewId: crew || null, crew: r.cuadrilla_nombre || (crew ? `Cuadrilla ${crew}` : 'Sin cuadrilla'),
+      partId: part.id, partida: part.partida, unidad: part.unidad, reports: 0, days: new Set(), quantity: 0, measuredQuantity: 0, hours: 0 };
+    row.reports++; row.days.add(day(r)); row.quantity += number(r.cantidad);
+    const hours = hoursOf.get(r);
+    if (hours) { row.hours += hours.hours; row.measuredQuantity += number(r.cantidad); }
+    rows.set(key, row);
+  }
+  return [...rows.values()].map(({ days, ...row }) => ({ ...row, days: days.size,
+    perDay: days.size ? row.quantity / days.size : null,
+    hhPerUnit: row.measuredQuantity > 0 ? row.hours / row.measuredQuantity : null }))
+    .sort((a, b) => (a.crewId ? 0 : 1) - (b.crewId ? 0 : 1) || a.crew.localeCompare(b.crew, 'es') || String(a.partida).localeCompare(String(b.partida), 'es'));
+}
+
+/**
  * Indicadores de seguridad: reactivos (TF, TG) y adelantados (registros
  * preventivos: inspecciones, charlas, checklists, por cada 1.000 HHT).
  */

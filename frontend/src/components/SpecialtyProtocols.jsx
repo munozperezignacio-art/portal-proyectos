@@ -1,4 +1,5 @@
 import {matchesPile} from '../utils/specialtyAdvance';
+import {crewName,journalCrewKey} from '../../../mobile/src/lib/pileCrew.mjs';
 import React,{useEffect,useState} from 'react';
 import {loadSpecialtyProtocolPdf,downloadSpecialtyProtocol} from '../utils/specialtyProtocolPdf';
 import {protocolDefaults,protocolDayNumber} from '../utils/specialtyProtocolSetup';
@@ -43,7 +44,8 @@ const checks=['pilas_grava','trazado_fundacion','estacas_principales','estacas_a
 function Group({view,current,id,title,className,children}){
  return view==='settings'?<div className={className} hidden={current!==id}><h5 className="text-sm font-extrabold text-slate-900">{title}</h5>{children}</div>:<details className={className}><summary>{title}</summary>{children}</details>;
 }
-export default function SpecialtyProtocols({state,cfg,sessions,elements,call,refresh,work,user,renderTopo,view='all',createSignal=0,onOpenTopography}){
+export default function SpecialtyProtocols({state,cfg,sessions,elements,call,refresh,work,user,renderTopo,view='all',createSignal=0,onOpenTopography,crews=[],crewFilter=''}){
+ const crewLabel=s=>crews.length>1?crewName(crews,journalCrewKey(s,crews))||'Todas las cuadrillas':'';
  const [sessionId,setSessionId]=useState(''),[type,setType]=useState('ejecucion'),[ids,setIds]=useState([]),[correlative,setCorrelative]=useState(''),[fixed,setFixed]=useState({}),[editing,setEditing]=useState(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[preview,setPreview]=useState('');
  const [pileSearch,setPileSearch]=useState(''),[panel,setPanel]=useState(false),[filter,setFilter]=useState(''),[limit,setLimit]=useState(30),[group,setGroup]=useState('background'),[pileEdit,setPileEdit]=useState(null);
  const quality=state.can_quality===true;
@@ -85,7 +87,7 @@ export default function SpecialtyProtocols({state,cfg,sessions,elements,call,ref
   </div>;})}</div>;
  };
  const activeFilter=filter||(summary.days.some(d=>d.pending)?'pending':'all');
- const rows=summary.days.filter(d=>activeFilter==='all'||d.pending);
+ const rows=summary.days.filter(d=>(activeFilter==='all'||d.pending)&&(!crewFilter||journalCrewKey(d.session,crews)===crewFilter));
  const closePanel=()=>{if(window.confirm('¿Cerrar sin guardar? Se descartarán los cambios de este protocolo.'))clear();};
  return <div className="specialty-protocols space-y-4">
   {showSettings&&<>
@@ -110,7 +112,7 @@ export default function SpecialtyProtocols({state,cfg,sessions,elements,call,ref
    {!summary.days.length?<p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Todavía no hay jornadas cerradas en esta partida. Los protocolos se crean a partir de las jornadas registradas en Avances o conciliadas.</p>:!rows.length?<p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No quedan jornadas con pendientes.</p>:
    <div className="overflow-x-auto"><table className="w-full min-w-[720px] border-collapse"><thead><tr>{['Jornada','Pilas','Topografía','Protocolo de ejecución','Protocolo topográfico'].map(h=><th scope="col" key={h} className={ui.th}>{h}</th>)}</tr></thead>
     <tbody>{rows.slice(0,limit).map(d=>{const numbers=d.piles.map(e=>e.numero);return <tr key={d.session.id}>
-     <td className={`${ui.td} whitespace-nowrap font-bold text-slate-900`}>{formatDay(d.session.fecha)}{d.session.estado==='historica'&&<span className="block text-[11px] font-normal text-slate-400">Conciliada</span>}</td>
+     <td className={`${ui.td} whitespace-nowrap font-bold text-slate-900`}>{formatDay(d.session.fecha)}{crewLabel(d.session)&&<span className="block text-[11px] font-semibold text-slate-500">{crewLabel(d.session)}</span>}{d.session.estado==='historica'&&<span className="block text-[11px] font-normal text-slate-400">Conciliada</span>}</td>
      <td className={ui.td}>{d.piles.length}{numbers.length>0&&<span className="text-xs text-slate-400"> · {numbers.length>4?`${numbers[0]} a ${numbers[numbers.length-1]}`:numbers.join(', ')}</span>}</td>
      <td className={ui.td}>{!d.piles.length?<Chip>Sin pilas</Chip>:<button type="button" className="cursor-pointer" title="Ver la topografía de esta jornada" aria-label={`Topografía ${d.measured} de ${d.piles.length} · ${formatDay(d.session.fecha)}`} onClick={()=>onOpenTopography?.(d.session.fecha)}><Chip tone={d.measured===d.piles.length?'ok':'warn'}>{d.measured===d.piles.length&&<Check className="h-3 w-3"/>}{d.measured} de {d.piles.length}</Chip></button>}</td>
      <td className={ui.td}>{cell(d,'ejecucion')}</td><td className={ui.td}>{cell(d,'topografia')}</td>
@@ -122,7 +124,7 @@ export default function SpecialtyProtocols({state,cfg,sessions,elements,call,ref
    footer={<><button type="button" className={button} disabled={busy} onClick={closePanel}>Cancelar</button><div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={busy||!selectedSession} onClick={()=>draftPreview(type)}><Eye className="h-3.5 w-3.5"/>Vista previa con los datos ingresados</button><button type="button" className={ui.primary} disabled={busy||!canWrite||!sessionId||!ids.length||!correlative.trim()} onClick={()=>run(async()=>{await call('protocol',payload('borrador'));clear();setMessage('Borrador guardado. Puedes revisarlo, editarlo y descargarlo antes de aprobar.');})}>{editing?'Guardar cambios del borrador':'Crear protocolo'}</button></div></>}>
    {message&&<Notice role="alert">{message}</Notice>}
    {!canWrite&&<p className="text-sm text-slate-600">Puedes preparar una vista previa. Para guardar, necesitas el permiso Crear o Editar de Calidad de obra.</p>}
-   <div className="grid gap-3 sm:grid-cols-2"><label className={ui.label}>Jornada<select aria-label="Jornada del protocolo" className={ui.field} disabled={!!editing} value={sessionId} onChange={e=>pickSession(e.target.value)}><option value="">Selecciona una jornada cerrada</option>{sessions.filter(s=>s.estado!=='abierta').map(s=><option key={s.id} value={s.id}>{formatDay(s.fecha)} · {s.datos.pilas.filter(p=>p.terminada).length} pilas</option>)}</select></label>
+   <div className="grid gap-3 sm:grid-cols-2"><label className={ui.label}>Jornada<select aria-label="Jornada del protocolo" className={ui.field} disabled={!!editing} value={sessionId} onChange={e=>pickSession(e.target.value)}><option value="">Selecciona una jornada cerrada</option>{sessions.filter(s=>s.estado!=='abierta').map(s=><option key={s.id} value={s.id}>{formatDay(s.fecha)}{crewLabel(s)?` · ${crewLabel(s)}`:''} · {s.datos.pilas.filter(p=>p.terminada).length} pilas</option>)}</select></label>
    <label className={ui.label}>Correlativo automático<input className={`${ui.field} !bg-slate-50`} readOnly value={correlative}/><small className="mt-1 block text-[11px] font-normal normal-case tracking-normal text-slate-500">Orden cronológico de jornadas: la fecha más antigua es 1.</small></label></div>
    <div><span className={ui.label}>Tipo de protocolo</span><div role="group" aria-label="Tipo de protocolo" className="mt-1 flex flex-wrap gap-2">{[['ejecucion','Entrega / ejecución de pilas'],['topografia','Topográfico']].map(([k,label])=><button type="button" key={k} aria-pressed={type===k} disabled={!!editing} onClick={()=>setType(k)} className={`rounded-xl border px-3.5 py-2 text-xs font-bold cursor-pointer disabled:cursor-not-allowed ${type===k?'border-blue-900 bg-blue-900 text-white':'border-slate-200 bg-white text-slate-700 disabled:opacity-40'}`}>{label}</button>)}</div></div>
    {!selectedSession&&<p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">Al elegir la jornada se marcan todas sus pilas. Luego puedes quitar las que no correspondan.</p>}
