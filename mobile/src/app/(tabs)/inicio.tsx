@@ -11,7 +11,7 @@ import { OfflineNote, Ring, Screen } from '@/components/ui';
 import { attentionItems, daySummary, gapLabel, pickActiveWork } from '@/lib/homeSummary.mjs';
 import { localToday } from '@/lib/statisticsDashboard';
 import { loadWorkData, loadWorks, readSavedWork, rememberActiveWork, savedActiveWork, savedAtLabel, upcomingMaintenance, type WorkData } from '@/lib/workData';
-import { productionMetrics } from '@/lib/workStatistics';
+import { lastClosedBusinessDay, productionMetrics } from '@/lib/workStatistics';
 import { AppearanceSettings } from '@/components/AppearanceSettings';
 import { UpdateRecommendation, UpdateSettings } from '@/components/AppUpdates';
 import { useAppUpdates } from '@/lib/useAppUpdates';
@@ -98,7 +98,7 @@ export default function Home() {
   }, [profile, seesWorks, showWork]));
   const active = works.find(item => String(item.id) === activeId) || null;
   const current = work && String(work.data.work?.id) === activeId ? work : null;
-  const metrics = useMemo(() => current ? productionMetrics(current.data.parts, current.data.adv, localToday()) : null, [current]);
+  const metrics = useMemo(() => current ? productionMetrics(current.data.parts, current.data.adv, localToday(), lastClosedBusinessDay(localToday())) : null, [current]);
   const upcoming = useMemo(() => current ? upcomingMaintenance(current.data.equip) : [], [current]);
   const summary = useMemo(() => daySummary(current?.data, metrics, localToday()), [current, metrics]);
   const access = { avance: can(profile, 'obras.avances.ver'), equipos: can(profile, 'obras.maquinaria.ver'), asistencia: can(profile, 'obras.personal.ver') };

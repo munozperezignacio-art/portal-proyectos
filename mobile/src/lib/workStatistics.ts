@@ -1,5 +1,6 @@
 type Row = Record<string, any>;
 const CHILEAN_HOLIDAYS = [
+    '2027-01-01', '2027-03-26', '2027-03-27', '2027-05-01', '2027-05-21', '2027-06-21', '2027-06-28', '2027-07-16', '2027-08-15', '2027-09-17', '2027-09-18', '2027-09-19', '2027-10-11', '2027-10-31', '2027-11-01', '2027-12-08', '2027-12-25',
     '2026-01-01', '2026-04-03', '2026-04-04', '2026-05-01', '2026-05-21', '2026-06-07', '2026-06-29', '2026-07-16', '2026-08-15', '2026-09-18', '2026-09-19', '2026-10-12', '2026-10-31', '2026-11-01', '2026-12-08', '2026-12-25',
     '2025-01-01', '2025-04-18', '2025-04-19', '2025-05-01', '2025-05-21', '2025-06-20', '2025-06-29', '2025-07-16', '2025-08-15', '2025-09-18', '2025-09-19', '2025-10-12', '2025-10-31', '2025-11-01', '2025-12-08', '2025-12-25',
     '2024-01-01', '2024-03-29', '2024-03-30', '2024-05-01', '2024-05-21', '2024-06-20', '2024-06-29', '2024-07-16', '2024-08-15', '2024-09-18', '2024-09-19', '2024-09-20', '2024-10-12', '2024-10-31', '2024-11-01', '2024-12-08', '2024-12-25'
@@ -26,6 +27,19 @@ export const countChileanBusinessDays = (startStr: string, endStr: string) => {
     }
     return Math.max(1, count);
   };
+
+// Último día hábil ya terminado antes de `dateStr`. El plan se mide hasta ahí para no
+// exigir el día en curso antes de que lleguen sus reportes.
+export const lastClosedBusinessDay = (dateStr: string) => {
+  const cur = new Date(dateStr + 'T00:00:00');
+  if (isNaN(cur.getTime())) return dateStr;
+  for (let i = 0; i < 30; i++) {
+    cur.setDate(cur.getDate() - 1);
+    const s = cur.getFullYear() + '-' + String(cur.getMonth() + 1).padStart(2, '0') + '-' + String(cur.getDate()).padStart(2, '0');
+    if (cur.getDay() !== 0 && cur.getDay() !== 6 && !CHILEAN_HOLIDAYS.includes(s)) return s;
+  }
+  return dateStr;
+};
 
 export const addChileanBusinessDays = (startStr: string, workingDays: number) => {
     if (!startStr) return '';
@@ -175,14 +189,15 @@ export function normalizeParts(listPart: Row[], linkedBudgetItems: Row[], linked
 
  return normalizedListPart.map(p => ({...p, baselineStart: day(p.fecha_inicio), fecha_inicio: itemsMap.get(String(p.partida || p.id).trim())?.fechaInicio || p.fecha_inicio}));
 }
-export function productionMetrics(parts: Row[], reports: Row[], cutoff: string) {
+// `planCutoff` permite medir el plan hasta una fecha distinta del corte de avances reales.
+export function productionMetrics(parts: Row[], reports: Row[], cutoff: string, planCutoff: string = cutoff) {
  const advances = reports.filter(r => day(r.fecha || r.fecha_avance || r.created_at) <= cutoff);
  const detail = parts.filter(p => !p.es_titulo && p.unidad !== 'TITULO' && p.unidad !== 'GRUPO').map((p): Row & {done:number;pct:number;duration:number;planned:number;scheduleDays:number;budget:number;earned:number;plannedValue:number} => {
   const quantity = Number(p.cantidad) || 0, price = Number(p.pu) || 0;
   const done = advances.filter(r => reportBelongsToPart(r, p, parts)).reduce((sum, r) => sum + (Number(r.cantidad) || 0), 0);
   const pct = quantity > 0 ? Math.min(100, done / quantity * 100) : 0;
   const duration = Math.max(1, parseInt(p.duracion_programada, 10) || Math.ceil(quantity / (Number(p.rendimiento_meta || p.rendimiento) || 10)));
-  const fraction = p.fecha_inicio && day(p.fecha_inicio) <= cutoff ? Math.min(1, countChileanBusinessDays(day(p.fecha_inicio), cutoff) / duration) : 0;
+  const fraction = p.fecha_inicio && day(p.fecha_inicio) <= planCutoff ? Math.min(1, countChileanBusinessDays(day(p.fecha_inicio), planCutoff) / duration) : 0;
   return {...p, done, pct, duration, planned: fraction * 100, scheduleDays: Math.round((pct / 100 - fraction) * duration), budget: Math.round(quantity * price), earned: Math.round(Math.min(quantity, done) * price), plannedValue: Math.round(quantity * price * fraction)};
  });
  const budget = detail.reduce((sum, p) => sum + p.budget, 0);

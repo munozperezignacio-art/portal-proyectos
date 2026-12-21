@@ -7,7 +7,7 @@ const source = fs.readFileSync(path.join(__dirname, '../src/lib/workStatistics.t
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const loaded = { exports: {} };
 new Function('exports', 'module', compiled)(loaded.exports, loaded);
-const { normalizeParts, productionMetrics, countChileanBusinessDays } = loaded.exports;
+const { normalizeParts, productionMetrics, countChileanBusinessDays, lastClosedBusinessDay } = loaded.exports;
 const parts = normalizeParts([
  { partida: 'Excavacion', cantidad_presupuestada: 100, costo_por_dia: 100, fecha_inicio: '2026-10-01' },
  { partida: 'Limpieza', cantidad_presupuestada: 100, costo_por_dia: 1, fecha_inicio: '2026-10-01' },
@@ -33,6 +33,13 @@ assert.equal(countChileanBusinessDays('2026-10-10', '2026-10-13'), 1, 'Weekend a
 const early = productionMetrics(parts, [{ partida: 'Excavacion', cantidad: 100, fecha: '2026-10-07' }, { partida: 'Limpieza', cantidad: 100, fecha: '2026-10-07' }], '2026-10-07');
 assert.ok(early.progress > early.planned, 'Real lead remains positive');
 assert.equal(productionMetrics([], [], '2026-10-07').progress, 0);
+assert.equal(lastClosedBusinessDay('2026-12-21'), '2026-12-18', 'Monday measures the plan up to Friday');
+assert.equal(lastClosedBusinessDay('2026-12-28'), '2026-12-24', 'Holiday and weekend skipped');
+assert.equal(lastClosedBusinessDay('2027-01-04'), '2026-12-31', '2027 holidays loaded');
+assert.equal(countChileanBusinessDays('2027-09-16', '2027-09-20'), 2, 'Fiestas Patrias 2027 excluded');
+const closed = productionMetrics(parts, reports, '2026-10-07', lastClosedBusinessDay('2026-10-07'));
+assert.ok(closed.planned < result.planned, 'Plan stops at the last closed business day');
+assert.equal(closed.progress, result.progress, 'Real progress still counts today');
 console.log('Passed: weighted delay, lead, linked schedule, cutoff, groups, holidays, empty data.');
 
 const {reportBelongsToPart,partReportHistory}=loaded.exports;

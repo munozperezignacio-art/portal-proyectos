@@ -21,7 +21,7 @@ import { WorkEntryActions } from '@/components/WorkEntryActions';
 import { can, canAccessWork } from '@/lib/types';
 
 import { localToday } from '@/lib/statisticsDashboard';
-import { productionMetrics } from '@/lib/workStatistics';
+import { lastClosedBusinessDay, productionMetrics } from '@/lib/workStatistics';
 
 type Row = Record<string, any>;
 const tabs = [
@@ -63,7 +63,7 @@ export default function WorkDetail() {
 
   const metrics = useMemo(() => {
     const cutoff = today();
-    const { detail, progress, planned } = productionMetrics(data.parts, data.adv, cutoff);
+    const { detail, progress, planned } = productionMetrics(data.parts, data.adv, cutoff, lastClosedBusinessDay(cutoff));
     const latest = data.attendance.map((item: Row) => day(item.fecha_marcacion || item.created_at)).filter(Boolean).sort().at(-1);
     const present = new Set(data.attendance.filter((item: Row) => day(item.fecha_marcacion || item.created_at) === latest && String(item.asistencia).toLowerCase().includes('pres')).map((item: Row) => item.rut || item.trabajador));
     return { detail, progress, planned, present: present.size, total: data.workers.length, latest };
