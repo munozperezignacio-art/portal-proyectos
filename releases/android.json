@@ -2,17 +2,17 @@
   "schema": 1,
   "platform": "android",
   "packageName": "cl.obraxis.terreno",
-  "version": "1.0.24",
-  "build": 45,
-  "apkUrl": "https://expo.dev/artifacts/eas/NjiGTo2TXGj1VWH65B65CNFzqEuT6Gyd0b1Qrtsy43Y.apk",
-  "sha256": "0bee63ff66e2933b42349c8a5af08cfaa359ec614ef5229ab8e53e12e56013b4",
-  "commit": "ed6b42b5fc4a00857624e778d0e23ce3e9a0929b",
-  "sourceHash": "948931ff911b7b9992197fc26d6449959494c3417d3b20b5a43831525189fc0c",
-  "publishedAt": "2026-12-21T11:44:00.770Z",
+  "version": "1.0.25",
+  "build": 46,
+  "apkUrl": "https://expo.dev/artifacts/eas/mAcojDbSYgf7fn8eUl64cUsykyqnd2hMZbyM3u-vEJA.apk",
+  "sha256": "a94a53304bac52d87a5809530e9c25e93b360a4f0028b0a149f7b58dcba23cc1",
+  "commit": "9f516282d409c94ba6fad2c8300369580c140881",
+  "sourceHash": "c768a1415f96bf3d328c8f0c359b7ee52ce9dd0c3d0b20bd2619885a78b47fa3",
+  "publishedAt": "2026-12-21T15:49:17.811Z",
   "notes": [
-    "Inicio, obra, estadísticas e ingreso con nuevo diseño, y barra inferior más cómoda para terreno.",
-    "Obra completa, formularios y Prevención disponibles sin conexión.",
-    "Registrar avance acepta cantidad en todas las partidas; el registro pila por pila es opcional.",
-    "El plan se mide hasta el último día hábil cerrado y las notificaciones se agrupan por día."
+    "Pilas: al terminar una pila su tarjeta se pliega y se puede reabrir tocándola.",
+    "BST/CST y comentario por pila, en Ejecución y en Topografía.",
+    "Topografía propone primero las pilas ejecutadas que aún no tienen mediciones.",
+    "Inicio muestra Mis cumplimientos de prevención."
   ]
 }
