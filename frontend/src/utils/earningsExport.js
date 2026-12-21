@@ -1,5 +1,15 @@
 import {earningDates,earningOverlaps,earningForExport} from './earningPeriod.js';
 import {rutKey} from './loncoWorkbook.js';
+// Whole one-month periods from the range's first day: 21/11–20/12, 21/12–20/01… (1/11–30/11 for calendar months). The last one may run past the range; the export only pays days inside it.
+export function payrollPeriods(from,to){
+ const out=[];let start=from;
+ while(start<=to){const d=new Date(start+'T00:00:00Z'),day=d.getUTCDate();const next=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1));
+  next.setUTCDate(Math.min(day,new Date(Date.UTC(next.getUTCFullYear(),next.getUTCMonth()+1,0)).getUTCDate()));
+  if(day===1)next.setUTCDate(1);
+  const end=new Date(next.getTime()-86400000).toISOString().slice(0,10);
+  out.push([start,end]);start=new Date(Date.parse(end+'T00:00:00Z')+86400000).toISOString().slice(0,10);}
+ return out;
+}
 export async function exportPages(query){const rows=[];for(let n=0;;n+=300){const {data,error}=await query().range(n,n+299);if(error)throw error;rows.push(...data);if(data.length<300)return rows;}}
 export async function loadEarningsExport(db,{empresa,obra,workIds=null,workerIds=null,workers,from,to,novelties={},includePayroll=false}){
  if(!from||!to||from>to)throw Error('Revisa las fechas del informe.');
@@ -25,11 +35,9 @@ export async function loadEarningsExport(db,{empresa,obra,workIds=null,workerIds
    for(const row of person.otras_asignaciones||[]){
     // Older allocations retain their paid-days calculation in payroll until explicitly configured.
     if(!['marcajes','completo'].includes(row.calculo))continue;
-    let month=from.slice(0,7);
-    while(month<=to.slice(0,7)){
-     if(row.desde<=month&&(!row.hasta||row.hasta>=month))earnings.push({worker,date:month,name:row.nombre,amount:row.monto,proportional:row.calculo==='marcajes',calculation:'monthly_marks',work:'Asignación mensual personal'});
-     const [year,m]=month.split('-').map(Number);month=m===12?`${year+1}-01`:`${year}-${String(m+1).padStart(2,'0')}`;
-    }
+    // One monthly amount per payroll period of the range (21/11–20/12 is one month, not a piece of two).
+    for(const [a,b] of payrollPeriods(from,to))
+     if(row.desde<=b.slice(0,7)&&(!row.hasta||row.hasta>=a.slice(0,7)))earnings.push({worker,date:`${a}/${b}`,name:row.nombre,amount:row.monto,proportional:row.calculo==='marcajes',calculation:'monthly_marks',work:'Asignación mensual personal'});
    }
   }
  }

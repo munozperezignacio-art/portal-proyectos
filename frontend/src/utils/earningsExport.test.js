@@ -45,22 +45,24 @@ test('configured personal monthly allocations export full or worked days over bu
  const bounds={};
  const db={from(table){const q={select:()=>q,eq:()=>q,in:()=>q,gte:(key,value)=>{if(table==='asistencia_personal')bounds.from=value;return q;},lte:(key,value)=>{if(table==='asistencia_personal')bounds.to=value;return q;},order:()=>q,range:async()=>({data:table==='maestro_personal_asignaciones'?[{id:1,otras_asignaciones:allocations}]:table==='asistencia_personal'?marks:[]})};return q;}};
  const result=await loadEarningsExport(db,{empresa:'TEST',workers:[worker],workIds:['32'],workerIds:['1'],from,to});
- assert.deepEqual(bounds,{from:'2026-10-01',to:'2026-11-30'});
- // Oct and Nov 2026 have 21 business days each; one worked day inside the range per month.
- assert.equal(result.earnings.length,4);assert.equal(result.earnings.reduce((s,h)=>s+h.amount,0),428572);
- assert.deepEqual(result.earnings.filter(h=>h.proportional).map(h=>h.amount),[14286,14286]);
- assert.match(result.earnings.find(h=>h.proportional).note,/1\/21 días hábiles/);
+ assert.deepEqual(bounds,{from:'2026-10-21',to:'2026-11-20'});
+ // 21/10–20/11 is one payroll month: 23 business days, 2 worked (22/10 and 02/11).
+ assert.equal(result.earnings.length,2);assert.equal(result.earnings.reduce((s,h)=>s+h.amount,0),226087);
+ assert.deepEqual(result.earnings.filter(h=>h.proportional).map(h=>h.amount),[26087]);
+ assert.match(result.earnings.find(h=>h.proportional).note,/2\/23 días hábiles/);
  const book=loncoWorkbook(X,'2026-11',[worker],result.marks,result.earnings,from,to);
  const reopened=X.read(X.write(book,{type:'buffer',bookType:'xlsx'}),{type:'buffer'});
- assert.equal(reopened.Sheets.RESUMEN.H6.v,428572);
+ assert.equal(reopened.Sheets.RESUMEN.H6.v,226087);
  assert.equal(earningForExport({worker,date:'2026-11',name:'Vacío',amount:300000,proportional:true,calculation:'monthly_marks'},[],from,to).amount,0);
 });
-test('a range split across two months does not count the unfinished month as complete',()=>{
- const h=date=>({worker,date,name:'Bono trato',amount:200000,proportional:true,calculation:'monthly_marks'});
- const nov=['23','24','25','26','27','30'].map(d=>'2026-11-'+d),dec=['01','02','03','04','07','09','10','11','14','15','16','17','18'].map(d=>'2026-12-'+d);
- const marks=[...nov,...dec].map(fecha_marcacion=>({rut:'19',asistencia:'PRESENTE',fecha_marcacion}));
- const total=earningForExport(h('2026-11'),marks,'2026-11-21','2026-12-20').amount+earningForExport(h('2026-12'),marks,'2026-11-21','2026-12-20').amount;
- assert.equal(total,Math.round(200000*6/21)+Math.round(200000*13/21));assert.ok(total<200000);
+test('a 21-to-20 download is one payroll month: full attendance pays the monthly amount once',async()=>{
+ const days=['23','24','25','26','27','30'].map(d=>'2026-11-'+d).concat(['01','02','03','04','07','09','10','11','14','15','16','17','18'].map(d=>'2026-12-'+d));
+ const marks=days.map(fecha_marcacion=>({id:1,rut:'19',asistencia:'PRESENTE',fecha_marcacion}));
+ const db={from(table){const q={select:()=>q,eq:()=>q,in:()=>q,gte:()=>q,lte:()=>q,order:()=>q,range:async()=>({data:table==='maestro_personal_asignaciones'?[{id:1,otras_asignaciones:[{nombre:'Bono trato',monto:200000,desde:'2026-06',calculo:'marcajes'}]}]:table==='asistencia_personal'?marks:[]})};return q;}};
+ const {earnings}=await loadEarningsExport(db,{empresa:'TEST',workers:[worker],workIds:['32'],workerIds:['1'],from:'2026-11-21',to:'2026-12-20'});
+ assert.equal(earnings.length,1);assert.equal(earnings[0].amount,200000);assert.match(earnings[0].note,/19\/19 días hábiles/);
+ const half=await loadEarningsExport(db,{empresa:'TEST',workers:[worker],workIds:['32'],workerIds:['1'],from:'2026-11-21',to:'2026-12-04'});
+ assert.equal(half.earnings[0].amount,Math.round(200000*10/19),'a shorter download pays only its days of the payroll month');
 });
 test('monthly marks use business days of the month, capped at the full amount',()=>{
  const h={worker,date:'2026-10',name:'Mensual',amount:310000,proportional:true,calculation:'monthly_marks'};
