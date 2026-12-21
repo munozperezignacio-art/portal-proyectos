@@ -1,0 +1,21 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body class="bg-slate-50"><div id="fixture" class="mx-auto max-w-5xl p-4"></div><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';
+import HomeDashboard from '../../src/components/HomeDashboard.jsx';
+import {supabase} from '../../src/supabaseClient.js';
+import {complianceDay} from '../../src/utils/myCompliance.js';
+import '../../src/index.css';
+// Un supervisor sin el módulo de Prevención: solo Obras y Maquinaria.
+const user={id:23,empresa:'PRUEBA',nombre:'Ana Soto',rol:'Supervisor',modulos:'obras,maquinaria'};
+const rows={
+ prevencion_cumplimiento_asignaciones:location.search.includes('vacio')?[]:[
+  {id:11,formulario_id:9,registro_nombre:'Charla diaria',trabajador_nombre:'Ana Soto',frecuencia:'Diario',hora_limite:'00:00:00',activo:true},
+  {id:12,formulario_id:69,registro_nombre:'Inspección de terreno',trabajador_nombre:'Ana Soto',frecuencia:'Mensual',hora_limite:'17:00:00',dia_mes:28,activo:true},
+  {id:13,formulario_id:34,registro_nombre:'Observación de conducta',trabajador_nombre:'Ana Soto',frecuencia:'Mensual',hora_limite:'17:00:00',dia_mes:20,activo:true},
+  {id:14,formulario_id:70,registro_nombre:'Formulario sin publicar',trabajador_nombre:'Ana Soto',frecuencia:'Mensual',hora_limite:'17:00:00',dia_mes:28,activo:true}],
+ prevencion_cumplimiento_registros:[{asignacion_id:13,estado:'Cumple',fecha_cumplimiento:complianceDay()}],
+ prevencion_formularios:[{id:9,titulo:'Charla diaria de 5 minutos',publico_token:'tok9'},{id:69,titulo:'Inspección de terreno',publico_token:'tok69'},{id:34,titulo:'Observación de conducta',publico_token:'tok34'},{id:70,titulo:'Análisis de riesgo',publico_token:null}]};
+window.calls=[];
+supabase.from=table=>{window.calls.push(table);const query={select(){return this;},eq(){return this;},in(){return this;},gte(){return this;},then(resolve){resolve({data:rows[table]||[]});}};return query;};
+const module=(id,title,description)=>({id,title,description,tone:'blue',icon:null,sidebarIcon:null,action(){}});
+createRoot(document.getElementById('fixture')).render(React.createElement(HomeDashboard,{user,empresa:'PRUEBA',modules:[module('obras','Obras','Avances, asistencia y maquinaria'),module('maquinaria','Maquinaria','Flota y mantenciones')],favorites:[],onToggleFavorite(){},search:'',onSearch(){},notifications:[],recents:[]}));
+</script></body></html>

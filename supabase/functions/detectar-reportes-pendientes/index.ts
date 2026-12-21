@@ -3,9 +3,10 @@ import { responsibleRecipients } from "./recipients.js";
 import {processSpecialtyNotifications} from './specialty.ts';
 import {processEquipmentPending} from './equipment.ts';
 import {processFormAlerts} from './forms.ts';
+import {complianceRecipients,compliancePlatformNotices,renderCompliancePendingEmail} from '../_shared/compliancePendingEmail.mjs';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-import {allocationNotices,types} from './allocations.ts';
+import {allocationNotices,types,holidays} from './allocations.ts';
 const EVENTS = [...Object.keys(types),'avance_reporte_pendiente', 'maquinaria_reporte_pendiente', 'reportes_diarios_pendientes', 'prevencion_cumplimiento_pendiente'];
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const localParts = (value = new Date()) => {
@@ -125,7 +126,7 @@ Deno.serve(async (req) => {
 
 async function processCompliancePending(db: any, rule: any, local: { date: string; time: string }, now: Date) {
   const [{ data: assignments, error: assignmentError }, { data: users }, { data: mailConfig }] = await Promise.all([
-    db.from('prevencion_cumplimiento_asignaciones').select('id,empresa,usuario_id,formulario_id,trabajador_nombre,registro_nombre,frecuencia,hora_limite,dia_semana,dia_mes').eq('empresa', rule.empresa).eq('activo', true).eq('notificar_pendiente', true),
+    db.from('prevencion_cumplimiento_asignaciones').select('*').eq('empresa', rule.empresa).eq('activo', true).eq('notificar_pendiente', true),
     db.from('usuarios').select('id,nombre,correo,rol').eq('empresa', rule.empresa),
     db.from('config_empresa').select('email_sender').eq('empresa', 'Obraxis').maybeSingle()
   ]);
@@ -136,7 +137,10 @@ async function processCompliancePending(db: any, rule: any, local: { date: strin
   const dayOfMonth = today.getUTCDate();
   const due = (assignments || []).filter((item: any) => {
     if (String(item.hora_limite || '17:00').slice(0, 5) > local.time) return false;
-    if (item.frecuencia === 'Diario') return weekday >= 1 && weekday <= 5;
+    // Fuera de sus fechas de vigencia o en pausa (vacaciones, licencia) no se exige ni se avisa.
+    if ((item.vigente_desde && local.date < item.vigente_desde) || (item.vigente_hasta && local.date > item.vigente_hasta)) return false;
+    if (item.pausa_desde && local.date >= item.pausa_desde && (!item.pausa_hasta || local.date <= item.pausa_hasta)) return false;
+    if (item.frecuencia === 'Diario') return weekday >= 1 && weekday <= 5 && !(holidays as string[]).includes(local.date);
     if (item.frecuencia === 'Semanal') return weekday >= Number(item.dia_semana || 4) && weekday <= 5;
     if (item.frecuencia === 'Mensual') return dayOfMonth >= Number(item.dia_mes || 20);
     return false;
@@ -165,46 +169,39 @@ async function processCompliancePending(db: any, rule: any, local: { date: strin
     const period = periodFor(item);
     if (alreadySent.has(`${item.id}|${period}`)) return false;
     const from = item.frecuencia === 'Diario' ? local.date : item.frecuencia === 'Semanal' ? isoDate(monday) : monthStart;
-    const hasManual = (logs || []).some((log: any) => Number(log.asignacion_id) === Number(item.id) && log.fecha_cumplimiento >= from && log.fecha_cumplimiento <= local.date);
+    const hasManual = (logs || []).some((log: any) => Number(log.asignacion_id) === Number(item.id) && log.estado === 'Cumple' && log.fecha_cumplimiento >= from && log.fecha_cumplimiento <= local.date);
     const assignee = String(item.trabajador_nombre || '').trim().toLowerCase();
     const hasForm = (responses || []).some((response: any) => Number(response.formulario_id) === Number(item.formulario_id) && String(response.inspector || '').trim().toLowerCase() === assignee && localParts(new Date(response.created_at)).date >= from && localParts(new Date(response.created_at)).date <= local.date);
     return !hasManual && !hasForm;
   });
   if (!pending.length) return { rule: rule.id, skipped: 'nothing_pending' };
 
-  const roleSet = new Set(asArray(rule.destinatarios_roles));
-  const idSet = new Set(asArray(rule.destinatarios_usuarios).map(String));
-  const platformRecipients = [...new Set([
-    ...pending.map((item: any) => String(item.usuario_id)),
-    ...(users || []).filter((person: any) => roleSet.has(person.rol) || idSet.has(String(person.id))).map((person: any) => String(person.id))
-  ].filter(Boolean))];
-  const emailRecipients = await legacyRoleEmails(db,rule,[...new Set([
-    ...pending.map((item: any) => (users || []).find((person: any) => String(person.id) === String(item.usuario_id))?.correo),
-    ...(users || []).filter((person: any) => roleSet.has(person.rol) || idSet.has(String(person.id))).map((person: any) => person.correo),
-    ...asArray(rule.correos_adicionales)
-  ].filter(Boolean))]);
-  const title = 'Cumplimientos preventivos pendientes';
-  const html = `<div style="font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#17233b"><div style="background:#102b5c;color:white;padding:22px;border-radius:16px 16px 0 0"><h2 style="margin:0">${title}</h2><p style="margin:6px 0 0;color:#cbd5e1">${escapeHtml(rule.empresa)} · ${local.date}</p></div><div style="padding:22px;border:1px solid #dbe3ef;border-top:0;border-radius:0 0 16px 16px"><p>Existen cumplimientos preventivos pendientes al cierre configurado.</p><p>Ingresa a Obraxis para consultar el detalle según tus permisos.</p><p style="margin-top:18px;font-size:12px;color:#64748b">Este aviso no incluye respuestas ni detalles del formulario y no modifica registros automáticamente.</p></div></div>`;
-  let emailState = 'Omitido';
-  let errorDetail: string | null = null;
-  if (rule.canal_email && emailRecipients.length) {
+  // Cada responsable recibe solo lo suyo; la jefatura de la regla recibe el detalle de todos.
+  const recipients = complianceRecipients(pending, users || [], rule);
+  const allowedEmails = new Set<string>(await legacyRoleEmails(db, rule, [...new Set([...recipients.owners.map((owner: any) => owner.email), ...recipients.supervisorEmails].filter(Boolean))]));
+  const mails = [
+    ...recipients.owners.filter((owner: any) => owner.email && allowedEmails.has(owner.email)).map((owner: any) => ({ to: owner.email, items: owner.items, content: renderCompliancePendingEmail({ company: rule.empresa, date: local.date, name: owner.name, items: owner.items, own: true }) })),
+    ...recipients.supervisorEmails.filter((email: string) => allowedEmails.has(email)).map((email: string) => ({ to: email, items: pending, content: renderCompliancePendingEmail({ company: rule.empresa, date: local.date, name: recipients.supervisorNames.get(email) || '', items: pending, own: false }) }))
+  ].filter((mail: any) => mail.content);
+  const emailDeliveries: any[] = [];
+  if (rule.canal_email && mails.length) {
     const resendApiKey = Deno.env.get('RESEND_API_KEY');
     if (!resendApiKey) throw new Error('Resend no está configurado');
-    const responses = await Promise.all(emailRecipients.map((recipient: string) => fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${resendApiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: `Obraxis <${mailConfig.email_sender || 'notificaciones@obraxis.cl'}>`, to: [recipient], subject: `${title} · ${rule.empresa}`, html })
-    })));
-    emailState = responses.every(response => response.ok) ? 'Enviada' : 'Error';
-    if (emailState === 'Error') errorDetail = (await Promise.all(responses.filter(response => !response.ok).map(response => response.text()))).join(' | ');
+    for (const mail of mails) {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${resendApiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: `Obraxis <${mailConfig?.email_sender || 'notificaciones@obraxis.cl'}>`, to: [mail.to], subject: mail.content.subject, html: mail.content.html, text: mail.content.text })
+      });
+      const errorDetail = response.ok ? null : await response.text();
+      for (const item of mail.items) emailDeliveries.push({ item, recipient: mail.to, subject: mail.content.subject, state: response.ok ? 'Enviada' : 'Error', errorDetail });
+    }
   }
-  const deliveries = pending.flatMap((item: any) => {
-    const payload = { asignacion_id: item.id, formulario_id: item.formulario_id, usuario_id: item.usuario_id, periodo: periodFor(item), fecha_control: local.date };
-    return [
-      ...(rule.canal_plataforma ? platformRecipients.map((recipient: string) => ({ regla_id: rule.id, empresa: rule.empresa, evento_codigo: rule.evento_codigo, canal: 'Plataforma', destinatario: recipient, asunto: recipient === String(item.usuario_id) ? `${item.registro_nombre} pendiente` : title, estado: 'Pendiente', payload, programada_para: now.toISOString() })) : []),
-      ...(rule.canal_email ? emailRecipients.map((recipient: string) => ({ regla_id: rule.id, empresa: rule.empresa, evento_codigo: rule.evento_codigo, canal: 'Correo', destinatario: recipient, asunto: title, estado: emailState, error_detalle: errorDetail, payload, programada_para: now.toISOString(), enviada_at: emailState === 'Enviada' ? now.toISOString() : null })) : [])
-    ];
-  });
+  const payloadFor = (item: any) => ({ asignacion_id: item.id, formulario_id: item.formulario_id, usuario_id: item.usuario_id, periodo: periodFor(item), fecha_control: local.date });
+  const deliveries = [
+    ...(rule.canal_plataforma ? compliancePlatformNotices(pending, recipients).map((notice: any) => ({ regla_id: rule.id, empresa: rule.empresa, evento_codigo: rule.evento_codigo, canal: 'Plataforma', destinatario: notice.recipient, asunto: notice.subject, estado: 'Pendiente', payload: payloadFor(notice.item), programada_para: now.toISOString() })) : []),
+    ...emailDeliveries.map((entry: any) => ({ regla_id: rule.id, empresa: rule.empresa, evento_codigo: rule.evento_codigo, canal: 'Correo', destinatario: entry.recipient, asunto: entry.subject, estado: entry.state, error_detalle: entry.errorDetail, payload: payloadFor(entry.item), programada_para: now.toISOString(), enviada_at: entry.state === 'Enviada' ? now.toISOString() : null }))
+  ];
   if (deliveries.length) await db.from('notificaciones_entregas').insert(deliveries);
   return { rule: rule.id, pending: pending.length, deliveries: deliveries.length };
 }

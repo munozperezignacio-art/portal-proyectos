@@ -363,6 +363,8 @@ function App() {
     if(notification?.evento_codigo==='gastos_imputacion_pendiente'){setCurrentModule('gastos');navigateTo('/dashboard');return;}
     if(notification?.evento_codigo==='maquinaria_imputacion_pendiente'){setCurrentModule('maquinaria');navigateTo('/dashboard');return;}
     const code = String(notification?.evento_codigo || '').toLowerCase();
+    // Mi propio cumplimiento pendiente se completa desde Inicio, tenga o no el módulo de Prevención.
+    if (code === 'prevencion_cumplimiento_pendiente' && Number(notification?.payload?.usuario_id) === Number(activeUserContext?.id)) { setSelectedObraName(null); setCurrentModule('dashboard'); navigateTo('/dashboard'); return; }
     if (notification?.payload?.operational_event) {
       setSelectedObraName(notification.obra_nombre);
       setCurrentModule('obras');

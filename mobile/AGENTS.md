@@ -41,6 +41,11 @@
   primero, el servidor rechaza la jornada de esa fecha. Una jornada abierta no
   bloquea el informe de cantidad.
 
+- Incluir "Mis cumplimientos de prevención" en Inicio (21-12-2026): todo usuario con
+  formularios preventivos asignados los ve y los completa desde Inicio, tenga o no el
+  módulo de Prevención (`MyCompliance.tsx`, `lib/compliance.mjs`). La web ya lo
+  muestra en su Inicio; en Android queda pendiente de compilar y publicar.
+
 ## Proceso de publicación
 
 Para generar APK usa únicamente `npm run mobile:apk` desde la raíz del repositorio.

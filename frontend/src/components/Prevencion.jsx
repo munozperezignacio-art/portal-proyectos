@@ -6,6 +6,8 @@ import ModuleHeader from './ModuleHeader';
 import CornerNotice from './CornerNotice';
 import { isSuccessNotice } from '../utils/noticeTone';
 import ProcedimientosPts from './ProcedimientosPts';
+import ComplianceAssignmentPanel from './ComplianceAssignmentPanel';
+import ComplianceMonthlyTracking from './ComplianceMonthlyTracking';
 import PreventionResponseAnswers from './PreventionResponseAnswers';
 import { sendSystemEmail } from '../utils/emailService';
 import {filterLegacyRoleEmails} from '../utils/roleNotificationEmails';
@@ -143,19 +145,6 @@ export default function Prevencion({ user, onBack, companyBranding }) {
   const [isScheduledActive, setIsScheduledActive] = useState(false);
   const [loadingSchedule, setLoadingSchedule] = useState(false);
   
-  // Formulario Asignación
-  const [asigTrabajadorRut, setAsigTrabajadorRut] = useState('');
-  const [asigTrabajadorNombre, setAsigTrabajadorNombre] = useState('');
-  const [asigUsuarioId, setAsigUsuarioId] = useState('');
-  const [asigRegistroNombre, setAsigRegistroNombre] = useState('');
-  const [asigFormularioId, setAsigFormularioId] = useState('');
-  const [asigFrecuencia, setAsigFrecuencia] = useState('Diario');
-  const [, setAsigFormType] = useState('');
-  const [asigHoraLimite, setAsigHoraLimite] = useState('17:00');
-  const [asigDiaSemana, setAsigDiaSemana] = useState('4');
-  const [asigDiaMes, setAsigDiaMes] = useState('20');
-  const [asigNotificar, setAsigNotificar] = useState(true);
-
   // Registrar Cumplimiento (Log)
   const [showLogModal, setShowLogModal] = useState(false);
   const [selectedAsigForLog, setSelectedAsigForLog] = useState(null);
@@ -436,7 +425,7 @@ export default function Prevencion({ user, onBack, companyBranding }) {
     try {
       let query = supabase
         .from('usuarios')
-        .select('id, usuario, nombre, correo, cargo, trabajador_rut, empresa, auth_user_id')
+        .select('id, usuario, nombre, correo, cargo, rol, obras, trabajador_rut, empresa, auth_user_id')
         .order('nombre', { ascending: true, nullsFirst: false });
       if (user?.empresa) query = query.eq('empresa', user.empresa);
       const { data, error } = await query;
@@ -726,78 +715,6 @@ export default function Prevencion({ user, onBack, companyBranding }) {
       notify('Error al exportar PDF: ' + pdfErr.message);
     }
   };
-  const handleSaveAsignacion = async () => {
-    if (!canCreate) { setErrorMsg('Tu perfil no está autorizado para crear asignaciones.'); return; }
-    if (!asigUsuarioId || !asigTrabajadorNombre.trim() || !asigFormularioId || !asigRegistroNombre.trim()) {
-      setErrorMsg('Seleccione un usuario y un formulario válido para crear la asignación.');
-      return;
-    }
-    setSavingForm(true);
-    setErrorMsg('');
-    setSuccessMsg('');
-    try {
-      const payload = {
-        empresa: user?.empresa,
-        usuario_id: Number(asigUsuarioId),
-        formulario_id: Number(asigFormularioId),
-        trabajador_rut: asigTrabajadorRut,
-        trabajador_nombre: asigTrabajadorNombre.trim(),
-        registro_nombre: asigRegistroNombre.trim(),
-        frecuencia: asigFrecuencia,
-        hora_limite: asigHoraLimite,
-        dia_semana: asigFrecuencia === 'Semanal' ? Number(asigDiaSemana) : null,
-        dia_mes: asigFrecuencia === 'Mensual' ? Number(asigDiaMes) : null,
-        notificar_pendiente: asigNotificar,
-        activo: true
-      };
-
-      const { error } = await supabase
-        .from('prevencion_cumplimiento_asignaciones')
-        .insert([payload]);
-      if (error) throw error;
-
-      setSuccessMsg('Asignación de cumplimiento guardada exitosamente.');
-      
-      // Reset form
-      setAsigTrabajadorRut('');
-      setAsigTrabajadorNombre('');
-      setAsigUsuarioId('');
-      setAsigRegistroNombre('');
-      setAsigFormularioId('');
-      setAsigFrecuencia('Diario');
-      setAsigFormType('');
-      setAsigHoraLimite('17:00');
-      setAsigDiaSemana('4');
-      setAsigDiaMes('20');
-      setAsigNotificar(true);
-
-      fetchAsignacionesCumplimiento();
-    } catch (err) {
-      setErrorMsg('Error al guardar asignación: ' + (err?.message || 'Error desconocido'));
-    } finally {
-      setSavingForm(false);
-    }
-  };
-
-  const handleDeleteAsignacion = async (id) => {
-    if (!canDelete) { setErrorMsg('Tu perfil no está autorizado para eliminar asignaciones.'); return; }
-    if (!window.confirm('¿Está seguro de eliminar esta asignación de cumplimiento? Se borrará también su historial.')) return;
-    setErrorMsg('');
-    setSuccessMsg('');
-    try {
-      const { error } = await supabase
-        .from('prevencion_cumplimiento_asignaciones')
-        .delete()
-        .eq('id', id);
-      if (error) throw error;
-      setSuccessMsg('Asignación eliminada exitosamente.');
-      fetchAsignacionesCumplimiento();
-      fetchRegistrosCumplimientoLog();
-    } catch (err) {
-      setErrorMsg('Error al eliminar asignación: ' + (err?.message || 'Error desconocido'));
-    }
-  };
-
   const handleSaveCumplimientoLog = async () => {
     if (!(canCreate || canEdit)) { setErrorMsg('Tu perfil no está autorizado para registrar cumplimiento.'); return; }
     if (!selectedAsigForLog) return;
@@ -1684,6 +1601,13 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                 className={`px-3 py-1.5 rounded-xl transition ${cumplimientoSubTab === 'seguimiento' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500'}`}
               >
                 Seguimiento de Cumplimiento
+              </button>
+              <button
+                type="button"
+                onClick={() => setCumplimientoSubTab('mensual')}
+                className={`px-3 py-1.5 rounded-xl transition ${cumplimientoSubTab === 'mensual' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500'}`}
+              >
+                Seguimiento mensual
               </button>
               {isSubmenuEnabled('prevencion_estadisticas') && (
                 <button
@@ -3452,166 +3376,11 @@ export default function Prevencion({ user, onBack, companyBranding }) {
             </div>
 
             {cumplimientoSubTab === 'asignar' ? (
-              /* PANEL DE ASIGNACIÓN */
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                {/* Formulario de Asignación */}
-                <div className="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4">
-                  <span className="text-[10px] font-black uppercase text-slate-450 tracking-wider block">Asignar Registro Operacional</span>
-                  
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-bold uppercase text-slate-550 block">Usuario responsable</label>
-                    <select
-                      value={asigUsuarioId}
-                      onChange={(e) => {
-                        const selectedId = e.target.value;
-                        const selectedUser = usuariosCumplimiento.find((item) => String(item.id) === selectedId);
-                        setAsigUsuarioId(selectedId);
-                        setAsigTrabajadorRut(selectedUser?.trabajador_rut || selectedUser?.usuario || '');
-                        setAsigTrabajadorNombre(selectedUser?.nombre || selectedUser?.usuario || '');
-                      }}
-                      className="w-full border border-slate-250 rounded-xl p-2.5 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-primary"
-                    >
-                      <option value="">-- Seleccione un usuario --</option>
-                      {usuariosCumplimiento.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.nombre || item.usuario} · {item.cargo || item.usuario}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-bold uppercase text-slate-550 block">Formulario exigido</label>
-                    <select
-                      value={asigFormularioId}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setAsigFormType(val);
-                        setAsigFormularioId(val);
-                        const selectedForm = formularios.find((form) => String(form.id) === val);
-                        setAsigRegistroNombre(selectedForm?.titulo || '');
-                      }}
-                      className="w-full border border-slate-250 rounded-xl p-2.5 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-primary"
-                    >
-                      <option value="">-- Seleccione un Formulario --</option>
-                      {formularios.length > 0 && (
-                        <optgroup label="Formularios del Sistema">
-                          {formularios.map((f) => (
-                            <option key={f.id} value={f.id}>{f.codigo ? `${f.codigo} · ` : ''}{f.titulo}</option>
-                          ))}
-                        </optgroup>
-                      )}
-                    </select>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-bold uppercase text-slate-550 block">Frecuencia de Cumplimiento</label>
-                    <select
-                      value={asigFrecuencia}
-                      onChange={(e) => setAsigFrecuencia(e.target.value)}
-                      className="w-full border border-slate-250 rounded-xl p-2.5 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-primary"
-                    >
-                      <option value="Diario">Diario</option>
-                      <option value="Semanal">Semanal</option>
-                      <option value="Mensual">Mensual</option>
-                    </select>
-                    {asigFrecuencia === 'Diario' && (
-                      <p className="text-xs leading-relaxed text-slate-500 pt-1">
-                        Lunes a viernes serán obligatorios. Sábados y domingos podrán registrarse, pero serán opcionales y no reducirán el indicador.
-                      </p>
-                    )}
-                  </div>
-
-                  <div className={`grid gap-3 ${asigFrecuencia === 'Diario' ? 'grid-cols-1' : 'grid-cols-2'}`}>
-                    {asigFrecuencia === 'Semanal' && (
-                      <label className="space-y-1">
-                        <span className="text-[9px] font-bold uppercase text-slate-550 block">Día de aviso</span>
-                        <select value={asigDiaSemana} onChange={(e) => setAsigDiaSemana(e.target.value)} className="w-full border border-slate-250 rounded-xl p-2.5 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-primary">
-                          <option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option><option value="4">Jueves</option><option value="5">Viernes</option>
-                        </select>
-                      </label>
-                    )}
-                    {asigFrecuencia === 'Mensual' && (
-                      <label className="space-y-1">
-                        <span className="text-[9px] font-bold uppercase text-slate-550 block">Día del mes</span>
-                        <input type="number" min="1" max="28" value={asigDiaMes} onChange={(e) => setAsigDiaMes(e.target.value)} className="w-full border border-slate-250 rounded-xl p-2.5 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-primary" />
-                      </label>
-                    )}
-                    <label className="space-y-1">
-                      <span className="text-[9px] font-bold uppercase text-slate-550 block">Hora límite</span>
-                      <input type="time" value={asigHoraLimite} onChange={(e) => setAsigHoraLimite(e.target.value)} className="w-full border border-slate-250 rounded-xl p-2.5 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-primary" />
-                    </label>
-                  </div>
-
-                  <label className="flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50/70 p-3 text-xs font-semibold text-primary">
-                    <input type="checkbox" checked={asigNotificar} onChange={(e) => setAsigNotificar(e.target.checked)} className="mt-0.5" />
-                    <span>Avisar si el formulario continúa pendiente al llegar la fecha y hora configuradas.</span>
-                  </label>
-
-                  <button
-                    onClick={handleSaveAsignacion}
-                    disabled={savingForm}
-                    className="w-full bg-primary hover:bg-primary-hover text-white text-xs font-bold py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    {savingForm ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                    <span>Asignar Requisito</span>
-                  </button>
-                </div>
-
-                {/* Listado de Asignaciones Existentes */}
-                <div className="lg:col-span-7 space-y-3">
-                  <span className="text-[10px] font-black uppercase text-slate-450 tracking-wider block">Asignaciones Activas</span>
-                  
-                  {asignacionesCumplimiento.length === 0 ? (
-                    <div className="p-8 text-center text-xs text-slate-400 italic bg-slate-50 border border-dashed rounded-2xl">
-                      No hay asignaciones de registros operacionales cargadas en el sistema.
-                    </div>
-                  ) : (
-                    <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white">
-                      <div className="max-h-[500px] overflow-y-auto">
-                        <table className="w-full text-left text-xs border-collapse">
-                          <thead>
-                            <tr className="bg-slate-50 border-b border-slate-200 text-slate-655 font-bold text-[9px] uppercase tracking-wider select-none sticky top-0 z-10">
-                              <th className="p-3">Trabajador</th>
-                              <th className="p-3">Registro Operacional</th>
-                              <th className="p-3">Frecuencia</th>
-                              <th className="p-3 w-16 text-center">Acciones</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-150 font-semibold text-slate-700">
-                            {asignacionesCumplimiento.map((a) => (
-                              <tr key={a.id} className="hover:bg-slate-55">
-                                <td className="p-3">
-                                  <span className="block font-bold text-slate-800 uppercase">{a.trabajador_nombre}</span>
-                                  <span className="block text-xs text-slate-450 font-mono">{a.trabajador_rut}</span>
-                                </td>
-                                <td className="p-3 uppercase text-slate-800">{a.registro_nombre}</td>
-                                <td className="p-3">
-                                  <span className="text-[9px] font-black uppercase bg-slate-100 text-slate-550 px-2 py-0.5 rounded-md">
-                                    {a.frecuencia}
-                                  </span>
-                                  <span className="mt-1 block text-xs text-slate-500">
-                                    {a.frecuencia === 'Semanal' ? `${['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][Number(a.dia_semana ?? 4)]} · ` : a.frecuencia === 'Mensual' ? `Día ${a.dia_mes ?? 20} · ` : ''}{String(a.hora_limite || '17:00').slice(0, 5)}{a.notificar_pendiente === false ? ' · Sin aviso' : ''}
-                                  </span>
-                                </td>
-                                <td className="p-3 text-center">
-                                  <button
-                                    onClick={() => handleDeleteAsignacion(a.id)}
-                                    className="p-1.5 text-red-600 hover:bg-red-50 rounded-xl transition cursor-pointer"
-                                    title="Eliminar asignación"
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
+              <ComplianceAssignmentPanel company={user?.empresa} users={usuariosCumplimiento} forms={formularios} assignments={asignacionesCumplimiento}
+                canCreate={canCreate} canEdit={canEdit} canDelete={canDelete} notify={notify}
+                onChanged={() => { fetchAsignacionesCumplimiento(); fetchRegistrosCumplimientoLog(); }} />
+            ) : cumplimientoSubTab === 'mensual' ? (
+              <ComplianceMonthlyTracking company={user?.empresa} assignments={asignacionesCumplimiento} logs={registrosCumplimientoLog} responses={respuestas} />
             ) : cumplimientoSubTab === 'estadisticas' ? (
               /* NUEVA PESTAÑA: ESTADISTICAS */
               <div className="space-y-6 animate-in fade-in duration-300">

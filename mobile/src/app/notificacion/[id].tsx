@@ -29,6 +29,8 @@ export default function NotificationDetail() {
       const p=value.payload||{},work=Number(p.obra_id);
       if(value.evento_codigo==='enex_pendiente'){router.replace('/combustibles');return;}
       if(value.evento_codigo.startsWith('solicitudes_')&&p.solicitud_id){router.replace({pathname:'/solicitudes',params:{id:String(p.solicitud_id)}});return;}
+      // Mi cumplimiento pendiente abre el formulario ya ligado a la asignación, para que quede marcado.
+      if(p.formulario_id&&p.asignacion_id&&Number(p.usuario_id)===Number(profile.id)){router.replace({pathname:'/formulario/[id]',params:{id:String(p.formulario_id),asignacionId:String(p.asignacion_id)}});return;}
       if(p.formulario_id){router.replace({pathname:'/formulario/[id]',params:{id:String(p.formulario_id)}});return;}
       if(p.equipo_id){router.replace({pathname:'/equipo/[id]',params:{id:String(p.equipo_id)}});return;}
       if(value.evento_codigo.startsWith('rrhh_')){router.replace('/personal');return;}
