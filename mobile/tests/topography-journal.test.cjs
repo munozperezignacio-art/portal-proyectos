@@ -26,3 +26,14 @@ require('node:test')('Topografía envía BST/CST y comentario por pila sin borra
  assert.throws(()=>topographyPayload(element,{...base,tipo_control:'CST',deformacion:'x',profundidad_control:'1'},'2026-12-21'),/numérico/);
  assert.equal(topographyPayload(element,{...base,tipo_control:'',deformacion:'',profundidad_control:'',observaciones:''},'2026-12-21').datos.tipo_control,'','Clearing the control is allowed');
 });
+require('node:test')('Topografía propone primero las pilas ejecutadas sin mediciones',async()=>{
+ const assert=require('node:assert/strict');
+ const {pendingTopography}=await import('../src/lib/topographyJournal.mjs');
+ const elements=[{id:'a',numero:'1',partida_id:1,sesion_id:'s1'},{id:'b',numero:'2',partida_id:1,sesion_id:'s1',topografia:{cota_inicial:10}},{id:'c',numero:'10',partida_id:1},{id:'d',numero:'3',partida_id:1},{id:'e',numero:'4',partida_id:2,sesion_id:'s9'},{id:'f',numero:'5',partida_id:1,sesion_id:'s0'}];
+ const sessions=[{id:'s1',partida_id:1,fecha:'2026-12-18',estado:'cerrada'},{id:'s0',partida_id:1,fecha:'2026-12-10',estado:'historica'},{id:'s2',partida_id:1,fecha:'2026-12-21',estado:'abierta',datos:{pilas:[{element_id:'c'}]}},{id:'s9',partida_id:2,fecha:'2026-12-21',estado:'cerrada'}];
+ const out=pendingTopography(elements,sessions,1);
+ assert.deepEqual(out.map(x=>x.element.id),['c','a','f'],'Open journal of today first, then closed ones by date; measured, never executed and other parts excluded');
+ assert.equal(out[0].fecha,'2026-12-21');
+ assert.deepEqual(pendingTopography(elements,sessions,1,['c']).map(x=>x.element.id),['a','f']);
+ assert.deepEqual(pendingTopography([],undefined,1),[]);
+});

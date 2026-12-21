@@ -29,3 +29,18 @@ export function topographyPayload(element, row, date) {
   datos:{...merged,...values,fecha_medicion:date}};
 }
 export function configuredPileParts(settings,parts){return settings.filter(s=>parts.some(p=>Number(p.id)===Number(s.partida_id)));}
+// Pilas ya anotadas en Ejecución que todavía no tienen cotas, para proponerlas primero en Topografía.
+// Incluye las de jornadas abiertas (aún sin cerrar) y las de jornadas cerradas; las más recientes van primero.
+export function pendingTopography(elements,sessions,partId,selectedIds=[]){
+ const measured=e=>e?.topografia?.cota_inicial!=null&&String(e.topografia.cota_inicial)!=='';
+ const dateOf=new Map(),bySession=new Map();
+ for(const s of sessions||[]){
+  if(Number(s.partida_id)!==Number(partId)||s.estado==='cancelada')continue;
+  bySession.set(String(s.id),s.fecha);
+  if(s.estado==='abierta')for(const p of s.datos?.pilas||[]){const id=String(p.element_id);if(!dateOf.has(id)||s.fecha>dateOf.get(id))dateOf.set(id,s.fecha);}
+ }
+ const taken=new Set(selectedIds.map(String));
+ return (elements||[]).filter(e=>Number(e.partida_id)===Number(partId)&&!measured(e)&&!taken.has(String(e.id))&&(e.sesion_id||dateOf.has(String(e.id))))
+  .map(e=>({element:e,fecha:dateOf.get(String(e.id))||bySession.get(String(e.sesion_id))||''}))
+  .sort((a,b)=>b.fecha.localeCompare(a.fecha)||String(a.element.numero).localeCompare(String(b.element.numero),'es',{numeric:true}));
+}
