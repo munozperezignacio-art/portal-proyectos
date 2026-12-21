@@ -1,0 +1,15 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body class="bg-white"><div id="fixture" class="mx-auto max-w-5xl p-4"></div><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';
+import ComplianceMonthlyTracking from '../../src/components/ComplianceMonthlyTracking.jsx';
+import {supabase} from '../../src/supabaseClient.js';
+import '../../src/index.css';
+const assignments=[
+ {id:1,usuario_id:23,formulario_id:9,frecuencia:'Diario',hora_limite:'17:00:00',trabajador_nombre:'Ana Soto',registro_nombre:'Charla diaria de 5 minutos',activo:true},
+ {id:2,usuario_id:23,formulario_id:34,frecuencia:'Semanal',dia_semana:4,hora_limite:'17:00:00',trabajador_nombre:'Ana Soto',registro_nombre:'Inspección de terreno',activo:true},
+ {id:3,usuario_id:30,formulario_id:70,frecuencia:'Mensual',dia_mes:10,hora_limite:'12:00:00',trabajador_nombre:'Luis Rojas',registro_nombre:'Observación de conducta',activo:true},
+ {id:4,usuario_id:40,formulario_id:9,frecuencia:'Diario',hora_limite:'17:00:00',trabajador_nombre:'Paula Díaz',registro_nombre:'Charla diaria de 5 minutos',activo:true,pausa_desde:'2026-12-07',pausa_hasta:'2026-12-11',pausa_motivo:'Vacaciones'}];
+const done=(id,days)=>days.map(day=>({asignacion_id:id,estado:'Cumple',fecha_cumplimiento:`2026-12-${String(day).padStart(2,'0')}`}));
+const logs=[...done(1,[1,2,3]),...done(2,[2,9]),...done(3,[9]),...done(4,[1,2,3,4,14,15,16])];
+supabase.from=()=>({select(){return this;},eq(){return this;},in(){return this;},then(resolve){resolve({data:[{id:23,obras:'Edificio Norte'},{id:30,obras:'Puente Sur'},{id:40,obras:'Puente Sur'}]});}});
+createRoot(document.getElementById('fixture')).render(React.createElement(ComplianceMonthlyTracking,{company:'PRUEBA',assignments,logs,responses:[]}));
+</script></body></html>

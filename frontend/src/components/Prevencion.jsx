@@ -7,6 +7,7 @@ import CornerNotice from './CornerNotice';
 import { isSuccessNotice } from '../utils/noticeTone';
 import ProcedimientosPts from './ProcedimientosPts';
 import ComplianceAssignmentPanel from './ComplianceAssignmentPanel';
+import ComplianceMonthlyTracking from './ComplianceMonthlyTracking';
 import PreventionResponseAnswers from './PreventionResponseAnswers';
 import { sendSystemEmail } from '../utils/emailService';
 import {filterLegacyRoleEmails} from '../utils/roleNotificationEmails';
@@ -1600,6 +1601,13 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                 className={`px-3 py-1.5 rounded-xl transition ${cumplimientoSubTab === 'seguimiento' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500'}`}
               >
                 Seguimiento de Cumplimiento
+              </button>
+              <button
+                type="button"
+                onClick={() => setCumplimientoSubTab('mensual')}
+                className={`px-3 py-1.5 rounded-xl transition ${cumplimientoSubTab === 'mensual' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500'}`}
+              >
+                Seguimiento mensual
               </button>
               {isSubmenuEnabled('prevencion_estadisticas') && (
                 <button
@@ -3371,6 +3379,8 @@ export default function Prevencion({ user, onBack, companyBranding }) {
               <ComplianceAssignmentPanel company={user?.empresa} users={usuariosCumplimiento} forms={formularios} assignments={asignacionesCumplimiento}
                 canCreate={canCreate} canEdit={canEdit} canDelete={canDelete} notify={notify}
                 onChanged={() => { fetchAsignacionesCumplimiento(); fetchRegistrosCumplimientoLog(); }} />
+            ) : cumplimientoSubTab === 'mensual' ? (
+              <ComplianceMonthlyTracking company={user?.empresa} assignments={asignacionesCumplimiento} logs={registrosCumplimientoLog} responses={respuestas} />
             ) : cumplimientoSubTab === 'estadisticas' ? (
               /* NUEVA PESTAÑA: ESTADISTICAS */
               <div className="space-y-6 animate-in fade-in duration-300">
