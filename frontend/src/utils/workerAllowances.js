@@ -1,4 +1,5 @@
 import {workedDaysProration} from './workedDaysProration.js';
+import {businessDays,periodEnd} from './earningPeriod.js';
 const monthPattern = /^(19|20|21|22|23|24|25|26|27|28|29)\d{2}-(0[1-9]|1[0-2])$/;
 export const allowanceMonth = () => new Intl.DateTimeFormat('en-CA', {timeZone:'America/Santiago',year:'numeric',month:'2-digit'}).format(new Date()).slice(0,7);
 export function validateAllowances(rows = []) {
@@ -14,12 +15,13 @@ export function validateAllowances(rows = []) {
     return {nombre,monto,tipo:row.tipo,desde:row.desde,hasta:row.hasta || null,...(row.calculo ? {calculo:row.calculo} : {})};
   });
 }
-export function allowanceTotals(worker, period, days = 30, workedDays = 0, periodWorkedDays = workedDays) {
+// "marcajes": monto x días trabajados del mes / días hábiles del mes (lunes a viernes sin feriados, tope 100%).
+export function allowanceTotals(worker, period, days = 30, workedDays = 0) {
   const errors=[];
   const details = (worker?.otras_asignaciones || []).filter(row => row.desde <= period && (!row.hasta || row.hasta >= period))
     .map(row => {
       if(row.calculo==='marcajes'){
-        try {return {...row,amount:workedDaysProration(row.monto,workedDays,periodWorkedDays),workedDays,periodWorkedDays};}
+        try {const base=Math.max(1,businessDays(period+'-01',periodEnd(period))),included=Math.min(base,workedDays);return {...row,amount:workedDaysProration(row.monto,included,base),workedDays:included,periodWorkedDays:base};}
         catch(error){const message=`${worker.nombre || 'Trabajador'} · ${row.nombre} (${period}): ${error.message}`;errors.push(message);return {...row,amount:0,calculationError:message};}
       }
       return {...row,amount:Math.round(Number(row.monto)*(row.calculo==='completo'?1:Math.max(0,Math.min(30,days))/30))};
