@@ -2827,6 +2827,13 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     setShowAddWorkerModal(true);
   };
 
+  // Líder de la cuadrilla: el usuario asignado, o el que coincide por nombre con el líder escrito antes.
+  const crewLeaderId = (crew) => {
+    const assigned = (crew.usuarios || []).find(id => crewUserOptions.some(u => u.auth_user_id === id));
+    if (assigned) return assigned;
+    const name = String(crew.lider || '').trim().toLowerCase();
+    return name ? crewUserOptions.find(u => String(u.nombre || u.usuario || '').trim().toLowerCase() === name)?.auth_user_id || '' : '';
+  };
   const handleEditCuadrilla = (c) => {
     if (!canPersonnelEdit) return notify('No tienes permiso para editar cuadrillas.');
     setEditingRecordId(c.id);
@@ -3106,11 +3113,11 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       });
       if(error)throw error;
       let savedCrew=data.cuadrilla;
-      // Usuarios que registran por esta cuadrilla: la app y la web les proponen su cuadrilla.
-      const wantedUsers=[...new Set(cuadrillaData.usuarios||[])].sort(),currentUsers=[...new Set(savedCrew.usuarios||[])].sort();
-      if(wantedUsers.join(',')!==currentUsers.join(',')){
+      // El líder es el usuario que registra por esta cuadrilla: la app y la web le proponen su cuadrilla.
+      const leaderId=crewLeaderId(cuadrillaData),wantedUsers=leaderId?[leaderId]:[],currentUsers=[...new Set(savedCrew.usuarios||[])].sort();
+      if(crewUserOptions.length&&wantedUsers.join(',')!==currentUsers.join(',')){
         const assigned=await supabase.rpc('asignar_usuarios_cuadrilla',{p_empresa:user.empresa,p_obra:selectedObra.id,p_id:savedCrew.id,p_usuarios:wantedUsers});
-        if(assigned.error)throw new Error(`La cuadrilla se guardó, pero no sus usuarios: ${assigned.error.message}`);
+        if(assigned.error)throw new Error(`La cuadrilla se guardó, pero no su líder: ${assigned.error.message}`);
         savedCrew=assigned.data;
       }
       setCuadrillasList(prev=>[...prev.filter(c=>c.id!==savedCrew.id),savedCrew]);
@@ -3204,7 +3211,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   useEffect(() => {
     if (!showCuadrillaModal || !selectedObra?.nombre || !user?.empresa) return;
     let active = true;
-    supabase.from('usuarios').select('auth_user_id,nombre,usuario,obras').eq('empresa', user.empresa).then(({ data }) => {
+    supabase.from('usuarios').select('auth_user_id,nombre,usuario,rol,obras').eq('empresa', user.empresa).then(({ data }) => {
       if (!active) return;
       const work = selectedObra.nombre.trim().toLowerCase();
       setCrewUserOptions((data || []).filter(u => u.auth_user_id && String(u.obras || '').split(',').some(v => ['todas', work].includes(v.trim().toLowerCase()))).sort((a, b) => String(a.nombre || a.usuario).localeCompare(String(b.nombre || b.usuario), 'es')));
@@ -9714,13 +9721,24 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
               <div>
                 <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Líder / Capataz de Cuadrilla</label>
-                <input
-                  type="text"
-                  value={cuadrillaData.lider}
-                  onChange={(e) => setCuadrillaData({ ...cuadrillaData, lider: e.target.value })}
-                  placeholder="Nombre del capataz o líder a cargo"
-                  className="w-full border border-slate-200 rounded-lg p-2.5 text-xs text-slate-800"
-                />
+                <select
+                  value={crewLeaderId(cuadrillaData) || (cuadrillaData.lider && cuadrillaData.lider !== 'Sin líder' ? 'legacy' : '')}
+                  onChange={(e) => {
+                    const leader = crewUserOptions.find(u => u.auth_user_id === e.target.value);
+                    if (e.target.value === 'legacy') return;
+                    setCuadrillaData({ ...cuadrillaData, lider: leader ? (leader.nombre || leader.usuario) : '', usuarios: leader ? [leader.auth_user_id] : [] });
+                  }}
+                  className="w-full border border-slate-200 rounded-lg p-2.5 text-xs text-slate-800 bg-white"
+                >
+                  <option value="">Sin líder</option>
+                  {!crewLeaderId(cuadrillaData) && cuadrillaData.lider && cuadrillaData.lider !== 'Sin líder' && <option value="legacy">{cuadrillaData.lider} (no es usuario de esta obra)</option>}
+                  {crewUserOptions.map(u => (
+                    <option key={u.auth_user_id} value={u.auth_user_id}>
+                      {u.nombre || u.usuario}{u.rol ? ` · ${u.rol}` : ''}{cuadrillasList.some(c => c.id !== cuadrillaData.id && (c.usuarios || []).includes(u.auth_user_id)) ? ' · líder de otra cuadrilla' : ''}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-slate-500">Se elige entre los usuarios con acceso a esta obra. Al registrar avance o abrir una jornada de pilas, la app y la web le proponen esta cuadrilla. Si alguien no aparece, dale acceso a esta obra en Usuarios.</p>
               </div>
 
               <div>
@@ -9775,22 +9793,6 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         </label>
                       );
                     })}
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Usuarios que registran por esta cuadrilla ({(cuadrillaData.usuarios || []).length})</label>
-                <p className="mb-1.5 text-xs text-slate-500">Por ejemplo, su supervisor o capataz. Al registrar avance o abrir una jornada de pilas, la app y la web le proponen esta cuadrilla.</p>
-                {!crewUserOptions.length ? <p className="text-xs text-slate-400 italic">No hay usuarios con acceso a esta obra.</p> : (
-                  <div className="max-h-36 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
-                    {crewUserOptions.map(u => { const checked = (cuadrillaData.usuarios || []).includes(u.auth_user_id); return (
-                      <label key={u.auth_user_id} className="flex items-center gap-2 p-2 text-xs cursor-pointer hover:bg-slate-50">
-                        <input type="checkbox" className="rounded-md border-slate-300 text-amber-600 cursor-pointer" checked={checked} onChange={() => setCuadrillaData({ ...cuadrillaData, usuarios: checked ? (cuadrillaData.usuarios || []).filter(id => id !== u.auth_user_id) : [...(cuadrillaData.usuarios || []), u.auth_user_id] })}/>
-                        <span className="font-semibold text-slate-800">{u.nombre || u.usuario}</span>
-                        {cuadrillasList.some(c => c.id !== cuadrillaData.id && (c.usuarios || []).includes(u.auth_user_id)) && <span className="text-[11px] text-slate-400">también en otra cuadrilla</span>}
-                      </label>
-                    ); })}
                   </div>
                 )}
               </div>
