@@ -31,9 +31,15 @@
   pastilla; obra, estadísticas, ingreso y notificaciones agrupadas con el estilo
   nuevo. `lib/workData.ts` guarda la obra completa en el teléfono para verla sin
   conexión, y `cachedLoad` hace lo mismo con Prevención.
-- En las partidas con pilas configuradas, "Registrar avance" abre la selección de
-  pilas en vez de pedir una cantidad (`WorkEntryActions.tsx`,
-  `SpecialtyAdvanceNavigator.tsx`), para que el avance y el plano no se separen.
+- "Registrar avance" siempre acepta una cantidad (informe rápido después de la
+  jornada). En las partidas con pilas ofrece además, como opción, el registro pila
+  por pila para usar durante el día (`WorkEntryActions.tsx`,
+  `SpecialtyAdvanceNavigator.tsx`). Decisión de Ignacio (21-12-2026): no obligar el
+  registro por pilas, porque un listado largo hace que no se informe. Vale el que
+  ocurra primero: si la jornada de pilas de ese día ya se cerró, la app no deja
+  informar otra cantidad en esa partida (`closedDays`); si la cantidad se informó
+  primero, el servidor rechaza la jornada de esa fecha. Una jornada abierta no
+  bloquea el informe de cantidad.
 
 ## Proceso de publicación
 
