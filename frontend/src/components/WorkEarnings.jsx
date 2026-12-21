@@ -6,6 +6,7 @@ import {supabase} from '../supabaseClient';
 import {allowanceMonth} from '../utils/workerAllowances';
 import EarningsHistory from './EarningsHistory';
 import LoncoDownload from './LoncoDownload';
+import WorkerEarningsOverview from './WorkerEarningsOverview';
 export default function WorkEarnings({obra,workers,canCreate=false,canEdit=false,canDownload=false,loadRoster=loadEarningsRoster}){
  const [period,setPeriod]=useState(allowanceMonth);
  const [revision,refresh]=useState(0);
@@ -29,5 +30,5 @@ export default function WorkEarnings({obra,workers,canCreate=false,canEdit=false
  if(loading||roster.error||selected.some(w=>!historical.some(p=>p.id===w.id)))throw Error('La nómina cambió. Revisa la fecha y selecciona nuevamente los trabajadores.');
  await insertWorkEarnings(supabase,rows);
  refresh(v=>v+1);
- }}/>}</AttendanceAction>}{canEdit&&<AttendanceAction title="Haberes registrados" onOpen={()=>refresh(v=>v+1)}>{revision>0&&<EarningsHistory obra={obra} revision={revision}/>}</AttendanceAction>}{canDownload&&<AttendanceAction title="Descargar haberes"><LoncoDownload empresa={obra.empresa} obra={obra} period={period} workers={workers}/></AttendanceAction>}</>;
+ }}/>}</AttendanceAction>}{canEdit&&<AttendanceAction title="Haberes registrados" onOpen={()=>refresh(v=>v+1)}>{revision>0&&<EarningsHistory obra={obra} revision={revision}/>}</AttendanceAction>}{(canEdit||canDownload)&&<AttendanceAction title="Asignaciones por trabajador" onOpen={()=>refresh(v=>v+1)}><WorkerEarningsOverview key={revision} company={obra.empresa} work={obra} workers={workers||[]} canDeleteObra={canEdit}/></AttendanceAction>}{canDownload&&<AttendanceAction title="Descargar haberes"><LoncoDownload empresa={obra.empresa} obra={obra} period={period} workers={workers}/></AttendanceAction>}</>;
 }
