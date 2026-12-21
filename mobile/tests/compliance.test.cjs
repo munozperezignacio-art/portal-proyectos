@@ -25,3 +25,18 @@ test('La regla de cumplimiento es la misma en la web y en la app',()=>{
  const body=file=>fs.readFileSync(path.join(__dirname,file),'utf8').split('\n').filter(line=>!line.startsWith('// La misma regla')).join('\n');
  assert.equal(body('../src/lib/compliance.mjs'),body('../../frontend/src/utils/myCompliance.js'));
 });
+test('Mis cumplimientos: no se exige antes de asignarlo ni sin obra en ejecución',async()=>{
+ const {complianceStatus,complianceSummary,assigneeWorks}=await load();
+ const created={...daily,created_at:at('2026-12-21','10:20').toISOString()};
+ assert.equal(complianceStatus({...weekly,created_at:created.created_at},[],[],at('2026-12-21')),'pendiente');
+ assert.equal(complianceStatus({...weekly,created_at:at('2026-12-17').toISOString()},[],[],at('2026-12-18','18:00')),'atrasado');
+ assert.equal(complianceStatus({...weekly,created_at:at('2026-12-19').toISOString()},[],[],at('2026-12-19')),'opcional');
+ const works=assigneeWorks([{id:23,obras:'IP- CAM Coquimbo, Obra Nueva'},{id:24,obras:''},{id:25,obras:'Todas'}],[{nombre:'IP- CAM Coquimbo',estado:'Terminada',fecha_inicio_real:'2026-10-26',fecha_termino_real:'2026-10-30'},{nombre:'IP- ASTURIAS III',estado:'Activa'}]);
+ assert.deepEqual(works.get(23).map(w=>w.obra),['IP- CAM Coquimbo','Obra Nueva']);
+ assert.deepEqual(works.get(24),[]);assert.equal(works.get(25).length,2);
+ const coquimbo=[works.get(23)[0]];
+ assert.equal(complianceSummary([created],[],[],[],at('2026-12-21','18:00'),coquimbo).items.length,0);
+ assert.equal(complianceSummary([created],[],[],[],at('2026-12-21','18:00'),[]).items.length,0);
+ assert.equal(complianceSummary([created],[],[],[],at('2026-12-21','18:00'),works.get(23)).items[0].status,'atrasado');
+ assert.equal(complianceSummary([created],[],[],[],at('2026-12-21','18:00')).items.length,1);
+});

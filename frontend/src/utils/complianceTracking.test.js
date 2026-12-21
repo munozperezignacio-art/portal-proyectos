@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { monthDays, complianceObligations, monthlyTracking, ALL_WORKS, NO_WORK } from './complianceTracking.js';
+import { monthDays, complianceObligations, monthlyTracking, weekCompliance, NO_WORK } from './complianceTracking.js';
 
 const now = new Date('2026-12-17T18:00:00'); // jueves
 const daily = { id: 1, usuario_id: 23, formulario_id: 9, frecuencia: 'Diario', hora_limite: '17:00:00', trabajador_nombre: 'Ana Soto', registro_nombre: 'Charla diaria' };
@@ -38,17 +38,46 @@ test('un mensual se exige una vez; la pausa y la vigencia quitan exigencias', ()
   assert.deepEqual(ranged.filter(item => item.due <= '2026-12-17').map(item => item.due), ['2026-12-14', '2026-12-15', '2026-12-17']);
 });
 
+const norte = { obra: 'Edificio Norte', estado: 'Activa' }, sur = { obra: 'Puente Sur', estado: 'Activa' };
+
 test('el resumen agrupa por persona y obra; lo que sigue en plazo no baja el porcentaje', () => {
-  const works = new Map([[23, 'Edificio Norte, Puente Sur'], [30, 'Todas']]);
+  const works = new Map([[23, [norte, sur]], [30, [{ obra: 'Torre Este', estado: 'Activa' }]]]);
   const logs = [done(1, '2026-12-01'), done(1, '2026-12-02'), done(1, '2026-12-03'), done(2, '2026-12-02'), done(2, '2026-12-09')];
   const result = monthlyTracking({ assignments: [daily, weekly, monthly, { ...daily, id: 9, usuario_id: 55, trabajador_nombre: 'Sin Obra', activo: false }], logs, works, month: '2026-12', now });
   const ana = result.rows.find(row => row.name === 'Ana Soto'), luis = result.rows.find(row => row.name === 'Luis Rojas');
   assert.deepEqual([ana.required, ana.done, ana.late, ana.pending, ana.pct], [26, 5, 10, 11, 33]);
   assert.deepEqual([luis.required, luis.done, luis.late, luis.pct], [1, 0, 0, null]);
   assert.equal(result.rows[0].name, 'Ana Soto');
-  assert.deepEqual(result.works.map(entry => [entry.name, entry.people, entry.pct]), [['Edificio Norte', 1, 33], ['Puente Sur', 1, 33], [ALL_WORKS, 1, null]]);
+  assert.deepEqual(result.works.map(entry => [entry.name, entry.people, entry.pct]), [['Edificio Norte', 1, 33], ['Puente Sur', 1, 33], ['Torre Este', 1, null]]);
   assert.deepEqual([result.totals.done, result.totals.late, result.totals.pct, result.totals.peopleLate], [5, 10, 33, 1]);
   assert.deepEqual(ana.items.find(item => item.id === 2).lateDays, ['2026-12-17']);
   assert.deepEqual(monthlyTracking({ assignments: [daily, monthly], logs, works, month: '2026-12', now, work: 'Puente Sur' }).rows.map(row => row.name), ['Ana Soto']);
+  // Sin obras conocidas (error al cargar) no se oculta nada; queda como "Sin obra registrada".
   assert.equal(monthlyTracking({ assignments: [monthly], month: '2026-12', now }).rows[0].works[0], NO_WORK);
+});
+
+test('no se exige antes de crear la asignación ni sin una obra en ejecución', () => {
+  const created = { ...daily, created_at: new Date('2026-12-14T10:20:00').toISOString() };
+  assert.equal(complianceObligations(created, '2026-12', [], [], now)[0].due, '2026-12-14');
+  // Obra terminada el 30-10: en diciembre no hay nada exigido.
+  const coquimbo = { obra: 'CAM Coquimbo', estado: 'Terminada', fecha_inicio_real: '2026-10-26', fecha_termino_real: '2026-10-30' };
+  assert.equal(complianceObligations(daily, '2026-12', [], [], now, undefined, [coquimbo]).length, 0);
+  assert.equal(complianceObligations(daily, '2026-12', [], [], now, undefined, []).length, 0);
+  assert.deepEqual(complianceObligations(daily, '2026-10', [], [], now, undefined, [coquimbo]).map(item => item.due), ['2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30']);
+  // Con una obra activa y otra terminada, todo se imputa solo a la activa.
+  const result = monthlyTracking({ assignments: [daily], works: new Map([[23, [coquimbo, norte]]]), month: '2026-12', now });
+  assert.deepEqual(result.works.map(entry => [entry.name, entry.required]), [['Edificio Norte', 21]]);
+  assert.deepEqual(result.rows[0].works, ['Edificio Norte']);
+  assert.equal(monthlyTracking({ assignments: [daily], works: new Map([[23, [coquimbo]]]), month: '2026-12', now }).rows.length, 0);
+});
+
+test('la semana de la grilla marca atrasos y lo que no se exige', () => {
+  const week = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'];
+  const created = { ...daily, created_at: new Date('2026-12-15T10:00:00').toISOString() };
+  const result = weekCompliance(created, week, [done(1, '2026-12-16')], [], now, [norte]);
+  assert.deepEqual(Object.values(result.cells), ['no_exigido', 'atrasado', 'cumplido', 'atrasado', 'pendiente', null, null]);
+  assert.deepEqual([result.required, result.done, result.late, result.pending, result.pct], [4, 1, 2, 1, 33]);
+  const coquimbo = { obra: 'CAM Coquimbo', estado: 'Terminada', fecha_termino_real: '2026-10-30' };
+  assert.deepEqual(Object.values(weekCompliance(weekly, week, [], [], now, [coquimbo]).cells), [null, null, null, 'no_exigido', null, null, null]);
+  assert.equal(weekCompliance(weekly, week, [], [], now, [coquimbo]).pct, null);
 });

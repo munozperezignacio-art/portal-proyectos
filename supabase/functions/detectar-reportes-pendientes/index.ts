@@ -4,6 +4,7 @@ import {processSpecialtyNotifications} from './specialty.ts';
 import {processEquipmentPending} from './equipment.ts';
 import {processFormAlerts} from './forms.ts';
 import {complianceRecipients,compliancePlatformNotices,renderCompliancePendingEmail} from '../_shared/compliancePendingEmail.mjs';
+import {assigneeWorks,complianceHasWork} from '../_shared/complianceWorks.mjs';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 import {allocationNotices,types,holidays} from './allocations.ts';
@@ -127,15 +128,24 @@ Deno.serve(async (req) => {
 async function processCompliancePending(db: any, rule: any, local: { date: string; time: string }, now: Date) {
   const [{ data: assignments, error: assignmentError }, { data: users }, { data: mailConfig }] = await Promise.all([
     db.from('prevencion_cumplimiento_asignaciones').select('*').eq('empresa', rule.empresa).eq('activo', true).eq('notificar_pendiente', true),
-    db.from('usuarios').select('id,nombre,correo,rol').eq('empresa', rule.empresa),
+    db.from('usuarios').select('id,nombre,correo,rol,obras').eq('empresa', rule.empresa),
     db.from('config_empresa').select('email_sender').eq('empresa', 'Obraxis').maybeSingle()
   ]);
   if (assignmentError) throw assignmentError;
+  // Obras de cada responsable: sin una obra en ejecución no se exige ni se avisa. Si no se pueden leer, no se filtra.
+  const { data: workRows, error: workError } = await db.from('obras').select('nombre,estado,fecha_inicio_real,fecha_termino_real').eq('empresa', rule.empresa);
+  const worksByUser = workError || !users ? null : assigneeWorks(users, workRows || []);
 
   const today = new Date(`${local.date}T12:00:00Z`);
   const weekday = today.getUTCDay();
   const dayOfMonth = today.getUTCDate();
+  const weekDue = (item: any) => { const day = new Date(today); day.setUTCDate(today.getUTCDate() + Number(item.dia_semana || 4) - (weekday || 7)); return isoDate(day); };
+  const dueDayOf = (item: any) => item.frecuencia === 'Semanal' ? weekDue(item) : item.frecuencia === 'Mensual' ? `${local.date.slice(0, 8)}${String(Number(item.dia_mes || 20)).padStart(2, '0')}` : local.date;
   const due = (assignments || []).filter((item: any) => {
+    // Lo que venció antes de crear la asignación no se exige.
+    const created = item.created_at ? localParts(new Date(item.created_at)).date : '';
+    if (created && dueDayOf(item) < created) return false;
+    if (worksByUser && !complianceHasWork(worksByUser.get(Number(item.usuario_id)), local.date)) return false;
     if (String(item.hora_limite || '17:00').slice(0, 5) > local.time) return false;
     // Fuera de sus fechas de vigencia o en pausa (vacaciones, licencia) no se exige ni se avisa.
     if ((item.vigente_desde && local.date < item.vigente_desde) || (item.vigente_hasta && local.date > item.vigente_hasta)) return false;
