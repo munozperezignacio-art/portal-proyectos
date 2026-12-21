@@ -4,6 +4,7 @@ import { Building2, CheckCircle2, FileSpreadsheet, Printer, RefreshCw, Save } fr
 import { supabase } from '../supabaseClient';
 import { attendanceSummary, calculatePayroll, payrollIsClosed, closedPayrollRows } from '../utils/payrollChile';
 import {laborCostParameters} from '../utils/laborCostParameters';
+import {earningDates,workEarningShare} from '../utils/earningPeriod';
 import WorkerBatch from './WorkerBatch';
 import LoncoDownload from './LoncoDownload';
 
@@ -12,6 +13,13 @@ const afpCommissionRates = { Habitat: 11.27, Capital: 11.44, Cuprum: 11.44, Mode
 const money = value => `$${Number(value || 0).toLocaleString('es-CL')}`;
 const currentPeriod = () => new Date().toISOString().slice(0, 7);
 
+// Amount × días trabajados en la obra ÷ días hábiles de la vigencia; the assigned amount stays as base_amount.
+function proratedWorkEarnings(worker,workEarnings){
+  return Object.fromEntries(Object.entries(workEarnings?.byWorker?.[worker.id]||{}).map(([key,h])=>{
+    const [start,end]=earningDates(h.date),share=workEarningShare({worker,workId:h.workId,amount:h.amount},workEarnings.marks,start,end);
+    return [key,{date:h.date,type:h.type,name:h.name,amount:share.amount,base_amount:h.amount,worked_days:share.included,business_days:share.base}];
+  }));
+}
 export default function PayrollAutomation({ user, personal, obras = [], centrosGestion = [], indicadores, onEmit }) {
   const [period, setPeriod] = useState(currentPeriod());
   const [attendance, setAttendance] = useState([]);
@@ -35,10 +43,10 @@ export default function PayrollAutomation({ user, personal, obras = [], centrosG
       if(prepared.error){setMessage(prepared.error.message);setLoading(false);return;}
     }
     const start = `${period}-01`, endDate = new Date(`${period}-01T12:00:00`); endDate.setMonth(endDate.getMonth() + 1); endDate.setDate(0);
-    const loadAttendance=async()=>{
+    const loadAttendance=async(from=start,to=endDate.toISOString().slice(0,10))=>{
       const rows=[];
       for(let offset=0;;offset+=500){
-        const {data,error}=await supabase.from('asistencia_personal').select('*').eq('empresa',user.empresa).gte('fecha_marcacion',start).lte('fecha_marcacion',endDate.toISOString().slice(0,10)).order('id').range(offset,offset+499);
+        const {data,error}=await supabase.from('asistencia_personal').select('*').eq('empresa',user.empresa).gte('fecha_marcacion',from).lte('fecha_marcacion',to).order('id').range(offset,offset+499);
         if(error)return {data:[],error};rows.push(...data);if(data.length<500)return {data:rows,error:null};
       }
     };
@@ -53,14 +61,20 @@ export default function PayrollAutomation({ user, personal, obras = [], centrosG
     ]);
     if (attendanceResult.error || runResult.error || approved.error || config.error) { setMessage((attendanceResult.error || runResult.error || approved.error || config.error).message); setLoading(false); return; }
     setApprovedDays(approved.data || []); setCostConfig(config.data);
-    const extra={};
+    const extra={},workRows=[];
     for(let offset=0;;offset+=500){
       const {data,error}=await supabase.from('rrhh_haberes_obra').select('trabajador_id,obra_id,referencia,tipo,concepto,monto').eq('empresa',user.empresa).eq('periodo',period).order('trabajador_id').order('obra_id').order('referencia').order('tipo').order('clave').range(offset,offset+499);
       if(error){setMessage('No se pudieron cargar los haberes de obra: '+error.message);setLoading(false);return;}
-      for(const h of data){const dest=extra[h.trabajador_id]??={};const key=JSON.stringify([h.obra_id,h.referencia,h.tipo,h.concepto.trim().toLocaleLowerCase('es-CL')]);dest[key]={date:h.referencia,type:h.tipo,name:h.concepto,amount:h.monto};}
+      workRows.push(...data);
       if(data.length<500)break;
     }
-    setWorkEarnings(extra);
+    // Obra earnings follow the days worked on that work during their whole vigencia, which can start before this month.
+    const monthEnd=endDate.toISOString().slice(0,10);let marksFrom=start,marksTo=monthEnd;
+    for(const h of workRows){const [a,b]=earningDates(h.referencia);if(a<marksFrom)marksFrom=a;if(b>marksTo)marksTo=b;}
+    const workMarks=marksFrom===start&&marksTo===monthEnd?attendanceResult:await loadAttendance(marksFrom,marksTo);
+    if(workMarks.error){setMessage('No se pudieron cargar los marcajes de los haberes de obra: '+workMarks.error.message);setLoading(false);return;}
+    for(const h of workRows){const dest=extra[h.trabajador_id]??={};const key=JSON.stringify([h.obra_id,h.referencia,h.tipo,h.concepto.trim().toLocaleLowerCase('es-CL')]);dest[key]={date:h.referencia,type:h.tipo,name:h.concepto,amount:h.monto,workId:h.obra_id};}
+    setWorkEarnings({byWorker:extra,marks:workMarks.data||[]});
     if (runResult.data) { setStatus(runResult.data.estado); setSavedItems(runResult.data.rrhh_nomina_items || []); setNovelties(Object.fromEntries((runResult.data.rrhh_nomina_items || []).map(item => [item.trabajador_id, item.novedades || {}]))); }
     else { setStatus('Borrador'); setSavedItems([]); setNovelties({}); }
     setLoading(false);
@@ -75,7 +89,7 @@ export default function PayrollAutomation({ user, personal, obras = [], centrosG
     const effective=laborCostParameters(worker,costConfig);
     const workerParameters={...parameters,periodo:period,horasSemanales:effective.horas_semanales || parameters.horasSemanales,cargasEmpleadorPct:effective.cargas_empleador_pct ?? parameters.cargasEmpleadorPct,gratificarHaberesVariables:costConfig?.origen==='Automático'};
     const n=novelties[worker.id]||{};
-    return { ...calculatePayroll(worker, attendanceSummary(worker, attendance, period, approvedDays), workerParameters, {...n,haberes_detallados:{...n.haberes_detallados,...workEarnings?.[worker.id]}}), centroGestionId: worker.centro_gestion_id || null, centroGestion: center ? `${center.codigo} · ${center.nombre}` : 'Sin centro de gestión' };
+    return { ...calculatePayroll(worker, attendanceSummary(worker, attendance, period, approvedDays), workerParameters, {...n,haberes_detallados:{...n.haberes_detallados,...proratedWorkEarnings(worker,workEarnings)}}), centroGestionId: worker.centro_gestion_id || null, centroGestion: center ? `${center.codigo} · ${center.nombre}` : 'Sin centro de gestión' };
     });
   }, [personal, attendance, period, parameters, novelties, centerMap,approvedDays,costConfig,workEarnings,status,savedItems]);
   const calculationErrors=allCalculations.flatMap(row=>row.calculationErrors || []);

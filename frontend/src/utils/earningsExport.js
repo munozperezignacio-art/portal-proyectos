@@ -34,7 +34,7 @@ export async function loadEarningsExport(db,{empresa,obra,workIds=null,workerIds
   }
  }
  let markFrom=from,markTo=to;
- for(const h of earnings.filter(h=>h.proportional)){const [a,b]=earningDates(h.date);if(a<markFrom)markFrom=a;if(b>markTo)markTo=b;}
+ for(const h of earnings.filter(h=>h.proportional||h.workId!=null)){const [a,b]=earningDates(h.date);if(a<markFrom)markFrom=a;if(b>markTo)markTo=b;}
  const allMarks=await exportPages(()=>scoped(db.from('asistencia_personal').select('id,obra_id,obra_nombre,rut,trabajador,fecha_marcacion,asistencia,otras_horas,horas_extras_auto,horas_extras_manual').eq('empresa',empresa).gte('fecha_marcacion',markFrom).lte('fecha_marcacion',markTo)).order('id'));
  const ruts=new Set([...people.values()].map(w=>rutKey(w.rut)).filter(Boolean));
  return {workers:[...people.values()],marks:allMarks.filter(m=>(workerIds===null||ruts.has(rutKey(m.rut)))&&m.fecha_marcacion>=from&&m.fecha_marcacion<=to),earnings:earnings.map(h=>earningForExport(h,allMarks,from,to)).filter(Boolean)};

@@ -11,17 +11,33 @@ test('21-20 includes both full monthly allocations and overlapping ranges exactl
  const reopened=X.read(X.write(book,{type:'buffer',bookType:'xlsx'}),{type:'buffer'});assert.equal(reopened.Sheets.RESUMEN.H6.v,90000);
  assert.equal(earningOverlaps('2026-11-21',from,to),false);
 });
-test('proportional counts unique PRESENT days on the assignment work, not duplicates or absences',()=>{
- const marks=[['2026-10-10','PRESENTE',32],['2026-10-22','PRESENTE',32],['2026-10-22','PRESENTE',32],['2026-10-23','AUSENTE',32],['2026-10-24','PRESENTE',84]].map(([fecha_marcacion,asistencia,obra_id])=>({fecha_marcacion,asistencia,obra_id,rut:'19'}));
- const h={date:'2026-10',worker,name:'Bono',amount:30000,proportional:true,workId:32};
- assert.equal(earningForExport(h,marks,from,to).amount,15000);assert.match(earningForExport(h,marks,from,to).note,/1\/2/);
- assert.throws(()=>earningForExport(h,[],from,to),/no hay días trabajados/);
- assert.equal(earningForExport({...h,proportional:false},[],from,to).amount,30000);
+test('obra earnings pay only days worked on that work: unique PRESENT days ÷ business days of the vigencia',()=>{
+ const marks=[['2026-11-23','PRESENTE',32],['2026-11-24','PRESENTE',32],['2026-11-24','PRESENTE',32],['2026-11-25','AUSENTE',32],['2026-11-26','PRESENTE',84]].map(([fecha_marcacion,asistencia,obra_id])=>({fecha_marcacion,asistencia,obra_id,rut:'19'}));
+ const h={date:'2026-11-23/2026-11-27',worker,name:'Bono',amount:50000,workId:32};
+ const out=earningForExport(h,marks,'2026-11-21','2026-12-20');
+ assert.equal(out.amount,20000);assert.match(out.note,/2\/5 días hábiles/);
+ assert.equal(earningForExport({...h,proportional:false},marks,'2026-11-21','2026-12-20').amount,20000,'being assigned is not enough');
+ assert.equal(earningForExport(h,[],'2026-11-21','2026-12-20').amount,0);
+});
+test('a bono assigned to one work pays nothing when every day was worked on another work',()=>{
+ const days=['2026-11-23','2026-11-24','2026-11-25','2026-11-26','2026-11-27','2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04'];
+ const marks=days.map(fecha_marcacion=>({fecha_marcacion,asistencia:'PRESENTE',obra_id:2,rut:'1-9'}));
+ const h={date:'2026-11-21/2026-12-28',worker,name:'Bono Meta',amount:180000,workId:1};
+ assert.equal(earningForExport(h,marks,'2026-11-21','2026-12-20').amount,0);
+ // 24 business days (Dec 8 and Dec 25 are holidays); 10 worked on work 2 → 180000 × 10/24.
+ assert.equal(earningForExport({...h,workId:2},marks,'2026-11-21','2026-12-20').amount,75000);
+ assert.match(earningForExport({...h,workId:2},marks,'2026-11-21','2026-12-20').note,/10\/24/);
+});
+test('split downloads add up to the share earned in the whole vigencia and never exceed the amount',()=>{
+ const marks=['2026-11-23','2026-11-24','2026-11-25','2026-11-26','2026-11-27','2026-11-28'].map(fecha_marcacion=>({fecha_marcacion,asistencia:'PRESENTE',obra_id:32,rut:'19'}));
+ const h={date:'2026-11-23/2026-11-27',worker,name:'Bono',amount:50000,workId:32};
+ assert.equal(earningForExport(h,marks,'2026-11-21','2026-11-25').amount+earningForExport(h,marks,'2026-11-26','2026-12-20').amount,50000);
+ assert.equal(earningForExport({...h,date:'2026-11-23/2026-11-28'},marks,'2026-11-01','2026-11-30').amount,50000,'Saturday work cannot exceed 100%');
 });
 test('loader keeps long overlapping assignments and scopes works/workers before export',async()=>{
  const rows=[{obra_id:32,trabajador_id:1,periodo:'2026-12',referencia:'2026-10-01/2026-12-31',monto:100,concepto:'Largo',maestro_personal:worker,obras:{nombre:'Lonco'}},{obra_id:84,trabajador_id:2,periodo:'2026-11',referencia:'2026-11',monto:900,concepto:'Otro'}];
  const db={from(table){let filters=[];const q={select:()=>q,eq:(k,v)=>{if(k!=='empresa')filters.push(r=>String(r[k])===String(v));return q;},gte:(k,v)=>{filters.push(r=>r[k]>=v);return q;},lte:(k,v)=>{filters.push(r=>r[k]<=v);return q;},in:(k,v)=>{filters.push(r=>v.map(String).includes(String(r[k])));return q;},order:()=>q,range:async(a,b)=>({data:(table==='rrhh_haberes_obra'?rows:[]).filter(r=>filters.every(f=>f(r))).slice(a,b+1)})};return q;}};
- const result=await loadEarningsExport(db,{empresa:'TEST',workers:[worker],workIds:['32'],workerIds:['1'],from,to});assert.equal(result.earnings.length,1);assert.equal(result.earnings[0].amount,100);
+ const result=await loadEarningsExport(db,{empresa:'TEST',workers:[worker],workIds:['32'],workerIds:['1'],from,to});assert.equal(result.earnings.length,1);assert.equal(result.earnings[0].amount,0,'no marks on the work, no payment');assert.match(result.earnings[0].note,/0\/\d+ días hábiles/);
 });
 test('configured personal monthly allocations export full or actual marked days, one per month',async()=>{
  const allocations=[{nombre:'Fijo',monto:200000,desde:'2026-10',calculo:'completo'},{nombre:'Variable',monto:300000,desde:'2026-10',calculo:'marcajes'}];
