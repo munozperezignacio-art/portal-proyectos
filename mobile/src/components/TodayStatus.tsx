@@ -2,7 +2,7 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { ThemeColors } from '@/lib/theme';
 import { Ionicons } from '@expo/vector-icons';
 import NetInfo from '@react-native-community/netinfo';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/auth/AuthProvider';
@@ -10,8 +10,8 @@ import { formsFor } from '@/lib/formService';
 import { flushPendingWrites, pendingWriteCount } from '@/lib/offlineQueue';
 import { summarizeToday } from '@/lib/todayStatus.mjs';
 
-/** Resumen de Inicio: conexión, registros guardados en el teléfono y avisos sin leer. */
-export function TodayStatus({ unread }: { unread: number }) {
+/** Franja de Inicio: conexión y registros guardados en el teléfono que faltan por enviar. */
+export function TodayStatus() {
   const { colors } = useTheme();
   const s = useThemedStyles(createStyles);
   const { profile } = useAuth();
@@ -40,30 +40,22 @@ export function TodayStatus({ unread }: { unread: number }) {
     finally { await refresh(); setSending(false); }
   };
 
-  const pendingTone = counts.pending ? colors.amber : colors.green;
-  return <View style={s.row}>
-    <View accessible accessibilityLabel={online ? 'Con conexión' : 'Sin conexión'} style={s.tile}>
-      <Ionicons name={online ? 'cloud-done-outline' : 'cloud-offline-outline'} size={22} color={online ? colors.green : colors.red}/>
-      <Text style={s.value} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{online ? 'En línea' : 'Sin señal'}</Text>
-      <Text style={s.label} numberOfLines={2}>{online ? 'Conexión activa' : 'Se guarda en el teléfono'}</Text>
-    </View>
-    <Pressable accessibilityRole="button" accessibilityLabel={counts.pending ? `${counts.pending} registros por enviar. Enviar ahora` : 'Sin registros por enviar'} disabled={!counts.pending || !online || sending} onPress={send} style={({ pressed }) => [s.tile, pressed && s.pressed]}>
-      {sending ? <ActivityIndicator color={colors.blue}/> : <Ionicons name={counts.pending ? 'cloud-upload-outline' : 'checkmark-circle-outline'} size={22} color={pendingTone}/>}
-      <Text style={s.value} numberOfLines={1}>{counts.pending}</Text>
-      <Text style={s.label} numberOfLines={2}>{counts.pending ? (online ? 'Por enviar · tocar' : 'Por enviar') : counts.drafts ? `Todo enviado · ${counts.drafts} borrador${counts.drafts === 1 ? '' : 'es'}` : 'Todo enviado'}</Text>
-    </Pressable>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${unread} avisos sin leer`} onPress={() => router.push('/notificaciones')} style={({ pressed }) => [s.tile, pressed && s.pressed]}>
-      <Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={22} color={unread ? colors.blue : colors.muted}/>
-      <Text style={s.value} numberOfLines={1}>{unread > 99 ? '99+' : unread}</Text>
-      <Text style={s.label} numberOfLines={2}>{unread === 1 ? 'Aviso sin leer' : 'Avisos sin leer'}</Text>
-    </Pressable>
-  </View>;
+  const tone = !online ? colors.red : counts.pending ? colors.amber : colors.green;
+  const pendingText = counts.pending === 1 ? '1 registro por enviar' : `${counts.pending} registros por enviar`;
+  const title = online ? (counts.pending ? pendingText : 'En línea · todo enviado') : (counts.pending ? `Sin señal · ${pendingText}` : 'Sin señal');
+  const detail = !online ? 'Lo que registres se guarda en el teléfono y se envía solo al volver la señal.' : counts.pending ? 'Toca para enviarlos ahora.' : counts.drafts ? `${counts.drafts} borrador${counts.drafts === 1 ? '' : 'es'} sin terminar en este teléfono.` : 'Nada pendiente en este teléfono.';
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${detail}`} disabled={!counts.pending || !online || sending} onPress={send} style={({ pressed }) => [s.strip, pressed && s.pressed]}>
+    <View style={[s.dot, { backgroundColor: tone }]}/>
+    <View style={s.flex}><Text style={s.value}>{title}</Text><Text style={s.label}>{detail}</Text></View>
+    {sending ? <ActivityIndicator color={colors.blue}/> : <Ionicons name={!online ? 'cloud-offline-outline' : counts.pending ? 'cloud-upload-outline' : 'cloud-done-outline'} size={22} color={tone}/>}
+  </Pressable>;
 }
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
-  row: { flexDirection: 'row', gap: 10 },
-  tile: { flex: 1, minWidth: 0, minHeight: 104, padding: 12, gap: 4, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  strip: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   pressed: { backgroundColor: colors.pressed },
-  value: { fontSize: 20, fontWeight: '700', color: colors.ink, marginTop: 2 },
-  label: { fontSize: 12, lineHeight: 16, color: colors.muted },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  flex: { flex: 1, minWidth: 0 },
+  value: { fontSize: 14, fontWeight: '700', color: colors.ink },
+  label: { fontSize: 12, lineHeight: 16, color: colors.muted, marginTop: 2 },
 });
