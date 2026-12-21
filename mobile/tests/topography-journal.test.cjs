@@ -13,3 +13,16 @@ test('Topology matches UUID independent of execution order and preserves quality
  assert.deepEqual(configuredPileParts([],[{id:1}]),[]);assert.deepEqual(configuredPileParts([{partida_id:2}],[{id:1}]),[]);
  assert.equal(configuredPileParts([{partida_id:1}],[{id:1}]).length,1);
 });
+require('node:test')('Topografía envía BST/CST y comentario por pila sin borrar lo existente',async()=>{
+ const assert=require('node:assert/strict');
+ const {topographyPayload}=await import('../src/lib/topographyJournal.mjs');
+ const element={id:'A',numero:'7',partida_id:1,revision_topografia:2,topografia:{cota_diseno:88,observaciones:'Previo',tipo_control:'BST'}};
+ const base={cota_inicial:'10',cota_final:'4'};
+ const untouched=topographyPayload(element,base,'2026-12-21').datos;
+ assert.equal(untouched.observaciones,'Previo');assert.equal(untouched.tipo_control,'BST','Legacy incomplete control must not block saving levels');assert.equal(untouched.cota_diseno,88);
+ const edited=topographyPayload(element,{...base,tipo_control:'CST',deformacion:'0,2',profundidad_control:'1.5',observaciones:'Roca a 3 m'},'2026-12-21').datos;
+ assert.deepEqual([edited.tipo_control,edited.deformacion,edited.profundidad_control,edited.observaciones],['CST','0.2','1.5','Roca a 3 m']);
+ assert.throws(()=>topographyPayload(element,{...base,deformacion:'0.2'},'2026-12-21'),/profundidad/);
+ assert.throws(()=>topographyPayload(element,{...base,tipo_control:'CST',deformacion:'x',profundidad_control:'1'},'2026-12-21'),/numérico/);
+ assert.equal(topographyPayload(element,{...base,tipo_control:'',deformacion:'',profundidad_control:'',observaciones:''},'2026-12-21').datos.tipo_control,'','Clearing the control is allowed');
+});
