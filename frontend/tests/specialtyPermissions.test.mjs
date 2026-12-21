@@ -65,7 +65,7 @@ test('permissions independent from duties; configure/import/report and preserve 
  await call('save',payload);await call('close',{...payload,revision:1});
  await call('close',{...payload,revision:1});
  assert.equal((await db.query('select count(*)::int n from avances_produccion_partidas')).rows[0].n,2);
- await assert.rejects(db.exec("insert into avances_produccion_partidas(obra_id,partida_id,partida,created_at,cantidad) values(1,1,'Pilas','2026-01-03T12:00:00Z',1)"),/Ya existe una jornada/);
+ await assert.rejects(db.exec("insert into avances_produccion_partidas(obra_id,partida_id,partida,created_at,cantidad) values(1,1,'Pilas','2026-01-03T12:00:00Z',1)"),/ya quedó registrado al cerrar la jornada/);
  await perms(['obras.topografia.editar']);await call('topography',{partida_id:1,element_id,revision:0,datos:{cota_inicial:10,cota_final:5}});
  const protocol={id:payload.id,protocol_id:'20000000-0000-4000-8000-000000000001',tipo:'ejecucion',correlativo:'TEST',estado:'borrador',element_ids:[element_id],fijos:{plano:'P',mandante:'M'}};
  await assert.rejects(call('protocol',protocol),/permiso/);
