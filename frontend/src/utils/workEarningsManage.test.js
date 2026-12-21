@@ -32,7 +32,7 @@ test('database lets only obras.haberes.editar delete, and never from a closed pa
  create policy cambio on rrhh_haberes_obra for update to authenticated using(false);
  grant usage on schema public,private,auth to authenticated;grant select on usuarios,roles,rrhh_nominas_mensuales to authenticated;grant select on rrhh_haberes_obra to authenticated;`);
  await db.exec(readFileSync(new URL('../../../supabase/schema/obra-haberes-permisos.sql',import.meta.url),'utf8').replace(/alter policy lectura[\s\S]*?;\n/,''));
- await db.exec(readFileSync(new URL('../../../supabase/migrations/20261221173000_eliminar_haberes_obra.sql',import.meta.url),'utf8'));
+ await db.exec(readFileSync(new URL('../../../supabase/migrations/20261221173722_eliminar_haberes_obra.sql',import.meta.url),'utf8'));
  await db.exec(`update roles set permisos='{"obras.haberes.crear":true}';set role authenticated;`);
  assert.equal((await db.query("delete from rrhh_haberes_obra where periodo='2026-12' returning *")).rows.length,0);
  await db.exec(`reset role;update roles set permisos='{"obras.haberes.editar":true}';set role authenticated;`);
