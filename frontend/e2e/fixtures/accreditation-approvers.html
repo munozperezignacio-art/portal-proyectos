@@ -1,0 +1,33 @@
+<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="fixture"></div><script type="module">
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import '../../src/index.css';
+import Acreditaciones from '../../src/components/Acreditaciones.jsx';
+import {supabase} from '../../src/supabaseClient.js';
+const doc={fileName:'rut.pdf',base64:'storage://archivos-empresa/DEMO/acreditaciones/rut.pdf',status:'Pendiente de Revisión',motivo_rechazo:null};
+window.db={
+ usuarios:[{id:1,empresa:'DEMO',nombre:'Ana Jefa',correo:'ana@example.invalid',rol:'Administrador',cargo:'Gerente',auth_user_id:'auth-1'},{id:2,empresa:'DEMO',nombre:'Luis Revisor',correo:'luis@example.invalid',rol:'Supervisor',cargo:'Prevención',auth_user_id:'auth-2'}],
+ acreditaciones_subcontratos:[{id:7,empresa:'DEMO',empresa_nombre:'Sub Demo',rut_empresa:'76.123.456-7',obra_asociada:'Obra Demo',correo_contacto:'sub@example.invalid',token_acceso:'sub_test123',credencial_pass:'ABC123',estado:'Pendiente',estado_cumplimiento:0,secciones:['empresa','personal','equipos'],aprobadores:[2],companyDocs:{rut_empresa:{...doc}},personalList:[],equiposList:[],created_at:'2026-12-01T00:00:00Z'}],
+ acreditaciones_proveedores:[],acreditaciones_internas:[],acreditaciones_config_docs:[],obras:[{id:1,nombre:'Obra Demo'}],maestro_personal:[],colaboraciones_obra:[],roles:[]
+};
+window.writes=[];
+supabase.auth.getUser=async()=>({data:{user:{id:'auth-1'}},error:null});
+supabase.functions.invoke=async()=>({data:{success:true},error:null});
+supabase.from=table=>{
+ const filters=[];let op='select',payload=null;
+ const rows=()=>(window.db[table]||[]).filter(row=>filters.every(([k,v])=>row[k]===v));
+ const run=()=>{
+  if(op==='update'){window.writes.push({table,op,payload:structuredClone(payload)});rows().forEach(r=>Object.assign(r,structuredClone(payload)));return {data:rows(),error:null};}
+  if(op==='insert'){const list=payload.map((p,i)=>({id:100+i,...p}));window.writes.push({table,op,payload:structuredClone(payload)});window.db[table]=[...list,...(window.db[table]||[])];return {data:list,error:null};}
+  if(op==='delete'){return {data:null,error:null};}
+  return {data:structuredClone(rows()),error:null};
+ };
+ const chain={select(){return chain;},eq(k,v){filters.push([k,v]);return chain;},in(){return chain;},order(){return chain;},limit(){return chain;},gte(){return chain;},lte(){return chain;},
+  update(p){op='update';payload=p;return chain;},insert(p){op='insert';payload=p;return chain;},delete(){op='delete';return chain;},upsert(p){op='update';payload=p;return chain;},
+  single(){const r=run();return Promise.resolve({data:Array.isArray(r.data)?r.data[0]??null:r.data,error:null});},maybeSingle(){return chain.single();},
+  then(resolve,reject){return Promise.resolve(run()).then(resolve,reject);}};
+ return chain;
+};
+const user={id:1,empresa:'DEMO',nombre:'Ana Jefa',rol:'Administrador',_rolePreview:true,permisos:Object.fromEntries(['ver','crear','editar','eliminar','enviar','revisar','aprobar','configurar'].map(a=>['acreditaciones.subcontratos.'+a,true]))};
+createRoot(document.getElementById('fixture')).render(React.createElement(Acreditaciones,{user,onBack:()=>{},companyBranding:{empresa:'DEMO'}}));
+</script></body></html>

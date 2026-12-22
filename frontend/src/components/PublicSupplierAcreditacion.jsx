@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
 import { formatRut } from '../utils/rutUtils';
+import { accreditationSections } from '../utils/accreditationSections';
 import PublicCompanyHeader from './PublicCompanyHeader';
 import { 
   Building2, User, Truck, FileUp, CheckCircle2, Lock,
@@ -131,6 +132,8 @@ export default function PublicSupplierAcreditacion({ token }) {
       const entity = response.entidad;
       const config = response.configuracion || {};
       if (response.marca) setBrand(response.marca);
+      const allowed = accreditationSections(entity);
+      setActiveTab(current => allowed.includes(current) ? current : allowed[0]);
       setSubInfo(entity);
       setCompanyDocs(entity.companyDocs || {});
       setPersonalList(entity.personalList || []);
@@ -243,6 +246,9 @@ export default function PublicSupplierAcreditacion({ token }) {
   const empApprovedCount = Object.values(companyDocs).filter(d => d && d.status === 'Aprobado').length;
   const progressPercent = Math.round((empApprovedCount / mandatoryCompanyDocs.length) * 100) || 0;
 
+  // Pestañas que la empresa pidió a este externo.
+  const sections = accreditationSections(subInfo);
+
   if (!authenticated) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-amber-950 flex flex-col p-4">
@@ -326,6 +332,7 @@ export default function PublicSupplierAcreditacion({ token }) {
           </button>
 
           <div className="flex bg-slate-100 p-1.5 rounded-2xl gap-1 border border-slate-200">
+            {sections.includes('empresa') && (
             <button
               onClick={() => setActiveTab('empresa')}
               className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-2 ${activeTab === 'empresa' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
@@ -333,6 +340,8 @@ export default function PublicSupplierAcreditacion({ token }) {
               <Building2 className="w-4 h-4" />
               <span>1. Docs. Proveedor</span>
             </button>
+            )}
+            {sections.includes('personal') && (
             <button
               onClick={() => setActiveTab('personal')}
               className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-2 ${activeTab === 'personal' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
@@ -340,6 +349,8 @@ export default function PublicSupplierAcreditacion({ token }) {
               <User className="w-4 h-4" />
               <span>2. Personal Despacho ({personalList.length})</span>
             </button>
+            )}
+            {sections.includes('equipos') && (
             <button
               onClick={() => setActiveTab('equipos')}
               className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-2 ${activeTab === 'equipos' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
@@ -347,11 +358,13 @@ export default function PublicSupplierAcreditacion({ token }) {
               <Truck className="w-4 h-4" />
               <span>3. Vehículos ({equiposList.length})</span>
             </button>
+            )}
           </div>
         </div>
       </div>
 
       {/* BARRA DE AVANCE */}
+      {sections.includes('empresa') && (
       <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex items-center gap-4">
         <div className="text-xs font-black text-slate-700 uppercase">Estado de Cumplimiento Proveedor:</div>
         <div className="flex-1 bg-slate-100 rounded-full h-3 overflow-hidden border border-slate-200">
@@ -359,6 +372,7 @@ export default function PublicSupplierAcreditacion({ token }) {
         </div>
         <span className="text-xs font-extrabold text-emerald-700 font-mono">{empApprovedCount} de {mandatoryCompanyDocs.length} Docs Aprobados ({progressPercent}%)</span>
       </div>
+      )}
 
       {successMsg && (
         <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3.5 rounded-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in shadow-xs">

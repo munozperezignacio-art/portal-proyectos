@@ -42,7 +42,7 @@ Deno.serve(async request => {
     await db.from('subcontrato_portal_intentos').insert({ token_hash: tokenHash });
 
     const table = tipo === 'subcontrato' ? 'acreditaciones_subcontratos' : 'acreditaciones_proveedores';
-    const { data: entity } = await db.from(table).select('id,empresa,empresa_nombre,rut_empresa,obra_asociada,correo_contacto,estado,estado_cumplimiento,"companyDocs","personalList","equiposList",credencial_pass').eq('token_acceso', token).maybeSingle();
+    const { data: entity } = await db.from(table).select('id,empresa,empresa_nombre,rut_empresa,obra_asociada,correo_contacto,estado,estado_cumplimiento,"companyDocs","personalList","equiposList",secciones,credencial_pass').eq('token_acceso', token).maybeSingle();
     if (!entity || entity.estado === 'Archivado') return out({ error: action === 'marca' ? "Enlace no disponible" : "Credenciales inválidas" }, action === 'marca' ? 404 : 403);
     const marca = portalBrand(entity, await loadCompanyBranding(db, entity.empresa, 'razon_social,logo_url,color_primario').catch(() => null));
     if (action === 'marca') return out({ marca });
@@ -61,10 +61,12 @@ Deno.serve(async request => {
     if (action === 'guardar') {
       // El estado de revisión lo decide la empresa: se conserva el de la base y
       // todo archivo nuevo queda "Pendiente de Revisión" (ver accreditationPortal.mjs).
+      // Sólo se aceptan cambios en las pestañas que la empresa pidió.
+      const secciones = Array.isArray(entity.secciones) && entity.secciones.length ? entity.secciones : ['empresa', 'personal', 'equipos'];
       const merged = mergePortalSubmission(entity, {
-        companyDocs: keepKnownRefs(body?.companyDocs && typeof body.companyDocs === 'object' && !Array.isArray(body.companyDocs) ? body.companyDocs : {}, knownRefs),
-        personalList: keepKnownRefs(Array.isArray(body?.personalList) ? body.personalList.slice(0, 1000) : [], knownRefs),
-        equiposList: keepKnownRefs(Array.isArray(body?.equiposList) ? body.equiposList.slice(0, 1000) : [], knownRefs),
+        companyDocs: secciones.includes('empresa') ? keepKnownRefs(body?.companyDocs && typeof body.companyDocs === 'object' && !Array.isArray(body.companyDocs) ? body.companyDocs : {}, knownRefs) : {},
+        personalList: secciones.includes('personal') ? keepKnownRefs(Array.isArray(body?.personalList) ? body.personalList.slice(0, 1000) : [], knownRefs) : [],
+        equiposList: secciones.includes('equipos') ? keepKnownRefs(Array.isArray(body?.equiposList) ? body.equiposList.slice(0, 1000) : [], knownRefs) : [],
       });
       // Los PDF e imágenes nuevos (data URL) se suben a Storage y en la fila
       // queda sólo la referencia storage://archivos-empresa/<empresa>/acreditaciones/...

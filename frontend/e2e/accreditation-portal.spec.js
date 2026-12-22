@@ -81,3 +81,19 @@ test('si la empresa no tiene logo, el minisitio muestra su nombre', async ({ pag
   await expect(page.getByRole('banner')).toHaveText('Empresa Sin Logo');
   await expect(page.getByRole('img', { name: 'Obraxis', exact: true })).toHaveCount(0);
 });
+
+test('el minisitio muestra sólo las pestañas que la empresa pidió', async ({ page }) => {
+  await page.route('**/functions/v1/acreditacion-publica', route => {
+    const body = route.request().postDataJSON();
+    if (body.action === 'marca') return route.fulfill({ json: { marca: brand } });
+    return route.fulfill({ json: { entidad: { id: 1, empresa: 'DEMO', empresa_nombre: 'Sólo Personal', secciones: ['personal'], companyDocs: {}, personalList: [], equiposList: [] }, configuracion: null, marca: brand } });
+  });
+  await page.goto('/?acreditacion_subcontrato=demo&token=sub_test123');
+  await page.getByPlaceholder('Ingrese la clave recibida por correo').fill('X');
+  await page.getByRole('button', { name: /Ingresar al Portal/ }).click();
+  await expect(page.getByRole('button', { name: /Personal \(0\)/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Docs\. Empresa/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Equipos \(/ })).toHaveCount(0);
+  await expect(page.getByText('Estado de Cumplimiento Empresa:')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Registrar Trabajador/ })).toBeVisible();
+});
