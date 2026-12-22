@@ -3,7 +3,8 @@ import { responsibleRecipients } from "./recipients.js";
 import {processSpecialtyNotifications} from './specialty.ts';
 import {processEquipmentPending} from './equipment.ts';
 import {processFormAlerts} from './forms.ts';
-import {complianceRecipients,compliancePlatformNotices,renderCompliancePendingEmail} from '../_shared/compliancePendingEmail.mjs';
+import {renderCompliancePendingEmail} from '../_shared/compliancePendingEmail.mjs';
+import {COMPLIANCE_EVENT,complianceAudience,complianceNotices,complianceRoleEnabled,complianceRolePayload,complianceRoleSettings} from '../_shared/complianceAudience.mjs';
 import {assigneeWorks,complianceHasWork} from '../_shared/complianceWorks.mjs';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -36,17 +37,13 @@ Deno.serve(async (req) => {
   const lookback = new Date(now.getTime() - 36 * 60 * 60 * 1000).toISOString();
   const { data: rules, error: ruleError } = await db.from('notificaciones_reglas').select('*').in('evento_codigo', EVENTS).eq('activa', true);
   if (ruleError) return json({ error: ruleError.message }, 500);
-  const dueRules = (rules || []).filter((rule: any) => rule.evento_codigo === 'prevencion_cumplimiento_pendiente' || String(rule.hora_envio || '18:00').slice(0, 5) <= local.time);
+  const dueRules = (rules || []).filter((rule: any) => rule.evento_codigo !== COMPLIANCE_EVENT && String(rule.hora_envio || '18:00').slice(0, 5) <= local.time);
   const results: any[] = [specialtyResult,equipmentResult,formAlertResult];
 
   for (const rule of dueRules) {
     try {
       if(rule.evento_codigo==='maquinaria_reporte_pendiente'){results.push({rule:rule.id,skipped:'replaced_by_equipment_obligations'});continue;}
       if(Object.hasOwn(types,rule.evento_codigo)){results.push(await allocationNotices(db,rule,local.date));continue;}
-      if (rule.evento_codigo === 'prevencion_cumplimiento_pendiente') {
-        results.push(await processCompliancePending(db, rule, local, now));
-        continue;
-      }
       const [{ data: works }, { data: users }, { data: advances }, { data: usage }, { data: legacyUsage }, { data: equipment }, { data: existing, error: historyError }, { data: mailConfig }] = await Promise.all([
         // El último día de trabajo sí cuenta. El estado administrativo puede seguir vacío.
         db.from('obras').select('id,nombre,estado').eq('empresa', rule.empresa)
@@ -122,19 +119,37 @@ Deno.serve(async (req) => {
       results.push({ rule: rule.id, error: String(error) });
     }
   }
+  try { results.push(...await processCompliance(db, (rules || []).filter((rule: any) => rule.evento_codigo === COMPLIANCE_EVENT), local, now)); }
+  catch (error) { results.push({ complianceError: String(error) }); }
   return json({ date: local.date, time: local.time, processed: results.length, results });
 });
 
-async function processCompliancePending(db: any, rule: any, local: { date: string; time: string }, now: Date) {
-  const [{ data: assignments, error: assignmentError }, { data: users }, { data: mailConfig }] = await Promise.all([
-    db.from('prevencion_cumplimiento_asignaciones').select('*').eq('empresa', rule.empresa).eq('activo', true).eq('notificar_pendiente', true),
-    db.from('usuarios').select('id,nombre,correo,rol,obras').eq('empresa', rule.empresa),
+// Empresas con la regla general activa o con algún rol que encendió este aviso en sus notificaciones.
+async function processCompliance(db: any, rules: any[], local: { date: string; time: string }, now: Date) {
+  const { data: rows, error } = await db.from('role_notifications').select('empresa,role_id,settings,roles(nombre,archivado)').not(`settings->${COMPLIANCE_EVENT}`, 'is', null);
+  if (error) throw error;
+  const results: any[] = [];
+  for (const company of new Set<string>([...rules.map((rule: any) => rule.empresa), ...(rows || []).map((row: any) => row.empresa)])) {
+    const rule = rules.find((item: any) => item.empresa === company) || null;
+    const roleSettings = complianceRoleSettings((rows || []).filter((row: any) => row.empresa === company));
+    if (!rule && !complianceRoleEnabled(roleSettings)) continue;
+    try { results.push(await processCompliancePending(db, company, rule, roleSettings, local, now)); }
+    catch (failure) { results.push({ compliance: company, error: String(failure) }); }
+  }
+  return results;
+}
+
+async function processCompliancePending(db: any, company: string, rule: any, roleSettings: Map<string, any>, local: { date: string; time: string }, now: Date) {
+  const [{ data: assignments, error: assignmentError }, { data: users, error: usersError }, { data: mailConfig }] = await Promise.all([
+    db.from('prevencion_cumplimiento_asignaciones').select('*').eq('empresa', company).eq('activo', true).eq('notificar_pendiente', true),
+    db.from('usuarios').select('id,nombre,correo,rol,obras').eq('empresa', company),
     db.from('config_empresa').select('email_sender').eq('empresa', 'Obraxis').maybeSingle()
   ]);
+  if (usersError) throw usersError;
   if (assignmentError) throw assignmentError;
   // Obras de cada responsable: sin una obra en ejecución no se exige ni se avisa. Si no se pueden leer, no se filtra.
-  const { data: workRows, error: workError } = await db.from('obras').select('nombre,estado,fecha_inicio_real,fecha_termino_real').eq('empresa', rule.empresa);
-  const worksByUser = workError || !users ? null : assigneeWorks(users, workRows || []);
+  const { data: workRows, error: workError } = await db.from('obras').select('nombre,estado,fecha_inicio_real,fecha_termino_real').eq('empresa', company);
+  const worksByUser = workError ? null : assigneeWorks(users, workRows || []);
 
   const today = new Date(`${local.date}T12:00:00Z`);
   const weekday = today.getUTCDay();
@@ -155,7 +170,7 @@ async function processCompliancePending(db: any, rule: any, local: { date: strin
     if (item.frecuencia === 'Mensual') return dayOfMonth >= Number(item.dia_mes || 20);
     return false;
   });
-  if (!due.length) return { rule: rule.id, skipped: 'nothing_due' };
+  if (!due.length) return { compliance: company, skipped: 'nothing_due' };
 
   const monday = new Date(today);
   monday.setUTCDate(today.getUTCDate() - Math.max(0, weekday - 1));
@@ -163,11 +178,14 @@ async function processCompliancePending(db: any, rule: any, local: { date: strin
   const earliest = isoDate(new Date(Math.min(monday.getTime(), new Date(`${monthStart}T12:00:00Z`).getTime())));
   const assignmentIds = due.map((item: any) => item.id);
   const formIds = [...new Set(due.map((item: any) => item.formulario_id).filter(Boolean))];
-  const [{ data: logs }, { data: responses }, { data: existingDeliveries }] = await Promise.all([
+  const [{ data: logs }, { data: responses }, { data: existingDeliveries, error: historyError }] = await Promise.all([
     db.from('prevencion_cumplimiento_registros').select('asignacion_id,fecha_cumplimiento,estado').in('asignacion_id', assignmentIds).gte('fecha_cumplimiento', earliest).lte('fecha_cumplimiento', local.date),
     formIds.length ? db.from('prevencion_respuestas').select('formulario_id,inspector,created_at').in('formulario_id', formIds).gte('created_at', `${earliest}T00:00:00-04:00`) : Promise.resolve({ data: [] }),
-    db.from('notificaciones_entregas').select('id,payload,created_at').eq('regla_id', rule.id).gte('created_at', new Date(now.getTime() - 40 * 86400000).toISOString())
+    db.from('notificaciones_entregas').select('payload').eq('empresa', company).eq('evento_codigo', COMPLIANCE_EVENT).gte('created_at', new Date(now.getTime() - 40 * 86400000).toISOString())
   ]);
+
+  // Sin el historial no se puede saber qué ya se avisó: es preferible no enviar que repetir.
+  if (historyError) throw historyError;
 
   const periodFor = (item: any) => item.frecuencia === 'Diario'
     ? local.date
@@ -184,36 +202,38 @@ async function processCompliancePending(db: any, rule: any, local: { date: strin
     const hasForm = (responses || []).some((response: any) => Number(response.formulario_id) === Number(item.formulario_id) && String(response.inspector || '').trim().toLowerCase() === assignee && localParts(new Date(response.created_at)).date >= from && localParts(new Date(response.created_at)).date <= local.date);
     return !hasManual && !hasForm;
   });
-  if (!pending.length) return { rule: rule.id, skipped: 'nothing_pending' };
+  if (!pending.length) return { compliance: company, skipped: 'nothing_pending' };
 
-  // Cada responsable recibe solo lo suyo; la jefatura de la regla recibe el detalle de todos.
-  const recipients = complianceRecipients(pending, users || [], rule);
-  const allowedEmails = new Set<string>(await legacyRoleEmails(db, rule, [...new Set([...recipients.owners.map((owner: any) => owner.email), ...recipients.supervisorEmails].filter(Boolean))]));
-  const mails = [
-    ...recipients.owners.filter((owner: any) => owner.email && allowedEmails.has(owner.email)).map((owner: any) => ({ to: owner.email, items: owner.items, content: renderCompliancePendingEmail({ company: rule.empresa, date: local.date, name: owner.name, items: owner.items, own: true }) })),
-    ...recipients.supervisorEmails.filter((email: string) => allowedEmails.has(email)).map((email: string) => ({ to: email, items: pending, content: renderCompliancePendingEmail({ company: rule.empresa, date: local.date, name: recipients.supervisorNames.get(email) || '', items: pending, own: false }) }))
-  ].filter((mail: any) => mail.content);
-  const emailDeliveries: any[] = [];
-  if (rule.canal_email && mails.length) {
-    const resendApiKey = Deno.env.get('RESEND_API_KEY');
-    if (!resendApiKey) throw new Error('Resend no está configurado');
-    for (const mail of mails) {
+  // Cada responsable recibe lo suyo; quien además ve a otras personas lo recibe en un correo aparte.
+  const audience = complianceAudience({ pending, users: users || [], rule, roleSettings, worksByUser, day: local.date });
+  const mails = audience.filter((person: any) => person.channels.email && person.email).flatMap((person: any) => [true, false].map(own => {
+    const items = own ? person.own : person.team;
+    return { person, items, content: renderCompliancePendingEmail({ company, date: local.date, name: person.name, items, own }) };
+  })).filter((mail: any) => mail.content);
+  const base = (item: any, person: any) => ({ regla_id: person.role ? null : rule?.id ?? null, empresa: company, evento_codigo: COMPLIANCE_EVENT, obra_nombre: item.work, programada_para: now.toISOString(),
+    payload: { asignacion_id: item.id, formulario_id: item.formulario_id, usuario_id: item.usuario_id, periodo: periodFor(item), fecha_control: local.date, ...complianceRolePayload(person) } });
+  const deliveries: any[] = complianceNotices(audience).map((notice: any) => ({ ...base(notice.item, notice.recipient), canal: 'Plataforma', destinatario: notice.recipient.id, asunto: notice.subject, estado: 'Enviada', enviada_at: now.toISOString() }));
+  // La campana se registra antes de enviar correos: si falla, se detiene sin haber enviado nada.
+  if (deliveries.length) { const { error } = await db.from('notificaciones_entregas').insert(deliveries); if (error) throw error; }
+  const resendApiKey = Deno.env.get('RESEND_API_KEY');
+  let sent = 0;
+  for (const mail of mails) {
+    let errorDetail: string | null = null;
+    try {
+      if (!resendApiKey) throw new Error('Resend no está configurado');
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: `Bearer ${resendApiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: `Obraxis <${mailConfig?.email_sender || 'notificaciones@obraxis.cl'}>`, to: [mail.to], subject: mail.content.subject, html: mail.content.html, text: mail.content.text })
+        body: JSON.stringify({ from: `Obraxis <${mailConfig?.email_sender || 'notificaciones@obraxis.cl'}>`, to: [mail.person.email], subject: mail.content.subject, html: mail.content.html, text: mail.content.text })
       });
-      const errorDetail = response.ok ? null : await response.text();
-      for (const item of mail.items) emailDeliveries.push({ item, recipient: mail.to, subject: mail.content.subject, state: response.ok ? 'Enviada' : 'Error', errorDetail });
-    }
+      if (!response.ok) errorDetail = await response.text();
+    } catch (failure) { errorDetail = String(failure); }
+    if (!errorDetail) sent++;
+    // Se registra correo por correo: un corte a mitad de camino no repite los que ya salieron.
+    const { error } = await db.from('notificaciones_entregas').insert(mail.items.map((item: any) => ({ ...base(item, mail.person), canal: 'Correo', destinatario: mail.person.email, asunto: mail.content.subject, estado: errorDetail ? 'Error' : 'Enviada', error_detalle: errorDetail, enviada_at: errorDetail ? null : now.toISOString() })));
+    if (error) throw error;
   }
-  const payloadFor = (item: any) => ({ asignacion_id: item.id, formulario_id: item.formulario_id, usuario_id: item.usuario_id, periodo: periodFor(item), fecha_control: local.date });
-  const deliveries = [
-    ...(rule.canal_plataforma ? compliancePlatformNotices(pending, recipients).map((notice: any) => ({ regla_id: rule.id, empresa: rule.empresa, evento_codigo: rule.evento_codigo, canal: 'Plataforma', destinatario: notice.recipient, asunto: notice.subject, estado: 'Pendiente', payload: payloadFor(notice.item), programada_para: now.toISOString() })) : []),
-    ...emailDeliveries.map((entry: any) => ({ regla_id: rule.id, empresa: rule.empresa, evento_codigo: rule.evento_codigo, canal: 'Correo', destinatario: entry.recipient, asunto: entry.subject, estado: entry.state, error_detalle: entry.errorDetail, payload: payloadFor(entry.item), programada_para: now.toISOString(), enviada_at: entry.state === 'Enviada' ? now.toISOString() : null }))
-  ];
-  if (deliveries.length) await db.from('notificaciones_entregas').insert(deliveries);
-  return { rule: rule.id, pending: pending.length, deliveries: deliveries.length };
+  return { compliance: company, pending: pending.length, notices: deliveries.length, emails: sent };
 }
 
 

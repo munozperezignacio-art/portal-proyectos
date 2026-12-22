@@ -28,3 +28,10 @@ export const NOTIFICATION_EVENTS = [
 ].map(([code,module,name,scope])=>({code,module,name,scope}));
 export const defaultNotification = ()=>({email:false,mobile:false,web:false,works:'assigned',forms:'all',form_ids:[],equipment:'all',equipment_ids:[]});
 
+// Cumplimiento preventivo: a quién avisa el rol. `people` manda; `works` acota a las personas de sus obras.
+export const COMPLIANCE_AUDIENCES = [
+ {id:'own',label:'Solo sus propios formularios',people:'own',works:'assigned'},
+ {id:'team-assigned',label:'Los propios y los de personas de sus obras',people:'team',works:'assigned'},
+ {id:'team-all',label:'Los propios y los de toda la empresa',people:'team',works:'all'},
+];
+export const complianceAudienceId = value => value?.people!=='team'?'own':value.works==='all'?'team-all':'team-assigned';
