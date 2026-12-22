@@ -9,5 +9,15 @@ await page.getByRole('checkbox',{name:'Tarjeta PARE',exact:true}).check();
 await page.getByRole('button',{name:'Guardar notificaciones'}).click();await page.getByText('Notificaciones guardadas.',{exact:false}).waitFor();
 const saved=await page.evaluate(()=>window.saved.p_settings.prevencion_registro_recibido);assert.equal(saved.web,false);assert.equal(saved.email,true);assert.equal(saved.mobile,true);assert.equal(saved.works,'all');assert.deepEqual(saved.form_ids,['12']);
 await page.reload();await page.getByRole('checkbox',{name:'Tarjeta PARE',exact:true}).waitFor();assert.equal(await page.getByRole('checkbox',{name:'Tarjeta PARE',exact:true}).isChecked(),true);assert.equal(await page.getByRole('checkbox',{name:'Formulario recibido · Campana web',exact:true}).isChecked(),false);
+// Cumplimiento preventivo: canales y a quién avisa.
+const compliance='Cumplimiento preventivo pendiente';
+await page.getByRole('checkbox',{name:compliance+' · Correo',exact:true}).check();
+const audience=page.getByLabel(compliance+' · Avisar por',{exact:true});assert.equal(await audience.inputValue(),'own');
+assert.equal(await page.getByLabel(compliance+' · Obras',{exact:true}).count(),0);
+await audience.selectOption('team-assigned');
+await page.getByRole('button',{name:'Guardar notificaciones'}).click();await page.getByText('Notificaciones guardadas.',{exact:false}).waitFor();
+const pending=await page.evaluate(()=>window.saved.p_settings.prevencion_cumplimiento_pendiente);assert.deepEqual([pending.email,pending.web,pending.people,pending.works],[true,false,'team','assigned']);
+await page.reload();await audience.waitFor();assert.equal(await audience.inputValue(),'team-assigned');
+await audience.scrollIntoViewIfNeeded();await page.screenshot({path:'tests/artifacts/compliance-role-'+width+'.png'});
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:'tests/artifacts/role-notifications-'+width+'.png'});console.log(width+': PASS independent channels/all works/form selection/save/reopen');await page.close();}}finally{await browser.close();}
 

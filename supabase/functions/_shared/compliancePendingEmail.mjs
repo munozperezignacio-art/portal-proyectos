@@ -1,4 +1,4 @@
-// Avisos de cumplimiento preventivo pendiente: quién recibe qué y el correo con el detalle.
+// Correo de cumplimiento preventivo pendiente. Quién lo recibe se decide en complianceAudience.mjs.
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = value => String(value).slice(0, 10).split('-').reverse().join('-');
 const WEEKDAYS = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes'];
@@ -10,36 +10,6 @@ export function complianceDeadline(item) {
   if (item.frecuencia === 'Semanal') return `Semanal · vencía el ${WEEKDAYS[Number(item.dia_semana) || 4]} a las ${limit}`;
   if (item.frecuencia === 'Mensual') return `Mensual · vencía el día ${item.dia_mes || 20} a las ${limit}`;
   return `Diario · vencía hoy a las ${limit}`;
-}
-
-/**
- * Reparte los pendientes: cada responsable recibe solo los suyos y la jefatura configurada
- * en la regla (roles, usuarios y correos adicionales) recibe el detalle de todos.
- */
-export function complianceRecipients(pending, users, rule) {
-  const people = new Map(list(users).map(person => [String(person.id), person]));
-  const roles = new Set(list(rule?.destinatarios_roles)), ids = new Set(list(rule?.destinatarios_usuarios).map(String));
-  const supervisors = list(users).filter(person => roles.has(person.rol) || ids.has(String(person.id)));
-  const owners = new Map();
-  for (const item of list(pending)) {
-    const key = String(item.usuario_id);
-    if (!owners.has(key)) owners.set(key, { userId: key, name: people.get(key)?.nombre || item.trabajador_nombre || 'Responsable', email: people.get(key)?.correo || null, items: [] });
-    owners.get(key).items.push(item);
-  }
-  const extra = list(rule?.correos_adicionales).map(value => String(value || '').trim()).filter(Boolean);
-  const supervisorEmails = [...new Set([...supervisors.map(person => person.correo).filter(Boolean), ...extra])];
-  return { owners: [...owners.values()], supervisorIds: [...new Set(supervisors.map(person => String(person.id)))], supervisorEmails, supervisorNames: new Map(supervisors.filter(person => person.correo).map(person => [person.correo, person.nombre])) };
-}
-
-/** Avisos dentro de Obraxis: al responsable el suyo; a la jefatura, con el nombre de quien lo debe. */
-export function compliancePlatformNotices(pending, recipients) {
-  return list(pending).flatMap(item => {
-    const owner = String(item.usuario_id);
-    return [
-      { item, recipient: owner, subject: `${item.registro_nombre} pendiente` },
-      ...recipients.supervisorIds.filter(id => id !== owner).map(id => ({ item, recipient: id, subject: `${item.trabajador_nombre || 'Responsable'}: ${item.registro_nombre} pendiente` })),
-    ];
-  });
 }
 
 /** Correo con el detalle. `own` es el del responsable; si no, es el resumen para la jefatura. */

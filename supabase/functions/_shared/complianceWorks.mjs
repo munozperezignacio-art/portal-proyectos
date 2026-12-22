@@ -24,3 +24,6 @@ export function assigneeWorks(people = [], works = []) {
 
 /** Se exige ese día si la persona tiene una obra en ejecución. Sin datos de la persona (undefined) no se filtra. */
 export const complianceHasWork = (works, day) => works === undefined || (works || []).some(work => workActiveOn(work, day));
+
+/** Obras en ejecución ese día, por nombre. */
+export const activeWorkNames = (works, day) => [...new Set((works || []).filter(work => workActiveOn(work, day)).map(work => work.obra || work.nombre))];
