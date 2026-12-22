@@ -113,7 +113,7 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
 
   // Toast / Mensajes
   const [successMsg, setSuccessMsg] = useState('');
-  const [, setErrorMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
   const initializeAccreditations = React.useEffectEvent(() => {
     fetchObras();
@@ -297,9 +297,24 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
   const handleUpdateProvDocStatus = async (category, docKey, status, itemIndex = null, reason = '') => {
     if (!selectedProvDetail) return;
 
-    let nextCompanyDocs = { ...(selectedProvDetail.companyDocs || {}) };
-    let nextPersonalList = [...(selectedProvDetail.personalList || [])];
-    let nextEquiposList = [...(selectedProvDetail.equiposList || [])];
+    // Se revisa sobre la versión actual de la base, no sobre la copia abierta en
+    // pantalla: si el externo subió otro archivo mientras tanto, no se pisa.
+    const { data: fresh, error: freshError } = await supabase.from('acreditaciones_proveedores').select('"companyDocs","personalList","equiposList"').eq('id', selectedProvDetail.id).single();
+    if (freshError) { setErrorMsg(`No fue posible guardar la revisión: ${freshError.message}`); return; }
+    const shownDoc = category === 'empresa' ? selectedProvDetail.companyDocs?.[docKey]
+      : (selectedProvDetail[category === 'personal' ? 'personalList' : 'equiposList'] || [])[itemIndex]?.docs?.[docKey];
+    const currentDoc = category === 'empresa' ? fresh.companyDocs?.[docKey]
+      : (fresh[category === 'personal' ? 'personalList' : 'equiposList'] || [])[itemIndex]?.docs?.[docKey];
+    if (!currentDoc || currentDoc.base64 !== shownDoc?.base64) {
+      setErrorMsg('El documento cambió mientras lo revisabas. Se recargó la acreditación: revísalo nuevamente.');
+      const reloaded = { ...selectedProvDetail, companyDocs: fresh.companyDocs || {}, personalList: fresh.personalList || [], equiposList: fresh.equiposList || [] };
+      setSelectedProvDetail(reloaded);
+      return;
+    }
+
+    let nextCompanyDocs = { ...(fresh.companyDocs || {}) };
+    let nextPersonalList = (fresh.personalList || []).map(item => ({ ...item, docs: { ...(item?.docs || {}) } }));
+    let nextEquiposList = (fresh.equiposList || []).map(item => ({ ...item, docs: { ...(item?.docs || {}) } }));
 
     if (category === 'empresa') {
       if (nextCompanyDocs[docKey]) {
@@ -847,9 +862,24 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
   const handleUpdateDocStatus = async (category, docKey, status, itemIndex = null, reason = '') => {
     if (!selectedSubDetail) return;
 
-    let nextCompanyDocs = { ...(selectedSubDetail.companyDocs || {}) };
-    let nextPersonalList = [...(selectedSubDetail.personalList || [])];
-    let nextEquiposList = [...(selectedSubDetail.equiposList || [])];
+    // Se revisa sobre la versión actual de la base, no sobre la copia abierta en
+    // pantalla: si el externo subió otro archivo mientras tanto, no se pisa.
+    const { data: fresh, error: freshError } = await supabase.from('acreditaciones_subcontratos').select('"companyDocs","personalList","equiposList"').eq('id', selectedSubDetail.id).single();
+    if (freshError) { setErrorMsg(`No fue posible guardar la revisión: ${freshError.message}`); return; }
+    const shownDoc = category === 'empresa' ? selectedSubDetail.companyDocs?.[docKey]
+      : (selectedSubDetail[category === 'personal' ? 'personalList' : 'equiposList'] || [])[itemIndex]?.docs?.[docKey];
+    const currentDoc = category === 'empresa' ? fresh.companyDocs?.[docKey]
+      : (fresh[category === 'personal' ? 'personalList' : 'equiposList'] || [])[itemIndex]?.docs?.[docKey];
+    if (!currentDoc || currentDoc.base64 !== shownDoc?.base64) {
+      setErrorMsg('El documento cambió mientras lo revisabas. Se recargó la acreditación: revísalo nuevamente.');
+      const reloaded = { ...selectedSubDetail, companyDocs: fresh.companyDocs || {}, personalList: fresh.personalList || [], equiposList: fresh.equiposList || [] };
+      setSelectedSubDetail(reloaded);
+      return;
+    }
+
+    let nextCompanyDocs = { ...(fresh.companyDocs || {}) };
+    let nextPersonalList = (fresh.personalList || []).map(item => ({ ...item, docs: { ...(item?.docs || {}) } }));
+    let nextEquiposList = (fresh.equiposList || []).map(item => ({ ...item, docs: { ...(item?.docs || {}) } }));
 
     if (category === 'empresa') {
       if (nextCompanyDocs[docKey]) {
@@ -941,6 +971,13 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
         <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{successMsg}</span>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div role="alert" className="fixed left-1/2 top-4 z-[70] flex w-[min(92vw,640px)] -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-800 shadow-lg">
+          <span>{errorMsg}</span>
+          <button type="button" onClick={() => setErrorMsg('')} className="shrink-0 rounded-lg px-2 py-1 text-rose-700 hover:bg-rose-100" aria-label="Cerrar aviso">✕</button>
         </div>
       )}
 

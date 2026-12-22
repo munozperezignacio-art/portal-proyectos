@@ -440,7 +440,8 @@ function App() {
     return <React.Suspense fallback={<ModuleLoader />}><PublicTrainingFiller trainingToken={publicTrainingToken} /></React.Suspense>;
   }
 
-  const publicSubcontractToken = urlParams.get('acreditacion_token') || (urlParams.get('acreditacion_subcontrato') ? urlParams.get('token') : null);
+  // Los enlaces de subcontratistas y de proveedores llevan el token en `token`.
+  const publicSubcontractToken = urlParams.get('acreditacion_token') || (urlParams.get('acreditacion_subcontrato') || urlParams.get('acreditacion_proveedor') ? urlParams.get('token') : null);
   const publicSubcontractOperationToken = urlParams.get('subcontrato_operacion');
   const publicSubcontractEmpresa = urlParams.get('acreditacion_subcontrato');
   const publicSupplierEmpresa = urlParams.get('acreditacion_proveedor');
