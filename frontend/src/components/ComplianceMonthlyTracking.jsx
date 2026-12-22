@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { complianceDay } from '../utils/myCompliance';
 import { monthlyTracking } from '../utils/complianceTracking';
+import { loadAssigneeWorks } from '../utils/myComplianceData';
 
 const shortDay = value => String(value).slice(8, 10) + '-' + String(value).slice(5, 7);
 const tone = pct => pct == null ? 'text-slate-500' : pct >= 90 ? 'text-emerald-700' : pct >= 70 ? 'text-amber-700' : 'text-rose-700';
@@ -38,8 +39,7 @@ export default function ComplianceMonthlyTracking({ company, assignments, logs, 
   useEffect(() => {
     let live = true;
     if (!company || !idsKey) return undefined;
-    supabase.from('usuarios').select('id,obras').eq('empresa', company).in('id', idsKey.split(',').map(Number))
-      .then(({ data, error }) => { if (live && !error) setWorks(new Map((data || []).map(person => [Number(person.id), person.obras]))); });
+    loadAssigneeWorks(supabase, company, idsKey.split(',').map(Number)).then(result => { if (live && result) setWorks(result); });
     return () => { live = false; };
   }, [company, idsKey]);
 
@@ -57,7 +57,7 @@ export default function ComplianceMonthlyTracking({ company, assignments, logs, 
             <option value="">Todas</option>
             {all.works.map(entry => <option key={entry.name} value={entry.name}>{entry.name}</option>)}
           </select></label>
-        <p className="min-w-0 flex-1 text-xs text-slate-500">El porcentaje compara lo cumplido contra lo que ya venció. Lo que sigue en plazo, las pausas, los fines de semana y los feriados no lo bajan.</p>
+        <p className="min-w-0 flex-1 text-xs text-slate-500">El porcentaje compara lo cumplido contra lo que ya venció. Lo que sigue en plazo, las pausas, los fines de semana, los feriados, los días antes de asignarlo y los días sin obra en ejecución no lo bajan.</p>
       </div>
 
       {view.rows.length === 0 ? (

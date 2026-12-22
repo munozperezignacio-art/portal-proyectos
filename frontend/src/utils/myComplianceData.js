@@ -1,4 +1,4 @@
-import { complianceDay, compliancePeriodStart, complianceSummary } from './myCompliance.js';
+import { assigneeWorks, complianceDay, compliancePeriodStart, complianceSummary } from './myCompliance.js';
 
 const ASSIGNMENT_FIELDS = '*';
 
@@ -15,14 +15,32 @@ export async function loadMyCompliance(db, user, now = new Date()) {
   const formIds = [...new Set(assignments.map(item => item.formulario_id).filter(id => id != null))];
   const weekStart = compliancePeriodStart('Semanal', now), monthStart = compliancePeriodStart('Mensual', now);
   const earliest = weekStart < monthStart ? weekStart : monthStart;
-  const [logs, forms, responses] = await Promise.all([
+  const [logs, forms, responses, works] = await Promise.all([
     db.from('prevencion_cumplimiento_registros').select('asignacion_id,fecha_cumplimiento,estado').in('asignacion_id', assignments.map(item => item.id)).gte('fecha_cumplimiento', earliest),
     formIds.length ? db.from('prevencion_formularios').select('id,titulo,publico_token').eq('empresa', user.empresa).in('id', formIds) : { data: [] },
     formIds.length ? db.from('prevencion_respuestas').select('formulario_id,inspector,created_at').in('formulario_id', formIds).gte('created_at', new Date(`${earliest}T00:00:00`).toISOString()) : { data: [] },
+    loadAssigneeWorks(db, user.empresa, [user.id]),
   ]);
   if (logs.error) throw logs.error;
   // Sin el título o las respuestas la lista sigue siendo útil: no se bloquea por ellos.
-  return complianceSummary(assignments, logs.data || [], responses.error ? [] : responses.data || [], forms.error ? [] : forms.data || [], now);
+  return complianceSummary(assignments, logs.data || [], responses.error ? [] : responses.data || [], forms.error ? [] : forms.data || [], now, works?.get(Number(user.id)));
+}
+
+/**
+ * Obras de cada responsable, para exigir el cumplimiento solo con una obra en ejecución.
+ * Si no se pueden leer devuelve undefined y no se filtra nada.
+ */
+export async function loadAssigneeWorks(db, company, userIds) {
+  const ids = [...new Set((userIds || []).map(Number).filter(Boolean))];
+  if (!company || !ids.length) return undefined;
+  try {
+    const [people, works] = await Promise.all([
+      db.from('usuarios').select('id,obras').eq('empresa', company).in('id', ids),
+      db.from('obras').select('nombre,estado,fecha_inicio_real,fecha_termino_real').eq('empresa', company),
+    ]);
+    if (people.error || works.error) return undefined;
+    return assigneeWorks(people.data || [], works.data || []);
+  } catch { return undefined; }
 }
 
 /** Usuario de Obraxis de la sesión abierta en este navegador, o null si no hay sesión. */

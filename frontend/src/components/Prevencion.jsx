@@ -8,6 +8,9 @@ import { isSuccessNotice } from '../utils/noticeTone';
 import ProcedimientosPts from './ProcedimientosPts';
 import ComplianceAssignmentPanel from './ComplianceAssignmentPanel';
 import ComplianceMonthlyTracking from './ComplianceMonthlyTracking';
+import { weekCompliance } from '../utils/complianceTracking';
+import { COMPLIANCE_LABELS, complianceStatus } from '../utils/myCompliance';
+import { loadAssigneeWorks } from '../utils/myComplianceData';
 import PreventionResponseAnswers from './PreventionResponseAnswers';
 import { sendSystemEmail } from '../utils/emailService';
 import {filterLegacyRoleEmails} from '../utils/roleNotificationEmails';
@@ -139,6 +142,16 @@ export default function Prevencion({ user, onBack, companyBranding }) {
   const [asignacionesCumplimiento, setAsignacionesCumplimiento] = useState([]);
   const [, setLoadingAsignaciones] = useState(false);
   const [registrosCumplimientoLog, setRegistrosCumplimientoLog] = useState([]);
+  // Obras de cada responsable: sin una obra en ejecución el cumplimiento no se exige.
+  const [obrasCumplimiento, setObrasCumplimiento] = useState(() => new Map());
+  const obrasCumplimientoKey = useMemo(() => [...new Set(asignacionesCumplimiento.map(item => Number(item.usuario_id)).filter(Boolean))].sort((a, b) => a - b).join(','), [asignacionesCumplimiento]);
+  useEffect(() => {
+    let live = true;
+    if (!user?.empresa || !obrasCumplimientoKey) return undefined;
+    loadAssigneeWorks(supabase, user.empresa, obrasCumplimientoKey.split(',').map(Number)).then(result => { if (live && result) setObrasCumplimiento(result); });
+    return () => { live = false; };
+  }, [user?.empresa, obrasCumplimientoKey]);
+  const obrasDe = assignment => obrasCumplimiento.has(Number(assignment.usuario_id)) ? obrasCumplimiento.get(Number(assignment.usuario_id)) : undefined;
   const [cumplimientoSubTab, setCumplimientoSubTab] = useState('seguimiento');
   const [statsWorkerFilter, setStatsWorkerFilter] = useState('all');
   const [scheduledReportEmails, setScheduledReportEmails] = useState('');
@@ -621,56 +634,11 @@ export default function Prevencion({ user, onBack, companyBranding }) {
             y = 28;
           }
 
-          let complies = false;
-          let detail = 'Pendiente';
-
-          // Look for logs
-          let log = null;
-          if (a.frecuencia === 'Semanal') {
-            log = registrosCumplimientoLog.find(l => l.asignacion_id === a.id && weekDatesArr.includes(l.fecha_cumplimiento));
-          } else if (a.frecuencia === 'Mensual') {
-            const prefix = `${new Date(currentWeekStart).getFullYear()}-${String(new Date(currentWeekStart).getMonth() + 1).padStart(2, '0')}`;
-            log = registrosCumplimientoLog.find(l => l.asignacion_id === a.id && l.fecha_cumplimiento.startsWith(prefix));
-          } else {
-            const mandatoryDateStrings = getWeekDates(currentWeekStart)
-              .filter(isDailyMandatoryDate)
-              .map(formatDateYYYYMMDD);
-            const completedDates = new Set(registrosCumplimientoLog
-              .filter(l => l.asignacion_id === a.id && mandatoryDateStrings.includes(l.fecha_cumplimiento) && l.estado === 'Cumple')
-              .map(l => l.fecha_cumplimiento));
-            const matchingForm = getAssignedForm(a);
-            if (matchingForm) {
-              respuestas.forEach((response) => {
-                const responseDate = response.created_at?.split('T')[0];
-                if (
-                  Number(response.formulario_id) === Number(matchingForm.id) &&
-                  (response.inspector || '').trim().toLowerCase() === a.trabajador_nombre.trim().toLowerCase() &&
-                  mandatoryDateStrings.includes(responseDate)
-                ) completedDates.add(responseDate);
-              });
-            }
-            complies = completedDates.size === mandatoryDateStrings.length;
-            detail = `${completedDates.size} de ${mandatoryDateStrings.length} días obligatorios`;
-          }
-
-          if (log) {
-            complies = log.estado === 'Cumple';
-            detail = log.estado;
-          } else if (a.frecuencia !== 'Diario') {
-            // Check automatic responses
-            const matchingForm = getAssignedForm(a);
-            if (matchingForm) {
-              const autoResp = respuestas.find(r => 
-                r.formulario_id === matchingForm.id && 
-                (r.inspector || '').trim().toLowerCase() === a.trabajador_nombre.trim().toLowerCase() && 
-                r.created_at && weekDatesArr.includes(r.created_at.split('T')[0])
-              );
-              if (autoResp) {
-                complies = true;
-                detail = 'Cumple (Auto)';
-              }
-            }
-          }
+          // Misma regla que la grilla y el seguimiento mensual.
+          const week = weekCompliance(a, weekDatesArr, registrosCumplimientoLog, respuestas, new Date(), obrasDe(a));
+          const complies = week.late === 0;
+          const detail = week.required === 0 ? 'No exigido esta semana'
+            : `${week.done} de ${week.required} cumplidos${week.late ? `, ${week.late} atrasados` : ''}${week.pending ? `, ${week.pending} en plazo` : ''}`;
 
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(8);
@@ -795,31 +763,11 @@ export default function Prevencion({ user, onBack, companyBranding }) {
       : (form.titulo || '').trim().toLowerCase() === (assignment.registro_nombre || '').trim().toLowerCase()
   );
 
-  const getMyAssignmentStatus = (assignment) => {
-    const now = new Date();
-    const today = formatDateYYYYMMDD(now);
-    const monday = new Date(now);
-    const isoDay = monday.getDay() || 7;
-    monday.setDate(monday.getDate() - isoDay + 1);
-    const weekDates = getWeekDates(monday).map(formatDateYYYYMMDD);
-    const monthPrefix = today.slice(0, 7);
-    const matchingForm = getAssignedForm(assignment);
-    const matchesPeriod = (date) => assignment.frecuencia === 'Semanal'
-      ? weekDates.includes(date)
-      : assignment.frecuencia === 'Mensual'
-        ? String(date || '').startsWith(monthPrefix)
-        : date === today;
-    const manual = registrosCumplimientoLog.some((log) =>
-      Number(log.asignacion_id) === Number(assignment.id) && log.estado === 'Cumple' && matchesPeriod(log.fecha_cumplimiento)
-    );
-    const automatic = matchingForm && respuestas.some((response) =>
-      Number(response.formulario_id) === Number(matchingForm.id) &&
-      (response.inspector || '').trim().toLowerCase() === (assignment.trabajador_nombre || '').trim().toLowerCase() &&
-      matchesPeriod(response.created_at?.split('T')[0])
-    );
-    const optional = assignment.frecuencia === 'Diario' && !isDailyMandatoryDate(now);
-    return { completed: manual || automatic, optional, form: matchingForm };
-  };
+  // Misma regla que Inicio y el seguimiento mensual: desde que se asignó y solo con obra en ejecución.
+  const getMyAssignmentStatus = (assignment) => ({
+    status: complianceStatus(assignment, registrosCumplimientoLog, respuestas, new Date(), obrasDe(assignment)),
+    form: getAssignedForm(assignment),
+  });
 
   const handleSaveCapacitacion = async () => {
     if (capId ? !canEdit : !canCreate) { setErrorMsg('Tu perfil no está autorizado para guardar capacitaciones.'); return; }
@@ -3362,12 +3310,12 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                           <p className="text-xs font-extrabold text-slate-850">{status.form?.titulo || item.registro_nombre}</p>
                           <p className="mt-1 text-[9px] font-bold uppercase text-slate-450">{item.frecuencia} · {String(item.hora_limite || '17:00').slice(0, 5)}</p>
                         </div>
-                        <span className={`rounded-full px-2 py-1 text-[8px] font-black uppercase ${status.completed ? 'bg-emerald-100 text-emerald-700' : status.optional ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-800'}`}>
-                          {status.completed ? 'Completado' : status.optional ? 'Opcional' : 'Pendiente'}
+                        <span className={`rounded-full px-2 py-1 text-[8px] font-black uppercase ${{ completado: 'bg-emerald-100 text-emerald-700', atrasado: 'bg-rose-100 text-rose-700', pendiente: 'bg-amber-100 text-amber-800', pausado: 'bg-slate-100 text-slate-600' }[status.status] || 'bg-sky-100 text-sky-700'}`}>
+                          {status.status === 'opcional' ? 'No exigido hoy' : COMPLIANCE_LABELS[status.status]}
                         </span>
                       </div>
                       {status.form?.publico_token ? <button type="button" onClick={() => window.location.assign(getFormPublicUrl(status.form))} className="mt-3 w-full rounded-xl bg-primary px-3 py-2 text-xs font-black text-white hover:bg-primary-hover">
-                        {status.completed ? 'Realizar nuevamente' : 'Realizar ahora'}
+                        {status.status === 'completado' ? 'Realizar nuevamente' : 'Realizar ahora'}
                       </button> : <p className="mt-3 text-xs font-bold text-rose-600">El formulario todavía no está publicado.</p>}
                     </div>;
                   })}
@@ -3420,61 +3368,11 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                   const weekDates = getWeekDates(currentWeekStart);
                   const weekDateStrings = weekDates.map(d => formatDateYYYYMMDD(d));
                   
+                  // Misma regla que el seguimiento mensual: cuenta lo que vence esta semana desde que se asignó,
+                  // fuera de pausa y con obra en ejecución. El porcentaje compara lo cumplido contra lo ya vencido.
                   const calcAsignacionesStats = asignacionesCumplimiento.map(a => {
-                    let slotsRequeridos = 1;
-                    let slotsCumplidos = 0;
-                    
-                    if (a.frecuencia === 'Diario') {
-                      const mandatoryDates = weekDates.filter(isDailyMandatoryDate);
-                      slotsRequeridos = mandatoryDates.length;
-                      mandatoryDates.forEach((date) => {
-                        const dateStr = formatDateYYYYMMDD(date);
-                        let hasLog = registrosCumplimientoLog.some(l => l.asignacion_id === a.id && l.fecha_cumplimiento === dateStr && l.estado === 'Cumple');
-                        if (!hasLog) {
-                          const matchingForm = getAssignedForm(a);
-                          if (matchingForm) {
-                            hasLog = respuestas.some(r => 
-                              r.formulario_id === matchingForm.id && 
-                              (r.inspector || '').trim().toLowerCase() === a.trabajador_nombre.trim().toLowerCase() && 
-                              r.created_at && r.created_at.split('T')[0] === dateStr
-                            );
-                          }
-                        }
-                        if (hasLog) slotsCumplidos++;
-                      });
-                    } else if (a.frecuencia === 'Semanal') {
-                      slotsRequeridos = 1;
-                      let hasLog = registrosCumplimientoLog.some(l => l.asignacion_id === a.id && weekDateStrings.includes(l.fecha_cumplimiento) && l.estado === 'Cumple');
-                      if (!hasLog) {
-                        const matchingForm = getAssignedForm(a);
-                        if (matchingForm) {
-                          hasLog = respuestas.some(r => 
-                            r.formulario_id === matchingForm.id && 
-                            (r.inspector || '').trim().toLowerCase() === a.trabajador_nombre.trim().toLowerCase() && 
-                            r.created_at && weekDateStrings.includes(r.created_at.split('T')[0])
-                          );
-                        }
-                      }
-                      if (hasLog) slotsCumplidos = 1;
-                    } else if (a.frecuencia === 'Mensual') {
-                      slotsRequeridos = 1;
-                      const currentMonthPrefix = `${weekDates[0].getFullYear()}-${String(weekDates[0].getMonth() + 1).padStart(2, '0')}`;
-                      let hasLog = registrosCumplimientoLog.some(l => l.asignacion_id === a.id && l.fecha_cumplimiento.startsWith(currentMonthPrefix) && l.estado === 'Cumple');
-                      if (!hasLog) {
-                        const matchingForm = getAssignedForm(a);
-                        if (matchingForm) {
-                          hasLog = respuestas.some(r => 
-                            r.formulario_id === matchingForm.id && 
-                            (r.inspector || '').trim().toLowerCase() === a.trabajador_nombre.trim().toLowerCase() && 
-                            r.created_at && r.created_at.split('T')[0].startsWith(currentMonthPrefix)
-                          );
-                        }
-                      }
-                      if (hasLog) slotsCumplidos = 1;
-                    }
-                    
-                    const pct = slotsRequeridos > 0 ? Math.round((slotsCumplidos / slotsRequeridos) * 100) : 0;
-                    return { ...a, slotsRequeridos, slotsCumplidos, pct };
+                    const week = weekCompliance(a, weekDateStrings, registrosCumplimientoLog, respuestas, new Date(), obrasDe(a));
+                    return { ...a, slotsRequeridos: week.required, slotsCumplidos: week.done, slotsAtrasados: week.late, pct: week.pct ?? 100 };
                   });
 
                   const statsByWorker = {};
@@ -3491,17 +3389,20 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                     statsByWorker[a.trabajador_rut].reqs.push(a);
                     statsByWorker[a.trabajador_rut].totalRequeridos += a.slotsRequeridos;
                     statsByWorker[a.trabajador_rut].totalCumplidos += a.slotsCumplidos;
+                    statsByWorker[a.trabajador_rut].totalAtrasados = (statsByWorker[a.trabajador_rut].totalAtrasados || 0) + a.slotsAtrasados;
                   });
 
                   const workerStatsList = Object.values(statsByWorker).map(w => {
-                    const pct = w.totalRequeridos > 0 ? Math.round((w.totalCumplidos / w.totalRequeridos) * 100) : 0;
+                    const vencidos = w.totalCumplidos + (w.totalAtrasados || 0);
+                    const pct = vencidos > 0 ? Math.round((w.totalCumplidos / vencidos) * 100) : 100;
                     return { ...w, pct };
                   });
 
                   // Global stats
                   const totalGlobalReq = calcAsignacionesStats.reduce((sum, a) => sum + a.slotsRequeridos, 0);
                   const totalGlobalCumple = calcAsignacionesStats.reduce((sum, a) => sum + a.slotsCumplidos, 0);
-                  const globalPct = totalGlobalReq > 0 ? Math.round((totalGlobalCumple / totalGlobalReq) * 100) : 0;
+                  const totalGlobalLate = calcAsignacionesStats.reduce((sum, a) => sum + a.slotsAtrasados, 0);
+                  const globalPct = totalGlobalCumple + totalGlobalLate > 0 ? Math.round((totalGlobalCumple / (totalGlobalCumple + totalGlobalLate)) * 100) : 100;
 
                   // Filtered selection
                   const selectedWorkerData = statsWorkerFilter !== 'all' ? workerStatsList.find(w => w.rut === statsWorkerFilter) : null;
@@ -3840,8 +3741,9 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                       {a.frecuencia}
                                     </span>
                                   </td>
-                                  {getWeekDates(currentWeekStart).map((date, dayIdx) => {
+                                  {(() => { const weekCells = weekCompliance(a, getWeekDates(currentWeekStart).map(formatDateYYYYMMDD), registrosCumplimientoLog, respuestas, new Date(), obrasDe(a)).cells; return getWeekDates(currentWeekStart).map((date, dayIdx) => {
                                     const dateStr = formatDateYYYYMMDD(date);
+                                    const cell = weekCells[dateStr];
                                     const isOptionalDailyDate = a.frecuencia === 'Diario' && !isDailyMandatoryDate(date);
                                     
                                     // 1. Buscar log manual
@@ -3975,17 +3877,19 @@ export default function Prevencion({ user, onBack, companyBranding }) {
                                                 setLogObservaciones('');
                                                 setShowLogModal(true);
                                               }}
-                                              title={isOptionalDailyDate ? 'Registro opcional: no afecta el indicador de cumplimiento' : 'Registrar cumplimiento obligatorio para este día'}
-                                              className={`w-7 h-7 rounded-full flex items-center justify-center mx-auto cursor-pointer transition-all font-bold ${isOptionalDailyDate ? 'bg-sky-50 hover:bg-sky-100 border border-dashed border-sky-300 text-sky-600' : 'bg-slate-50 hover:bg-slate-200 border border-slate-200 text-slate-400 hover:text-slate-700'}`}
+                                              title={cell === 'atrasado' ? 'Atrasado: venció sin registro. Click para registrar.' : cell === 'no_exigido' ? 'No exigido: antes de asignarlo, en pausa o sin obra en ejecución.' : isOptionalDailyDate ? 'Registro opcional: no afecta el indicador de cumplimiento' : 'Registrar cumplimiento obligatorio para este día'}
+                                              className={`w-7 h-7 rounded-full flex items-center justify-center mx-auto cursor-pointer transition-all font-bold ${cell === 'atrasado' ? 'bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-600' : cell === 'no_exigido' || isOptionalDailyDate ? 'bg-sky-50 hover:bg-sky-100 border border-dashed border-sky-300 text-sky-600' : 'bg-slate-50 hover:bg-slate-200 border border-slate-200 text-slate-400 hover:text-slate-700'}`}
                                             >
                                               +
                                             </button>
-                                            {isOptionalDailyDate && <span className="text-[7px] font-black uppercase text-sky-600">Opcional</span>}
+                                            {cell === 'atrasado' && <span className="text-[7px] font-black uppercase text-rose-600">Atrasado</span>}
+                                            {cell === 'no_exigido' && <span className="text-[7px] font-black uppercase text-slate-500">No exigido</span>}
+                                            {cell !== 'no_exigido' && cell !== 'atrasado' && isOptionalDailyDate && <span className="text-[7px] font-black uppercase text-sky-600">Opcional</span>}
                                           </div>
                                         )}
                                       </td>
                                     );
-                                  })}
+                                  }); })()}
                                   <td className="p-3 text-center align-middle">
                                     <button
                                       type="button"

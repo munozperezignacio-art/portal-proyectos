@@ -27,9 +27,49 @@ export function complianceDueText(assignment) {
   return `Lun–Vie · ${limit}`;
 }
 
-/** La asignación rige ese día: dentro de sus fechas de inicio y término, si las tiene. */
+/** Primer día en que se exige: el día en que se creó la asignación, o su fecha "rige desde" si es posterior. */
+export function complianceStart(assignment) {
+  const created = assignment?.created_at ? complianceDay(new Date(assignment.created_at)) : '';
+  const from = assignment?.vigente_desde || '';
+  return created > from ? created : from;
+}
+
+/** La asignación rige ese día: desde que se creó y dentro de sus fechas de inicio y término, si las tiene. */
 export const complianceInForce = (assignment, day = complianceDay()) =>
-  (!assignment?.vigente_desde || day >= assignment.vigente_desde) && (!assignment?.vigente_hasta || day <= assignment.vigente_hasta);
+  day >= complianceStart(assignment) && (!assignment?.vigente_hasta || day <= assignment.vigente_hasta);
+
+const CLOSED_WORK = ['terminada', 'archivada', 'inactiva', 'cerrada', 'finalizada'];
+/** La obra está en ejecución ese día: después de su inicio real y antes de su término real; sin término, según su estado. */
+export function workActiveOn(work, day) {
+  if (!work) return false;
+  if (work.fecha_inicio_real && day < work.fecha_inicio_real) return false;
+  if (work.fecha_termino_real) return day <= work.fecha_termino_real;
+  return !CLOSED_WORK.includes(String(work.estado || '').trim().toLowerCase());
+}
+
+/**
+ * Sin una obra en ejecución no se exige el cumplimiento. `works` son las obras asignadas a la persona;
+ * si no se conocen (undefined) no se filtra, para no ocultar exigencias por un error de carga.
+ */
+export const complianceHasWork = (works, day) => works === undefined || (works || []).some(work => workActiveOn(work, day));
+/** Obras en ejecución ese día, por nombre. */
+export const activeWorkNames = (works, day) => [...new Set((works || []).filter(work => workActiveOn(work, day)).map(work => work.obra || work.nombre))];
+
+/**
+ * Obras de cada persona a partir de `usuarios.obras` (nombres separados por coma, o "Todas") y de la tabla de obras.
+ * Una obra nombrada que no aparece en la tabla se toma como en ejecución, para no dejar de exigir por un nombre distinto.
+ * Devuelve un mapa usuario_id -> filas { obra, estado, fecha_inicio_real, fecha_termino_real }.
+ */
+export function assigneeWorks(people = [], works = []) {
+  const byName = new Map((works || []).map(work => [String(work.nombre || '').trim().toLowerCase(), work]));
+  const row = work => ({ obra: work.nombre, estado: work.estado, fecha_inicio_real: work.fecha_inicio_real || null, fecha_termino_real: work.fecha_termino_real || null });
+  return new Map((people || []).map(person => {
+    const names = String(person.obras || '').split(',').map(name => name.trim()).filter(Boolean);
+    const own = names.some(name => name.toLowerCase() === 'todas') ? (works || []).map(row)
+      : names.map(name => byName.has(name.toLowerCase()) ? row(byName.get(name.toLowerCase())) : { obra: name, estado: '', fecha_inicio_real: null, fecha_termino_real: null });
+    return [Number(person.id), own];
+  }));
+}
 
 /** En pausa ese día (vacaciones, licencia): no se exige ni se avisa. Sin fecha de término, la pausa sigue abierta. */
 export const compliancePaused = (assignment, day = complianceDay()) =>
@@ -46,7 +86,7 @@ export const complianceWorkday = (date, holidays = COMPLIANCE_HOLIDAYS) => {
  * Cuenta el registro de cumplimiento y también el formulario enviado con el nombre del asignado,
  * igual que el aviso automático de pendientes.
  */
-export function complianceStatus(assignment, logs = [], responses = [], now = new Date()) {
+export function complianceStatus(assignment, logs = [], responses = [], now = new Date(), works = undefined) {
   const today = complianceDay(now), from = compliancePeriodStart(assignment?.frecuencia, now);
   const inPeriod = day => Boolean(day) && day >= from && day <= today;
   const completed = (logs || []).some(log => Number(log.asignacion_id) === Number(assignment.id) && log.estado === 'Cumple' && inPeriod(log.fecha_cumplimiento))
@@ -54,29 +94,29 @@ export function complianceStatus(assignment, logs = [], responses = [], now = ne
       && sameText(row.inspector, assignment.trabajador_nombre) && row.created_at && inPeriod(complianceDay(new Date(row.created_at))));
   if (completed) return 'completado';
   if (compliancePaused(assignment, today)) return 'pausado';
-  const weekday = now.getDay() || 7, late = `${pad(now.getHours())}:${pad(now.getMinutes())}` >= limitOf(assignment);
+  const late = `${pad(now.getHours())}:${pad(now.getMinutes())}` >= limitOf(assignment);
+  let dueDay = today;
   if (assignment?.frecuencia === 'Semanal') {
-    const due = Number(assignment.dia_semana) || 4;
-    return weekday > due || (weekday === due && late) ? 'atrasado' : 'pendiente';
-  }
-  if (assignment?.frecuencia === 'Mensual') {
-    const due = Number(assignment.dia_mes) || 20;
-    return now.getDate() > due || (now.getDate() === due && late) ? 'atrasado' : 'pendiente';
-  }
-  if (!complianceWorkday(now)) return 'opcional';
-  return late ? 'atrasado' : 'pendiente';
+    const due = new Date(now); due.setDate(now.getDate() + (Number(assignment.dia_semana) || 4) - (now.getDay() || 7)); dueDay = complianceDay(due);
+  } else if (assignment?.frecuencia === 'Mensual') {
+    dueDay = `${today.slice(0, 8)}${pad(Number(assignment.dia_mes) || 20)}`;
+  } else if (!complianceWorkday(now)) return 'opcional';
+  // Lo que venció antes de crear la asignación, o sin obra en ejecución ese día, no se exige.
+  if (dueDay < complianceStart(assignment) || !complianceHasWork(works, dueDay)) return 'opcional';
+  return dueDay < today || (dueDay === today && late) ? 'atrasado' : 'pendiente';
 }
 
 const ORDER = { atrasado: 0, pendiente: 1, opcional: 2, pausado: 3, completado: 4 };
 export const COMPLIANCE_LABELS = { atrasado: 'Atrasado', pendiente: 'Pendiente', opcional: 'Opcional', pausado: 'En pausa', completado: 'Completado' };
 
-/** Asignaciones con su estado, primero lo que falta. `todo` cuenta lo obligatorio sin completar. */
-export function complianceSummary(assignments = [], logs = [], responses = [], forms = [], now = new Date()) {
+/** Asignaciones con su estado, primero lo que falta. `todo` cuenta lo obligatorio sin completar. `works`: obras de la persona. */
+export function complianceSummary(assignments = [], logs = [], responses = [], forms = [], now = new Date(), works = undefined) {
   const formById = new Map((forms || []).map(form => [Number(form.id), form]));
   const today = complianceDay(now);
-  const items = (assignments || []).filter(item => item && item.activo !== false && complianceInForce(item, today)).map(item => {
+  // Sin obra en ejecución hoy no se exige nada: la lista no se muestra.
+  const items = (assignments || []).filter(item => item && item.activo !== false && complianceInForce(item, today) && complianceHasWork(works, today)).map(item => {
     const form = formById.get(Number(item.formulario_id)) || null;
-    return { ...item, form, title: form?.titulo || item.registro_nombre || 'Formulario preventivo', status: complianceStatus(item, logs, responses, now), due: complianceDueText(item) };
+    return { ...item, form, title: form?.titulo || item.registro_nombre || 'Formulario preventivo', status: complianceStatus(item, logs, responses, now, works), due: complianceDueText(item) };
   }).sort((left, right) => ORDER[left.status] - ORDER[right.status] || left.title.localeCompare(right.title));
   return { items, todo: items.filter(item => item.status === 'atrasado' || item.status === 'pendiente').length };
 }

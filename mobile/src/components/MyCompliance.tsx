@@ -5,12 +5,12 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/auth/AuthProvider';
-import { COMPLIANCE_LABELS, compliancePeriodStart, complianceSummary, type ComplianceItem } from '@/lib/compliance.mjs';
+import { COMPLIANCE_LABELS, assigneeWorks, compliancePeriodStart, complianceSummary, type ComplianceItem } from '@/lib/compliance.mjs';
 import { supabase } from '@/lib/supabase';
 import { cachedLoad } from '@/lib/workData';
 
 type Row = Record<string, any>;
-type Saved = { assignments: Row[]; logs: Row[]; forms: Row[]; responses: Row[] };
+type Saved = { assignments: Row[]; logs: Row[]; forms: Row[]; responses: Row[]; works?: Row[] | null };
 
 /**
  * Inicio: formularios preventivos asignados a la persona, con su estado del periodo.
@@ -32,21 +32,25 @@ export function MyCompliance() {
           const assigned = await supabase.from('prevencion_cumplimiento_asignaciones').select('*').eq('empresa', profile.empresa).eq('usuario_id', Number(profile.id)).eq('activo', true);
           if (assigned.error) throw assigned.error;
           const assignments: Row[] = assigned.data || [];
-          if (!assignments.length) return { assignments, logs: [], forms: [], responses: [] };
+          if (!assignments.length) return { assignments, logs: [], forms: [], responses: [], works: null };
           const formIds = [...new Set(assignments.map(item => item.formulario_id).filter(id => id != null))];
           const weekStart = compliancePeriodStart('Semanal'), monthStart = compliancePeriodStart('Mensual');
           const earliest = weekStart < monthStart ? weekStart : monthStart;
-          const [logs, forms, responses] = await Promise.all([
+          const [logs, forms, responses, person, workRows] = await Promise.all([
             supabase.from('prevencion_cumplimiento_registros').select('asignacion_id,fecha_cumplimiento,estado').in('asignacion_id', assignments.map(item => item.id)).gte('fecha_cumplimiento', earliest),
             supabase.from('prevencion_formularios').select('id,titulo,codigo,publico_token').eq('empresa', profile.empresa).in('id', formIds),
             supabase.from('prevencion_respuestas').select('formulario_id,inspector,created_at').in('formulario_id', formIds).gte('created_at', new Date(`${earliest}T00:00:00`).toISOString()),
+            // Obras de la persona: sin una obra en ejecución no se exige el cumplimiento.
+            supabase.from('usuarios').select('id,obras').eq('id', Number(profile.id)),
+            supabase.from('obras').select('nombre,estado,fecha_inicio_real,fecha_termino_real').eq('empresa', profile.empresa),
           ]);
+          const works = person.error || workRows.error ? null : assigneeWorks(person.data || [], workRows.data || []).get(Number(profile.id)) ?? null;
           if (logs.error) throw logs.error;
           // Sin el título o las respuestas la lista sigue siendo útil: no se bloquea por ellos.
-          return { assignments, logs: logs.data || [], forms: forms.error ? [] : forms.data || [], responses: responses.error ? [] : responses.data || [] };
+          return { assignments, logs: logs.data || [], forms: forms.error ? [] : forms.data || [], responses: responses.error ? [] : responses.data || [], works };
         });
         if (!live) return;
-        const summary = complianceSummary(copy.value.assignments, copy.value.logs, copy.value.responses, copy.value.forms);
+        const summary = complianceSummary(copy.value.assignments, copy.value.logs, copy.value.responses, copy.value.forms, new Date(), copy.value.works ?? undefined);
         setItems(summary.items); setTodo(summary.todo);
       } catch { /* Sin conexión y sin copia guardada: Inicio sigue mostrando el resto. */ }
     })();
