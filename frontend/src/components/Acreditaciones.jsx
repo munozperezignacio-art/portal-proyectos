@@ -7,6 +7,8 @@ import { sendSystemEmail } from '../utils/emailService';
 import useUserPermissions from '../utils/useUserPermissions';
 import { can } from '../utils/permissionsCatalog';
 import AccreditationAIReview from './AccreditationAIReview';
+import AccreditationScopeFields from './AccreditationScopeFields';
+import { ALL_SECTIONS, accreditationSections } from '../utils/accreditationSections';
 import { isFileRef, signedFileUrl } from '../utils/storedFiles';
 import {
   Store, ShieldCheck, Plus, Send, CheckCircle2,
@@ -49,7 +51,7 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
   const [subcontratosList, setSubcontratosList] = useState([]);
   const [proveedoresList, setProveedoresList] = useState([]);
   const [showProvModal, setShowProvModal] = useState(false);
-  const [provForm, setProvForm] = useState({ empresa_nombre: '', rut_empresa: '', obra_asociada: '', correo_contacto: '', credencial_pass: '' });
+  const [provForm, setProvForm] = useState({ empresa_nombre: '', rut_empresa: '', obra_asociada: '', correo_contacto: '', credencial_pass: '', secciones: ALL_SECTIONS, aprobadores: [] });
   const [selectedProvDetail, setSelectedProvDetail] = useState(null);
   const [mandatorySupplierDocs, setMandatorySupplierDocs] = useState([
     { key: 'rut_empresa', label: 'E-RUT / RUT Proveedor' },
@@ -71,7 +73,9 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
     obra_asociada: '',
     correo_contacto: '',
     credencial_pass: '',
-    integrar_en_obraxis: false
+    integrar_en_obraxis: false,
+    secciones: ALL_SECTIONS,
+    aprobadores: []
   });
 
   // Modal para Revisar Documentos y Acreditación de Subcontratista
@@ -113,7 +117,30 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
 
   // Toast / Mensajes
   const [successMsg, setSuccessMsg] = useState('');
-  const [, setErrorMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  // Usuarios de la empresa que se pueden designar como aprobadores.
+  const [companyUsers, setCompanyUsers] = useState([]);
+  const [editingProvScope, setEditingProvScope] = useState(null);
+
+  const [myUserId, setMyUserId] = useState(null);
+  const fetchCompanyUsers = async () => {
+    if (!user?.empresa) return;
+    const [{ data, error }, { data: auth }] = await Promise.all([
+      supabase.from('usuarios').select('id,nombre,correo,rol,cargo,auth_user_id').eq('empresa', user.empresa).order('nombre'),
+      supabase.auth.getUser(),
+    ]);
+    if (error) { setErrorMsg(`No fue posible cargar los usuarios para aprobadores: ${error.message}`); return; }
+    setCompanyUsers(data || []);
+    setMyUserId((data || []).find(u => u.auth_user_id && u.auth_user_id === auth?.user?.id)?.id ?? user?.id ?? null);
+  };
+  // Aprobar o rechazar documentos: los aprobadores designados de esa empresa
+  // externa o, si no hay, quien tenga el permiso Aprobar. La base aplica la misma regla.
+  const canDecideFor = item => {
+    const approvers = Array.isArray(item?.aprobadores) ? item.aprobadores : [];
+    return approvers.length ? approvers.includes(myUserId) : canApprove;
+  };
+  const canEditApproversFor = item => canConfigure || canDecideFor(item);
+  const approverNames = item => (item?.aprobadores || []).map(id => companyUsers.find(u => u.id === id)?.nombre).filter(Boolean);
 
   const initializeAccreditations = React.useEffectEvent(() => {
     fetchObras();
@@ -123,6 +150,7 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
     fetchProveedores();
     fetchColaboracionesObra();
     loadMandatoryDocsConfig();
+    fetchCompanyUsers();
   });
   useEffect(() => { initializeAccreditations(); }, []);
 
@@ -253,6 +281,8 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
       rut_empresa: formatRut(provForm.rut_empresa) || '77.000.000-0',
       obra_asociada: provForm.obra_asociada || selectedObra || 'Todas las Obras',
       correo_contacto: provForm.correo_contacto,
+      secciones: accreditationSections(provForm),
+      aprobadores: provForm.aprobadores || [],
       token_acceso: token,
       credencial_pass: pass,
       estado_cumplimiento: 0,
@@ -269,7 +299,7 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
     }
 
     setShowProvModal(false);
-    setProvForm({ empresa_nombre: '', rut_empresa: '', obra_asociada: '', correo_contacto: '', credencial_pass: '' });
+    setProvForm({ empresa_nombre: '', rut_empresa: '', obra_asociada: '', correo_contacto: '', credencial_pass: '', secciones: ALL_SECTIONS, aprobadores: [] });
     setSuccessMsg(`¡Proveedor ${newProv.empresa_nombre} creado! Credenciales generadas.`);
     setTimeout(() => setSuccessMsg(''), 5000);
   };
@@ -296,10 +326,26 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
 
   const handleUpdateProvDocStatus = async (category, docKey, status, itemIndex = null, reason = '') => {
     if (!selectedProvDetail) return;
+    if (!canDecideFor(selectedProvDetail)) { setErrorMsg('No eres aprobador de este proveedor.'); return; }
 
-    let nextCompanyDocs = { ...(selectedProvDetail.companyDocs || {}) };
-    let nextPersonalList = [...(selectedProvDetail.personalList || [])];
-    let nextEquiposList = [...(selectedProvDetail.equiposList || [])];
+    // Se revisa sobre la versión actual de la base, no sobre la copia abierta en
+    // pantalla: si el externo subió otro archivo mientras tanto, no se pisa.
+    const { data: fresh, error: freshError } = await supabase.from('acreditaciones_proveedores').select('"companyDocs","personalList","equiposList"').eq('id', selectedProvDetail.id).single();
+    if (freshError) { setErrorMsg(`No fue posible guardar la revisión: ${freshError.message}`); return; }
+    const shownDoc = category === 'empresa' ? selectedProvDetail.companyDocs?.[docKey]
+      : (selectedProvDetail[category === 'personal' ? 'personalList' : 'equiposList'] || [])[itemIndex]?.docs?.[docKey];
+    const currentDoc = category === 'empresa' ? fresh.companyDocs?.[docKey]
+      : (fresh[category === 'personal' ? 'personalList' : 'equiposList'] || [])[itemIndex]?.docs?.[docKey];
+    if (!currentDoc || currentDoc.base64 !== shownDoc?.base64) {
+      setErrorMsg('El documento cambió mientras lo revisabas. Se recargó la acreditación: revísalo nuevamente.');
+      const reloaded = { ...selectedProvDetail, companyDocs: fresh.companyDocs || {}, personalList: fresh.personalList || [], equiposList: fresh.equiposList || [] };
+      setSelectedProvDetail(reloaded);
+      return;
+    }
+
+    let nextCompanyDocs = { ...(fresh.companyDocs || {}) };
+    let nextPersonalList = (fresh.personalList || []).map(item => ({ ...item, docs: { ...(item?.docs || {}) } }));
+    let nextEquiposList = (fresh.equiposList || []).map(item => ({ ...item, docs: { ...(item?.docs || {}) } }));
 
     if (category === 'empresa') {
       if (nextCompanyDocs[docKey]) {
@@ -581,6 +627,8 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
       rut_empresa: formatRut(subForm.rut_empresa),
       obra_asociada: subForm.obra_asociada || selectedObra || 'Todas las Obras',
       correo_contacto: subForm.correo_contacto,
+      secciones: accreditationSections(subForm),
+      aprobadores: subForm.aprobadores || [],
       token_acceso: token,
       credencial_pass: pass,
       estado_cumplimiento: 0,
@@ -608,7 +656,7 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
       ? await sendCollaborationInvite(createdSub, collaborationResult)
       : await sendSubcontractInvite(createdSub);
     setShowSubModal(false);
-    setSubForm({ empresa_nombre: '', rut_empresa: '', obra_asociada: '', correo_contacto: '', credencial_pass: '', integrar_en_obraxis: false });
+    setSubForm({ empresa_nombre: '', rut_empresa: '', obra_asociada: '', correo_contacto: '', credencial_pass: '', integrar_en_obraxis: false, secciones: ALL_SECTIONS, aprobadores: [] });
     const collaborationMessage = collaborationResult?.success
       ? ' Invitación de colaboración enviada a su cuenta Obraxis.'
       : collaborationResult?.notFound
@@ -775,10 +823,16 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
     };
     try {
       if (updatedSub.id) {
-        const { error } = await supabase.from('acreditaciones_subcontratos').update({
+        const original = subcontratosList.find(item => item.id === updatedSub.id);
+        const changes = {
           empresa_nombre: updatedSub.empresa_nombre, rut_empresa: updatedSub.rut_empresa,
-          obra_asociada: updatedSub.obra_asociada, correo_contacto: updatedSub.correo_contacto
-        }).eq('id', updatedSub.id);
+          obra_asociada: updatedSub.obra_asociada, correo_contacto: updatedSub.correo_contacto,
+          secciones: accreditationSections(updatedSub)
+        };
+        // Los aprobadores sólo se envían si cambiaron: la base exige permiso para cambiarlos.
+        const sameApprovers = JSON.stringify([...(original?.aprobadores || [])].sort()) === JSON.stringify([...(updatedSub.aprobadores || [])].sort());
+        if (!sameApprovers) changes.aprobadores = updatedSub.aprobadores || [];
+        const { error } = await supabase.from('acreditaciones_subcontratos').update(changes).eq('id', updatedSub.id);
         if (error) throw error;
         if (updatedSub.credencial_pass) {
           const { error: credentialError } = await supabase.from('acreditaciones_subcontratos').update({ credencial_pass: updatedSub.credencial_pass }).eq('id', updatedSub.id);
@@ -827,6 +881,25 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
     setTimeout(() => setSuccessMsg(''), 4000);
   };
 
+  const canDecideSub = canDecideFor(selectedSubDetail);
+  const canDecideProv = canDecideFor(selectedProvDetail);
+
+  // Guarda qué se le pide a un proveedor y quiénes lo aprueban.
+  const handleSaveProvScope = async (event) => {
+    event.preventDefault();
+    if (!editingProvScope) return;
+    const original = proveedoresList.find(item => item.id === editingProvScope.id);
+    const changes = { secciones: accreditationSections(editingProvScope) };
+    const sameApprovers = JSON.stringify([...(original?.aprobadores || [])].sort()) === JSON.stringify([...(editingProvScope.aprobadores || [])].sort());
+    if (!sameApprovers) changes.aprobadores = editingProvScope.aprobadores || [];
+    const { error } = await supabase.from('acreditaciones_proveedores').update(changes).eq('id', editingProvScope.id);
+    if (error) { setErrorMsg(`No fue posible guardar: ${error.message}`); return; }
+    setProveedoresList(current => current.map(item => item.id === editingProvScope.id ? { ...item, ...changes } : item));
+    setEditingProvScope(null);
+    setSuccessMsg('Pestañas y aprobadores del proveedor actualizados.');
+    setTimeout(() => setSuccessMsg(''), 4000);
+  };
+
   const visibleSubcontracts = subcontratosList.filter(sub => showArchivedSubcontracts ? sub.estado === 'Archivado' : sub.estado !== 'Archivado');
 
   const openSubDetailModal = async (subItem) => {
@@ -846,10 +919,26 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
   // LÓGICA DE APROBACIÓN Y RECHAZO CON MOTIVO
   const handleUpdateDocStatus = async (category, docKey, status, itemIndex = null, reason = '') => {
     if (!selectedSubDetail) return;
+    if (!canDecideFor(selectedSubDetail)) { setErrorMsg('No eres aprobador de este subcontratista.'); return; }
 
-    let nextCompanyDocs = { ...(selectedSubDetail.companyDocs || {}) };
-    let nextPersonalList = [...(selectedSubDetail.personalList || [])];
-    let nextEquiposList = [...(selectedSubDetail.equiposList || [])];
+    // Se revisa sobre la versión actual de la base, no sobre la copia abierta en
+    // pantalla: si el externo subió otro archivo mientras tanto, no se pisa.
+    const { data: fresh, error: freshError } = await supabase.from('acreditaciones_subcontratos').select('"companyDocs","personalList","equiposList"').eq('id', selectedSubDetail.id).single();
+    if (freshError) { setErrorMsg(`No fue posible guardar la revisión: ${freshError.message}`); return; }
+    const shownDoc = category === 'empresa' ? selectedSubDetail.companyDocs?.[docKey]
+      : (selectedSubDetail[category === 'personal' ? 'personalList' : 'equiposList'] || [])[itemIndex]?.docs?.[docKey];
+    const currentDoc = category === 'empresa' ? fresh.companyDocs?.[docKey]
+      : (fresh[category === 'personal' ? 'personalList' : 'equiposList'] || [])[itemIndex]?.docs?.[docKey];
+    if (!currentDoc || currentDoc.base64 !== shownDoc?.base64) {
+      setErrorMsg('El documento cambió mientras lo revisabas. Se recargó la acreditación: revísalo nuevamente.');
+      const reloaded = { ...selectedSubDetail, companyDocs: fresh.companyDocs || {}, personalList: fresh.personalList || [], equiposList: fresh.equiposList || [] };
+      setSelectedSubDetail(reloaded);
+      return;
+    }
+
+    let nextCompanyDocs = { ...(fresh.companyDocs || {}) };
+    let nextPersonalList = (fresh.personalList || []).map(item => ({ ...item, docs: { ...(item?.docs || {}) } }));
+    let nextEquiposList = (fresh.equiposList || []).map(item => ({ ...item, docs: { ...(item?.docs || {}) } }));
 
     if (category === 'empresa') {
       if (nextCompanyDocs[docKey]) {
@@ -941,6 +1030,13 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
         <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{successMsg}</span>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div role="alert" className="fixed left-1/2 top-4 z-[70] flex w-[min(92vw,640px)] -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-800 shadow-lg">
+          <span>{errorMsg}</span>
+          <button type="button" onClick={() => setErrorMsg('')} className="shrink-0 rounded-lg px-2 py-1 text-rose-700 hover:bg-rose-100" aria-label="Cerrar aviso">✕</button>
         </div>
       )}
 
@@ -1533,6 +1629,9 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
                       </div>
 
                       <div className="space-y-2 pt-1">
+                        <button type="button" onClick={() => setEditingProvScope({ id: prov.id, empresa_nombre: prov.empresa_nombre, secciones: accreditationSections(prov), aprobadores: prov.aprobadores || [] })} className="w-full rounded-xl border border-slate-200 bg-white px-2 py-2 text-[11px] font-extrabold text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1.5">
+                          <Pencil className="w-3.5 h-3.5" /> Pestañas y aprobadores
+                        </button>
                         <button
                           onClick={() => openProvDetailModal(prov)}
                           className="w-full bg-amber-600 hover:bg-amber-700 text-white font-extrabold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-2xs"
@@ -1743,9 +1842,22 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
       )}
 
       {/* MODAL EDITAR SUBCONTRATO */}
+      {editingProvScope && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4 overflow-y-auto">
+          <form onSubmit={handleSaveProvScope} className="bg-white rounded-3xl w-full max-w-md max-h-[92vh] overflow-y-auto p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <h3 className="font-extrabold text-slate-800 text-sm">Pestañas y aprobadores · {editingProvScope.empresa_nombre}</h3>
+              <button type="button" onClick={() => setEditingProvScope(null)} className="text-slate-400 hover:text-slate-700 font-bold" aria-label="Cerrar">✕</button>
+            </div>
+            <AccreditationScopeFields secciones={editingProvScope.secciones} aprobadores={editingProvScope.aprobadores} users={companyUsers} disabledApprovers={!canEditApproversFor(proveedoresList.find(item => item.id === editingProvScope.id))} onChange={scope => setEditingProvScope({ ...editingProvScope, ...scope })} />
+            <div className="flex justify-end gap-2"><button type="button" onClick={() => setEditingProvScope(null)} className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100">Cancelar</button><button type="submit" className="px-4 py-2 rounded-xl text-xs font-extrabold text-white bg-amber-600 hover:bg-amber-700">Guardar</button></div>
+          </form>
+        </div>
+      )}
+
       {editingSub && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl border border-slate-100 space-y-4">
+          <div className="bg-white rounded-3xl w-full max-w-md max-h-[92vh] overflow-y-auto p-6 shadow-2xl border border-slate-100 space-y-4">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <div><h3 className="font-extrabold text-slate-800 text-sm flex items-center gap-2"><Pencil className="w-4 h-4 text-primary" />Editar subcontratista</h3><p className="text-[10px] text-slate-500 mt-0.5">Los cambios se aplican al minisitio y a sus próximas credenciales.</p></div>
               <button type="button" onClick={() => setEditingSub(null)} className="text-slate-400 hover:text-slate-700 font-bold">✕</button>
@@ -1762,6 +1874,7 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
                 <span><span className="block text-[11px] font-extrabold text-indigo-950">Empresa colaboradora en Obraxis</span><span className="block mt-0.5 text-[10px] leading-relaxed text-indigo-800">Busca la empresa por su RUT y envía una invitación para esta obra. Si no existe, conserva el minisitio externo.</span></span>
               </label>
               <div><div className="flex justify-between items-center mb-1"><label className="block text-[10px] font-bold uppercase text-slate-500">Clave de acceso</label><button type="button" onClick={() => setEditingSub({ ...editingSub, credencial_pass: Math.random().toString(36).substring(2, 8).toUpperCase() })} className="text-[10px] font-bold text-primary hover:underline">Regenerar clave</button></div><input required value={editingSub.credencial_pass || ''} onChange={event => setEditingSub({ ...editingSub, credencial_pass: event.target.value.toUpperCase() })} className="w-full border border-slate-200 rounded-xl p-2.5 text-xs font-mono font-bold text-slate-800" /></div>
+              <AccreditationScopeFields secciones={editingSub.secciones} aprobadores={editingSub.aprobadores} users={companyUsers} disabledApprovers={!canEditApproversFor(subcontratosList.find(item => item.id === editingSub.id))} onChange={scope => setEditingSub({ ...editingSub, ...scope })} />
               <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={() => setEditingSub(null)} className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100">Cancelar</button><button type="submit" className="px-4 py-2 rounded-xl text-xs font-extrabold text-white bg-primary hover:bg-primary-hover">Guardar cambios</button></div>
             </form>
           </div>
@@ -1770,8 +1883,8 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
 
       {/* MODAL REGISTRAR SUBCONTRATO */}
       {showSubModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200 space-y-4">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl w-full max-w-md max-h-[92vh] overflow-y-auto p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200 space-y-4">
             <div className="flex justify-between items-center border-b border-slate-100 pb-2">
               <h3 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
                 <Building2 className="w-4 h-4 text-primary" />
@@ -1857,6 +1970,8 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
                 />
               </div>
 
+              <AccreditationScopeFields secciones={subForm.secciones} aprobadores={subForm.aprobadores} users={companyUsers} onChange={scope => setSubForm({ ...subForm, ...scope })} />
+
               <div className="pt-3 flex justify-end gap-2">
                 <button
                   type="button"
@@ -1912,6 +2027,10 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
               </button>
             </div>
 
+            <div className={`rounded-xl border px-3 py-2 text-[11px] font-bold ${canDecideSub ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
+              {approverNames(selectedSubDetail).length ? `Aprobadores: ${approverNames(selectedSubDetail).join(', ')}.` : 'Sin aprobadores designados: aprueba quien tenga el permiso Aprobar.'}
+              {canDecideSub ? ' Puedes aprobar o rechazar.' : ' Puedes ver los documentos, pero no aprobarlos.'}
+            </div>
             {subModalTab === 'empresa' && (
               <div className="space-y-3 pt-2">
                 <h4 className="text-xs font-bold uppercase text-slate-700">Archivos Legales de la Empresa Subcontratista:</h4>
@@ -1958,7 +2077,7 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
 
                             <AccreditationAIReview file={uploaded} empresa={user?.empresa || companyBranding?.empresa} obra={selectedSubDetail.obra_asociada} subcontratista={selectedSubDetail} categoria="empresa" entidad={selectedSubDetail.empresa_nombre} documentKey={item.key} documentName={item.label} canDecide={canReview} user={user} />
 
-                            <div className="flex gap-1.5 pt-1">
+                            <div className={`flex gap-1.5 pt-1 ${canDecideSub ? '' : 'hidden'}`}>
                               <button
                                 onClick={() => handleUpdateDocStatus('empresa', item.key, 'Aprobado')}
                                 className={`flex-1 py-1.5 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${docStatus === 'Aprobado' ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'}`}
@@ -2069,7 +2188,7 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
 
                                     <AccreditationAIReview file={file} empresa={user?.empresa || companyBranding?.empresa} obra={selectedSubDetail.obra_asociada} subcontratista={selectedSubDetail} categoria="personal" entidad={`${p.nombre} · ${p.rut}`} documentKey={doc.key} documentName={doc.label} canDecide={canReview} user={user} />
 
-                                    <div className="flex gap-1 pt-0.5">
+                                    <div className={`flex gap-1 pt-0.5 ${canDecideSub ? '' : 'hidden'}`}>
                                       <button
                                         onClick={() => handleUpdateDocStatus('personal', doc.key, 'Aprobado', pIdx)}
                                         className="flex-1 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded text-[9.5px] font-bold"
@@ -2174,7 +2293,7 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
 
                                     <AccreditationAIReview file={file} empresa={user?.empresa || companyBranding?.empresa} obra={selectedSubDetail.obra_asociada} subcontratista={selectedSubDetail} categoria="equipos" entidad={`${eq.tipo_equipo} · ${eq.patente_codigo}`} documentKey={doc.key} documentName={doc.label} canDecide={canReview} user={user} />
 
-                                    <div className="flex gap-1 pt-0.5">
+                                    <div className={`flex gap-1 pt-0.5 ${canDecideSub ? '' : 'hidden'}`}>
                                       <button
                                         onClick={() => handleUpdateDocStatus('equipos', doc.key, 'Aprobado', eIdx)}
                                         className="flex-1 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded text-[9.5px] font-bold"
@@ -2241,8 +2360,8 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
 
       {/* MODAL REGISTRAR PROVEEDOR */}
       {showProvModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200 space-y-4">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl w-full max-w-md max-h-[92vh] overflow-y-auto p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in duration-200 space-y-4">
             <div className="flex justify-between items-center border-b border-slate-100 pb-2">
               <h3 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
                 <Store className="w-4 h-4 text-amber-600" />
@@ -2313,6 +2432,8 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
                 />
               </div>
 
+              <AccreditationScopeFields secciones={provForm.secciones} aprobadores={provForm.aprobadores} users={companyUsers} onChange={scope => setProvForm({ ...provForm, ...scope })} />
+
               <div className="pt-3 flex justify-end gap-2">
                 <button
                   type="button"
@@ -2367,6 +2488,10 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
               </button>
             </div>
 
+            <div className={`rounded-xl border px-3 py-2 text-[11px] font-bold ${canDecideProv ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
+              {approverNames(selectedProvDetail).length ? `Aprobadores: ${approverNames(selectedProvDetail).join(', ')}.` : 'Sin aprobadores designados: aprueba quien tenga el permiso Aprobar.'}
+              {canDecideProv ? ' Puedes aprobar o rechazar.' : ' Puedes ver los documentos, pero no aprobarlos.'}
+            </div>
             {subModalTab === 'empresa' && (
               <div className="space-y-3 pt-2">
                 <h4 className="text-xs font-bold uppercase text-slate-700">Archivos Legales del Proveedor:</h4>
@@ -2411,7 +2536,7 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
                               </div>
                             )}
 
-                            <div className="flex gap-1.5 pt-1">
+                            <div className={`flex gap-1.5 pt-1 ${canDecideProv ? '' : 'hidden'}`}>
                               <button
                                 onClick={() => handleUpdateProvDocStatus('empresa', item.key, 'Aprobado')}
                                 className={`flex-1 py-1.5 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${docStatus === 'Aprobado' ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'}`}

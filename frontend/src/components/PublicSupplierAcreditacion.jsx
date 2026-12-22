@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
 import { formatRut } from '../utils/rutUtils';
-import PublicObraxisHeader from './PublicObraxisHeader';
+import { accreditationSections } from '../utils/accreditationSections';
+import PublicCompanyHeader from './PublicCompanyHeader';
 import { 
   Building2, User, Truck, FileUp, CheckCircle2, Lock,
   Plus, FileText, Key, Eye, MessageSquare, Save, RefreshCw, PackageCheck, Store
@@ -53,6 +54,11 @@ export default function PublicSupplierAcreditacion({ token }) {
   // Mensaje y estado de guardado
   const [successMsg, setSuccessMsg] = useState('');
   const [savingSync, setSavingSync] = useState(false);
+  const [accessError, setAccessError] = useState('');
+  // Empresa que solicita la acreditación: su nombre y logo encabezan el minisitio.
+  const [brand, setBrand] = useState(null);
+  const [brandLoading, setBrandLoading] = useState(false);
+  const companyName = brand?.nombre || 'la empresa';
 
   useEffect(() => {
     setAuthenticated(false);
@@ -65,9 +71,31 @@ export default function PublicSupplierAcreditacion({ token }) {
 
   const invokePortal = async (action, payload = {}) => {
     const { data, error } = await supabase.functions.invoke('acreditacion-publica', { body: { tipo: 'proveedor', action, token, clave: passInput.trim().toUpperCase(), ...payload } });
-    if (error || data?.error) throw new Error(data?.error || error?.message || 'No fue posible conectar con el portal.');
+    let serverMessage = data?.error || '';
+    if (!serverMessage && error?.context && typeof error.context.json === 'function') {
+      try {
+        const response = await error.context.json();
+        serverMessage = response?.error || '';
+      } catch {
+        // La respuesta no contenía JSON utilizable.
+      }
+    }
+    if (error || data?.error) throw new Error(serverMessage || 'No fue posible conectar con el portal. Intenta nuevamente.');
     return data;
   };
+
+  // Nombre y logo de la empresa antes de ingresar la clave (sólo requiere el enlace).
+  useEffect(() => {
+    if (!token) return undefined;
+    let active = true;
+    setBrand(null);
+    setBrandLoading(true);
+    supabase.functions.invoke('acreditacion-publica', { body: { tipo: 'proveedor', action: 'marca', token } })
+      .then(({ data }) => { if (active && data?.marca) setBrand(data.marca); })
+      .catch(() => {})
+      .finally(() => { if (active) setBrandLoading(false); });
+    return () => { active = false; };
+  }, [token]);
 
   // BOTÓN DE GUARDAR Y SINCRONIZAR CON EL PORTAL OBRAXIS
   const handleSaveAndSyncPortal = async () => {
@@ -86,7 +114,7 @@ export default function PublicSupplierAcreditacion({ token }) {
         setPersonalList(saved.entidad.personalList || []);
         setEquiposList(saved.entidad.equiposList || []);
       }
-      setSuccessMsg('¡Acreditación de Proveedor guardada y sincronizada exitosamente con el Portal Obraxis!');
+      setSuccessMsg('¡Acreditación de Proveedor guardada y sincronizada exitosamente!');
     } catch (err) {
       setSuccessMsg('');
       alert(err.message);
@@ -98,10 +126,14 @@ export default function PublicSupplierAcreditacion({ token }) {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    setAccessError('');
     try {
       const response = await invokePortal('ingresar');
       const entity = response.entidad;
       const config = response.configuracion || {};
+      if (response.marca) setBrand(response.marca);
+      const allowed = accreditationSections(entity);
+      setActiveTab(current => allowed.includes(current) ? current : allowed[0]);
       setSubInfo(entity);
       setCompanyDocs(entity.companyDocs || {});
       setPersonalList(entity.personalList || []);
@@ -111,7 +143,7 @@ export default function PublicSupplierAcreditacion({ token }) {
       if ((config.supplier_equipo_docs || config.equipo_docs)?.length) setMandatoryEquipoDocs(config.supplier_equipo_docs?.length ? config.supplier_equipo_docs : config.equipo_docs);
       setAuthenticated(true);
     } catch (error) {
-      alert(error.message);
+      setAccessError(error.message);
     }
   };
 
@@ -151,7 +183,7 @@ export default function PublicSupplierAcreditacion({ token }) {
         setEquiposList(nextEquiposList);
       }
 
-      setSuccessMsg(`¡Documento ${file.name} cargado! Recuerde presionar "Guardar y Sincronizar" para enviar a Obraxis.`);
+      setSuccessMsg(`¡Documento ${file.name} cargado! Recuerde presionar "Guardar y Sincronizar" para enviarlo.`);
       setTimeout(() => setSuccessMsg(''), 5000);
     };
     reader.readAsDataURL(file);
@@ -214,10 +246,13 @@ export default function PublicSupplierAcreditacion({ token }) {
   const empApprovedCount = Object.values(companyDocs).filter(d => d && d.status === 'Aprobado').length;
   const progressPercent = Math.round((empApprovedCount / mandatoryCompanyDocs.length) * 100) || 0;
 
+  // Pestañas que la empresa pidió a este externo.
+  const sections = accreditationSections(subInfo);
+
   if (!authenticated) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-amber-950 flex flex-col p-4">
-        <div className="w-full"><PublicObraxisHeader /></div>
+        <div className="w-full"><PublicCompanyHeader brand={brand} loading={brandLoading} /></div>
         <div className="flex flex-1 items-center justify-center">
         <div className="bg-white rounded-3xl p-8 shadow-2xl max-w-md w-full border border-slate-100/20 space-y-6">
           <div className="text-center space-y-2">
@@ -228,11 +263,16 @@ export default function PublicSupplierAcreditacion({ token }) {
               {subInfo ? subInfo.empresa_nombre : 'Acreditación de Proveedor'}
             </h2>
             <p className="text-xs text-slate-500">
-              Minisitio Oficial Obraxis para la acreditación de empresa proveedora, choferes y vehículos de despacho.
+              Minisitio de {companyName} para la acreditación de empresa proveedora, choferes y vehículos de despacho.
             </p>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
+            {accessError && (
+              <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-bold text-rose-700">
+                {accessError}
+              </div>
+            )}
             <div>
               <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-600 mb-1">
                 Clave de Acceso Corporativa Proveedor
@@ -241,7 +281,7 @@ export default function PublicSupplierAcreditacion({ token }) {
                 <input
                   type="password"
                   required
-                  placeholder="Ingrese su clave otorgada por Obraxis"
+                  placeholder="Ingrese la clave recibida por correo"
                   value={passInput}
                   onChange={(e) => setPassInput(e.target.value)}
                   className="w-full border border-slate-200 rounded-xl p-3 pr-10 text-xs font-bold text-slate-800 focus:outline-none focus:border-amber-600"
@@ -266,7 +306,7 @@ export default function PublicSupplierAcreditacion({ token }) {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 p-4 md:p-6 space-y-6">
-      <PublicObraxisHeader />
+      <PublicCompanyHeader brand={brand} />
       {/* HEADER MINISITIO */}
       <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs flex flex-wrap justify-between items-center gap-4">
         <div className="flex items-center gap-3">
@@ -276,7 +316,7 @@ export default function PublicSupplierAcreditacion({ token }) {
           <div>
             <span className="text-[10px] font-extrabold uppercase text-amber-700 tracking-wider">Portal de Acreditación Proveedores</span>
             <h1 className="text-lg font-black text-slate-900 uppercase tracking-wide">{subInfo?.empresa_nombre}</h1>
-            <p className="text-xs text-slate-500">RUT: <strong>{formatRut(subInfo?.rut_empresa)}</strong> | Obra: <strong>{subInfo?.obra_asociada || 'Obraxis Faena'}</strong></p>
+            <p className="text-xs text-slate-500">RUT: <strong>{formatRut(subInfo?.rut_empresa)}</strong> | Obra: <strong>{subInfo?.obra_asociada || 'Sin obra asignada'}</strong></p>
           </div>
         </div>
 
@@ -288,10 +328,11 @@ export default function PublicSupplierAcreditacion({ token }) {
             className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-4 py-2.5 rounded-2xl text-xs flex items-center gap-2 transition cursor-pointer shadow-md disabled:opacity-50"
           >
             {savingSync ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            <span>💾 Guardar y Sincronizar con Obraxis</span>
+            <span>💾 Guardar y Sincronizar</span>
           </button>
 
           <div className="flex bg-slate-100 p-1.5 rounded-2xl gap-1 border border-slate-200">
+            {sections.includes('empresa') && (
             <button
               onClick={() => setActiveTab('empresa')}
               className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-2 ${activeTab === 'empresa' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
@@ -299,6 +340,8 @@ export default function PublicSupplierAcreditacion({ token }) {
               <Building2 className="w-4 h-4" />
               <span>1. Docs. Proveedor</span>
             </button>
+            )}
+            {sections.includes('personal') && (
             <button
               onClick={() => setActiveTab('personal')}
               className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-2 ${activeTab === 'personal' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
@@ -306,6 +349,8 @@ export default function PublicSupplierAcreditacion({ token }) {
               <User className="w-4 h-4" />
               <span>2. Personal Despacho ({personalList.length})</span>
             </button>
+            )}
+            {sections.includes('equipos') && (
             <button
               onClick={() => setActiveTab('equipos')}
               className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-2 ${activeTab === 'equipos' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
@@ -313,11 +358,13 @@ export default function PublicSupplierAcreditacion({ token }) {
               <Truck className="w-4 h-4" />
               <span>3. Vehículos ({equiposList.length})</span>
             </button>
+            )}
           </div>
         </div>
       </div>
 
       {/* BARRA DE AVANCE */}
+      {sections.includes('empresa') && (
       <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex items-center gap-4">
         <div className="text-xs font-black text-slate-700 uppercase">Estado de Cumplimiento Proveedor:</div>
         <div className="flex-1 bg-slate-100 rounded-full h-3 overflow-hidden border border-slate-200">
@@ -325,6 +372,7 @@ export default function PublicSupplierAcreditacion({ token }) {
         </div>
         <span className="text-xs font-extrabold text-emerald-700 font-mono">{empApprovedCount} de {mandatoryCompanyDocs.length} Docs Aprobados ({progressPercent}%)</span>
       </div>
+      )}
 
       {successMsg && (
         <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3.5 rounded-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in shadow-xs">
@@ -338,10 +386,10 @@ export default function PublicSupplierAcreditacion({ token }) {
         <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs space-y-4 animate-in fade-in duration-200">
           <div className="flex justify-between items-center border-b border-slate-100 pb-3">
             <h3 className="text-xs font-black uppercase tracking-wider text-slate-800">
-              Documentación Legal Exigida por Obraxis al Proveedor
+              Documentación Legal Exigida por {companyName} al Proveedor
             </h3>
             <span className="text-[10px] text-amber-800 font-bold bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
-              ✓ Sincronizado dinámicamente con Obraxis
+              ✓ Sincronizado con {companyName}
             </span>
           </div>
 
@@ -386,7 +434,7 @@ export default function PublicSupplierAcreditacion({ token }) {
                           <div className="flex items-start gap-1.5 font-semibold">
                             <MessageSquare className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                             <div>
-                              <strong className="block uppercase text-[10px] text-rose-900">Documento Rechazado por Obraxis:</strong>
+                              <strong className="block uppercase text-[10px] text-rose-900">Documento rechazado por {companyName}:</strong>
                               <span className="text-xs">{uploaded.motivo_rechazo || 'Corrija el archivo según indicaciones.'}</span>
                             </div>
                           </div>
@@ -621,7 +669,7 @@ export default function PublicSupplierAcreditacion({ token }) {
       {/* FOOTER CON BOTÓN GUARDAR Y SINCRONIZAR */}
       <div className="bg-white border border-slate-200 rounded-3xl p-4 shadow-xs flex flex-wrap justify-between items-center gap-3">
         <div className="text-xs text-slate-500 font-medium">
-          Al finalizar la carga de documentos, presione <strong>Guardar y Sincronizar</strong> para notificar al equipo de evaluación Obraxis.
+          Al finalizar la carga de documentos, presione <strong>Guardar y Sincronizar</strong> para notificar al equipo de evaluación de {companyName}.
         </div>
         <button
           onClick={handleSaveAndSyncPortal}
@@ -629,7 +677,7 @@ export default function PublicSupplierAcreditacion({ token }) {
           className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-6 py-3 rounded-2xl text-xs flex items-center gap-2 transition cursor-pointer shadow-md disabled:opacity-50"
         >
           {savingSync ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-          <span>💾 Guardar y Sincronizar con Obraxis</span>
+          <span>💾 Guardar y Sincronizar</span>
         </button>
       </div>
 
