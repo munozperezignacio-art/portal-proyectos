@@ -1030,7 +1030,7 @@ function Personal({ user, onBack }) {
         </div>
       )}
 
-      {activeSubmodule === 'imputaciones' && can(user, permissions, 'rrhh.imputaciones.ver') && <PersonnelAllocations user={user} personal={personal} obras={obras} centrosGestion={centrosGestion}/>}
+      {activeSubmodule === 'imputaciones' && can(user, permissions, 'rrhh.imputaciones.ver') && <PersonnelAllocations user={user} personal={personal} obras={obras} centrosGestion={centrosGestion} onOpenWorker={canEdit?handleOpenEditModal:undefined}/>}
       {/* SUBMÓDULO 2: ASIGNAR PERSONAL A OBRA */}
       {activeSubmodule === 'asignaciones_trabajador' && <WorkerEarningsOverview company={user.empresa} workers={personal} canDeleteObra={can(user, permissions, 'obras.haberes.editar')} onEditWorker={canEdit ? handleOpenEditModal : undefined} />}
       {activeSubmodule === 'asignar_obra' && (
