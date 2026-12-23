@@ -5,11 +5,11 @@ import {emptyFallbackRule,fallbackRuleArgs,fallbackWorkerRows} from '../utils/wo
 const days=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
 const cls='mt-1 w-full rounded-lg border border-slate-200 bg-white p-2.5 text-sm';
 
-export default function WorkerFallbackRules({user,personal,centrosGestion,canApprove,onChanged}){
+export default function WorkerFallbackRules({user,personal,centrosGestion,canApprove,onChanged,preselected}){
   const [rules,setRules]=useState([]),[form,setForm]=useState(emptyFallbackRule),[busy,setBusy]=useState(true),[message,setMessage]=useState('');
   const [loaded,setLoaded]=useState(false),[search,setSearch]=useState(''),[filter,setFilter]=useState('sin');
   const [selected,setSelected]=useState([]),[replace,setReplace]=useState(false);
-  const inFlight=useRef(false),generation=useRef(0),formRef=useRef(null);
+  const inFlight=useRef(false),generation=useRef(0),formRef=useRef(null),initial=useRef(preselected||[]);
   const load=useCallback(async()=>{
     const request=++generation.current;
     setBusy(true);setLoaded(false);
@@ -24,7 +24,7 @@ export default function WorkerFallbackRules({user,personal,centrosGestion,canApp
     }finally{if(request===generation.current)setBusy(false);}
   },[user.empresa]);
   useEffect(()=>{
-    setForm(emptyFallbackRule());setSelected([]);setRules([]);setSearch('');setFilter('sin');setReplace(false);setMessage('');
+    setForm(emptyFallbackRule());setSelected(initial.current);setRules([]);setSearch('');setFilter('sin');setReplace(false);setMessage('');
     load().catch(error=>setMessage(error.message||'No fue posible cargar las reglas.'));
     return ()=>{generation.current++;};
   },[load]);

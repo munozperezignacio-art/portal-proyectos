@@ -15,6 +15,7 @@ test('selected days can share a reason while keeping their own hours and destina
 
 test('full approval saves only past dates without native confirm and preserves each decision',async({page})=>{
  await page.goto('/e2e/fixtures/personnel-allocations.html');
+ await page.getByRole('button',{name:'Detalle por día',exact:true}).click();
  await page.getByLabel('Seleccionar pendientes filtrados').check();
  await expect(page.getByLabel('Seleccionar día 2099-01-01',{exact:true})).toBeDisabled();
  await page.getByLabel('Motivo común de aprobación').fill('Marcaje manual');
@@ -33,6 +34,7 @@ test('full approval saves only past dates without native confirm and preserves e
 
 test('automatic costing shows references and no required monthly setup',async({page})=>{
  await page.goto('/e2e/fixtures/personnel-allocations.html?scenario=automatic');
+ await page.getByRole('button',{name:'Detalle por día',exact:true}).click();
  await expect(page.getByText('Costeo automático listo',{exact:true})).toBeVisible();
  await expect(page.getByText(/no incluye la tasa adicional particular de mutualidad/)).toBeVisible();
  await expect(page.getByRole('button',{name:'Guardar configuración excepcional',exact:true})).not.toBeVisible();
@@ -45,6 +47,7 @@ test('automatic costing shows references and no required monthly setup',async({p
 
 for(const scenario of ['missing-cost','server-error'])test(`approval shows ${scenario} next to the button without clearing selection`,async({page})=>{
  await page.goto(`/e2e/fixtures/personnel-allocations.html?scenario=${scenario}`);
+ await page.getByRole('button',{name:'Detalle por día',exact:true}).click();
  await page.getByLabel('Seleccionar pendientes filtrados').check();
  await page.getByLabel('Motivo común de aprobación').fill('Marcaje manual');
  await page.getByRole('button',{name:'Aprobar seleccionados (2) con este motivo',exact:true}).click();

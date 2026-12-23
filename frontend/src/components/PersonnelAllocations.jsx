@@ -5,12 +5,13 @@ import { can } from '../utils/permissionsCatalog';
 import { laborCostPreview } from '../utils/laborCostPreview';
 import {allocationApprovalDecisions,selectableAllocationRows} from '../utils/allocationApproval';
 import AllocationBulkApproval from './AllocationBulkApproval';
+import AllocationInbox from './AllocationInbox';
 import WorkerFallbackRules from './WorkerFallbackRules';
 import {readMonthlyAttendance,attendanceForWorker} from '../utils/monthlyWorkerReport';
 import {attendanceDay} from '../utils/attendanceDates';
 
 const monthNow = () => new Date().toLocaleDateString('en-CA').slice(0, 7);
-export default function PersonnelAllocations({ user, personal, obras, centrosGestion }) {
+export default function PersonnelAllocations({ user, personal, obras, centrosGestion, onOpenWorker }) {
   const { permissions, loading: permissionsLoading } = useUserPermissions(user);
   const canApprove = can(user, permissions, 'rrhh.imputaciones.aprobar');
   const canEdit = can(user, permissions, 'rrhh.imputaciones.editar');
@@ -38,7 +39,8 @@ export default function PersonnelAllocations({ user, personal, obras, centrosGes
   const [workerFilter, setWorkerFilter] = useState('');
   const [centerFilter, setCenterFilter] = useState('');
   const [dateFilter, setDateFilter] = useState('');
-  const [section,setSection]=useState('cargos');
+  const [section,setSection]=useState('causas');
+  const [ruleWorkers,setRuleWorkers]=useState([]);
   const today = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago'}).format(new Date());
   const [costParameters, setCostParameters] = useState({ horas_semanales: '42', tope_gratificacion_mensual: '', cargas_empleador_pct: '', factor_hora_extra: '1.5' });
   const workerMap = useMemo(() => new Map(personal.map(p => [p.id, p])), [personal]);
@@ -83,10 +85,10 @@ export default function PersonnelAllocations({ user, personal, obras, centrosGes
   const pending = rows.filter(r => r.estado !== 'Aprobada').length;
   const selectable = selectableAllocationRows(filtered,today);
   const change = (id, key, value) => setEdits(current => ({ ...current, [id]: { ...current[id], [key]: value } }));
-  const approve = async (ids,commonReason) => {
+  const approve = async (ids,commonReason,overrides) => {
     if (!canApprove || !ids.length || busy || approvalInFlight.current) return;
     let decisions;
-    try { decisions=allocationApprovalDecisions(rows,edits,ids,{today,commonReason}); }
+    try { decisions=allocationApprovalDecisions(rows,overrides||edits,ids,{today,commonReason}); }
     catch(error){setApprovalMessage(`No se aprobó ningún cargo. ${error.message}`);return;}
     approvalInFlight.current=true;
     setBusy(true); setMessage('');setApprovalMessage('Guardando aprobación…');
@@ -96,6 +98,28 @@ export default function PersonnelAllocations({ user, personal, obras, centrosGes
       await load();setBulkReason('');setApprovalMessage(`${result.data} cargos aprobados${commonReason!==undefined?' con el mismo motivo, registrado en cada historial':''}: ya forman parte del costo devengado. La nómina definitiva los sustituirá sin duplicarlos.`);
     }catch(error){setApprovalMessage(`No se pudo completar la aprobación. ${error.message || 'Revise su conexión y vuelva a intentarlo.'}`);}finally{approvalInFlight.current=false;setBusy(false);}
   };
+  // Deja sin cargo un grupo de días. Usa el guardado en lote (todo o nada); si la
+  // base aún no tiene esa función, resuelve día a día e informa hasta dónde llegó.
+  const noCharge = async (ids,reason) => {
+    if (!canApprove || !ids.length || busy || approvalInFlight.current) return;
+    approvalInFlight.current=true;setBusy(true);setMessage('');
+    let done=0;
+    try {
+      const batch=await supabase.rpc('resolver_dias_sin_cargo',{p_empresa:user.empresa,p_ids:ids,p_motivo:reason});
+      if(!batch.error)done=batch.data;
+      else if(batch.error.code==='PGRST202'){
+        for(const id of ids){
+          const result=await supabase.rpc('resolver_dia_sin_cargo',{p_empresa:user.empresa,p_id:id,p_motivo:reason});
+          if(result.error)throw result.error;
+          done++;
+        }
+      } else throw batch.error;
+      await load();setMessage(`${done===1?'1 día quedó':`${done} días quedaron`} sin cargo. No suman costo a ninguna obra y el motivo quedó en su historial.`);
+    }catch(error){await load();setMessage(`${done?`${done} de ${ids.length} días quedaron sin cargo antes del error. `:'No se modificó ningún día. '}${error.message || 'Revise su conexión y vuelva a intentarlo.'}`);}
+    finally{approvalInFlight.current=false;setBusy(false);}
+  };
+  const assignToCenter = (ids,center,reason) => approve(ids,reason,Object.fromEntries(ids.map(id=>[id,{center}])));
+  const showDays = id => {setWorkerFilter(String(id));setCenterFilter('');setDateFilter('');setFilter('Pendiente');setSection('cargos');};
   const saveParameters = async () => {
     const keys = ['horas_semanales','tope_gratificacion_mensual','cargas_empleador_pct','factor_hora_extra'];
     if (keys.some(k => costParameters[k] === '' || !Number.isFinite(Number(costParameters[k])))) return setMessage('Complete todos los parámetros. Una tasa 0 debe indicarse expresamente.');
@@ -115,8 +139,12 @@ export default function PersonnelAllocations({ user, personal, obras, centrosGes
   const cls = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs';
   return <section className="space-y-4">
     <div className="rounded-2xl bg-slate-900 p-5 text-white"><h3 className="font-black">Asignaciones y distribución de costos</h3><p className="mt-2 text-xs">La asistencia presente, manual o QR, carga el costo a su obra sin una aprobación adicional cuando tiene responsable identificado y datos completos. Incluye sus horas extra y haberes. Sin marcaje, se aplica la regla de respaldo configurada. Solo los conflictos, datos incompletos o registros sin responsable requieren revisión.</p></div>
-    <div className="flex flex-wrap gap-2"><button onClick={()=>setSection('cargos')} aria-pressed={section==='cargos'} className="rounded-xl border bg-white px-4 py-3 text-sm font-bold">Cargos y excepciones</button><button onClick={()=>setSection('reglas')} aria-pressed={section==='reglas'} className="rounded-xl border bg-white px-4 py-3 text-sm font-bold">Reglas sin asistencia</button></div>
-    {section==='reglas'?<WorkerFallbackRules user={user} personal={personal} centrosGestion={centrosGestion} canApprove={canApprove} onChanged={load}/>:<>
+    <div className="flex flex-wrap gap-2"><button onClick={()=>setSection('causas')} aria-pressed={section==='causas'} className="rounded-xl border bg-white px-4 py-3 text-sm font-bold aria-pressed:border-indigo-900 aria-pressed:bg-indigo-900 aria-pressed:text-white">Pendientes por causa</button><button onClick={()=>setSection('cargos')} aria-pressed={section==='cargos'} className="rounded-xl border bg-white px-4 py-3 text-sm font-bold aria-pressed:border-indigo-900 aria-pressed:bg-indigo-900 aria-pressed:text-white">Detalle por día</button><button onClick={()=>{setRuleWorkers([]);setSection('reglas');}} aria-pressed={section==='reglas'} className="rounded-xl border bg-white px-4 py-3 text-sm font-bold aria-pressed:border-indigo-900 aria-pressed:bg-indigo-900 aria-pressed:text-white">Reglas sin asistencia</button></div>
+    {section==='reglas'?<WorkerFallbackRules user={user} personal={personal} centrosGestion={centrosGestion} canApprove={canApprove} onChanged={load} preselected={ruleWorkers}/>:section==='causas'?<>
+    <div className="flex flex-wrap gap-2"><input aria-label="Período" type="month" value={period} onChange={e => setPeriod(e.target.value)} disabled={busy} className={cls}/><button disabled={busy} onClick={load} className={cls}>{busy ? 'Procesando…' : 'Actualizar'}</button></div>
+    {(message || approvalMessage) && <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm">{message || approvalMessage}</p>}
+    <AllocationInbox rows={rows} period={period} today={today} personal={personal} centrosGestion={centrosGestion} canApprove={canApprove} busy={busy} onNoCharge={noCharge} onAssign={assignToCenter} onCreateRule={ids=>{setRuleWorkers(ids);setSection('reglas');}} onShowDays={showDays} onOpenWorker={onOpenWorker}/>
+    </>:<>
     <div className="rounded-xl border bg-amber-50 p-3 text-xs text-amber-950">{pending} días pendientes · {rows.length - pending} cargados. Solo los casos pendientes requieren aprobación. No modifica sueldos ni convierte falta de marcación en ausencia. La nómina conciliada se conserva hasta volver a distribuirla expresamente.</div>
     {message && <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm">{message}</p>}
     <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs"><b>{costParameters.origen==='Automático'?'Costeo automático listo':costParameters.heredado_de?`Configuración reutilizada de ${costParameters.heredado_de}`:'Configuración de costeo del período'}</b><p className="mt-1">Obraxis toma sueldo y asignaciones de la ficha, incorpora HE y haberes aprobados y prepara las referencias del mes sin que tengas que repetirlas.</p>{costParameters.origen==='Automático' && <><p className="mt-2">Jornada de referencia: {costParameters.horas_semanales} h/semana (se usa la contractual si está en la ficha) · HE: ×{costParameters.factor_hora_extra} · Tope provisional de gratificación: ${Number(costParameters.tope_gratificacion_mensual).toLocaleString('es-CL')}.</p><p className="mt-2 text-amber-950">{costParameters.reglas?.advertencia}</p></>}</div>

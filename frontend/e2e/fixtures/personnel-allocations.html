@@ -6,11 +6,30 @@ import PersonnelAllocations from '../../src/components/PersonnelAllocations.jsx'
 import {supabase} from '../../src/supabaseClient.js';
 // Isolated integration fixture: all database calls are mocked, no real approvals.
 const scenario=new URLSearchParams(location.search).get('scenario');
-const rows=[1,2,3].map((id)=>({id,trabajador_id:id,fecha:id===3?'2099-01-01':`2000-01-0${id+2}`,estado:'Pendiente',origen:'Asistencia',centro_propuesto_id:id*10,historial:[],evidencia:{version:1},costo_evidencia:{version:1},costo_detalle:scenario==='missing-cost'?{listo:false,motivo:'Configure parámetros de costeo del mes y sueldo del trabajador'}:{listo:true,horas_extra:id,total:10000},haber_imponible:5000,haber_no_imponible:1000}));
-window.approvalCalls=[];
+const inbox=scenario?.startsWith('inbox');
+const baseRows=[1,2,3].map((id)=>({id,trabajador_id:id,fecha:id===3?'2099-01-01':`2000-01-0${id+2}`,estado:'Pendiente',origen:'Asistencia',centro_propuesto_id:id*10,historial:[],evidencia:{version:1},costo_evidencia:{version:1},costo_detalle:scenario==='missing-cost'?{listo:false,motivo:'Configure parámetros de costeo del mes y sueldo del trabajador'}:{listo:true,horas_extra:id,total:10000},haber_imponible:5000,haber_no_imponible:1000}));
+const day=n=>`2000-01-${String(n).padStart(2,'0')}`;
+// Bandeja por causa: 1 = sin marcaje (2 días), 2 = sin marcaje con ficha incompleta, 3 = ficha incompleta con asistencia, 4 = varias obras.
+const inboxRows=[
+ {id:11,trabajador_id:1,fecha:day(3),origen:'Sin asistencia',costo_detalle:{listo:true,horas_extra:0,total:40000}},
+ {id:12,trabajador_id:1,fecha:day(4),origen:'Sin asistencia',costo_detalle:{listo:true,horas_extra:0,total:40000}},
+ {id:13,trabajador_id:2,fecha:day(3),origen:'Sin asistencia',costo_detalle:{listo:false,motivo:'Revise tipo de contrato y régimen previsional en la ficha del trabajador'}},
+ {id:14,trabajador_id:3,fecha:day(5),origen:'Asistencia',centro_propuesto_id:30,costo_detalle:{listo:false,motivo:'Revise tipo de contrato y régimen previsional en la ficha del trabajador'}},
+ {id:15,trabajador_id:1,fecha:day(5),origen:'Múltiples obras',costo_detalle:{listo:true,horas_extra:0,total:40000}},
+ {id:16,trabajador_id:3,fecha:day(4),origen:'Asistencia',estado:'Aprobada',centro_aprobado_id:30,costo_total:55000,costo_detalle:{listo:true,horas_extra:0,total:55000}},
+].map(r=>({estado:'Pendiente',centro_propuesto_id:null,historial:[],evidencia:{version:1},costo_evidencia:{version:1},haber_imponible:0,haber_no_imponible:0,...r}));
+const rows=inbox?inboxRows:baseRows;
+window.approvalCalls=[];window.noChargeCalls=[];window.openedWorkers=[];
 window.confirm=()=>{throw new Error('Native confirm must not be used');};
 supabase.rpc=async(name,args)=>{
  if(name==='preparar_imputaciones_personal')return {data:0,error:null};
+ if(name==='resolver_dias_sin_cargo'){
+  window.noChargeCalls.push({name,...args});
+  if(scenario==='inbox-legacy')return {data:null,error:{code:'PGRST202',message:'Could not find the function'}};
+  for(const id of args.p_ids)rows.find(r=>r.id===id).estado='Sin cargo';
+  return {data:args.p_ids.length,error:null};
+ }
+ if(name==='resolver_dia_sin_cargo'){window.noChargeCalls.push({name,...args});rows.find(r=>r.id===args.p_id).estado='Sin cargo';return {data:null,error:null};}
  if(name!=='aprobar_imputaciones_personal')throw new Error(`Unexpected RPC ${name}`);
  window.approvalCalls.push(args);
  if(scenario==='server-error')return {data:null,error:{message:'Cambió la asistencia. Actualice y revise.'}};
@@ -20,12 +39,12 @@ supabase.rpc=async(name,args)=>{
 };
 supabase.from=table=>{
  const data=table==='rrhh_imputaciones_diarias'?rows:table==='rrhh_costeo_parametros'?{horas_semanales:42,tope_gratificacion_mensual:219114.73,cargas_empleador_pct:6.83,factor_hora_extra:1.5,...(scenario==='automatic'?{origen:'Automático',reglas:{advertencia:'Provisión referencial: no incluye la tasa adicional particular de mutualidad ni regímenes especiales. La nómina conciliada sustituye esta provisión.'}}:{})}:null;
- const result={data:table==='asistencia_personal'?[]:data,error:null};
+ const result={data:['asistencia_personal','rrhh_reglas_sin_asistencia'].includes(table)?[]:data,error:null};
  const chain={select(){return this;},eq(){return this;},is(){return this;},gte(){return this;},lt(){return this;},order(){return this;},range(){return Promise.resolve(result);},maybeSingle(){return Promise.resolve(result);},then(resolve,reject){return Promise.resolve(result).then(resolve,reject);}};
  return chain;
 };
 const user={id:'fixture',empresa:'Prueba',rol:'Administrador'};
-const personal=rows.map(r=>({id:r.trabajador_id,nombre:`Trabajador ${r.id}`,sueldo_base:900000}));
-const centrosGestion=rows.map(r=>({id:r.centro_propuesto_id,codigo:String(r.centro_propuesto_id),nombre:`Centro ${r.id}`,activo:true}));
-createRoot(document.getElementById('fixture')).render(React.createElement(PersonnelAllocations,{user,personal,centrosGestion,obras:[]}));
+const personal=[1,2,3].map(id=>({id,nombre:`Trabajador ${id}`,rut:`${id}-9`,empresa:'Prueba',estado:'Activo',sueldo_base:900000}));
+const centrosGestion=[1,2,3].map(id=>({id:id*10,codigo:String(id*10),nombre:`Centro ${id}`,activo:true}));
+createRoot(document.getElementById('fixture')).render(React.createElement(PersonnelAllocations,{user,personal,centrosGestion,obras:[],onOpenWorker:worker=>window.openedWorkers.push(worker.id)}));
 </script></body></html>
