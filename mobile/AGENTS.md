@@ -46,6 +46,10 @@
   módulo de Prevención (`MyCompliance.tsx`, `lib/compliance.mjs`). La web ya lo
   muestra en su Inicio; en Android queda pendiente de compilar y publicar.
 
+- Incluir la corrección de firmas (22-12-2026): el trazo ya no se corta al desplazarse
+  la pantalla, "Limpiar" queda visible y la firma se guarda al levantar el dedo
+  (`SignatureField.tsx`, `lib/signaturePad.mjs`). Probar en un teléfono Android.
+
 ## Proceso de publicación
 
 Para generar APK usa únicamente `npm run mobile:apk` desde la raíz del repositorio.
