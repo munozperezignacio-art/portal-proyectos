@@ -42,7 +42,7 @@ export default function EnexHistory({company}:{company:string}){
        <View style={{flexDirection:'row',backgroundColor:colors.soft}}>{columns.map((column,index)=><Text key={column.title} accessibilityRole="header" style={{width:column.width,padding:12,fontSize:13,fontWeight:'700',color:colors.muted,textAlign:index===1||index===2?'right':'left'}}>{column.title}</Text>)}</View>
        {data.rows.map((r,index)=><View key={r.id} style={{flexDirection:'row',borderTopWidth:1,borderColor:colors.line,backgroundColor:index%2?colors.soft:colors.surface}}>
         <View style={{width:columns[0].width,padding:12,gap:6}}>
-         <Text style={{color:colors.blue,fontWeight:'700'}}>{r.vehicle}</Text><Text style={{color:colors.ink}}>Documento {r.document}</Text>
+         <Text style={{color:colors.blue,fontWeight:'700'}}>{r.vehicle}</Text><Text style={{color:colors.ink}}>Documento {r.document||'pendiente'}</Text>
          <Text style={{color:colors.muted,fontSize:13}}>{r.date.replace('T',' ')}</Text><Text style={{color:colors.muted,fontSize:13,textTransform:'capitalize'}}>{r.portal}</Text>
         </View>
         <Text accessibilityLabel={`${(Number(r.liters_milli)/1000).toLocaleString('es-CL',{maximumFractionDigits:3})} litros`} style={{width:columns[1].width,padding:12,color:colors.ink,textAlign:'right',fontVariant:['tabular-nums']}}>{(Number(r.liters_milli)/1000).toLocaleString('es-CL',{maximumFractionDigits:3})}</Text>
