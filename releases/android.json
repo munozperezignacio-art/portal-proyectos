@@ -2,15 +2,15 @@
   "schema": 1,
   "platform": "android",
   "packageName": "cl.obraxis.terreno",
-  "version": "1.0.26",
-  "build": 47,
-  "apkUrl": "https://expo.dev/artifacts/eas/j0-gETRlX0dA0Bx8bTiLmDqNx7a-tpq7vyxFOLJwJ0w.apk",
-  "sha256": "9eaf3438ff94aebc9d13f8103ec590f2dbd117dc9a4f8e26699044983c45505d",
-  "commit": "fea5cc30f5993eecabf1c66f1f7b0a482082b9f9",
-  "sourceHash": "b1be8db6dd199c44f2b9c7d4bf103698ef2d72880857b01d3f9d600550ffbf7f",
-  "publishedAt": "2026-12-21T18:00:50.796Z",
+  "version": "1.0.28",
+  "build": 49,
+  "apkUrl": "https://expo.dev/artifacts/eas/xjNMR1EqEqJaQES5i_2Su0fL32x3mCqT1iRe8D8N6uA.apk",
+  "sha256": "528a58a330def091f9d6a5ba4bc96691510465c3a5dc20ff2ab6f1e552c7ed69",
+  "commit": "f6c1f53a4e384c76181b05cf2c743bee2cba63fe",
+  "sourceHash": "645b7f5f971a27375506b235d8d8b5761055c9dfd9c6004b5a2a82f40c1a0aba",
+  "publishedAt": "2026-12-23T13:27:33.099Z",
   "notes": [
-    "Avance de pilas por cuadrilla: elige la cuadrilla al iniciar la jornada.",
-    "Cada pila queda asociada a la cuadrilla que la ejecutó."
+    "Firma en formularios más fácil: el trazo ya no se corta, Limpiar queda siempre visible y la firma se guarda sola al levantar el dedo",
+    "Cumplimiento de Prevención: se exigen los formularios desde que te los asignan y solo si tienes una obra activa"
   ]
 }
