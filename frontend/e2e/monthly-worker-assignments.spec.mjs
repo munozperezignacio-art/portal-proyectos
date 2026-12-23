@@ -32,6 +32,7 @@ test('editar marcaje conserva y guarda otras horas de forma independiente',async
 });
 test('las asignaciones muestran otras horas del día',async({page})=>{
   await page.goto('/e2e/fixtures/monthly-worker-assignments.html?allocations');
+  await page.getByRole('button',{name:'Detalle por día',exact:true}).click();
   await page.getByLabel('Período',{exact:true}).fill('2026-10');
   await page.getByLabel('Estado',{exact:true}).selectOption('Todas');
   await expect(page.getByText('Otras horas: 2.5 h (informativas)',{exact:true})).toBeVisible();
