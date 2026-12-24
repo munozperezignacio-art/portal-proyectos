@@ -22,7 +22,7 @@ async function database(){
  create table private.enex_pending_owned(id uuid,vehicle text,portal text,document text,occurred_local timestamp,amount_signed bigint,empresa text,owner_id uuid);
  `);
  await db.exec(sql('20261117180000_enex_stations.sql'));
- await db.exec(sql('20261223220000_enex_email_alerts.sql'));
+ await db.exec(sql('20261224121057_enex_email_alerts.sql'));
  await db.query('insert into usuarios values ($1,$2,$3)',['EMINSG','imunozp@eminsg.cl',uid]);
  await db.query("select set_config('test.uid',$1,false)",[uid]);
  return db;

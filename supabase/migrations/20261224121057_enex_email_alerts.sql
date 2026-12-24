@@ -3,7 +3,6 @@
 -- marcado como 'email_alert' hasta que el mismo movimiento llega desde el portal,
 -- que completa la guía, los segundos de la hora y la estación.
 -- No modifica movimientos, asignaciones ni facturas existentes.
-begin;
 
 alter table public.enex_movements alter column document drop not null;
 alter table public.enex_movements drop constraint enex_movements_import_source_check;
@@ -44,7 +43,9 @@ create function private.enex_adopt_alert(p_company text,p_portal text,p_document
 returns uuid language plpgsql security definer set search_path='' as $$
 declare adopted uuid;
 begin
- if current_user not in ('postgres','service_role') and private.enex_allowed(p_company,'importar') is not true then
+ -- Dentro de SECURITY DEFINER current_user es el dueño, así que se decide por la sesión:
+ -- el servidor no tiene usuario; un usuario de la plataforma necesita permiso de importar.
+ if auth.uid() is not null and private.enex_allowed(p_company,'importar') is not true then
   raise exception 'Not authorized';
  end if;
  if p_document is null or p_document !~ '^[0-9]{1,30}$' then raise exception 'Invalid movement'; end if;
@@ -232,5 +233,3 @@ begin
  insert into public.enex_import_receipts(empresa,received,inserted,repeated) values(p_company,jsonb_array_length(p_rows),added,repeated);
  return jsonb_build_object('inserted',added,'repeated',repeated,'received',jsonb_array_length(p_rows));
 end;$function$;
-
-commit;
