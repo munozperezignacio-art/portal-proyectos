@@ -60,11 +60,11 @@ test('las vistas entregan remuneraciones sólo a quien las ve en pantalla', asyn
   await db.close();
 });
 
-test('el paso pendiente cierra las columnas en la tabla sin romper lo demás', async () => {
+test('el segundo paso cierra las columnas en la tabla sin romper lo demás', async () => {
   const db = await database();
   await setActor(db, { perms: { 'obras.personal.ver': true, 'obras.sueldos.ver': false } });
-  assert.equal(Number((await asUser(db, 'select sueldo_base from public.maestro_personal where id=1')).rows[0].sueldo_base), 900000, 'hoy la tabla lo entrega');
-  await db.exec(await read('pendientes/ocultar_remuneraciones_columna.sql'));
+  assert.equal(Number((await asUser(db, 'select sueldo_base from public.maestro_personal where id=1')).rows[0].sueldo_base), 900000, 'antes del segundo paso la tabla lo entrega');
+  await db.exec(await read('migrations/20261224131632_ocultar_remuneraciones_columna.sql'));
   const denied = promise => assert.rejects(promise, error => error.code === '42501');
   for (const column of RESERVED) await denied(asUser(db, `select ${column} from public.maestro_personal`));
   await denied(asUser(db, 'select * from public.maestro_personal'));
