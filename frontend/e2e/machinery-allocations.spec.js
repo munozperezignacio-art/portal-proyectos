@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 test('shared charge period validates dates and separates historical exceptions',async({page})=>{
  await page.goto('/e2e/fixtures/machinery-allocations.html');
  await page.locator('summary').filter({hasText:'Control de costos de maquinaria'}).click();
+ await page.getByRole('button',{name:'Por día',exact:true}).click();
  await page.locator('summary').filter({hasText:'Período de cargos de la obra'}).click();
  await page.getByLabel('Inicio de cargos',{exact:true}).fill('2026-10-22');
  await page.getByLabel('Cierre de cargos (último día)',{exact:true}).fill('2026-10-20');
@@ -20,6 +21,7 @@ test('shared charge period validates dates and separates historical exceptions',
 test('selected equipment scrolls to approval and can be excluded without selecting parts',async({page})=>{
  await page.goto('/e2e/fixtures/machinery-allocations.html');
  await page.locator('summary').filter({hasText:'Control de costos de maquinaria'}).click();
+ await page.getByRole('button',{name:'Por día',exact:true}).click();
  await page.getByLabel('Seleccionar Excavadora EX-01 2026-10-21',{exact:true}).check();
  await page.getByRole('button',{name:'Distribuir seleccionados (1)',exact:true}).click();
  const editor=page.getByRole('region',{name:'Editar distribución de maquinaria'});
@@ -37,6 +39,7 @@ test('selected equipment scrolls to approval and can be excluded without selecti
 test('approve equipment by day, budget weights, refresh and audited editing',async({page})=>{
  await page.goto('/e2e/fixtures/machinery-allocations.html');
  await page.locator('summary').filter({hasText:'Control de costos de maquinaria'}).click();
+ await page.getByRole('button',{name:'Por día',exact:true}).click();
  await page.getByLabel('Seleccionar todos Pendiente 2026-10-21',{exact:true}).check();
  await page.getByRole('button',{name:'Distribuir seleccionados (2)',exact:true}).click();
  await page.getByRole('button',{name:'Seleccionar todas las partidas y ponderar'}).click();
@@ -60,6 +63,9 @@ test('approve equipment by day, budget weights, refresh and audited editing',asy
 test('unauthorized roles cannot select or approve equipment',async({page})=>{
  await page.goto('/e2e/fixtures/machinery-allocations.html?readonly');
  await page.locator('summary').filter({hasText:'Control de costos de maquinaria'}).click();
+ await expect(page.getByRole('button',{name:'Ver días Excavadora EX-01',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Por equipo',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'Por día',exact:true}).click();
  await expect(page.getByRole('checkbox')).toHaveCount(0);
  await page.getByRole('button',{name:/^Ver detalle Excavadora/}).click();
  await expect(page.getByRole('region',{name:'Detalle del cargo'})).toBeVisible();

@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 test('daily selection separates states and weights a batch without duplicate charges',async({page})=>{
  await page.goto('/e2e/fixtures/work-personnel-allocations.html');
+ await page.getByRole('button',{name:'Por día',exact:true}).click();
  await page.evaluate(()=>window.rows.push({...window.rows[0],id:'D-3',trabajador:'Pedro Prueba',monto_real:50000}));
  await page.getByRole('button',{name:'Actualizar',exact:true}).click();
  const pending=page.getByRole('region',{name:'Pendientes',exact:true});
@@ -25,6 +26,7 @@ test('daily selection separates states and weights a batch without duplicate cha
 });
 test('pending approval, budget weights, preserved errors and audit history',async({page})=>{
  await page.goto('/e2e/fixtures/work-personnel-allocations.html');
+ await page.getByRole('button',{name:'Por día',exact:true}).click();
  await page.getByRole('button',{name:'Ver detalle Ana Prueba 2026-10-21',exact:true}).click();
  await page.getByRole('button',{name:'Revisar y aprobar'}).click();
  await page.getByLabel('Pilas',{exact:true}).check();await page.getByLabel('Logística',{exact:true}).check();
@@ -48,6 +50,7 @@ test('pending approval, budget weights, preserved errors and audit history',asyn
 });
 test('read only roles see automatic history but cannot edit or approve',async({page})=>{
  await page.goto('/e2e/fixtures/work-personnel-allocations.html?readonly');
+ await page.getByRole('button',{name:'Por día',exact:true}).click();
  await expect(page.getByText('Luis Prueba')).toHaveCount(0);
  await expect(page.getByRole('checkbox')).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Repartir Ana Prueba 2026-10-21',exact:true})).toHaveCount(0);
@@ -62,6 +65,7 @@ test('read only roles see automatic history but cannot edit or approve',async({p
 });
 test('pending charges show money totals, filter by cause and batch across days',async({page})=>{
  await page.goto('/e2e/fixtures/work-personnel-allocations.html');
+ await page.getByRole('button',{name:'Por día',exact:true}).click();
  await page.evaluate(()=>window.rows.push(
   {...window.rows[0],id:'D-3',trabajador:'Pedro Prueba',fecha:'2026-10-20',monto_real:50000},
   {...window.rows[0],id:'D-4',trabajador:'Rosa Prueba',fecha:'2026-10-20',monto_real:30000,estado_imputacion_partidas:'Partida del reporte sin vínculo único con las partidas de la obra'}));
@@ -87,5 +91,32 @@ test('pending charges show money totals, filter by cause and batch across days',
  const byPart=page.getByRole('region',{name:'Costo por partida'});
  await expect(byPart).toContainText('Pilas');
  await expect(byPart).toContainText('Sin partida todavía');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+test('pending charges group by person with a day strip and one batch per person',async({page})=>{
+ await page.goto('/e2e/fixtures/work-personnel-allocations.html');
+ await page.evaluate(()=>window.rows.push(
+  {...window.rows[0],id:'D-3',fecha:'2026-10-20',monto_real:50000},
+  {...window.rows[0],id:'D-4',trabajador:'Rosa Prueba',fecha:'2026-10-20',monto_real:30000}));
+ await page.getByRole('button',{name:'Actualizar',exact:true}).click();
+ const pending=page.getByRole('region',{name:'Pendientes',exact:true});
+ await expect(pending.getByText('Ana Prueba',{exact:true})).toHaveCount(1);
+ await expect(pending.getByText('2 días · Sin reporte de avance')).toBeVisible();
+ await expect(pending.getByText('$150.000',{exact:true}).last()).toBeVisible();
+ await expect(pending.getByText('Martes, 20 de octubre')).toHaveCount(0);
+ await page.getByRole('button',{name:'Ver días Ana Prueba',exact:true}).click();
+ await expect(pending.getByRole('button',{name:'Ver detalle Ana Prueba 2026-10-20',exact:true})).toBeVisible();
+ await page.getByLabel('Seleccionar todos Pendiente Rosa Prueba',{exact:true}).check();
+ await expect(page.getByText('1 cargo seleccionado · $30.000')).toBeVisible();
+ await page.getByRole('button',{name:'Quitar selección'}).click();
+ await page.getByRole('button',{name:'Repartir 2 cargos de Ana Prueba',exact:true}).click();
+ await expect(page.getByText(/Distribución para 1 trabajador en 2 días · \$150\.000/)).toBeVisible();
+ await page.getByRole('button',{name:'Seleccionar todas las partidas y ponderar'}).click();
+ await page.getByLabel('Motivo de la aprobación o edición').fill('Días de Ana revisados');
+ await page.getByRole('button',{name:'Aprobar distribución',exact:true}).click();
+ await expect(page.getByRole('status')).toContainText('Distribución guardada');
+ expect((await page.evaluate(()=>window.calls)).map(c=>c.p_cargo).sort()).toEqual(['D-1','D-3']);
+ await expect(pending.getByText('Ana Prueba',{exact:true})).toHaveCount(0);
+ await expect(pending.getByText('Rosa Prueba',{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

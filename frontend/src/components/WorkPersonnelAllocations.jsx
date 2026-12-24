@@ -9,6 +9,9 @@ const dayTitle=d=>{const t=new Date(`${d}T12:00:00Z`).toLocaleDateString('es-CL'
 const count=(n,one,many)=>`${n} ${n===1?one:many}`;
 const capital=text=>text.charAt(0).toUpperCase()+text.slice(1);
 const sum=list=>list.reduce((s,r)=>s+(Number(r.monto_real)||0),0);
+const addDays=(d,n)=>{const t=new Date(`${d}T12:00:00Z`);t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10);};
+const weekend=d=>[0,6].includes(new Date(`${d}T12:00:00Z`).getUTCDay());
+const shortDay=d=>new Date(`${d}T12:00:00Z`).toLocaleDateString('es-CL',{timeZone:'UTC',day:'numeric',month:'short'});
 const hints=[[/sin reporte de avance/i,'Ese día no se registró avance en la obra. Elige las partidas donde se trabajó.'],[/cuadrilla/i,'No integra la cuadrilla que reportó avance ese día.'],[/sin vínculo/i,'La partida del reporte no calza con una sola partida de la obra.'],[/aprobación/i,'Falta indicar en qué partidas trabajó.']];
 const hint=name=>hints.find(([pattern])=>pattern.test(name))?.[1]||'';
 const shares=r=>(r.obra_liquidaciones_partidas||[]).map(p=>({id:p.partida_id,name:p.partida,amount:Number(p.monto_imputado ?? Number(p.factor)*Number(r.monto_real))||0,pct:Number(p.factor ?? Number(p.monto_imputado)/Number(r.monto_real))*100||0,criterio:p.criterio}));
@@ -22,7 +25,7 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
  const [workers,setWorkers]=useState([]),[batch,setBatch]=useState([]);
  const [period,setPeriod]=useState({}),[periodFrom,setPeriodFrom]=useState(''),[periodUntil,setPeriodUntil]=useState(''),[periodReason,setPeriodReason]=useState('');
  const [action,setAction]=useState('distribute'),[focusRequest,setFocusRequest]=useState(0);
- const [cause,setCause]=useState(null),[partSearch,setPartSearch]=useState(''),[tab,setTab]=useState('pendientes'),[origin,setOrigin]=useState('Todos'),[detail,setDetail]=useState(null);
+ const [cause,setCause]=useState(null),[partSearch,setPartSearch]=useState(''),[tab,setTab]=useState('pendientes'),[origin,setOrigin]=useState('Todos'),[detail,setDetail]=useState(null),[group,setGroup]=useState('persona'),[open,setOpen]=useState([]);
  const editorRef=useRef(null);
  useEffect(()=>{if(!focusRequest)return;const frame=requestAnimationFrame(()=>{editorRef.current?.focus({preventScroll:true});});return()=>cancelAnimationFrame(frame);},[focusRequest]);
  const request=useRef(0),inFlight=useRef(false);
@@ -138,8 +141,49 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
    </li>;})}</ul>
   </div>;
  });
+ const renderPeople=(list,kind,allowed)=>{
+  if(!list.length)return null;
+  const dates=list.map(r=>r.fecha).sort(),last=dates.at(-1);
+  let first=dates[0]<addDays(last,-30)?addDays(last,-30):dates[0];if(first>addDays(last,-13))first=addDays(last,-13);
+  const strip=[];for(let d=first;d<=last;d=addDays(d,1))strip.push(d);
+  const people=[...new Set(list.map(r=>r.trabajador))].map(name=>({name,rows:list.filter(r=>r.trabajador===name).sort((a,b)=>b.fecha.localeCompare(a.fecha))})).sort((a,b)=>sum(b.rows)-sum(a.rows));
+  const cell={Pendiente:'bg-amber-400',Automática:'bg-emerald-300',Manual:'bg-indigo-300','Fuera de período':'bg-slate-300'};
+  return <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+    <span>{count(people.length,one,many)} · mayor monto primero · franja del {shortDay(first)} al {shortDay(last)}</span>
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1" aria-hidden="true">{[['bg-amber-400','Por repartir'],['bg-emerald-300','Repartido'],['bg-indigo-300','Editado a mano'],['bg-slate-200','Fin de semana']].map(([color,label])=><span key={label} className="flex items-center gap-1"><span className={`h-2.5 w-2.5 rounded-sm ${color}`}/>{label}</span>)}</span>
+   </div>
+   <ul className="divide-y divide-slate-100">{people.map(p=>{
+    const mine=filtered.filter(r=>r.trabajador===p.name),state=Object.fromEntries(mine.map(r=>[r.fecha,status(r)]));
+    const chosen=p.rows.filter(r=>workers.includes(r.id)),opened=open.includes(p.name);
+    const reasons=[...new Set(p.rows.map(statusLabel))],totals={};
+    p.rows.forEach(r=>shares(r).forEach(s=>{totals[s.name]=(totals[s.name]||0)+s.amount;}));
+    const top=Object.entries(totals).sort((a,b)=>b[1]-a[1]);
+    const note=kind==='Pendiente'?(reasons.length===1?capital(reasons[0]):`${reasons.length} causas`):top.length?top.slice(0,2).map(([name,value])=>`${name} ${Math.round(value/(sum(p.rows)||1)*100)}%`).join(' · ')+(top.length>2?` · +${top.length-2}`:''):badgeText[kind]||kind;
+    return <li key={p.name} className={chosen.length?'bg-indigo-50':''}>
+     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3">
+      {allowed&&<input type="checkbox" className="h-4 w-4 shrink-0" aria-label={`Seleccionar todos ${kind} ${p.name}`} disabled={saving} checked={chosen.length===p.rows.length} onChange={e=>setWorkers(old=>e.target.checked?[...new Set([...old,...p.rows.map(r=>r.id)])]:old.filter(id=>!p.rows.some(r=>r.id===id)))}/>}
+      <div className="min-w-0 flex-1 lg:w-48 lg:flex-none"><p className="break-words text-sm font-semibold text-slate-900">{p.name}</p><p className="break-words text-xs text-slate-500">{count(p.rows.length,'día','días')} · {note}</p></div>
+      <div className="order-last flex w-full gap-0.5 lg:order-none lg:w-auto lg:flex-1" aria-hidden="true">{strip.map(d=><span key={d} title={`${dayTitle(d)}${state[d]?` · ${badgeText[state[d]]}`:''}`} className={`h-5 min-w-0 flex-1 rounded-sm lg:max-w-[14px] ${cell[state[d]]||(weekend(d)?'bg-slate-200':'border border-slate-200 bg-white')}`}/>)}</div>
+      <span className="w-24 shrink-0 text-right text-sm font-bold tabular-nums">{money(sum(p.rows))}</span>
+      <div className="order-last flex w-full gap-2 lg:order-none lg:w-auto">
+       <button type="button" aria-label={`Ver días ${p.name}`} aria-expanded={opened} onClick={()=>setOpen(old=>opened?old.filter(name=>name!==p.name):[...old,p.name])} className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 lg:flex-none">{opened?'Ocultar días':'Ver días'}</button>
+       {allowed&&kind==='Pendiente'&&<button type="button" aria-label={`Repartir ${count(p.rows.length,'cargo','cargos')} de ${p.name}`} disabled={saving} onClick={()=>p.rows.length>1?beginBatch(p.rows):begin(p.rows[0])} className="flex-1 rounded-lg bg-indigo-900 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40 lg:flex-none">Repartir</button>}
+      </div>
+     </div>
+     {opened&&<ul className="divide-y divide-slate-100 border-t border-slate-100 bg-slate-50 pl-6">{p.rows.map(r=>{const parts=shares(r);return <li key={r.id} className="flex items-center gap-3 px-3 py-2">
+      {allowed&&<input type="checkbox" className="h-4 w-4 shrink-0" aria-label={`Seleccionar ${r.trabajador} ${r.fecha}`} disabled={saving} checked={workers.includes(r.id)} onChange={e=>setWorkers(old=>e.target.checked?[...old,r.id]:old.filter(id=>id!==r.id))}/>}
+      <button type="button" aria-label={`Ver detalle ${r.trabajador} ${r.fecha}`} onClick={()=>setDetail(r.id)} className="min-w-0 flex-1 text-left"><span className="block text-sm font-semibold text-slate-900">{dayTitle(r.fecha)}</span><span className="block break-words text-xs text-slate-500">{status(r)==='Pendiente'?capital(statusLabel(r)):parts.length?parts.map(s=>`${s.name} ${Math.round(s.pct)}%`).join(' · '):badgeText[status(r)]}</span></button>
+      <span className="shrink-0 text-sm font-bold tabular-nums">{r.monto_real==null?'Sin tarifa':money(r.monto_real)}</span>
+      {allowed&&kind==='Pendiente'&&<button type="button" aria-label={`Repartir ${r.trabajador} ${r.fecha}`} disabled={saving} onClick={()=>begin(r)} className="shrink-0 rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-xs font-bold text-indigo-900 disabled:opacity-40">Repartir</button>}
+     </li>;})}</ul>}
+    </li>;
+   })}</ul>
+  </div>;
+ };
+ const renderList=(list,kind,allowed)=>group==='dia'?renderDays(list,kind,allowed):renderPeople(list,kind,allowed);
  const selectionBar=chosenRows.length>0&&<div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-sm text-white shadow-xl">
-  <span className="min-w-0 flex-1 font-bold">{count(chosenRows.length,'cargo seleccionado','cargos seleccionados')} · {money(sum(chosenRows))}</span>
+  <span className="w-full font-bold sm:w-auto sm:min-w-0 sm:flex-1">{count(chosenRows.length,'cargo seleccionado','cargos seleccionados')} · {money(sum(chosenRows))}</span>
   <button type="button" disabled={saving} onClick={()=>beginBatch(chosenRows)} className="rounded-lg bg-white px-3 py-2 text-xs font-bold text-slate-900">Distribuir seleccionados ({chosenRows.length})</button>
   {machinery&&<button type="button" disabled={saving} onClick={()=>{beginBatch(chosenRows);setAction('exclude');}} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-bold text-rose-100">No cargar seleccionados a obra</button>}
   <button type="button" onClick={()=>setWorkers([])} className="rounded-lg px-2 py-2 text-xs underline">Quitar selección</button>
@@ -164,8 +208,9 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
   {!editing&&alertNode}{notice&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm">{notice}</p>}
   {machinery&&rows.some(r=>r.monto_real==null)&&<p className="rounded-lg bg-amber-50 p-3 text-sm">Hay equipos sin tarifa. Corrige sus tarifas antes de imputar; sus montos no están incluidos en el total.</p>}
   <div className="flex flex-wrap items-center gap-3 border-b border-slate-200">
-   <div role="tablist" aria-label="Vistas de imputaciones" className="flex min-w-0 flex-1 gap-1 overflow-x-auto">{tabs.map(([id,label,n])=><button key={id} type="button" role="tab" aria-selected={activeTab===id} onClick={()=>{setTab(id);setWorkers([]);}} className="-mb-px whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm font-bold text-slate-500 aria-selected:border-indigo-900 aria-selected:text-indigo-900">{label}{n!=null&&<span className={`ml-2 rounded-full px-2 py-0.5 text-[11px] tabular-nums ${id==='pendientes'&&n?'bg-amber-100 text-amber-900':'bg-slate-100 text-slate-600'}`}>{n}</span>}</button>)}</div>
-   {activeTab!=='partidas'&&<input type="search" aria-label={machinery?'Buscar equipo':'Buscar trabajador'} value={search} onChange={e=>setSearch(e.target.value)} className="mb-2 w-full rounded-lg border border-slate-300 bg-white p-2 text-xs sm:w-56" placeholder={machinery?'Buscar equipo…':'Buscar trabajador…'}/>}
+   <div role="tablist" aria-label="Vistas de imputaciones" className="flex min-w-0 basis-full gap-1 overflow-x-auto lg:flex-1 lg:basis-0">{tabs.map(([id,label,n])=><button key={id} type="button" role="tab" aria-selected={activeTab===id} onClick={()=>{setTab(id);setWorkers([]);}} className="-mb-px whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm font-bold text-slate-500 aria-selected:border-indigo-900 aria-selected:text-indigo-900">{label}{n!=null&&<span className={`ml-2 rounded-full px-2 py-0.5 text-[11px] tabular-nums ${id==='pendientes'&&n?'bg-amber-100 text-amber-900':'bg-slate-100 text-slate-600'}`}>{n}</span>}</button>)}</div>
+   {activeTab!=='partidas'&&<div role="group" aria-label="Agrupar por" className="mb-2 flex overflow-hidden rounded-lg border border-slate-300 text-xs font-bold">{[['persona',machinery?'Por equipo':'Por persona'],['dia','Por día']].map(([id,label])=><button key={id} type="button" aria-pressed={group===id} onClick={()=>setGroup(id)} className="bg-white px-3 py-2 text-slate-600 aria-pressed:bg-indigo-900 aria-pressed:text-white">{label}</button>)}</div>}
+   {activeTab!=='partidas'&&<input type="search" aria-label={machinery?'Buscar equipo':'Buscar trabajador'} value={search} onChange={e=>setSearch(e.target.value)} className="mb-2 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white p-2 text-xs lg:w-56 lg:flex-none" placeholder={machinery?'Buscar equipo…':'Buscar trabajador…'}/>}
   </div>
   {busy?<p role="status">Cargando imputaciones…</p>:<>
    {activeTab==='pendientes'&&(pendingRows.length?<section aria-label="Pendientes" className="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
@@ -182,11 +227,11 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
      </div>)}
      {activeCause&&<button type="button" onClick={()=>setCause(null)} className="shrink-0 self-start text-xs font-bold text-indigo-900 underline">Ver todas las causas</button>}
     </div>
-    <div className="min-w-0 space-y-3">{renderDays(shownPending,'Pendiente',canApprove)}{selectionBar}</div>
+    <div className="min-w-0 space-y-3">{renderList(shownPending,'Pendiente',canApprove)}{selectionBar}</div>
    </section>:<div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center"><p className="text-sm font-bold text-emerald-900">{search?'Ningún pendiente coincide con la búsqueda.':'Nada por repartir en este rango.'}</p>{!search&&<p className="mt-1 text-xs text-emerald-800">Todo el costo del rango ya tiene partida.</p>}</div>)}
    {activeTab==='repartidos'&&<section aria-label="Repartidos" className="space-y-3">
     <div className="flex flex-wrap gap-2" role="group" aria-label="Origen del reparto">{[['Todos',distributed],['Automática',autoRows],['Manual',manualRows]].map(([id,list])=><button key={id} type="button" aria-pressed={origin===id} onClick={()=>{setOrigin(id);setWorkers([]);}} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold aria-pressed:border-indigo-900 aria-pressed:bg-indigo-900 aria-pressed:text-white">{id==='Todos'?'Todos':badgeText[id]} · {list.length}</button>)}</div>
-    {shownDistributed.length?renderDays(shownDistributed,'Repartido',canEdit):<p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm">No hay cargos repartidos para este rango y filtro.</p>}{selectionBar}
+    {shownDistributed.length?renderList(shownDistributed,'Repartido',canEdit):<p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm">No hay cargos repartidos para este rango y filtro.</p>}{selectionBar}
    </section>}
    {activeTab==='partidas'&&<section aria-label="Costo por partida" className="rounded-2xl border border-slate-200 bg-white p-4">
     <p className="text-xs text-slate-600">Cuánto del costo del rango llegó a cada partida.</p>
@@ -194,7 +239,7 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
      {pendingRows.length>0&&<li><div className="flex items-baseline justify-between gap-3 text-sm"><span className="font-semibold text-amber-900">Sin partida todavía</span><span className="shrink-0 font-bold tabular-nums">{money(sum(pendingRows))} <span className="font-normal text-slate-500">· {100-progress}%</span></span></div><div className="mt-1 h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-amber-400" style={{width:`${sum(pendingRows)/maxPart*100}%`}}/></div><button type="button" onClick={()=>setTab('pendientes')} className="mt-1 text-[11px] font-bold text-indigo-900 underline">Ver los {pendingRows.length} por repartir</button></li>}
      {!byPart.length&&!pendingRows.length&&<li className="text-sm">No hay cargos en este rango.</li>}</ul>
    </section>}
-   {activeTab==='historial'&&<section aria-label="Fuera de período" className="space-y-3"><p className="text-xs text-slate-600">Cargos anteriores o posteriores al período de cargos de la obra. Se conservan como historial y no requieren revisión.</p>{renderDays(outsideRows,'Fuera de período',false)}</section>}
+   {activeTab==='historial'&&<section aria-label="Fuera de período" className="space-y-3"><p className="text-xs text-slate-600">Cargos anteriores o posteriores al período de cargos de la obra. Se conservan como historial y no requieren revisión.</p>{renderList(outsideRows,'Fuera de período',false)}</section>}
   </>}
   <p className="text-xs text-slate-500">Solo Administrador de Empresa y Administrador de Contratos pueden editar o aprobar.</p>
   <details className="rounded-xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer text-sm font-bold">Período de cargos de la obra · Personal y maquinaria · {period.desde||'Sin inicio definido'} → {period.hasta||'Sin cierre definido'}</summary><p className="my-3 text-xs">Fechas inclusivas, compartidas por ambos módulos. Desde el día siguiente al cierre no se generan cargos automáticos de maquinaria ni nuevos cargos automáticos de personal para esta obra. El historial, los reportes reales, las confirmaciones y las nóminas existentes no se borran: fuera del período se muestran separados, sin pendientes de revisión. No modifica contratos de arriendo ni remuneraciones. Dejar una fecha vacía elimina ese límite.</p><fieldset disabled={saving||!permissions.editar||!permissions.aprobar} className="flex flex-wrap items-end gap-3 text-xs"><label>Inicio de cargos<input type="date" value={periodFrom} onChange={e=>setPeriodFrom(e.target.value)} className="block rounded-lg border p-2"/></label><label>Cierre de cargos (último día)<input type="date" value={periodUntil} onChange={e=>setPeriodUntil(e.target.value)} className="block rounded-lg border p-2"/></label><label>Motivo del cambio de período<input maxLength={1000} value={periodReason} onChange={e=>setPeriodReason(e.target.value)} className="block rounded-lg border p-2"/></label><button type="button" onClick={savePeriod} className="rounded-lg bg-indigo-900 px-3 py-2 text-white">Guardar período de cargos</button></fieldset>{period.historial?.length>0&&<details className="mt-3"><summary>Historial de períodos</summary>{period.historial.map((h,i)=><p key={i} className="mt-2 text-xs">{new Date(h.fecha).toLocaleString('es-CL')} · {h.desde||'Sin inicio'} → {h.hasta||'Sin cierre'} · {h.motivo}</p>)}</details>}</details>
@@ -208,7 +253,7 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
     </div>
     <fieldset disabled={saving} className="flex min-h-0 flex-1 flex-col">
      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
-      {batch.length>0&&<p className="rounded-lg bg-indigo-50 p-3 text-xs">Distribución para {count(batch.length,one,many)} {batchDays>1?`en ${batchDays} días`:`del ${editing.fecha}`} · {money(sum(batch))}. Se aplica el mismo porcentaje a cada costo individual.</p>}
+      {batch.length>0&&<p className="rounded-lg bg-indigo-50 p-3 text-xs">Distribución para {count(new Set(batch.map(r=>r.trabajador)).size,one,many)} {batchDays>1?`en ${batchDays} días`:`del ${editing.fecha}`} · {money(sum(batch))}. Se aplica el mismo porcentaje a cada costo individual.</p>}
       {machinery&&<div className="flex flex-wrap gap-2"><button type="button" aria-pressed={action==='distribute'} onClick={()=>setAction('distribute')} className="rounded-lg border px-3 py-2 text-sm aria-pressed:border-indigo-900 aria-pressed:bg-indigo-900 aria-pressed:text-white">Distribuir a partidas</button><button type="button" aria-pressed={action==='exclude'} onClick={()=>setAction('exclude')} className="rounded-lg border border-rose-300 px-3 py-2 text-sm text-rose-900 aria-pressed:bg-rose-700 aria-pressed:text-white">No cargar a obra</button></div>}
       {action==='exclude'&&<p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-900">Se excluirán del costo de esta obra únicamente los equipos y fechas seleccionados. No se eliminan reportes ni tarifas, ni se detienen cargos de otros días. Revisa el motivo y confirma.</p>}
       {action!=='exclude'&&<>
