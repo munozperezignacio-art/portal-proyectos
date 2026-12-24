@@ -26,7 +26,7 @@ test('Only operational records contains the form editor; Prevention filters its 
  const prevention=screen.split('\n').find(l=>l.includes("tab==='prevencion'&&"));
  assert.ok(prevention.includes('WorkPrevention'));assert.ok(!prevention.includes('OfflineWorkForms'));
  const list=read('components/OfflineWorkForms.tsx');assert.ok(!list.includes('formSection'));
- assert.match(read('components/WorkPrevention.tsx'),/\.eq\('prevencion_formularios.categoria','prevencion'\)/);
+ assert.match(read('components/WorkPrevention.tsx'),/\.in\('prevencion_formularios.categoria',\['prevencion','general'\]\)/);
  const sync=read('components/OfflineFormSync.tsx');assert.ok(!sync.includes('setInterval'));
  assert.ok(sync.includes('NetInfo.addEventListener'));assert.ok(sync.includes("AppState.addEventListener"));
 });

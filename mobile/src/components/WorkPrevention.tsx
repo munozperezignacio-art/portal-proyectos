@@ -12,7 +12,7 @@ export function WorkPrevention({profile,workName}:{profile:Profile;workName:stri
  const allowed=can(profile,'obras.prevencion.ver')&&canAccessWork(profile,workName);
  const load=useCallback(async(start=0)=>{setLoading(true);setError('');try{
   if(!allowed)throw new Error('No tienes permiso para consultar Prevención de esta obra.');
-  const page=async()=>{const result=await supabase.from('prevencion_respuestas').select('id,formulario_id,proyecto_nombre,inspector,created_at,prevencion_formularios!inner(titulo,categoria,empresa)').eq('prevencion_formularios.empresa',profile.empresa).eq('prevencion_formularios.categoria','prevencion').eq('proyecto_nombre',workName).order('created_at',{ascending:false}).order('id',{ascending:false}).range(start,start+49);if(result.error)throw result.error;return (result.data||[]) as Row[];};
+  const page=async()=>{const result=await supabase.from('prevencion_respuestas').select('id,formulario_id,proyecto_nombre,inspector,created_at,prevencion_formularios!inner(titulo,categoria,empresa)').eq('prevencion_formularios.empresa',profile.empresa).in('prevencion_formularios.categoria',['prevencion','general']).eq('proyecto_nombre',workName).order('created_at',{ascending:false}).order('id',{ascending:false}).range(start,start+49);if(result.error)throw result.error;return (result.data||[]) as Row[];};
   // La primera página queda guardada en el teléfono para consultarla sin señal.
   const copy=start?{value:await page(),offline:false,savedAt:null}:await cachedLoad(profile,`prevencion-obra:${workName}`,page);
   setOffline(copy.offline?`Sin conexión. Registros guardados el ${savedAtLabel(copy.savedAt)}; el detalle de cada uno requiere conexión.`:'');

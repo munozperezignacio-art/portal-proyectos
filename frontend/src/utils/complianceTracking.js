@@ -1,8 +1,7 @@
 // Seguimiento mensual del cumplimiento de prevención: qué se exigía en el mes y qué se cumplió.
-import { COMPLIANCE_HOLIDAYS, activeWorkNames, complianceDay, complianceHasWork, complianceInForce, compliancePaused, complianceWorkday } from './myCompliance.js';
+import { COMPLIANCE_HOLIDAYS, activeWorkNames, complianceDay, complianceHasWork, complianceInForce, compliancePaused, complianceWorkday, samePerson } from './myCompliance.js';
 
 const pad = value => String(value).padStart(2, '0');
-const sameText = (left, right) => String(left || '').trim().toLowerCase() === String(right || '').trim().toLowerCase();
 const limitOf = assignment => String(assignment?.hora_limite || '17:00').slice(0, 5);
 const dateOf = day => new Date(`${day}T12:00:00`);
 export const NO_WORK = 'Sin obra registrada';
@@ -19,7 +18,7 @@ function doneDays(assignment, logs, responses) {
   const days = new Set();
   for (const log of logs || []) if (Number(log.asignacion_id) === Number(assignment.id) && log.estado === 'Cumple' && log.fecha_cumplimiento) days.add(log.fecha_cumplimiento);
   if (assignment.formulario_id != null) for (const row of responses || []) {
-    if (Number(row.formulario_id) === Number(assignment.formulario_id) && sameText(row.inspector, assignment.trabajador_nombre) && row.created_at) days.add(complianceDay(new Date(row.created_at)));
+    if (Number(row.formulario_id) === Number(assignment.formulario_id) && samePerson(row.inspector, assignment.trabajador_nombre) && row.created_at) days.add(complianceDay(new Date(row.created_at)));
   }
   return [...days].sort();
 }

@@ -65,3 +65,76 @@ test('no registra sin sesión, con otra persona, otro formulario, otra empresa o
   assert.equal(await mark(db, { assignmentId: 'abc' }), false);
   assert.equal(db.writes.length, 0);
 });
+
+// Enviado por el QR de la obra: la persona firma con su ficha de personal, no con su usuario.
+import { actorUserIds, markActorCompliance } from '../../supabase/functions/_shared/complianceMark.mjs';
+import { samePerson } from '../../supabase/functions/_shared/complianceWorks.mjs';
+import { samePerson as samePersonWeb, complianceStatus } from '../src/utils/myCompliance.js';
+import { samePerson as samePersonApp } from '../../mobile/src/lib/compliance.mjs';
+
+test('reconoce a la misma persona con el nombre del usuario y el de la ficha de personal', () => {
+  for (const same of [samePerson, samePersonWeb, samePersonApp]) {
+    assert.equal(same('Luis Gonzalez', 'GONZALEZ SUAZO LUIS EDUARDO'), true);
+    assert.equal(same('GONZÁLEZ SUAZO LUIS EDUARDO', 'luis gonzalez'), true);
+    assert.equal(same('Luis Gonzalez', 'Luis Gonzalez'), true);
+    assert.equal(same('Luis Gonzalez', 'GONZALEZ SUAZO PEDRO'), false);
+    assert.equal(same('Luis', 'GONZALEZ SUAZO LUIS EDUARDO'), false);
+    assert.equal(same('', ''), false);
+    assert.equal(same('Ana Soto', 'ANA SOTOMAYOR'), false);
+  }
+});
+
+test('el formulario enviado con el nombre de la ficha de personal deja el cumplimiento completado', () => {
+  const assignment = { id: 11, formulario_id: 9, frecuencia: 'Diario', hora_limite: '09:00', trabajador_nombre: 'Luis Gonzalez', created_at: '2026-10-28T19:05:02Z' };
+  const at = new Date(2026, 11, 22, 16, 0);
+  const sent = [{ formulario_id: 9, inspector: 'GONZALEZ SUAZO LUIS EDUARDO', created_at: new Date(2026, 11, 22, 15, 21).toISOString() }];
+  assert.equal(complianceStatus(assignment, [], sent, at), 'completado');
+  assert.equal(complianceStatus(assignment, [], [{ ...sent[0], inspector: 'OTRA PERSONA DISTINTA' }], at), 'atrasado');
+});
+
+const users = [{ id: 23, nombre: 'Luis Gonzalez', trabajador_rut: null }, { id: 40, nombre: 'Ana Soto', trabajador_rut: '11.111.111-1' }];
+const staff = [{ nombre: 'GONZALEZ SUAZO LUIS EDUARDO', rut: '18.979.113-5' }, { nombre: 'SOTO PEREZ ANA', rut: '11111111-1' }];
+
+test('ubica al usuario de quien se identificó con su RUT', () => {
+  assert.deepEqual(actorUserIds({ userId: 23 }, users, staff), [23]);
+  assert.deepEqual(actorUserIds({ rut: '18979113-5', nombre: 'GONZALEZ SUAZO LUIS EDUARDO' }, users, staff), [23]);
+  // Con RUT en el usuario manda el RUT, aunque el nombre esté escrito distinto.
+  assert.deepEqual(actorUserIds({ rut: '11.111.111-1', nombre: 'A. SOTO' }, users, staff), [40]);
+  assert.deepEqual(actorUserIds({ rut: '22.222.222-2', nombre: 'SOTO PEREZ ANA' }, users, staff), []);
+  // Dos fichas calzan con el mismo usuario: no se adivina.
+  assert.deepEqual(actorUserIds({ rut: '18979113-5', nombre: 'GONZALEZ SUAZO LUIS EDUARDO' }, users, [...staff, { nombre: 'GONZALEZ LUIS ALBERTO', rut: '9-9' }]), []);
+  // La única ficha que calza es de otro RUT.
+  assert.deepEqual(actorUserIds({ rut: '5.555.555-5', nombre: 'GONZALEZ LUIS' }, users, staff), []);
+  assert.deepEqual(actorUserIds({}, users, staff), []);
+});
+
+function actorDb({ assignments = [{ id: 11, usuario_id: 23 }, { id: 30, usuario_id: 40 }], existing = [] } = {}) {
+  const writes = [];
+  const rows = { prevencion_cumplimiento_asignaciones: assignments, usuarios: users, maestro_personal: staff, prevencion_cumplimiento_registros: existing };
+  return { writes, from(table) {
+    const query = { select() { return this; }, eq() { return this; }, in() { return this; },
+      limit() { return Promise.resolve({ data: rows[table] }); },
+      then(resolve) { return Promise.resolve({ data: rows[table] }).then(resolve); },
+      insert(payload) { writes.push({ table, payload }); return Promise.resolve({ error: null }); } };
+    return query;
+  } };
+}
+
+test('el envío por el QR de la obra registra el cumplimiento solo de la persona que lo envió', async () => {
+  const db = actorDb();
+  const marked = await markActorCompliance(db, { form, actor: { rut: '18.979.113-5', nombre: 'GONZALEZ SUAZO LUIS EDUARDO' }, responseId: 167, now });
+  assert.equal(marked, 1);
+  assert.equal(db.writes.length, 1);
+  assert.deepEqual({ ...db.writes[0].payload, observaciones: undefined }, { empresa: 'PRUEBA', asignacion_id: 11, fecha_cumplimiento: '2026-12-21', estado: 'Cumple', observaciones: undefined, verificado_por: 'GONZALEZ SUAZO LUIS EDUARDO' });
+  assert.match(db.writes[0].payload.observaciones, /167/);
+});
+
+test('no duplica ni pisa un registro del mismo día, y no registra a quien no tiene el formulario asignado', async () => {
+  const already = actorDb({ existing: [{ id: 1, estado: 'No cumple' }] });
+  assert.equal(await markActorCompliance(already, { form, actor: { userId: 23 }, responseId: 1, now }), 0);
+  assert.equal(already.writes.length, 0);
+  const other = actorDb();
+  assert.equal(await markActorCompliance(other, { form, actor: { userId: 99 }, responseId: 1, now }), 0);
+  assert.equal(await markActorCompliance(actorDb({ assignments: [] }), { form, actor: { userId: 23 }, responseId: 1, now }), 0);
+  assert.equal(other.writes.length, 0);
+});
