@@ -9,7 +9,7 @@ import ProcedimientosPts from './ProcedimientosPts';
 import ComplianceAssignmentPanel from './ComplianceAssignmentPanel';
 import ComplianceMonthlyTracking from './ComplianceMonthlyTracking';
 import { weekCompliance } from '../utils/complianceTracking';
-import { COMPLIANCE_LABELS, complianceDay, complianceStatus, samePerson } from '../utils/myCompliance';
+import { COMPLIANCE_LABELS, complianceDay, complianceStatus, complianceWorkday, samePerson } from '../utils/myCompliance';
 import { loadAssigneeWorks } from '../utils/myComplianceData';
 import PreventionResponseAnswers from './PreventionResponseAnswers';
 import { sendSystemEmail } from '../utils/emailService';
@@ -752,10 +752,8 @@ export default function Prevencion({ user, onBack, companyBranding }) {
     return `${yyyy}-${mm}-${dd}`;
   };
 
-  const isDailyMandatoryDate = (date) => {
-    const day = date.getDay();
-    return day >= 1 && day <= 5;
-  };
+  // Lunes a viernes que no sea feriado: misma regla que usa el cálculo de atrasos y los avisos.
+  const isDailyMandatoryDate = (date) => complianceWorkday(date);
 
   const getAssignedForm = (assignment) => formularios.find((form) =>
     assignment.formulario_id

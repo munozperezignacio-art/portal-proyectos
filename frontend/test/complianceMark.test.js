@@ -138,3 +138,18 @@ test('no duplica ni pisa un registro del mismo día, y no registra a quien no ti
   assert.equal(await markActorCompliance(actorDb({ assignments: [] }), { form, actor: { userId: 23 }, responseId: 1, now }), 0);
   assert.equal(other.writes.length, 0);
 });
+
+test('los avisos del servidor conocen los mismos feriados que la web y la app', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const server = read('../../supabase/functions/detectar-reportes-pendientes/allocations.ts');
+  const web = await import('../src/utils/myCompliance.js');
+  const app = await import('../../mobile/src/lib/compliance.mjs');
+  assert.deepEqual(app.COMPLIANCE_HOLIDAYS, web.COMPLIANCE_HOLIDAYS);
+  for (const day of web.COMPLIANCE_HOLIDAYS) assert.ok(server.includes(`'${day}'`), `falta ${day} en el servidor`);
+  // El viernes 25-12-2026 no es día obligatorio para un diario.
+  assert.equal(web.complianceWorkday(new Date(2026, 11, 25)), false);
+  assert.equal(web.complianceWorkday(new Date(2026, 11, 24)), true);
+  // La grilla semanal usa esa misma regla para marcar "Opcional".
+  assert.match(read('../src/components/Prevencion.jsx'), /isDailyMandatoryDate = \(date\) => complianceWorkday\(date\)/);
+});
