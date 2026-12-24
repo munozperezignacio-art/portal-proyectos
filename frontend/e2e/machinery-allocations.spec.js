@@ -12,9 +12,9 @@ test('shared charge period validates dates and separates historical exceptions',
  await page.getByRole('button',{name:'Guardar período de cargos',exact:true}).click();
  await expect(page.getByRole('status')).toContainText('Período de cargos actualizado');
  await expect(page.getByRole('region',{name:'Pendientes',exact:true})).toHaveCount(0);
- await expect(page.locator('summary').filter({hasText:'2026-10-21 · Excavadora'})).not.toBeVisible();
+ await expect(page.locator('summary').filter({hasText:'Excavadora'})).not.toBeVisible();
  await page.locator('summary').filter({hasText:'Ver historial fuera del período'}).click();
- await expect(page.locator('summary').filter({hasText:'2026-10-21 · Excavadora'})).toBeVisible();
+ await expect(page.locator('summary').filter({hasText:'Excavadora'})).toBeVisible();
  expect(await page.evaluate(()=>window.period.hasta)).toBe('2026-10-20');
 });
 test('selected equipment scrolls to approval and can be excluded without selecting parts',async({page})=>{
@@ -46,9 +46,9 @@ test('approve equipment by day, budget weights, refresh and audited editing',asy
  await expect(page.getByText('Imputado Pilas: 228',{exact:true})).toBeVisible();
  await expect(page.getByText('Costo total: 304',{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>window.calls.length)).toBe(2);
- await expect(page.locator('summary').filter({hasText:'2026-10-21 · Excavadora'})).not.toBeVisible();
+ await expect(page.locator('summary').filter({hasText:'Excavadora'})).not.toBeVisible();
  await page.locator('summary').filter({hasText:'Ver editadas y aprobadas'}).click();
- await page.locator('summary').filter({hasText:'2026-10-21 · Excavadora'}).click();
+ await page.locator('summary').filter({hasText:'Excavadora'}).click();
  await page.getByRole('button',{name:'Editar imputación'}).click();
  await page.getByLabel('Porcentaje Pilas').fill('50');await page.getByLabel('Porcentaje Logística').fill('50');
  await page.getByLabel('Motivo de la aprobación o edición').fill('Corrección revisada de equipos');
@@ -61,6 +61,6 @@ test('unauthorized roles cannot select or approve equipment',async({page})=>{
  await page.goto('/e2e/fixtures/machinery-allocations.html?readonly');
  await page.locator('summary').filter({hasText:'Control de costos de maquinaria'}).click();
  await expect(page.getByRole('checkbox')).toHaveCount(0);
- await page.locator('summary').filter({hasText:'2026-10-21 · Excavadora'}).click();
+ await page.locator('summary').filter({hasText:'Excavadora'}).click();
  await expect(page.getByRole('button',{name:'Revisar y aprobar'})).toHaveCount(0);
 });

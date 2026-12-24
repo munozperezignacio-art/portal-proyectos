@@ -52,3 +52,26 @@ test('read only roles see automatic history but cannot edit or approve',async({p
  await expect(page.getByRole('button',{name:'Editar imputación'})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Revisar y aprobar'})).toHaveCount(0);
 });
+test('pending charges show money totals, filter by cause and batch across days',async({page})=>{
+ await page.goto('/e2e/fixtures/work-personnel-allocations.html');
+ await page.evaluate(()=>window.rows.push(
+  {...window.rows[0],id:'D-3',trabajador:'Pedro Prueba',fecha:'2026-10-20',monto_real:50000},
+  {...window.rows[0],id:'D-4',trabajador:'Rosa Prueba',fecha:'2026-10-20',monto_real:30000,estado_imputacion_partidas:'Partida del reporte sin vínculo único con las partidas de la obra'}));
+ await page.getByRole('button',{name:'Actualizar',exact:true}).click();
+ await expect(page.getByText('Por repartir',{exact:true}).locator('..')).toContainText('$180.000');
+ await expect(page.getByText('Repartido a partidas',{exact:true}).locator('..')).toContainText('$200.000');
+ const causes=page.getByRole('group',{name:'Pendientes por causa'});
+ await causes.getByRole('button',{name:'Sin reporte de avance · 2 · $150.000',exact:true}).click();
+ const pending=page.getByRole('region',{name:'Pendientes',exact:true});
+ await expect(pending.getByText('Rosa Prueba')).toHaveCount(0);
+ await expect(pending.getByText('Martes, 20 de octubre')).toBeVisible();
+ await causes.getByRole('button',{name:'Repartir juntos los 2 cargos de esta causa',exact:true}).click();
+ await expect(page.getByText(/Distribución para 2 trabajadores en 2 días · \$150\.000/)).toBeVisible();
+ await page.getByRole('button',{name:'Seleccionar todas las partidas y ponderar'}).click();
+ await page.getByLabel('Motivo de la aprobación o edición').fill('Días sin reporte revisados');
+ await page.getByRole('button',{name:'Aprobar distribución',exact:true}).click();
+ await expect(page.getByRole('status')).toContainText('Distribución guardada');
+ expect((await page.evaluate(()=>window.calls)).map(c=>c.p_cargo).sort()).toEqual(['D-1','D-3']);
+ await expect(page.getByText('Por repartir',{exact:true}).locator('..')).toContainText('$30.000');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
