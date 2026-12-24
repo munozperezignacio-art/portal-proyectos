@@ -2,7 +2,17 @@
 // La misma regla vive en frontend/src/utils/myCompliance.js; cambia ambas a la vez.
 const pad = value => String(value).padStart(2, '0');
 const WEEKDAYS = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
-const sameText = (left, right) => String(left || '').trim().toLowerCase() === String(right || '').trim().toLowerCase();
+const nameWords = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+/**
+ * Misma persona aunque el nombre esté escrito distinto: "Luis Gonzalez" (usuario) y
+ * "GONZALEZ SUAZO LUIS EDUARDO" (ficha de personal, con la que se firma al entrar por el QR de la obra).
+ * Todas las palabras del nombre más corto deben estar en el más largo, y deben ser al menos dos.
+ */
+export function samePerson(left, right) {
+  const a = nameWords(left), b = nameWords(right);
+  const [short, long] = a.length <= b.length ? [a, new Set(b)] : [b, new Set(a)];
+  return short.length >= 2 && short.every(word => long.has(word));
+}
 
 // Feriados de Chile desde 2026 (misma lista que chileanHolidays.js): un diario no es obligatorio esos días.
 export const COMPLIANCE_HOLIDAYS = ['2026-01-01', '2026-04-03', '2026-04-04', '2026-05-01', '2026-05-21', '2026-06-07', '2026-06-29', '2026-07-16', '2026-08-15', '2026-09-18', '2026-09-19', '2026-10-12', '2026-10-31', '2026-11-01', '2026-12-08', '2026-12-25', '2027-01-01', '2027-03-26', '2027-03-27', '2027-05-01', '2027-05-21', '2027-06-21', '2027-06-28', '2027-07-16', '2027-08-15', '2027-09-17', '2027-09-18', '2027-09-19', '2027-10-11', '2027-10-31', '2027-11-01', '2027-12-08', '2027-12-25'];
@@ -83,7 +93,7 @@ export const complianceWorkday = (date, holidays = COMPLIANCE_HOLIDAYS) => {
 
 /**
  * Estado de una asignación: completado, en pausa, opcional (diario en fin de semana o feriado), atrasado o pendiente.
- * Cuenta el registro de cumplimiento y también el formulario enviado con el nombre del asignado,
+ * Cuenta el registro de cumplimiento y también el formulario enviado por el asignado (ver samePerson),
  * igual que el aviso automático de pendientes.
  */
 export function complianceStatus(assignment, logs = [], responses = [], now = new Date(), works = undefined) {
@@ -91,7 +101,7 @@ export function complianceStatus(assignment, logs = [], responses = [], now = ne
   const inPeriod = day => Boolean(day) && day >= from && day <= today;
   const completed = (logs || []).some(log => Number(log.asignacion_id) === Number(assignment.id) && log.estado === 'Cumple' && inPeriod(log.fecha_cumplimiento))
     || (responses || []).some(row => assignment.formulario_id != null && Number(row.formulario_id) === Number(assignment.formulario_id)
-      && sameText(row.inspector, assignment.trabajador_nombre) && row.created_at && inPeriod(complianceDay(new Date(row.created_at))));
+      && samePerson(row.inspector, assignment.trabajador_nombre) && row.created_at && inPeriod(complianceDay(new Date(row.created_at))));
   if (completed) return 'completado';
   if (compliancePaused(assignment, today)) return 'pausado';
   const late = `${pad(now.getHours())}:${pad(now.getMinutes())}` >= limitOf(assignment);

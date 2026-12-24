@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Loader2, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import SearchSelect from './SearchSelect';
 import { supabase } from '../supabaseClient';
 import { complianceDay, complianceInForce, compliancePaused } from '../utils/myCompliance';
 import { assignmentRoles, assignmentWorks, buildAssignments, editChange, filterAssignmentUsers, groupAssignments, pauseChange } from '../utils/complianceAssignments';
@@ -131,10 +132,8 @@ export default function ComplianceAssignmentPanel({ company, users, forms, assig
 
         <label className="space-y-1 block">
           <span className={label}>Formulario exigido</span>
-          <select value={formId} onChange={event => setFormId(event.target.value)} className={field}>
-            <option value="">-- Seleccione un Formulario --</option>
-            {(forms || []).map(item => <option key={item.id} value={item.id}>{item.codigo ? `${item.codigo} · ` : ''}{item.titulo}</option>)}
-          </select>
+          <SearchSelect ariaLabel="Formulario exigido" value={formId} onChange={setFormId} placeholder="Escribe el nombre o el código del formulario…"
+            options={(forms || []).map(item => ({ value: String(item.id), label: `${item.codigo ? `${item.codigo} · ` : ''}${item.titulo}` }))} />
         </label>
 
         <label className="space-y-1 block">

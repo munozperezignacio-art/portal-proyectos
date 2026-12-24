@@ -5,7 +5,7 @@ import {processEquipmentPending} from './equipment.ts';
 import {processFormAlerts} from './forms.ts';
 import {renderCompliancePendingEmail} from '../_shared/compliancePendingEmail.mjs';
 import {COMPLIANCE_EVENT,complianceAudience,complianceNotices,complianceRoleEnabled,complianceRolePayload,complianceRoleSettings} from '../_shared/complianceAudience.mjs';
-import {assigneeWorks,complianceHasWork} from '../_shared/complianceWorks.mjs';
+import {assigneeWorks,complianceHasWork,samePerson} from '../_shared/complianceWorks.mjs';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 import {allocationNotices,types,holidays} from './allocations.ts';
@@ -198,8 +198,7 @@ async function processCompliancePending(db: any, company: string, rule: any, rol
     if (alreadySent.has(`${item.id}|${period}`)) return false;
     const from = item.frecuencia === 'Diario' ? local.date : item.frecuencia === 'Semanal' ? isoDate(monday) : monthStart;
     const hasManual = (logs || []).some((log: any) => Number(log.asignacion_id) === Number(item.id) && log.estado === 'Cumple' && log.fecha_cumplimiento >= from && log.fecha_cumplimiento <= local.date);
-    const assignee = String(item.trabajador_nombre || '').trim().toLowerCase();
-    const hasForm = (responses || []).some((response: any) => Number(response.formulario_id) === Number(item.formulario_id) && String(response.inspector || '').trim().toLowerCase() === assignee && localParts(new Date(response.created_at)).date >= from && localParts(new Date(response.created_at)).date <= local.date);
+    const hasForm = (responses || []).some((response: any) => Number(response.formulario_id) === Number(item.formulario_id) && samePerson(response.inspector, item.trabajador_nombre) && localParts(new Date(response.created_at)).date >= from && localParts(new Date(response.created_at)).date <= local.date);
     return !hasManual && !hasForm;
   });
   if (!pending.length) return { compliance: company, skipped: 'nothing_pending' };

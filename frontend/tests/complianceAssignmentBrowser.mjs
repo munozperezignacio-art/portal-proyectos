@@ -1,6 +1,6 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-const browser=await chromium.launch({headless:true,channel:process.env.PW_CHANNEL||undefined});
+const browser=await chromium.launch({headless:true,channel:process.env.PW_CHANNEL||undefined,executablePath:process.env.PW_EXEC||undefined});
 try {
  const page=await browser.newPage({viewport:{width:1280,height:900}});
  await page.route('https://**/*',route=>route.abort());
@@ -9,7 +9,14 @@ try {
  await page.getByLabel('Filtrar por rol').selectOption('Supervisor');
  await page.getByLabel('Seleccionar los 3 de esta lista').check();
  await page.getByText('3 personas seleccionadas',{exact:true}).waitFor();
- await page.getByLabel('Formulario exigido').selectOption('9');
+ // El formulario se busca escribiendo: sin tildes y por cualquier palabra o el código.
+ const formBox=page.getByRole('combobox',{name:'Formulario exigido'});
+ await formBox.click();assert.equal(await page.getByRole('listbox').getByRole('option').count(),2);
+ await formBox.fill('inspeccion');assert.deepEqual(await page.getByRole('listbox').getByRole('option').allTextContents(),['F-02 · Inspección de terreno']);
+ await formBox.fill('zzz');await page.getByText('Nada coincide con “zzz”.').waitFor();
+ await formBox.fill('f-01 charla');await page.keyboard.press('Enter');
+ assert.equal(await formBox.inputValue(),'F-01 · Charla diaria de 5 minutos');
+ if(process.env.SHOTS){await formBox.click();await formBox.fill('ins');await page.screenshot({path:`${process.env.SHOTS}/buscar-formulario.png`});await page.keyboard.press('Escape');assert.equal(await formBox.inputValue(),'F-01 · Charla diaria de 5 minutos');}
  await page.getByLabel('Rige desde (opcional)').fill('2026-12-22');
  if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/asignar-por-rol.png`});
  await page.getByRole('button',{name:'Asignar a 3 personas'}).click();

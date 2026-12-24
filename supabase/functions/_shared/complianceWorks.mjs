@@ -27,3 +27,15 @@ export const complianceHasWork = (works, day) => works === undefined || (works |
 
 /** Obras en ejecución ese día, por nombre. */
 export const activeWorkNames = (works, day) => [...new Set((works || []).filter(work => workActiveOn(work, day)).map(work => work.obra || work.nombre))];
+
+const nameWords = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+/**
+ * Misma persona aunque el nombre esté escrito distinto: "Luis Gonzalez" (usuario) y
+ * "GONZALEZ SUAZO LUIS EDUARDO" (ficha de personal, con la que se firma al entrar por el QR de la obra).
+ * Misma regla que samePerson en frontend/src/utils/myCompliance.js.
+ */
+export function samePerson(left, right) {
+  const a = nameWords(left), b = nameWords(right);
+  const [short, long] = a.length <= b.length ? [a, new Set(b)] : [b, new Set(a)];
+  return short.length >= 2 && short.every(word => long.has(word));
+}
