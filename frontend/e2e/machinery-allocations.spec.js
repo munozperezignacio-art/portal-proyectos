@@ -12,20 +12,19 @@ test('shared charge period validates dates and separates historical exceptions',
  await page.getByRole('button',{name:'Guardar período de cargos',exact:true}).click();
  await expect(page.getByRole('status')).toContainText('Período de cargos actualizado');
  await expect(page.getByRole('region',{name:'Pendientes',exact:true})).toHaveCount(0);
- await expect(page.locator('summary').filter({hasText:'Excavadora'})).not.toBeVisible();
- await page.locator('summary').filter({hasText:'Ver historial fuera del período'}).click();
- await expect(page.locator('summary').filter({hasText:'Excavadora'})).toBeVisible();
+ await expect(page.getByRole('button',{name:/^Ver detalle Excavadora/})).toHaveCount(0);
+ await page.getByRole('tab',{name:/^Fuera de período/}).click();
+ await expect(page.getByRole('button',{name:/^Ver detalle Excavadora/})).toBeVisible();
  expect(await page.evaluate(()=>window.period.hasta)).toBe('2026-10-20');
 });
 test('selected equipment scrolls to approval and can be excluded without selecting parts',async({page})=>{
  await page.goto('/e2e/fixtures/machinery-allocations.html');
  await page.locator('summary').filter({hasText:'Control de costos de maquinaria'}).click();
  await page.getByLabel('Seleccionar Excavadora EX-01 2026-10-21',{exact:true}).check();
- await page.evaluate(()=>{window.scrollRequests=0;const original=Element.prototype.scrollIntoView;Element.prototype.scrollIntoView=function(options){window.scrollRequests++;original.call(this,{...options,behavior:'instant'});};});
  await page.getByRole('button',{name:'Distribuir seleccionados (1)',exact:true}).click();
  const editor=page.getByRole('region',{name:'Editar distribución de maquinaria'});
  await expect(editor).toBeFocused();
- expect(await page.evaluate(()=>window.scrollRequests)).toBeGreaterThan(0);
+ await expect(editor).toBeInViewport();
  await page.getByRole('button',{name:'No cargar a obra',exact:true}).click();
  await page.getByRole('button',{name:'Confirmar no cargar a obra',exact:true}).click();
  await expect(page.getByRole('alert')).toContainText('motivo');
@@ -39,6 +38,7 @@ test('approve equipment by day, budget weights, refresh and audited editing',asy
  await page.goto('/e2e/fixtures/machinery-allocations.html');
  await page.locator('summary').filter({hasText:'Control de costos de maquinaria'}).click();
  await page.getByLabel('Seleccionar todos Pendiente 2026-10-21',{exact:true}).check();
+ await page.getByRole('button',{name:'Distribuir seleccionados (2)',exact:true}).click();
  await page.getByRole('button',{name:'Seleccionar todas las partidas y ponderar'}).click();
  await expect(page.getByLabel('Porcentaje Pilas')).toHaveValue('75.00');
  await page.getByLabel('Motivo de la aprobación o edición').fill('Equipos del día aprobados');
@@ -46,9 +46,9 @@ test('approve equipment by day, budget weights, refresh and audited editing',asy
  await expect(page.getByText('Imputado Pilas: 228',{exact:true})).toBeVisible();
  await expect(page.getByText('Costo total: 304',{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>window.calls.length)).toBe(2);
- await expect(page.locator('summary').filter({hasText:'Excavadora'})).not.toBeVisible();
- await page.locator('summary').filter({hasText:'Ver editadas y aprobadas'}).click();
- await page.locator('summary').filter({hasText:'Excavadora'}).click();
+ await expect(page.getByRole('button',{name:/^Ver detalle Excavadora/})).toHaveCount(0);
+ await page.getByRole('tab',{name:/^Repartido/}).click();
+ await page.getByRole('button',{name:/^Ver detalle Excavadora/}).click();
  await page.getByRole('button',{name:'Editar imputación'}).click();
  await page.getByLabel('Porcentaje Pilas').fill('50');await page.getByLabel('Porcentaje Logística').fill('50');
  await page.getByLabel('Motivo de la aprobación o edición').fill('Corrección revisada de equipos');
@@ -61,6 +61,7 @@ test('unauthorized roles cannot select or approve equipment',async({page})=>{
  await page.goto('/e2e/fixtures/machinery-allocations.html?readonly');
  await page.locator('summary').filter({hasText:'Control de costos de maquinaria'}).click();
  await expect(page.getByRole('checkbox')).toHaveCount(0);
- await page.locator('summary').filter({hasText:'Excavadora'}).click();
+ await page.getByRole('button',{name:/^Ver detalle Excavadora/}).click();
+ await expect(page.getByRole('region',{name:'Detalle del cargo'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Revisar y aprobar'})).toHaveCount(0);
 });
