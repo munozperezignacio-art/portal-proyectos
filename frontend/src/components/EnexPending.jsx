@@ -60,7 +60,7 @@ export default function EnexPending({company}) {
     {data?.rows.length === 0 && <p role="status">No tienes cargas pendientes.</p>}
     {data?.rows.map(r => <fieldset key={r.id} disabled={busy || needsRefresh} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
       <legend className="px-1 font-bold">{r.vehicle} · {r.portal}</legend>
-      <p className="text-sm">{String(r.date).replace('T', ' ')} · Documento {r.document} · ${Number(r.amount).toLocaleString('es-CL')}</p>
+      <p className="text-sm">{String(r.date).replace('T', ' ')} · Documento {r.document||'pendiente'} · ${Number(r.amount).toLocaleString('es-CL')}</p>
       {r.station && <p className="text-sm text-slate-600">Estación: {r.station}{r.station_commune ? ` · ${r.station_commune}` : ''}</p>}
       <label className="block text-sm font-semibold">Centro de gestión
         <select value={choices[r.id] || ''} onChange={e => setChoices(current => ({...current, [r.id]: e.target.value}))} className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary">

@@ -13,8 +13,13 @@ function csvColumns(line) {
   if(quoted)throw Error('CSV inválido'); cells.push(cell);return cells;
 }
 const text = (value, max) => typeof value === 'string' && value.length > 0 && value.length <= max && value.trim() === value && !Array.from(value).some(char=>char.charCodeAt(0)<32);
-export function validateMovement(row) {
-  if (!['transporte','empresa'].includes(row.portal) || !text(row.vehicle, 40) || !/^\d{1,30}$/.test(row.document)) throw Error('Identificador o portal inválido');
+// Un movimiento que entró por correo de aviso todavía no tiene guía: `document`
+// es null hasta que el portal lo confirma. Sólo los registros ya guardados
+// pueden estar en ese estado; lo que se importa siempre exige guía.
+export const isPendingDocument = row => row?.document == null;
+export function validateMovement(row, {allowPendingDocument=false}={}) {
+  const pending=allowPendingDocument&&isPendingDocument(row);
+  if (!['transporte','empresa'].includes(row.portal) || !text(row.vehicle, 40) || (!pending&&!/^\d{1,30}$/.test(row.document))) throw Error('Identificador o portal inválido');
   if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(row.occurred_local)) throw Error('Fecha local inválida');
   const date = new Date(row.occurred_local.replace(' ','T') + 'Z');
   if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0,19).replace('T',' ') !== row.occurred_local) throw Error('Fecha local inválida');
@@ -24,7 +29,7 @@ export function validateMovement(row) {
   for(const [key,max] of [['station',250],['station_commune',120]]) {
     if(row[key]!=null) { if(!text(row[key],max))throw Error('Estación o comuna inválida'); metadata[key]=row[key]; }
   }
-  return {portal:row.portal,occurred_local:row.occurred_local,vehicle:row.vehicle,document:row.document,liters_milli:row.liters_milli,amount_signed:row.amount_signed,kind:'Carga',...metadata};
+  return {portal:row.portal,occurred_local:row.occurred_local,vehicle:row.vehicle,document:pending?null:row.document,liters_milli:row.liters_milli,amount_signed:row.amount_signed,kind:'Carga',...metadata};
 }
 export function parseEnexCsv(csv) {
   if (typeof csv !== 'string' || csv.length > 1000000) throw Error('Archivo demasiado grande');
@@ -46,6 +51,8 @@ export function planImport(company, incoming, existing=[]) {
   if(existing.some(row=>row.empresa && row.empresa!==company))throw Error('Empresa inesperada');
   const index=new Map(),metadataIndex=new Map(); const added=[]; let repeated=0;
   for(const row of existing) {
+    // Sin guía no hay identificador que comparar; el servidor lo une por vehículo, minuto, litros y monto.
+    if(isPendingDocument(row)) { validateMovement(row,{allowPendingDocument:true}); continue; }
     const key=movementKey(company,row), payload=corePayload(row);
     if(index.has(key) && index.get(key)!==payload)throw Error('Conflicto en registros existentes');
     index.set(key,payload);
@@ -63,7 +70,7 @@ export function planImport(company, incoming, existing=[]) {
 }
 export function summarize(rows) {
   let liters_milli=0,amount_signed=0;
-  for(const row of rows) { validateMovement(row); liters_milli+=row.liters_milli; amount_signed+=row.amount_signed; }
+  for(const row of rows) { validateMovement(row,{allowPendingDocument:true}); liters_milli+=row.liters_milli; amount_signed+=row.amount_signed; }
   if(!Number.isSafeInteger(liters_milli)||!Number.isSafeInteger(amount_signed))throw Error('Total fuera de rango');
   return {count:rows.length,liters_milli,amount_signed,pending:rows.filter(r=>!r.assignment).length};
 }

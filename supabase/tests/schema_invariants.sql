@@ -68,6 +68,7 @@ begin
       'auth_login_intentos',
       'correo_sistema_intentos',
       'enex_automation_runs',
+      'enex_email_alerts',
       'formulario_publico_intentos',
       'obra_formularios_qr',
       'subcontrato_portal_intentos',

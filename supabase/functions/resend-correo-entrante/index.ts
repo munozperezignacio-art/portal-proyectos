@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "npm:resend@6.9.2";
+import { enexAlertRoute, parseEnexAlertEmail } from "../_shared/enexAlertEmail.mjs";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -94,6 +95,29 @@ Deno.serve(async request => {
   const to = Array.isArray(received.to) ? received.to : (event.data.to || []);
   const cc = Array.isArray(received.cc) ? received.cc : (event.data.cc || []);
   const subject = String(received.subject || event.data.subject || "(sin asunto)").slice(0, 500);
+
+  // Avisos de carga ENEX reenviados a la dirección reservada: se registran como
+  // movimiento y no entran a la bandeja. Si el aviso no se puede leer, o el
+  // remitente no está autorizado, el correo sigue a la bandeja para revisión manual.
+  const alertRoute = enexAlertRoute({
+    to: [...to, ...cc],
+    from: sender.email,
+    alertMailbox: Deno.env.get("ENEX_ALERT_MAILBOX") || "",
+    allowedSenders: Deno.env.get("ENEX_ALERT_SENDERS") || "",
+  });
+  if (alertRoute.isAlert && alertRoute.authorized) {
+    const parsed = parseEnexAlertEmail({ subject, text: received.text, html: received.html });
+    if (parsed.ok) {
+      const imported = await db.rpc("enex_import_email_alert", {
+        p_email_id: emailId, p_movement: parsed.movement, p_extra: parsed.extra,
+      });
+      if (!imported.error) return json({ ok: true, enex_alert: imported.data?.status || "imported" });
+      console.error("enex_alert_import_failed", imported.error.message);
+      await db.from("enex_email_alerts").insert({ resend_email_id: emailId, status: "rejected", reason: "No se pudo registrar el aviso" });
+    } else {
+      await db.from("enex_email_alerts").insert({ resend_email_id: emailId, status: "rejected", reason: parsed.reason });
+    }
+  }
   const normalizedSubject = normalizeSubject(subject);
   const inReplyTo = headerValue(received.headers, "in-reply-to");
   const references = headerValue(received.headers, "references");

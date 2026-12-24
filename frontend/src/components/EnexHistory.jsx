@@ -41,7 +41,7 @@ export default function EnexHistory({company,db=supabase}){
       <tbody>{data.rows.map((r,index)=><tr key={r.id} data-history-row className={index%2?'bg-slate-50':'bg-white'}>
        <th scope="row" className={`sticky left-0 z-10 border-r border-t border-slate-200 px-3 py-4 align-top font-normal ${index%2?'bg-slate-50':'bg-white'}`}>
         <span className="block break-words font-bold text-primary">{r.vehicle}</span>
-        <span className="mt-1 block break-words">Documento {r.document}</span>
+        <span className="mt-1 block break-words">Documento {r.document||'pendiente'}</span>
         <span className="mt-2 block text-xs text-slate-600">{String(r.date).replace('T',' ')}</span><span className="block text-xs capitalize text-slate-600">{r.portal}</span>
        </th>
        <td className="border-t border-slate-200 px-3 py-4 text-right align-top tabular-nums whitespace-nowrap">{(Number(r.liters_milli)/1000).toLocaleString('es-CL',{maximumFractionDigits:3})}</td>
