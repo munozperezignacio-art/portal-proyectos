@@ -38,3 +38,25 @@ test('la maquinaria en UF posterior al último valor cargado se estima con ese �
  const by=Object.fromEntries(rows.map(r=>[r.fecha,r.monto]));
  assert.equal(by['2026-12-18'],40100);assert.equal(by['2026-12-21'],40100);assert.equal(by['2026-12-22'],40100);
 });
+test('equipment follows its crew: the newest assignment already in force wins, and its day reports weight the charge',async()=>{
+ const {equipmentCrewOn,crewMachineryAllocations,applyMachineryAllocations,pendingMachineryAllocations}=await import('./costControl.js');
+ const links=[{id:1,equipo_id:10,cuadrilla_id:4,desde:'2026-10-01'},{id:2,equipo_id:10,cuadrilla_id:5,desde:'2026-10-20'},{id:3,equipo_id:10,cuadrilla_id:null,desde:'2026-10-25'},{id:4,equipo_id:10,cuadrilla_id:4,desde:'2026-10-10'}];
+ assert.equal(equipmentCrewOn(links,10,'2026-09-30'),null);assert.equal(equipmentCrewOn(links,10,'2026-10-05'),4);
+ // La asignación 4 es la más reciente: desde el 10 rige sobre las anteriores.
+ assert.equal(equipmentCrewOn(links,10,'2026-10-22'),4);assert.equal(equipmentCrewOn(links,11,'2026-10-22'),null);
+ const parts=[{id:1,partida:'Pilas',cantidad_presupuestada:3,costo_por_dia:100},{id:2,partida:'Vigas',cantidad_presupuestada:1,costo_por_dia:100},{id:3,partida:'Sin precio',cantidad_presupuestada:0,costo_por_dia:0},{id:9,partida:'Título',es_titulo:true}];
+ const reports=[{cuadrilla_id:4,partida_id:1,cantidad:2,created_at:'2026-10-21T15:00:00Z'},{cuadrilla_id:4,partida_id:null,partida:' vigas ',cantidad:1,created_at:'2026-10-22T02:30:00Z'},{cuadrilla_id:4,partida_id:1,cantidad:0,created_at:'2026-10-23T15:00:00Z'},{cuadrilla_id:4,partida_id:null,partida:'No existe',cantidad:1,created_at:'2026-10-26T15:00:00Z'},{cuadrilla_id:4,partida_id:1,cantidad:1,created_at:'2026-10-27T15:00:00Z'},{cuadrilla_id:4,partida_id:3,cantidad:1,created_at:'2026-10-27T15:00:00Z'},{cuadrilla_id:4,partida_id:3,cantidad:1,created_at:'2026-10-28T15:00:00Z'}];
+ const rows=['21','23','26','27','28'].map(d=>({equipo_id:20,fecha:`2026-10-${d}`,monto:100001})).concat({equipo_id:21,fecha:'2026-10-21',monto:500});
+ const auto=crewMachineryAllocations({rows,links:[{id:1,equipo_id:20,cuadrilla_id:4,desde:'2026-10-01'}],reports,parts});
+ // El reporte de las 02:30 UTC del 22 es del 21 en Chile: ese día hay Pilas y Vigas.
+ assert.deepEqual(auto.get('20:2026-10-21').distribucion,[{partida_id:1,partida:'Pilas',porcentaje:75},{partida_id:2,partida:'Vigas',porcentaje:25}]);
+ assert.match(auto.get('20:2026-10-23').motivo,/no reportó avance/);assert.match(auto.get('20:2026-10-26').motivo,/sin vínculo único/);
+ assert.match(auto.get('20:2026-10-27').motivo,/cantidad o precio/);assert.deepEqual(auto.get('20:2026-10-28').distribucion,[{partida_id:3,partida:'Sin precio',porcentaje:100}]);
+ assert.match(auto.get('21:2026-10-21').motivo,/sin cuadrilla asignada/);
+ const applied=applyMachineryAllocations(rows,[{equipo_id:20,fecha:'2026-10-28',version:2,distribucion:[{partida_id:2,partida:'Vigas',porcentaje:100}]}],auto);
+ const day=applied.find(r=>r.fecha==='2026-10-21'&&r.equipo_id===20);
+ assert.deepEqual(day.obra_liquidaciones_partidas.map(p=>p.monto_imputado),[75000.75,25000.25]);assert.equal(day.reparto_automatico,true);assert.equal(day.version_imputacion,0);
+ const manual=applied.find(r=>r.fecha==='2026-10-28');assert.equal(manual.reparto_automatico,false);assert.equal(manual.obra_liquidaciones_partidas[0].partida,'Vigas');assert.equal(manual.version_imputacion,2);
+ assert.deepEqual(pendingMachineryAllocations(applied,'2026-10-31').map(r=>`${r.equipo_id}:${r.fecha}`).sort(),['20:2026-10-23','20:2026-10-26','20:2026-10-27','21:2026-10-21']);
+ assert.deepEqual(applyMachineryAllocations(rows,[]).map(r=>r.obra_liquidaciones_partidas.length),[0,0,0,0,0,0]);
+});

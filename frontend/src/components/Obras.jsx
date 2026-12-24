@@ -123,7 +123,8 @@ const SpecializedAssistanceInbox = React.lazy(() => import('./SpecializedAssista
 import {machineryCostControl,costDate,costState,costStateLabel} from '../utils/costControl';
 import {rentalCurrency} from '../utils/rentalCurrency';
 import MachineryCostControl from './MachineryCostControl';
-import {applyMachineryAllocations} from '../utils/costControl';
+import {applyMachineryAllocations,crewMachineryAllocations,equipmentCrewOn} from '../utils/costControl';
+import EquipmentCrewAssign from './EquipmentCrewAssign';
 const PredictiveScenarioPanel = React.lazy(() => import('./PredictiveScenarioPanel'));
 const OperationalOutlook = React.lazy(() => import('./OperationalOutlook'));
 const WeeklyCommitments = React.lazy(() => import('./WeeklyCommitments'));
@@ -275,6 +276,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const [machineryChargeError,setMachineryChargeError]=useState('');
   const [machineryPeriods,setMachineryPeriods]=useState([]);
   const [machineryDecisions,setMachineryDecisions]=useState([]);
+  const [equipmentCrewLinks,setEquipmentCrewLinks]=useState([]);
+  const [equipmentPick,setEquipmentPick]=useState([]);
   const machineryLoadId=useRef(0);
   const loadMachineryCharges=async obra=>{
     const request=++machineryLoadId.current;
@@ -295,7 +298,20 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     setMachineryPeriods(periods.data||[]);
     setMachineryDecisions(decisions.data||[]);
     const days=machineryCostControl({periods:periods.data,reports:reports.data,decisions:decisions.data,ufValues:ufValues.data,holidays:CHILEAN_HOLIDAYS,end,cutoff:today,obraId:work.data.id,obraName:obra,chargePeriod:chargePeriods.data.find(p=>String(p.obra_id)===String(work.data.id))||{}});
-    setSharedEquipmentDays(days.filter(d=>d.pendiente_obra&&d.fecha<=today));setMachineryCharges(applyMachineryAllocations(days.filter(d=>!d.pendiente_obra),allocations.data.filter(d=>String(d.obra_id)===String(work.data.id))));
+    setSharedEquipmentDays(days.filter(d=>d.pendiente_obra&&d.fecha<=today));const charges=days.filter(d=>!d.pendiente_obra);
+    // Equipos en cuadrillas: si la consulta falla (por ejemplo, base aún sin la tabla) los cargos siguen como antes, sin reparto automático.
+    const crewLinks=await all(()=>supabase.from('obra_equipos_cuadrilla').select('id,equipo_id,cuadrilla_id,desde').eq('empresa',user.empresa).eq('obra_id',work.data.id).order('id'));
+    let crewAuto=new Map();
+    if(!crewLinks.error&&crewLinks.data.length){
+      const [crewReports,crewParts]=await Promise.all([
+        all(()=>supabase.from('avances_produccion_partidas').select('id,partida_id,partida,cantidad,created_at,cuadrilla_id').eq('empresa',user.empresa).eq('obra_id',work.data.id).not('cuadrilla_id','is',null).order('id')),
+        all(()=>supabase.from('partidas_obra').select('id,partida,unidad,es_titulo,cantidad_presupuestada,costo_por_dia').eq('empresa',user.empresa).eq('obra_id',work.data.id).order('id'))
+      ]);
+      if(!crewReports.error&&!crewParts.error)crewAuto=crewMachineryAllocations({rows:charges.filter(d=>d.fecha<=today),links:crewLinks.data,reports:crewReports.data,parts:crewParts.data});
+    }
+    if(request!==machineryLoadId.current)return;
+    setEquipmentCrewLinks(crewLinks.error?[]:crewLinks.data);
+    setMachineryCharges(applyMachineryAllocations(charges,allocations.data.filter(d=>String(d.obra_id)===String(work.data.id)),crewAuto));
     setMachineryChargeError('');
   };
   const { permissions: userPermissions, loading: permissionsLoading } = useUserPermissions(user);
@@ -4603,13 +4619,17 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
                       
                     </div>
-                  ) : (
+                  ) : (<>
+                    {can(user,userPermissions,'obras.personal.editar') && <p className="text-xs text-slate-500">Marca uno o varios equipos para asignarlos a una cuadrilla. Su cargo diario se reparte entre las partidas donde esa cuadrilla reporta avance.</p>}
+                    <EquipmentCrewAssign selected={getEquiposParaObraActual().filter(m=>equipmentPick.includes(String(m.id)))} crews={cuadrillasList} company={user.empresa} obra={selectedObra} onClear={()=>setEquipmentPick([])} onSaved={async message=>{setEquipmentPick([]);await loadMachineryCharges(selectedObra.nombre);setSuccessMsg(message);}} />
                     <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white">
                       <table className="w-full text-xs text-left border-collapse">
                         <thead>
                           <tr className="bg-slate-100 border-b border-slate-200 text-slate-700 font-black uppercase text-[10px]">
+                            {can(user,userPermissions,'obras.personal.editar') && <th className="p-3 w-8"><input type="checkbox" aria-label="Seleccionar todos los equipos" checked={getEquiposParaObraActual().some(m=>m.id&&!m._historicalOnly)&&getEquiposParaObraActual().filter(m=>m.id&&!m._historicalOnly).every(m=>equipmentPick.includes(String(m.id)))} onChange={e=>setEquipmentPick(e.target.checked?getEquiposParaObraActual().filter(m=>m.id&&!m._historicalOnly).map(m=>String(m.id)):[])} /></th>}
                             <th className="p-3">Tipo de Equipo</th>
                             <th className="p-3">Patente / Código</th>
+                            <th className="p-3">Cuadrilla</th>
                             <th className="p-3">Marca / Modelo</th>
                             <th className="p-3">Asignado desde</th>
                             <th className="p-3">Lectura actual</th>
@@ -4628,9 +4648,11 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                             const suspension = m._historicalOnly ? null : activeChargeSuspension(equipmentStatusHistory, m.id);
 
                             return (
-                              <tr key={m.id || idx} onClick={() => setSelectedObraEquipment(m)} className="cursor-pointer hover:bg-blue-50 text-slate-800">
+                              <tr key={m.id || idx} onClick={() => setSelectedObraEquipment(m)} className={`cursor-pointer hover:bg-blue-50 text-slate-800 ${equipmentPick.includes(String(m.id))?'bg-indigo-50':''}`}>
+                                {can(user,userPermissions,'obras.personal.editar') && <td className="p-3" onClick={e=>e.stopPropagation()}>{m.id&&!m._historicalOnly&&<input type="checkbox" aria-label={`Seleccionar equipo ${m.patente || m.tipo || m.id}`} checked={equipmentPick.includes(String(m.id))} onChange={e=>setEquipmentPick(old=>e.target.checked?[...old,String(m.id)]:old.filter(id=>id!==String(m.id)))} />}</td>}
                                 <td className="p-3 font-extrabold text-slate-900 uppercase">{m.tipo}</td>
                                 <td className="p-3 font-mono text-slate-700 font-bold">{m.patente || 'S/I'}</td>
+                                <td className="p-3">{(()=>{const crewId=equipmentCrewOn(equipmentCrewLinks,m.id,new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'}));const crew=cuadrillasList.find(c=>String(c.id)===String(crewId));return crew?<span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-bold text-indigo-900">{crew.nombre}</span>:<span className="text-slate-400">Sin cuadrilla</span>;})()}</td>
                                 <td className="p-3 text-slate-600 font-medium">{m.marca || 'Cat / Estándar'}</td>
                                 <td className="p-3 text-slate-700 whitespace-nowrap">{formatDateCl(m._assignedSince) || <span className="text-slate-400">{m._historicalOnly ? 'Ya no asignado' : 'Sin fecha'}</span>}</td>
                                 <td className="p-3 font-bold text-slate-800">
@@ -4667,7 +4689,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         </tbody>
                       </table>
                     </div>
-                  )}
+                  </>)}
                 </div>
               )}
 

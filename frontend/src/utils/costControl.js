@@ -2,18 +2,58 @@ import {ufCost} from './equipmentUf.js';
 export const costDate=c=>String(c.fecha_costo||c.fecha||c.created_at||'').slice(0,10);
 export const costState=(c,cutoff)=>costDate(c)>cutoff?'proyectado':['pendiente','proyectado'].includes(c.estado_costo)?'pendiente':'confirmado';
 export const costStateLabel={confirmado:'Confirmado',pendiente:'Incurrido · pendiente de confirmar',proyectado:'Futuro proyectado'};
-export function applyMachineryAllocations(rows, decisions) {
+// La cuadrilla vigente de un equipo en una fecha: rige la asignación más reciente
+// cuya fecha de inicio ya llegó. null = sin cuadrilla.
+export function equipmentCrewOn(links,equipoId,date){
+ let best=null;
+ for(const l of links||[])if(String(l.equipo_id)===String(equipoId)&&l.desde<=date&&(!best||Number(l.id)>Number(best.id)))best=l;
+ return best?.cuadrilla_id??null;
+}
+const santiagoDay=value=>new Date(value).toLocaleDateString('en-CA',{timeZone:'America/Santiago'});
+// Reparto automático de maquinaria: el cargo del día de un equipo va a las partidas
+// donde su cuadrilla reportó avance ese día, ponderadas por presupuesto (igual que el
+// personal). Devuelve por cargo la distribución o el motivo por el que queda pendiente.
+export function crewMachineryAllocations({rows=[],links=[],reports=[],parts=[]}) {
+ const usable=parts.filter(p=>p.id&&!p.es_titulo&&!['TITULO','GRUPO'].includes(p.unidad||''));
+ const norm=text=>String(text||'').trim().toLowerCase();
+ const byDay=new Map(),out=new Map();
+ for(const r of reports){
+  if(r.cuadrilla_id==null||!(Number(r.cantidad)>0)||!r.created_at)continue;
+  const k=`${r.cuadrilla_id}:${santiagoDay(r.created_at)}`;if(!byDay.has(k))byDay.set(k,[]);byDay.get(k).push(r);
+ }
+ for(const row of rows){
+  const k=`${row.equipo_id}:${row.fecha}`,crew=equipmentCrewOn(links,row.equipo_id,row.fecha);
+  if(crew==null){out.set(k,{motivo:'sin cuadrilla asignada'});continue;}
+  const list=byDay.get(`${crew}:${row.fecha}`);
+  if(!list){out.set(k,{cuadrilla_id:crew,motivo:'su cuadrilla no reportó avance ese día'});continue;}
+  const found=list.map(r=>{
+   if(r.partida_id!=null)return usable.find(p=>String(p.id)===String(r.partida_id));
+   const same=usable.filter(p=>norm(p.partida)===norm(r.partida));return same.length===1?same[0]:undefined;
+  });
+  if(found.some(p=>!p)){out.set(k,{cuadrilla_id:crew,motivo:'partida del reporte sin vínculo único con las partidas de la obra'});continue;}
+  const unique=[...new Map(found.map(p=>[String(p.id),p])).values()].sort((a,b)=>Number(a.id)-Number(b.id));
+  const weights=unique.map(p=>Number(p.cantidad_presupuestada ?? p.cantidad)*Number(p.costo_por_dia ?? p.pu));
+  if(unique.length>1&&weights.some(w=>!(w>0))){out.set(k,{cuadrilla_id:crew,motivo:'falta cantidad o precio positivo para distribuir entre partidas'});continue;}
+  const sum=weights.reduce((a,b)=>a+b,0);let assigned=0;
+  out.set(k,{cuadrilla_id:crew,distribucion:unique.map((p,i)=>{const porcentaje=i===unique.length-1?Math.round((100-assigned)*100)/100:Math.round(weights[i]/sum*10000)/100;assigned+=porcentaje;return {partida_id:p.id,partida:p.partida,porcentaje};})});
+ }
+ return out;
+}
+// Una imputación aprobada a mano siempre gana; sin ella rige el reparto automático
+// por cuadrilla, y si tampoco hay, el cargo queda pendiente con su motivo.
+export function applyMachineryAllocations(rows, decisions, auto=new Map()) {
  const index=new Map(decisions.map(d=>[`${d.equipo_id}:${d.fecha}`,d]));
  return rows.map(row=>{
-  const d=index.get(`${row.equipo_id}:${row.fecha}`);
+  const d=index.get(`${row.equipo_id}:${row.fecha}`),a=d?null:auto.get(`${row.equipo_id}:${row.fecha}`);
+  const distribution=d?.distribucion||a?.distribucion||[];
   let accumulated=0,assigned=0;
-  const links=(d?.distribucion||[]).map((p,i,list)=>{
+  const links=distribution.map((p,i,list)=>{
    accumulated+=Number(p.porcentaje)/100;
    const end=i===list.length-1?Number(row.monto):Math.round(Number(row.monto)*accumulated*100)/100;
    const amount=end-assigned;assigned=end;
-   return {...p,factor:Number(p.porcentaje)/100,monto_imputado:amount,criterio:'Imputación de maquinaria aprobada'};
+   return {...p,factor:Number(p.porcentaje)/100,monto_imputado:amount,criterio:d?'Imputación de maquinaria aprobada':'Cuadrilla del equipo: avances del día'};
   });
-  return {...row,imputaciones:d?.distribucion||[],obra_liquidaciones_partidas:links,version_imputacion:d?.version||0,historial_imputacion:d?.historial||[]};
+  return {...row,imputaciones:distribution,obra_liquidaciones_partidas:links,version_imputacion:d?.version||0,historial_imputacion:d?.historial||[],reparto_automatico:Boolean(a?.distribucion),motivo_pendiente:d?undefined:a?.motivo};
  });
 }
 // Cost confirmation and assignment to budget items are independent states.
