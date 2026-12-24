@@ -5,19 +5,33 @@ const money=n=>'$'+Math.round(Number(n)||0).toLocaleString('es-CL');
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'});
 const initialFrom=()=>{const d=new Date();d.setDate(d.getDate()-90);return d.toISOString().slice(0,10);};
 const status=r=>r.fuera_periodo?'Fuera de período':Number(r.version_imputacion)>0?'Manual':r.obra_liquidaciones_partidas?.length?'Automática':'Pendiente';
+const dayTitle=d=>{const t=new Date(`${d}T12:00:00Z`).toLocaleDateString('es-CL',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'});return t.charAt(0).toUpperCase()+t.slice(1);};
+const count=(n,one,many)=>`${n} ${n===1?one:many}`;
+const capital=text=>text.charAt(0).toUpperCase()+text.slice(1);
+const sum=list=>list.reduce((s,r)=>s+(Number(r.monto_real)||0),0);
+const addDays=(d,n)=>{const t=new Date(`${d}T12:00:00Z`);t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10);};
+const weekend=d=>[0,6].includes(new Date(`${d}T12:00:00Z`).getUTCDay());
+const shortDay=d=>new Date(`${d}T12:00:00Z`).toLocaleDateString('es-CL',{timeZone:'UTC',day:'numeric',month:'short'});
+const hints=[[/sin reporte de avance/i,'Ese día no se registró avance en la obra. Elige las partidas donde se trabajó.'],[/cuadrilla/i,'No integra la cuadrilla que reportó avance ese día.'],[/sin vínculo/i,'La partida del reporte no calza con una sola partida de la obra.'],[/aprobación/i,'Falta indicar en qué partidas trabajó.']];
+const hint=name=>hints.find(([pattern])=>pattern.test(name))?.[1]||'';
+const shares=r=>(r.obra_liquidaciones_partidas||[]).map(p=>({id:p.partida_id,name:p.partida,amount:Number(p.monto_imputado ?? Number(p.factor)*Number(r.monto_real))||0,pct:Number(p.factor ?? Number(p.monto_imputado)/Number(r.monto_real))*100||0,criterio:p.criterio}));
 const statusLabel=r=>status(r)==='Pendiente'?(r.estado_imputacion_partidas||'Sin distribución a partidas').replace(/^Pendiente de aprobación:\s*/,'').replace(/^Pendiente de revisión:\s*/,''):status(r);
 
 export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machinery=false,suppliedRows}) {
  const company=obra.empresa||user.empresa;
- const [from,setFrom]=useState(initialFrom),[through,setThrough]=useState(today),[filter,setFilter]=useState('Todas'),[search,setSearch]=useState('');
+ const [from,setFrom]=useState(initialFrom),[through,setThrough]=useState(today),[search,setSearch]=useState('');
  const [rows,setRows]=useState([]),[permissions,setPermissions]=useState({}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [editing,setEditing]=useState(null),[selection,setSelection]=useState({}),[reason,setReason]=useState(''),[saving,setSaving]=useState(false);
  const [workers,setWorkers]=useState([]),[batch,setBatch]=useState([]);
  const [period,setPeriod]=useState({}),[periodFrom,setPeriodFrom]=useState(''),[periodUntil,setPeriodUntil]=useState(''),[periodReason,setPeriodReason]=useState('');
  const [action,setAction]=useState('distribute'),[focusRequest,setFocusRequest]=useState(0);
+ const [cause,setCause]=useState(null),[partSearch,setPartSearch]=useState(''),[tab,setTab]=useState('pendientes'),[origin,setOrigin]=useState('Todos'),[detail,setDetail]=useState(null),[group,setGroup]=useState('persona'),[open,setOpen]=useState([]);
  const editorRef=useRef(null);
- useEffect(()=>{if(!focusRequest)return;const frame=requestAnimationFrame(()=>{editorRef.current?.focus({preventScroll:true});editorRef.current?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});});return()=>cancelAnimationFrame(frame);},[focusRequest]);
+ useEffect(()=>{if(!focusRequest)return;const frame=requestAnimationFrame(()=>{editorRef.current?.focus({preventScroll:true});});return()=>cancelAnimationFrame(frame);},[focusRequest]);
  const request=useRef(0),inFlight=useRef(false);
+ const closePanel=useCallback(()=>{if(inFlight.current)return;setEditing(null);setBatch([]);setDetail(null);setError('');},[]);
+ const panelOpen=!!editing||detail!=null;
+ useEffect(()=>{if(!panelOpen)return;const onKey=e=>{if(e.key==='Escape')closePanel();};window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey);},[panelOpen,closePanel]);
  const load=useCallback(async()=>{
   const serial=++request.current;setBusy(true);setError('');
   try{
@@ -37,10 +51,10 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
   }catch(e){if(serial===request.current){setRows([]);setPermissions({});setError(e.message);}}
   finally{if(serial===request.current)setBusy(false);}
  },[company,obra.id,from,through,machinery,suppliedRows]);
- useEffect(()=>{setEditing(null);setWorkers([]);setBatch([]);load();return()=>{request.current++;};},[load]);
+ useEffect(()=>{setEditing(null);setDetail(null);setWorkers([]);setBatch([]);load();return()=>{request.current++;};},[load]);
  const available=parts.filter(p=>!p.es_titulo && p.id);
- const filtered=rows.filter(r=>(filter==='Todas'||status(r)===filter)&&String(r.trabajador||'').toLocaleLowerCase().includes(search.toLocaleLowerCase()));
- const begin=r=>{setAction('distribute');setFocusRequest(n=>n+1);setBatch([]);setEditing(r);setReason('');setError('');setNotice('');let assigned=0;const list=r.obra_liquidaciones_partidas||[];setSelection(Object.fromEntries(list.map((p,i)=>{const value=i===list.length-1?100-assigned:Math.round(Number(p.factor ?? Number(p.monto_imputado)/Number(r.monto_real))*10000)/100;assigned+=value;return[p.partida_id,value.toFixed(2)];})));};
+ const filtered=rows.filter(r=>String(r.trabajador||'').toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+ const begin=r=>{setPartSearch('');setAction('distribute');setFocusRequest(n=>n+1);setBatch([]);setEditing(r);setReason('');setError('');setNotice('');let assigned=0;const list=r.obra_liquidaciones_partidas||[];setSelection(Object.fromEntries(list.map((p,i)=>{const value=i===list.length-1?100-assigned:Math.round(Number(p.factor ?? Number(p.monto_imputado)/Number(r.monto_real))*10000)/100;assigned+=value;return[p.partida_id,value.toFixed(2)];})));};
  const total=Object.values(selection).reduce((s,v)=>s+(Number(v)||0),0);
  const weight=(values=selection)=>{
   const selected=available.filter(p=>Object.hasOwn(values,p.id));
@@ -84,38 +98,190 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
   }catch(e){setError(e.message||'No se pudo confirmar el guardado. Actualiza antes de volver a intentarlo.');}
   finally{inFlight.current=false;setSaving(false);}
  };
+ const one=machinery?'equipo':'trabajador',many=machinery?'equipos':'trabajadores';
+ const byKind=kind=>filtered.filter(r=>status(r)===kind);
+ const pendingRows=byKind('Pendiente'),autoRows=byKind('Automática'),manualRows=byKind('Manual'),outsideRows=byKind('Fuera de período');
+ const causes=[...new Set(pendingRows.map(statusLabel))].map(name=>({name,rows:pendingRows.filter(r=>statusLabel(r)===name)})).sort((a,b)=>sum(b.rows)-sum(a.rows));
+ const activeCause=causes.some(c=>c.name===cause)?cause:null;
+ const distributed=[...autoRows,...manualRows];
+ const shownPending=activeCause?pendingRows.filter(r=>statusLabel(r)===activeCause):pendingRows;
+ const shownDistributed=origin==='Automática'?autoRows:origin==='Manual'?manualRows:distributed;
+ const tabRows=tab==='pendientes'?shownPending:tab==='repartidos'?shownDistributed:[];
+ const chosenRows=tabRows.filter(r=>workers.includes(r.id));
+ const batchDays=new Set(batch.map(r=>r.fecha)).size;
+ const shownParts=available.filter(p=>Object.hasOwn(selection,p.id)||String(p.partida||'').toLocaleLowerCase().includes(partSearch.toLocaleLowerCase()));
+ const inRange=sum(pendingRows)+sum(distributed),progress=inRange>0?Math.round(sum(distributed)/inRange*100):100;
+ const byPart=Object.values(distributed.reduce((map,r)=>{shares(r).forEach(s=>{const item=map[s.id]??={name:s.name,amount:0,charges:0};item.amount+=s.amount;item.charges++;});return map;},{})).sort((a,b)=>b.amount-a.amount);
+ const maxPart=Math.max(sum(pendingRows),...byPart.map(p=>p.amount),1);
+ const detailRow=editing?null:rows.find(r=>r.id===detail);
+ const base=editing?(batch.length?sum(batch):Number(editing.monto_real)||0):0;
+ const canApprove=!!permissions.aprobar,canEdit=!!permissions.editar;
+ const tabs=[['pendientes','Por repartir',pendingRows.length],['repartidos','Repartido',distributed.length],['partidas','Por partida',null],...(outsideRows.length?[['historial','Fuera de período',outsideRows.length]]:[])];
+ const activeTab=tabs.some(t=>t[0]===tab)?tab:'pendientes';
+ const alertNode=error&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>;
+ const badge={Pendiente:'bg-amber-100 text-amber-900',Automática:'bg-emerald-100 text-emerald-900',Manual:'bg-indigo-100 text-indigo-900','Fuera de período':'bg-slate-200 text-slate-700'};
+ const badgeText={Pendiente:'Por repartir',Automática:'Automático',Manual:'Editado a mano','Fuera de período':'Fuera de período'};
+ const renderDays=(list,kind,allowed)=>[...new Set(list.map(r=>r.fecha))].sort().reverse().map(day=>{
+  const daily=list.filter(r=>r.fecha===day),chosen=daily.filter(r=>workers.includes(r.id));
+  return <div key={day} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+   <div className="flex items-center gap-3 border-b border-slate-200 bg-slate-50 px-3 py-2">
+    {allowed&&<input type="checkbox" className="h-4 w-4" aria-label={`Seleccionar todos ${kind} ${day}`} disabled={saving} checked={chosen.length===daily.length} onChange={e=>setWorkers(old=>e.target.checked?[...new Set([...old,...daily.map(r=>r.id)])]:old.filter(id=>!daily.some(r=>r.id===id)))}/>}
+    <h5 className="min-w-0 flex-1 text-sm font-bold text-slate-900">{dayTitle(day)} <span className="font-normal text-slate-500">· {count(daily.length,one,many)}</span></h5>
+    <b className="text-sm tabular-nums">{money(sum(daily))}</b>
+   </div>
+   <ul className="divide-y divide-slate-100">{daily.map(r=>{const parts=shares(r);return <li key={r.id} className={`flex items-center gap-3 px-3 py-2 ${workers.includes(r.id)?'bg-indigo-50':''}`}>
+    {allowed&&<input type="checkbox" className="h-4 w-4 shrink-0" aria-label={`Seleccionar ${r.trabajador} ${r.fecha}`} disabled={saving} checked={workers.includes(r.id)} onChange={e=>setWorkers(old=>e.target.checked?[...old,r.id]:old.filter(id=>id!==r.id))}/>}
+    <button type="button" aria-label={`Ver detalle ${r.trabajador} ${r.fecha}`} onClick={()=>setDetail(r.id)} className="min-w-0 flex-1 text-left">
+     <span className="block break-words text-sm font-semibold text-slate-900">{r.trabajador}</span>
+     <span className="block break-words text-xs text-slate-500">{kind==='Pendiente'?capital(statusLabel(r)):parts.length?parts.map(p=>`${p.name} ${Math.round(p.pct)}%`).join(' · '):badgeText[status(r)]}</span>
+    </button>
+    {kind==='Repartido'&&status(r)==='Manual'&&<span className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold sm:inline ${badge.Manual}`}>Editado a mano</span>}
+    <span className="shrink-0 text-sm font-bold tabular-nums">{r.monto_real==null?'Sin tarifa':money(r.monto_real)}</span>
+    {allowed&&kind==='Pendiente'&&<button type="button" aria-label={`Repartir ${r.trabajador} ${r.fecha}`} disabled={saving} onClick={()=>begin(r)} className="shrink-0 rounded-lg bg-indigo-900 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40">Repartir</button>}
+   </li>;})}</ul>
+  </div>;
+ });
+ const renderPeople=(list,kind,allowed)=>{
+  if(!list.length)return null;
+  const dates=list.map(r=>r.fecha).sort(),last=dates.at(-1);
+  let first=dates[0]<addDays(last,-30)?addDays(last,-30):dates[0];if(first>addDays(last,-13))first=addDays(last,-13);
+  const strip=[];for(let d=first;d<=last;d=addDays(d,1))strip.push(d);
+  const people=[...new Set(list.map(r=>r.trabajador))].map(name=>({name,rows:list.filter(r=>r.trabajador===name).sort((a,b)=>b.fecha.localeCompare(a.fecha))})).sort((a,b)=>sum(b.rows)-sum(a.rows));
+  const cell={Pendiente:'bg-amber-400',Automática:'bg-emerald-300',Manual:'bg-indigo-300','Fuera de período':'bg-slate-300'};
+  return <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+    <span>{count(people.length,one,many)} · mayor monto primero · franja del {shortDay(first)} al {shortDay(last)}</span>
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1" aria-hidden="true">{[['bg-amber-400','Por repartir'],['bg-emerald-300','Repartido'],['bg-indigo-300','Editado a mano'],['bg-slate-200','Fin de semana']].map(([color,label])=><span key={label} className="flex items-center gap-1"><span className={`h-2.5 w-2.5 rounded-sm ${color}`}/>{label}</span>)}</span>
+   </div>
+   <ul className="divide-y divide-slate-100">{people.map(p=>{
+    const mine=filtered.filter(r=>r.trabajador===p.name),state=Object.fromEntries(mine.map(r=>[r.fecha,status(r)]));
+    const chosen=p.rows.filter(r=>workers.includes(r.id)),opened=open.includes(p.name);
+    const reasons=[...new Set(p.rows.map(statusLabel))],totals={};
+    p.rows.forEach(r=>shares(r).forEach(s=>{totals[s.name]=(totals[s.name]||0)+s.amount;}));
+    const top=Object.entries(totals).sort((a,b)=>b[1]-a[1]);
+    const note=kind==='Pendiente'?(reasons.length===1?capital(reasons[0]):`${reasons.length} causas`):top.length?top.slice(0,2).map(([name,value])=>`${name} ${Math.round(value/(sum(p.rows)||1)*100)}%`).join(' · ')+(top.length>2?` · +${top.length-2}`:''):badgeText[kind]||kind;
+    return <li key={p.name} className={chosen.length?'bg-indigo-50':''}>
+     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3">
+      {allowed&&<input type="checkbox" className="h-4 w-4 shrink-0" aria-label={`Seleccionar todos ${kind} ${p.name}`} disabled={saving} checked={chosen.length===p.rows.length} onChange={e=>setWorkers(old=>e.target.checked?[...new Set([...old,...p.rows.map(r=>r.id)])]:old.filter(id=>!p.rows.some(r=>r.id===id)))}/>}
+      <div className="min-w-0 flex-1 lg:w-48 lg:flex-none"><p className="break-words text-sm font-semibold text-slate-900">{p.name}</p><p className="break-words text-xs text-slate-500">{count(p.rows.length,'día','días')} · {note}</p></div>
+      <div className="order-last flex w-full gap-0.5 lg:order-none lg:w-auto lg:flex-1" aria-hidden="true">{strip.map(d=><span key={d} title={`${dayTitle(d)}${state[d]?` · ${badgeText[state[d]]}`:''}`} className={`h-5 min-w-0 flex-1 rounded-sm lg:max-w-[14px] ${cell[state[d]]||(weekend(d)?'bg-slate-200':'border border-slate-200 bg-white')}`}/>)}</div>
+      <span className="w-24 shrink-0 text-right text-sm font-bold tabular-nums">{money(sum(p.rows))}</span>
+      <div className="order-last flex w-full gap-2 lg:order-none lg:w-auto">
+       <button type="button" aria-label={`Ver días ${p.name}`} aria-expanded={opened} onClick={()=>setOpen(old=>opened?old.filter(name=>name!==p.name):[...old,p.name])} className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 lg:flex-none">{opened?'Ocultar días':'Ver días'}</button>
+       {allowed&&kind==='Pendiente'&&<button type="button" aria-label={`Repartir ${count(p.rows.length,'cargo','cargos')} de ${p.name}`} disabled={saving} onClick={()=>p.rows.length>1?beginBatch(p.rows):begin(p.rows[0])} className="flex-1 rounded-lg bg-indigo-900 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40 lg:flex-none">Repartir</button>}
+      </div>
+     </div>
+     {opened&&<ul className="divide-y divide-slate-100 border-t border-slate-100 bg-slate-50 pl-6">{p.rows.map(r=>{const parts=shares(r);return <li key={r.id} className="flex items-center gap-3 px-3 py-2">
+      {allowed&&<input type="checkbox" className="h-4 w-4 shrink-0" aria-label={`Seleccionar ${r.trabajador} ${r.fecha}`} disabled={saving} checked={workers.includes(r.id)} onChange={e=>setWorkers(old=>e.target.checked?[...old,r.id]:old.filter(id=>id!==r.id))}/>}
+      <button type="button" aria-label={`Ver detalle ${r.trabajador} ${r.fecha}`} onClick={()=>setDetail(r.id)} className="min-w-0 flex-1 text-left"><span className="block text-sm font-semibold text-slate-900">{dayTitle(r.fecha)}</span><span className="block break-words text-xs text-slate-500">{status(r)==='Pendiente'?capital(statusLabel(r)):parts.length?parts.map(s=>`${s.name} ${Math.round(s.pct)}%`).join(' · '):badgeText[status(r)]}</span></button>
+      <span className="shrink-0 text-sm font-bold tabular-nums">{r.monto_real==null?'Sin tarifa':money(r.monto_real)}</span>
+      {allowed&&kind==='Pendiente'&&<button type="button" aria-label={`Repartir ${r.trabajador} ${r.fecha}`} disabled={saving} onClick={()=>begin(r)} className="shrink-0 rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-xs font-bold text-indigo-900 disabled:opacity-40">Repartir</button>}
+     </li>;})}</ul>}
+    </li>;
+   })}</ul>
+  </div>;
+ };
+ const renderList=(list,kind,allowed)=>group==='dia'?renderDays(list,kind,allowed):renderPeople(list,kind,allowed);
+ const selectionBar=chosenRows.length>0&&<div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-sm text-white shadow-xl">
+  <span className="w-full font-bold sm:w-auto sm:min-w-0 sm:flex-1">{count(chosenRows.length,'cargo seleccionado','cargos seleccionados')} · {money(sum(chosenRows))}</span>
+  <button type="button" disabled={saving} onClick={()=>beginBatch(chosenRows)} className="rounded-lg bg-white px-3 py-2 text-xs font-bold text-slate-900">Distribuir seleccionados ({chosenRows.length})</button>
+  {machinery&&<button type="button" disabled={saving} onClick={()=>{beginBatch(chosenRows);setAction('exclude');}} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-bold text-rose-100">No cargar seleccionados a obra</button>}
+  <button type="button" onClick={()=>setWorkers([])} className="rounded-lg px-2 py-2 text-xs underline">Quitar selección</button>
+ </div>;
  return <section className="space-y-4" aria-label={machinery?"Imputaciones de maquinaria":"Imputaciones de personal"}>
-  <details className="rounded-xl border-2 border-indigo-200 bg-indigo-50 p-4"><summary className="cursor-pointer font-bold text-sm">Período de cargos de la obra · Personal y maquinaria · {period.desde||'Sin inicio definido'} → {period.hasta||'Sin cierre definido'}</summary><p className="my-3 text-xs">Fechas inclusivas, compartidas por ambos módulos. Desde el día siguiente al cierre no se generan cargos automáticos de maquinaria ni nuevos cargos automáticos de personal para esta obra. El historial, los reportes reales, las confirmaciones y las nóminas existentes no se borran: fuera del período se muestran separados, sin pendientes de revisión. No modifica contratos de arriendo ni remuneraciones. Dejar una fecha vacía elimina ese límite.</p><fieldset disabled={saving||!permissions.editar||!permissions.aprobar} className="flex flex-wrap items-end gap-3 text-xs"><label>Inicio de cargos<input type="date" value={periodFrom} onChange={e=>setPeriodFrom(e.target.value)} className="block rounded-lg border p-2"/></label><label>Cierre de cargos (último día)<input type="date" value={periodUntil} onChange={e=>setPeriodUntil(e.target.value)} className="block rounded-lg border p-2"/></label><label>Motivo del cambio de período<input maxLength={1000} value={periodReason} onChange={e=>setPeriodReason(e.target.value)} className="block rounded-lg border p-2"/></label><button type="button" onClick={savePeriod} className="rounded-lg bg-indigo-900 px-3 py-2 text-white">Guardar período de cargos</button></fieldset>{period.historial?.length>0&&<details className="mt-3"><summary>Historial de períodos</summary>{period.historial.map((h,i)=><p key={i} className="mt-2 text-xs">{new Date(h.fecha).toLocaleString('es-CL')} · {h.desde||'Sin inicio'} → {h.hasta||'Sin cierre'} · {h.motivo}</p>)}</details>}</details>
-  <div className="rounded-2xl border border-emerald-200 bg-white p-4"><h3 className="font-black text-emerald-950">{machinery?"Imputaciones de maquinaria":"Imputaciones de personal"}</h3><p className="mt-1 text-xs text-slate-600">{machinery?"Selecciona equipos por día y las partidas a imputar. Pondera por presupuesto y aprueba la distribución. No modifica el costo ni confirma el uso del equipo.":"Historial de costos por persona y día. Las automáticas siguen los avances y el presupuesto; los días sin reporte requieren aprobación. Editar cambia la distribución entre partidas, no el sueldo ni el costo total."}</p></div>
-  <div className="flex flex-wrap gap-3 rounded-xl border bg-white p-3 text-xs">
-   <label>Desde<input aria-label="Imputaciones desde" type="date" value={from} onChange={e=>setFrom(e.target.value)} className="block rounded-lg border p-2"/></label>
-   <label>Hasta<input aria-label="Imputaciones hasta" type="date" value={through} onChange={e=>setThrough(e.target.value)} className="block rounded-lg border p-2"/></label>
-   <label>Estado<select aria-label="Estado" value={filter} onChange={e=>setFilter(e.target.value)} className="block rounded-lg border p-2">{['Todas','Automática','Pendiente','Manual','Fuera de período'].map(v=><option key={v}>{v}</option>)}</select></label>
-   <label>{machinery?"Equipo":"Trabajador"}<input value={search} onChange={e=>setSearch(e.target.value)} className="block rounded-lg border p-2" placeholder="Buscar por nombre"/></label>
-   <button type="button" onClick={()=>machinery?onSaved?.():load()} disabled={busy||saving} className="self-end rounded-lg border px-3 py-2">Actualizar</button>
+  <div className="flex flex-wrap items-end justify-between gap-3">
+   <div className="min-w-0"><h3 className="text-lg font-black text-slate-900">{machinery?"Imputaciones de maquinaria":"Imputaciones de personal"}</h3><p className="mt-1 max-w-xl text-xs text-slate-600">{machinery?"A qué partidas va el cargo diario de cada equipo. No modifica el costo ni confirma el uso del equipo.":"A qué partidas va el costo diario de cada persona. Se reparte solo con los avances del día; aquí resuelves lo que quedó sin partida. No cambia sueldos ni el costo total."}</p></div>
+   <div className="flex flex-wrap items-end gap-2 text-xs">
+    <label>Desde<input aria-label="Imputaciones desde" type="date" value={from} onChange={e=>setFrom(e.target.value)} className="block rounded-lg border border-slate-300 bg-white p-2"/></label>
+    <label>Hasta<input aria-label="Imputaciones hasta" type="date" value={through} onChange={e=>setThrough(e.target.value)} className="block rounded-lg border border-slate-300 bg-white p-2"/></label>
+    <button type="button" onClick={()=>machinery?onSaved?.():load()} disabled={busy||saving} className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-bold text-indigo-900">Actualizar</button>
+   </div>
   </div>
-  <p className="text-sm text-slate-600">{filtered.length} cargos · {money(filtered.reduce((s,r)=>s+Number(r.monto_real),0))} · Solo Administrador de Empresa y Administrador de Contratos pueden editar o aprobar.</p>
-  {error&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}{notice&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm">{notice}</p>}
+  <div className="rounded-2xl border border-slate-200 bg-white p-4" role="group" aria-label="Resumen del rango">
+   <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+    <div><p className="text-xs text-slate-500">Costo del rango</p><p className="text-2xl font-black tabular-nums text-slate-900">{money(inRange)}</p></div>
+    <p className="text-sm font-bold text-slate-900">{progress}% repartido a partidas</p>
+   </div>
+   <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">{inRange>0&&[[sum(autoRows),'bg-emerald-500'],[sum(manualRows),'bg-indigo-500'],[sum(pendingRows),'bg-amber-400']].map(([value,color])=>value>0&&<div key={color} className={color} style={{width:`${value/inRange*100}%`}}/>)}</div>
+   <dl className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">{[['Repartido automático',autoRows,'bg-emerald-500'],['Editado a mano',manualRows,'bg-indigo-500'],['Por repartir',pendingRows,'bg-amber-400']].map(([label,list,color])=><div key={label} className="flex items-center gap-2"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${color}`}/><dt className="text-slate-600">{label}</dt><dd className="ml-auto font-bold tabular-nums text-slate-900 sm:ml-0">{money(sum(list))} <span className="font-normal text-slate-500">· {count(list.length,'cargo','cargos')}</span></dd></div>)}</dl>
+  </div>
+  {!editing&&alertNode}{notice&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm">{notice}</p>}
   {machinery&&rows.some(r=>r.monto_real==null)&&<p className="rounded-lg bg-amber-50 p-3 text-sm">Hay equipos sin tarifa. Corrige sus tarifas antes de imputar; sus montos no están incluidos en el total.</p>}
-  {editing&&<div ref={editorRef} tabIndex={-1} style={{scrollMarginTop:24}} className="rounded-2xl border-2 border-indigo-200 bg-white p-4 space-y-3" role="region" aria-label={machinery?'Editar distribución de maquinaria':'Editar distribución de personal'}>
-   <h4 className="font-bold">{action==='exclude'?'No cargar a obra':status(editing)==='Pendiente'?'Aprobar':'Editar'} · {editing.trabajador} · {editing.fecha} · {money(editing.monto_real)}</h4>
-   {batch.length>0&&<p className="rounded-lg bg-indigo-50 p-3 text-sm">Distribución para {batch.length} {machinery?"equipos":"trabajadores"} del {editing.fecha} · {money(batch.reduce((s,r)=>s+Number(r.monto_real),0))}. Se aplica el porcentaje a cada costo individual. Selecciona las partidas a aprobar; no se asignan partidas supuestas.</p>}
-   <fieldset disabled={saving} className="space-y-2">{machinery&&<div className="flex flex-wrap gap-2"><button type="button" aria-pressed={action==='distribute'} onClick={()=>setAction('distribute')} className="rounded-lg border px-3 py-2">Distribuir a partidas</button><button type="button" aria-pressed={action==='exclude'} onClick={()=>setAction('exclude')} className="rounded-lg border border-rose-300 px-3 py-2 text-rose-900">No cargar a obra</button></div>}{action==='exclude'&&<p className="rounded-lg bg-rose-50 p-3 text-rose-900">Se excluirán del costo de esta obra únicamente los equipos y fechas seleccionados. No se eliminan reportes ni tarifas, ni se detienen cargos de otros días. Revisa el motivo y confirma.</p>}{action!=='exclude'&&<><legend className="text-xs mb-2">Selecciona partidas y distribuye el 100% del costo.</legend>{available.map(p=><div key={p.id} className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-50 p-2 text-sm"><label className="flex-1"><input type="checkbox" checked={Object.hasOwn(selection,p.id)} onChange={e=>setSelection(old=>{const next={...old};if(e.target.checked)next[p.id]='';else delete next[p.id];return next;})}/> {p.partida}</label>{Object.hasOwn(selection,p.id)&&<label className="text-xs">Porcentaje<input aria-label={`Porcentaje ${p.partida}`} type="number" min="0.01" max="100" step="0.01" value={selection[p.id]} onChange={e=>setSelection(old=>({...old,[p.id]:e.target.value}))} className="ml-2 w-24 rounded border p-2"/>%</label>}</div>)}
-   <button type="button" onClick={()=>weight()} className="rounded-lg border px-3 py-2 text-xs">Ponderar según presupuesto</button><button type="button" onClick={()=>weight(Object.fromEntries(available.map(p=>[p.id,''])))} className="ml-2 rounded-lg border px-3 py-2 text-xs">Seleccionar todas las partidas y ponderar</button><strong className="ml-3 text-sm">Total: {total.toFixed(2)}%</strong></>}
-   <label className="block text-xs">Motivo de la aprobación o edición<textarea maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)} className="mt-1 block w-full rounded-lg border p-2"/></label>
-   <div className="flex gap-2"><button type="button" onClick={save} className="rounded-lg bg-indigo-900 px-4 py-2 text-sm font-bold text-white">{saving?'Guardando…':action==='exclude'?'Confirmar no cargar a obra':status(editing)==='Pendiente'?'Aprobar distribución':'Guardar cambios'}</button><button type="button" onClick={()=>setEditing(null)} className="rounded-lg border px-4 py-2 text-sm">Cancelar</button></div></fieldset>
+  <div className="flex flex-wrap items-center gap-3 border-b border-slate-200">
+   <div role="tablist" aria-label="Vistas de imputaciones" className="flex min-w-0 basis-full gap-1 overflow-x-auto lg:flex-1 lg:basis-0">{tabs.map(([id,label,n])=><button key={id} type="button" role="tab" aria-selected={activeTab===id} onClick={()=>{setTab(id);setWorkers([]);}} className="-mb-px whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm font-bold text-slate-500 aria-selected:border-indigo-900 aria-selected:text-indigo-900">{label}{n!=null&&<span className={`ml-2 rounded-full px-2 py-0.5 text-[11px] tabular-nums ${id==='pendientes'&&n?'bg-amber-100 text-amber-900':'bg-slate-100 text-slate-600'}`}>{n}</span>}</button>)}</div>
+   {activeTab!=='partidas'&&<div role="group" aria-label="Agrupar por" className="mb-2 flex overflow-hidden rounded-lg border border-slate-300 text-xs font-bold">{[['persona',machinery?'Por equipo':'Por persona'],['dia','Por día']].map(([id,label])=><button key={id} type="button" aria-pressed={group===id} onClick={()=>setGroup(id)} className="bg-white px-3 py-2 text-slate-600 aria-pressed:bg-indigo-900 aria-pressed:text-white">{label}</button>)}</div>}
+   {activeTab!=='partidas'&&<input type="search" aria-label={machinery?'Buscar equipo':'Buscar trabajador'} value={search} onChange={e=>setSearch(e.target.value)} className="mb-2 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white p-2 text-xs lg:w-56 lg:flex-none" placeholder={machinery?'Buscar equipo…':'Buscar trabajador…'}/>}
+  </div>
+  {busy?<p role="status">Cargando imputaciones…</p>:<>
+   {activeTab==='pendientes'&&(pendingRows.length?<section aria-label="Pendientes" className="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
+    <div role="group" aria-label="Pendientes por causa" className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
+     <p className="hidden text-xs font-bold uppercase tracking-wide text-slate-500 lg:block">Por qué quedaron sin partida</p>
+     {causes.map(c=><div key={c.name} className={`w-60 shrink-0 rounded-2xl border bg-white p-3 lg:w-auto ${activeCause===c.name?'border-indigo-900 ring-1 ring-indigo-900':'border-slate-200'}`}>
+      <button type="button" aria-label={`${capital(c.name)} · ${c.rows.length} · ${money(sum(c.rows))}`} aria-pressed={activeCause===c.name} onClick={()=>{setCause(activeCause===c.name?null:c.name);setWorkers([]);}} className="block w-full text-left">
+       <span className="block text-sm font-bold text-slate-900">{capital(c.name)}</span>
+       <span className="mt-1 block text-lg font-black tabular-nums text-slate-900">{money(sum(c.rows))}</span>
+       <span className="block text-xs text-slate-500">{count(c.rows.length,'cargo','cargos')} · {count(new Set(c.rows.map(r=>r.trabajador)).size,one,many)}</span>
+      </button>
+      {hint(c.name)&&<p className="mt-2 text-xs text-slate-600">{hint(c.name)}</p>}
+      {canApprove&&c.rows.length>1&&<button type="button" aria-label={`Repartir juntos los ${c.rows.length} cargos: ${capital(c.name)}`} disabled={saving} onClick={()=>beginBatch(c.rows)} className="mt-3 w-full rounded-lg border border-indigo-300 px-3 py-2 text-xs font-bold text-indigo-900 disabled:opacity-40">Repartir los {c.rows.length} juntos</button>}
+     </div>)}
+     {activeCause&&<button type="button" onClick={()=>setCause(null)} className="shrink-0 self-start text-xs font-bold text-indigo-900 underline">Ver todas las causas</button>}
+    </div>
+    <div className="min-w-0 space-y-3">{renderList(shownPending,'Pendiente',canApprove)}{selectionBar}</div>
+   </section>:<div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center"><p className="text-sm font-bold text-emerald-900">{search?'Ningún pendiente coincide con la búsqueda.':'Nada por repartir en este rango.'}</p>{!search&&<p className="mt-1 text-xs text-emerald-800">Todo el costo del rango ya tiene partida.</p>}</div>)}
+   {activeTab==='repartidos'&&<section aria-label="Repartidos" className="space-y-3">
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Origen del reparto">{[['Todos',distributed],['Automática',autoRows],['Manual',manualRows]].map(([id,list])=><button key={id} type="button" aria-pressed={origin===id} onClick={()=>{setOrigin(id);setWorkers([]);}} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold aria-pressed:border-indigo-900 aria-pressed:bg-indigo-900 aria-pressed:text-white">{id==='Todos'?'Todos':badgeText[id]} · {list.length}</button>)}</div>
+    {shownDistributed.length?renderList(shownDistributed,'Repartido',canEdit):<p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm">No hay cargos repartidos para este rango y filtro.</p>}{selectionBar}
+   </section>}
+   {activeTab==='partidas'&&<section aria-label="Costo por partida" className="rounded-2xl border border-slate-200 bg-white p-4">
+    <p className="text-xs text-slate-600">Cuánto del costo del rango llegó a cada partida.</p>
+    <ul className="mt-3 space-y-3">{byPart.map(p=><li key={p.name}><div className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 break-words font-semibold text-slate-900">{p.name}</span><span className="shrink-0 font-bold tabular-nums">{money(p.amount)} <span className="font-normal text-slate-500">· {inRange>0?Math.round(p.amount/inRange*100):0}%</span></span></div><div className="mt-1 h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-indigo-500" style={{width:`${p.amount/maxPart*100}%`}}/></div><p className="mt-0.5 text-[11px] text-slate-500">{count(p.charges,'cargo','cargos')}</p></li>)}
+     {pendingRows.length>0&&<li><div className="flex items-baseline justify-between gap-3 text-sm"><span className="font-semibold text-amber-900">Sin partida todavía</span><span className="shrink-0 font-bold tabular-nums">{money(sum(pendingRows))} <span className="font-normal text-slate-500">· {100-progress}%</span></span></div><div className="mt-1 h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-amber-400" style={{width:`${sum(pendingRows)/maxPart*100}%`}}/></div><button type="button" onClick={()=>setTab('pendientes')} className="mt-1 text-[11px] font-bold text-indigo-900 underline">Ver los {pendingRows.length} por repartir</button></li>}
+     {!byPart.length&&!pendingRows.length&&<li className="text-sm">No hay cargos en este rango.</li>}</ul>
+   </section>}
+   {activeTab==='historial'&&<section aria-label="Fuera de período" className="space-y-3"><p className="text-xs text-slate-600">Cargos anteriores o posteriores al período de cargos de la obra. Se conservan como historial y no requieren revisión.</p>{renderList(outsideRows,'Fuera de período',false)}</section>}
+  </>}
+  <p className="text-xs text-slate-500">Solo Administrador de Empresa y Administrador de Contratos pueden editar o aprobar.</p>
+  <details className="rounded-xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer text-sm font-bold">Período de cargos de la obra · Personal y maquinaria · {period.desde||'Sin inicio definido'} → {period.hasta||'Sin cierre definido'}</summary><p className="my-3 text-xs">Fechas inclusivas, compartidas por ambos módulos. Desde el día siguiente al cierre no se generan cargos automáticos de maquinaria ni nuevos cargos automáticos de personal para esta obra. El historial, los reportes reales, las confirmaciones y las nóminas existentes no se borran: fuera del período se muestran separados, sin pendientes de revisión. No modifica contratos de arriendo ni remuneraciones. Dejar una fecha vacía elimina ese límite.</p><fieldset disabled={saving||!permissions.editar||!permissions.aprobar} className="flex flex-wrap items-end gap-3 text-xs"><label>Inicio de cargos<input type="date" value={periodFrom} onChange={e=>setPeriodFrom(e.target.value)} className="block rounded-lg border p-2"/></label><label>Cierre de cargos (último día)<input type="date" value={periodUntil} onChange={e=>setPeriodUntil(e.target.value)} className="block rounded-lg border p-2"/></label><label>Motivo del cambio de período<input maxLength={1000} value={periodReason} onChange={e=>setPeriodReason(e.target.value)} className="block rounded-lg border p-2"/></label><button type="button" onClick={savePeriod} className="rounded-lg bg-indigo-900 px-3 py-2 text-white">Guardar período de cargos</button></fieldset>{period.historial?.length>0&&<details className="mt-3"><summary>Historial de períodos</summary>{period.historial.map((h,i)=><p key={i} className="mt-2 text-xs">{new Date(h.fecha).toLocaleString('es-CL')} · {h.desde||'Sin inicio'} → {h.hasta||'Sin cierre'} · {h.motivo}</p>)}</details>}</details>
+  {(editing||detailRow)&&<div className="fixed inset-0 z-50 flex justify-end">
+   <div className="absolute inset-0 bg-slate-900/40" aria-hidden="true" onClick={closePanel}/>
+   {editing?<div ref={editorRef} tabIndex={-1} className="relative flex h-full w-full max-w-lg flex-col bg-white shadow-2xl outline-none" role="region" aria-label={machinery?'Editar distribución de maquinaria':'Editar distribución de personal'}>
+    <div className="flex items-start gap-3 border-b border-slate-200 p-4">
+     <div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-wide text-indigo-900">{action==='exclude'?'No cargar a obra':status(editing)==='Pendiente'?'Repartir a partidas':'Editar reparto'}</p><h4 className="break-words text-base font-black text-slate-900">{batch.length>1?count(batch.length,'cargo','cargos'):editing.trabajador}</h4><p className="text-xs text-slate-500">{batch.length>1?`${count(new Set(batch.map(r=>r.trabajador)).size,one,many)} · ${batchDays>1?`${batchDays} días`:dayTitle(editing.fecha)}`:dayTitle(editing.fecha)}</p></div>
+     <p className="shrink-0 text-lg font-black tabular-nums text-slate-900">{money(base)}</p>
+     <button type="button" aria-label="Cerrar panel" onClick={closePanel} className="shrink-0 rounded-lg border border-slate-300 px-2 py-1 text-sm">✕</button>
+    </div>
+    <fieldset disabled={saving} className="flex min-h-0 flex-1 flex-col">
+     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+      {batch.length>0&&<p className="rounded-lg bg-indigo-50 p-3 text-xs">Distribución para {count(new Set(batch.map(r=>r.trabajador)).size,one,many)} {batchDays>1?`en ${batchDays} días`:`del ${editing.fecha}`} · {money(sum(batch))}. Se aplica el mismo porcentaje a cada costo individual.</p>}
+      {machinery&&<div className="flex flex-wrap gap-2"><button type="button" aria-pressed={action==='distribute'} onClick={()=>setAction('distribute')} className="rounded-lg border px-3 py-2 text-sm aria-pressed:border-indigo-900 aria-pressed:bg-indigo-900 aria-pressed:text-white">Distribuir a partidas</button><button type="button" aria-pressed={action==='exclude'} onClick={()=>setAction('exclude')} className="rounded-lg border border-rose-300 px-3 py-2 text-sm text-rose-900 aria-pressed:bg-rose-700 aria-pressed:text-white">No cargar a obra</button></div>}
+      {action==='exclude'&&<p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-900">Se excluirán del costo de esta obra únicamente los equipos y fechas seleccionados. No se eliminan reportes ni tarifas, ni se detienen cargos de otros días. Revisa el motivo y confirma.</p>}
+      {action!=='exclude'&&<>
+       <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>weight()} className="rounded-lg border border-indigo-300 px-3 py-2 text-xs font-bold text-indigo-900">Ponderar según presupuesto</button><button type="button" onClick={()=>weight(Object.fromEntries(available.map(p=>[p.id,''])))} className="rounded-lg border border-indigo-300 px-3 py-2 text-xs font-bold text-indigo-900">Seleccionar todas las partidas y ponderar</button></div>
+       {available.length>8&&<input type="search" aria-label="Buscar partida" placeholder="Buscar partida…" value={partSearch} onChange={e=>setPartSearch(e.target.value)} className="block w-full rounded-lg border border-slate-300 p-2 text-sm"/>}
+       <div className="space-y-1">{shownParts.map(p=>{const on=Object.hasOwn(selection,p.id);return <div key={p.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border p-2 text-sm ${on?'border-indigo-300 bg-indigo-50':'border-transparent bg-slate-50'}`}><label className="min-w-0 flex-1 break-words"><input type="checkbox" checked={on} onChange={e=>setSelection(old=>{const next={...old};if(e.target.checked)next[p.id]='';else delete next[p.id];return next;})}/> {p.partida}</label>{on&&<><label className="text-xs"><span className="sr-only">Porcentaje</span><input aria-label={`Porcentaje ${p.partida}`} type="number" min="0.01" max="100" step="0.01" value={selection[p.id]} onChange={e=>setSelection(old=>({...old,[p.id]:e.target.value}))} className="w-20 rounded border border-slate-300 p-1.5 text-right"/> %</label><span className="w-24 text-right text-xs font-bold tabular-nums text-slate-700">{money(base*(Number(selection[p.id])||0)/100)}</span></>}</div>;})}{!shownParts.length&&<p className="p-2 text-xs text-slate-500">Ninguna partida coincide con la búsqueda.</p>}</div>
+      </>}
+     </div>
+     <div className="space-y-3 border-t border-slate-200 bg-slate-50 p-4">
+      {alertNode}
+      {action!=='exclude'&&<div className="flex items-center justify-between gap-3 text-sm"><span className="text-slate-600">{count(Object.keys(selection).length,'partida','partidas')}</span><strong className={`rounded-full px-3 py-1 tabular-nums ${Math.abs(total-100)<0.000001?'bg-emerald-100 text-emerald-900':'bg-amber-100 text-amber-900'}`}>Total: {total.toFixed(2)}%</strong></div>}
+      <label className="block text-xs font-bold">Motivo de la aprobación o edición<textarea rows={2} maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 font-normal"/></label>
+      <div className="flex flex-wrap gap-2"><button type="button" onClick={save} className="flex-1 rounded-lg bg-indigo-900 px-4 py-2.5 text-sm font-bold text-white">{saving?'Guardando…':action==='exclude'?'Confirmar no cargar a obra':status(editing)==='Pendiente'?'Aprobar distribución':'Guardar cambios'}</button><button type="button" onClick={closePanel} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm">Cancelar</button></div>
+     </div>
+    </fieldset>
+   </div>:<div className="relative flex h-full w-full max-w-lg flex-col bg-white shadow-2xl" role="region" aria-label="Detalle del cargo">
+    <div className="flex items-start gap-3 border-b border-slate-200 p-4">
+     <div className="min-w-0 flex-1"><span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${badge[status(detailRow)]}`}>{badgeText[status(detailRow)]}</span><h4 className="mt-1 break-words text-base font-black text-slate-900">{detailRow.trabajador}</h4><p className="text-xs text-slate-500">{dayTitle(detailRow.fecha)}</p></div>
+     <p className="shrink-0 text-lg font-black tabular-nums text-slate-900">{detailRow.monto_real==null?'Sin tarifa':money(detailRow.monto_real)}</p>
+     <button type="button" aria-label="Cerrar panel" onClick={closePanel} className="shrink-0 rounded-lg border border-slate-300 px-2 py-1 text-sm">✕</button>
+    </div>
+    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-xs">
+     <p className="text-sm text-slate-700">{detailRow.estado_imputacion_partidas}</p>
+     {shares(detailRow).length>0&&<div><h5 className="mb-2 font-bold uppercase tracking-wide text-slate-500">Reparto</h5><ul className="space-y-2">{shares(detailRow).map(p=><li key={p.id}><div className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 break-words">{p.name}</span><span className="shrink-0 font-bold tabular-nums">{money(p.amount)} · {p.pct.toFixed(2)}%</span></div><div className="mt-1 h-1.5 rounded-full bg-slate-100"><div className="h-1.5 rounded-full bg-indigo-500" style={{width:`${Math.min(100,p.pct)}%`}}/></div>{p.criterio?<p className="mt-0.5 text-slate-500">{p.criterio}</p>:null}</li>)}</ul></div>}
+     <div><h5 className="mb-2 font-bold uppercase tracking-wide text-slate-500">Historial</h5><p>Origen: {detailRow.fuente}. {Number(detailRow.version_imputacion)>0?'Distribución manual vigente.':'Cálculo automático vigente según los reportes y presupuesto.'}</p>{(detailRow.historial_imputacion||[]).map((h,i)=><div key={i} className="mt-2 rounded-lg border border-slate-200 p-2"><p>{new Date(h.fecha).toLocaleString('es-CL',{timeZone:'America/Santiago'})} · {h.responsable||'Usuario autorizado'} · {h.accion}</p><p>{h.motivo}</p><p>Anterior: {(h.anterior||[]).map(p=>`${p.partida} (${p.porcentaje ?? (Number(p.factor)||0)*100}%)`).join(' · ')||'Sin distribución'}</p><p>Nueva: {(h.nueva||[]).map(p=>`${p.partida} (${p.porcentaje}%)`).join(' · ')}</p></div>)}</div>
+    </div>
+    {status(detailRow)!=='Fuera de período'&&(status(detailRow)==='Pendiente'?canApprove:canEdit)&&<div className="border-t border-slate-200 bg-slate-50 p-4"><button type="button" disabled={saving} onClick={()=>{setDetail(null);begin(detailRow);}} className="w-full rounded-lg bg-indigo-900 px-4 py-2.5 text-sm font-bold text-white">{status(detailRow)==='Pendiente'?'Revisar y aprobar':'Editar imputación'}</button></div>}
+   </div>}
   </div>}
-  {busy?<p role="status">Cargando imputaciones…</p>:<div className="space-y-6">{['Pendiente','Automática','Manual','Fuera de período'].map(kind=>{
-   const section=filtered.filter(r=>status(r)===kind);if(!section.length)return null;
-   const days=[...new Set(section.map(r=>r.fecha))].sort().reverse();
-   const allowed=kind!=='Fuera de período'&&(kind==='Pendiente'?permissions.aprobar:permissions.editar);
-   return <section key={kind} aria-label={kind==='Pendiente'?'Pendientes':kind==='Automática'?'Automáticas':kind==='Fuera de período'?'Fuera de período':'Editadas y aprobadas'} className={`rounded-2xl border-2 p-4 ${kind==='Pendiente'?'border-amber-300 bg-amber-50':kind==='Automática'?'border-emerald-200 bg-emerald-50':'border-slate-200 bg-slate-50'}`}><details open={kind==='Pendiente'}><summary className="cursor-pointer text-sm font-bold"><span className={kind==='Pendiente'?'text-amber-950':kind==='Automática'?'text-emerald-950':'text-slate-800'}>{kind==='Pendiente'?'Pendientes de aprobación · Requieren revisión':kind==='Automática'?'Ver automáticas · Ya distribuidas':kind==='Fuera de período'?'Ver historial fuera del período · No requiere revisión':'Ver editadas y aprobadas'} · {section.length} cargos · {money(section.reduce((s,r)=>s+Number(r.monto_real),0))}</span></summary><div className="mt-4 space-y-3">{days.map(day=>{
-    const daily=section.filter(r=>r.fecha===day),chosen=daily.filter(r=>workers.includes(r.id));
-    return <div key={day} className="rounded-xl border bg-white p-3 space-y-2"><h5 className="font-bold">{day} · {daily.length} {machinery?"equipos":"trabajadores"} · {money(daily.reduce((s,r)=>s+Number(r.monto_real),0))}</h5>{allowed&&<div className="flex flex-wrap items-center gap-3 text-sm"><label><input type="checkbox" aria-label={`Seleccionar todos ${kind} ${day}`} disabled={saving} checked={chosen.length===daily.length} onChange={e=>{setWorkers(old=>e.target.checked?[...new Set([...old,...daily.map(r=>r.id)])]:old.filter(id=>!daily.some(r=>r.id===id)));if(e.target.checked)beginBatch(daily);else {setEditing(null);setBatch([]);}}}/> Seleccionar todos los {machinery?"equipos":"trabajadores"} del día</label><button type="button" disabled={!chosen.length||saving} onClick={()=>beginBatch(chosen)} className="rounded-lg border px-3 py-2 font-bold text-indigo-900">Distribuir seleccionados ({chosen.length})</button>{machinery&&<button type="button" disabled={!chosen.length||saving} onClick={()=>{beginBatch(chosen);setAction('exclude');}} className="rounded-lg border border-rose-300 px-3 py-2 font-bold text-rose-900">No cargar seleccionados a obra</button>}</div>}
-{daily.map(r=><div key={r.id} className="flex items-start gap-2">{allowed&&<input className="mt-4" type="checkbox" aria-label={`Seleccionar ${r.trabajador} ${r.fecha}`} disabled={saving} checked={workers.includes(r.id)} onChange={e=>{setEditing(null);setBatch([]);setWorkers(old=>e.target.checked?[...old,r.id]:old.filter(id=>id!==r.id));}}/>}<details className="min-w-0 flex-1 rounded-xl border bg-white p-3"><summary className="cursor-pointer text-sm"><strong>{r.fecha} · {r.trabajador}</strong><span className="ml-3 inline-block">{money(r.monto_real)} · {statusLabel(r)}</span></summary><div className="mt-3 space-y-2 text-xs"><p>{r.estado_imputacion_partidas}</p>{(r.obra_liquidaciones_partidas||[]).map(p=><p key={p.partida_id} className="rounded-lg bg-slate-50 p-2">{p.partida} · {money(p.monto_imputado)} · {(Number(p.factor ?? p.monto_imputado/r.monto_real)*100).toFixed(2)}%</p>)}
-   {(status(r)!=='Fuera de período'&&(status(r)==='Pendiente'?permissions.aprobar:permissions.editar))&&<button type="button" onClick={()=>begin(r)} disabled={saving} className="rounded-lg border border-indigo-200 px-3 py-2 font-bold text-indigo-900">{status(r)==='Pendiente'?'Revisar y aprobar':'Editar imputación'}</button>}
-   <h5 className="font-bold">Historial</h5><p>Origen: {r.fuente}. {Number(r.version_imputacion)>0?'Distribución manual vigente.':'Cálculo automático vigente según los reportes y presupuesto.'}</p>{(r.historial_imputacion||[]).map((h,i)=><div key={i} className="rounded-lg border p-2"><p>{new Date(h.fecha).toLocaleString('es-CL',{timeZone:'America/Santiago'})} · {h.responsable||'Usuario autorizado'} · {h.accion}</p><p>{h.motivo}</p><p>Anterior: {(h.anterior||[]).map(p=>`${p.partida} (${p.porcentaje ?? (Number(p.factor)||0)*100}%)`).join(' · ')||'Sin distribución'}</p><p>Nueva: {(h.nueva||[]).map(p=>`${p.partida} (${p.porcentaje}%)`).join(' · ')}</p></div>)}</div></details></div>)}</div>;
-   })}</div></details></section>;
-  })}{!filtered.length&&<p className="rounded-xl border bg-white p-4 text-sm">No hay cargos para este rango y filtro.</p>}</div>}
  </section>;
 }
