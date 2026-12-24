@@ -185,9 +185,10 @@ export default function PublicFormFiller({ formToken, qrContext = null, specialt
   }, [assignmentId, form, actor]);
 
   useEffect(() => {
-    if (!form?.personalPorCentro || !fillMetadata.centro_gestion_id) return;
+    if (!form || !fillMetadata.centro_gestion_id) return;
     let active = true;
-    const ids = form.campos.filter(f => f.source === 'responsibles').map(f => f.id);
+    // El personal de la obra se pide al servidor sólo para la obra o centro elegido.
+    const ids = form.campos.filter(f => (form.personalPorCentro && f.source === 'responsibles') || (!workQrContext && f.source === 'personnel')).map(f => f.id);
     if (!ids.length) return;
     setLinkedCatalogs(prev => ({...prev,...Object.fromEntries(ids.map(id=>[id,[]]))}));
     supabase.functions.invoke('formulario-publico', {body:{action:'personal_centro',token:formToken,workQrContext,actorContext,centro_gestion_id:fillMetadata.centro_gestion_id}})

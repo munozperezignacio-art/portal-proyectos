@@ -24,6 +24,48 @@ export function responsibleCatalog(field, people, assignments, centers, today) {
   });
 }
 
+// Datos de ficha que un formulario puede mostrar de un trabajador. Lista cerrada:
+// RUT, remuneraciones, previsión, cuenta bancaria y contacto nunca salen por aquí.
+export const PERSONNEL_COLUMNS = [
+  { key: 'nombre', label: 'Trabajador' },
+  { key: 'cargo', label: 'Cargo' },
+  { key: 'area', label: 'Área' },
+  { key: 'fecha_ingreso_obra', label: 'Fecha de ingreso a obra o centro de trabajo' },
+  { key: 'fecha_inicio_contrato', label: 'Fecha de inicio de contrato' }
+];
+
+// Personal vigente de las obras o centros indicados, un registro por persona y centro.
+// `field.cargos` es un filtro opcional; sin cargos se lista todo el personal del centro.
+export function personnelCatalog(field, people, assignments, centers, today) {
+  const normalize = value => String(value || '').trim().toLocaleLowerCase('es');
+  const date = value => { const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || '')); return match ? `${match[3]}-${match[2]}-${match[1]}` : ''; };
+  const cargos = new Set((field.cargos || []).map(normalize).filter(Boolean));
+  const allowedCenters = new Set(centers.map(center => String(center.id)));
+  const allowedKeys = new Set(PERSONNEL_COLUMNS.map(column => column.key));
+  const keys = [...new Set(['nombre', ...(field.autofillKeys || [])])].filter(key => allowedKeys.has(key));
+  const byWorker = new Map();
+  for (const item of assignments) {
+    if (!(item.fecha_inicio <= today) || (item.fecha_termino && item.fecha_termino < today)) continue;
+    const list = byWorker.get(String(item.trabajador_id)) || [];
+    list.push(item); byWorker.set(String(item.trabajador_id), list);
+  }
+  return people.filter(person => person.nombre && (!cargos.size || cargos.has(normalize(person.cargo))) && (!person.fecha_inicio_contrato || person.fecha_inicio_contrato <= today) && (!person.fecha_vencimiento_contrato || person.fecha_vencimiento_contrato >= today)).flatMap(person => {
+    const since = new Map();
+    for (const item of byWorker.get(String(person.id)) || []) {
+      const id = String(item.centro_gestion_id);
+      if (!since.has(id) || item.fecha_inicio > since.get(id)) since.set(id, item.fecha_inicio);
+    }
+    const assigned = !person.fecha_asig || person.fecha_asig <= today;
+    if (person.centro_gestion_id && assigned && !since.has(String(person.centro_gestion_id))) since.set(String(person.centro_gestion_id), person.fecha_asig || '');
+    // Fichas antiguas sin centro: sólo por nombre exacto de la obra, nunca aproximado.
+    if (!since.size && person.obra_nombre && assigned) centers.filter(center => normalize(center.obra_nombre) === normalize(person.obra_nombre)).forEach(center => since.set(String(center.id), person.fecha_asig || ''));
+    return [...since].filter(([id]) => allowedCenters.has(id)).map(([id, ingreso]) => {
+      const safe = { nombre: person.nombre, cargo: person.cargo || '', area: person.area || '', fecha_ingreso_obra: date(ingreso), fecha_inicio_contrato: date(person.fecha_inicio_contrato) };
+      return { _id: `${person.id}:${id}`, _display: [person.nombre, person.cargo].filter(Boolean).join(' · '), centro_gestion_id: Number(id), ...Object.fromEntries(keys.map(key => [key, safe[key]])) };
+    });
+  }).sort((a, b) => a._display.localeCompare(b._display, 'es'));
+}
+
 export function workCatalog(field, works) {
   const allowed = new Set(WORK_COLUMNS.map(column => column.key));
   const keys = ['nombre', ...(field.autofillKeys || [])].filter(key => allowed.has(key));
