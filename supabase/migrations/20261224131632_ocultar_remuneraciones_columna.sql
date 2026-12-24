@@ -1,10 +1,7 @@
--- PENDIENTE: no aplicar hasta que estén en uso la web y la app móvil que leen
--- remuneraciones desde maestro_personal_completo (ver
--- docs/seguridad/acceso-directo.md, "Remuneraciones del personal").
---
 -- Quita a los usuarios con sesión la lectura directa de sueldo, asignaciones y
--- datos bancarios en maestro_personal. Las versiones anteriores de la web y de la
--- app móvil piden todas las columnas de la tabla y dejarían de cargar personal.
+-- datos bancarios en maestro_personal. Esos datos se leen desde
+-- maestro_personal_completo y maestro_personal_asignaciones (ver
+-- docs/seguridad/acceso-directo.md, "Remuneraciones del personal").
 --
 -- Al agregar una columna a maestro_personal después de aplicar esto, hay que
 -- concederla aquí (si no es reservada) y recrear maestro_personal_completo.

@@ -165,17 +165,16 @@ Personal y la ficha de obra leen los sueldos desde las vistas. Acreditaciones,
 la ficha de obra sin permiso de sueldos y la ficha de trabajador de la
 aplicación móvil piden a la tabla una lista explícita de columnas.
 
-**Paso 2 (`supabase/pendientes/ocultar_remuneraciones_columna.sql`, sin
-aplicar).** Retira a `authenticated` la lectura de la tabla y la devuelve
+**Paso 2 (migración `20261224131632_ocultar_remuneraciones_columna`, aplicada
+el 24-12-2026).** Retira a `authenticated` la lectura de la tabla y la devuelve
 columna por columna sin las reservadas. Desde ahí un `select('*')` directo a
-`maestro_personal` falla. Aplicarlo sólo cuando estén en uso la web de este
-cambio y una versión de la aplicación móvil que la incluya, porque las
-versiones anteriores piden `*` y dejarían de cargar el personal.
+`maestro_personal` falla, igual que pedir cualquier columna reservada. Las
+versiones de la aplicación móvil anteriores a la 1.0.24 piden `*` y no cargan
+la ficha del trabajador hasta actualizar.
 
 Al agregar una columna a `maestro_personal`: recrear las dos funciones
 `private.maestro_personal_*` y sus vistas (devuelven el tipo de la tabla), y
-después del paso 2 agregar la columna al `grant select (...)` si no es
-reservada.
+agregar la columna al `grant select (...)` del paso 2 si no es reservada.
 
 Límite conocido: la escritura de estas columnas sigue dependiendo de las reglas
 por fila de la tabla (empresa y rol). Quien puede editar la ficha de un
