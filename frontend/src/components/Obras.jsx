@@ -125,6 +125,7 @@ import {rentalCurrency} from '../utils/rentalCurrency';
 import MachineryCostControl from './MachineryCostControl';
 import {applyMachineryAllocations,crewMachineryAllocations,equipmentCrewOn} from '../utils/costControl';
 import EquipmentCrewAssign from './EquipmentCrewAssign';
+import CrewEquipmentDay from './CrewEquipmentDay';
 const PredictiveScenarioPanel = React.lazy(() => import('./PredictiveScenarioPanel'));
 const OperationalOutlook = React.lazy(() => import('./OperationalOutlook'));
 const WeeklyCommitments = React.lazy(() => import('./WeeklyCommitments'));
@@ -278,6 +279,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const [machineryDecisions,setMachineryDecisions]=useState([]);
   const [equipmentCrewLinks,setEquipmentCrewLinks]=useState([]);
   const [equipmentPick,setEquipmentPick]=useState([]);
+  const crewEquipmentDay=useRef({shown:[],off:[],initial:[]});
   const machineryLoadId=useRef(0);
   const loadMachineryCharges=async obra=>{
     const request=++machineryLoadId.current;
@@ -303,11 +305,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     const crewLinks=await all(()=>supabase.from('obra_equipos_cuadrilla').select('id,equipo_id,cuadrilla_id,desde').eq('empresa',user.empresa).eq('obra_id',work.data.id).order('id'));
     let crewAuto=new Map();
     if(!crewLinks.error&&crewLinks.data.length){
-      const [crewReports,crewParts]=await Promise.all([
+      const [crewReports,crewParts,crewIdle]=await Promise.all([
         all(()=>supabase.from('avances_produccion_partidas').select('id,partida_id,partida,cantidad,created_at,cuadrilla_id').eq('empresa',user.empresa).eq('obra_id',work.data.id).not('cuadrilla_id','is',null).order('id')),
-        all(()=>supabase.from('partidas_obra').select('id,partida,unidad,es_titulo,cantidad_presupuestada,costo_por_dia').eq('empresa',user.empresa).eq('obra_id',work.data.id).order('id'))
+        all(()=>supabase.from('partidas_obra').select('id,partida,unidad,es_titulo,cantidad_presupuestada,costo_por_dia').eq('empresa',user.empresa).eq('obra_id',work.data.id).order('id')),
+        all(()=>supabase.from('obra_equipos_dias_sin_trabajo').select('equipo_id,fecha').eq('empresa',user.empresa).eq('obra_id',work.data.id).order('fecha').order('equipo_id'))
       ]);
-      if(!crewReports.error&&!crewParts.error)crewAuto=crewMachineryAllocations({rows:charges.filter(d=>d.fecha<=today),links:crewLinks.data,reports:crewReports.data,parts:crewParts.data});
+      if(!crewReports.error&&!crewParts.error&&!crewIdle.error)crewAuto=crewMachineryAllocations({rows:charges.filter(d=>d.fecha<=today),links:crewLinks.data,reports:crewReports.data,parts:crewParts.data,idle:crewIdle.data});
     }
     if(request!==machineryLoadId.current)return;
     setEquipmentCrewLinks(crewLinks.error?[]:crewLinks.data);
@@ -2567,6 +2570,16 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
       // --- DISPARAR NOTIFICACIÓN VÍA CORREO ELECTRÓNICO CON RESEND ---
       let notificationWarning = '';
+      // Equipos de la cuadrilla: guarda los que no trabajaron ese día y restituye los que se volvieron a marcar.
+      {
+        const day=crewEquipmentDay.current,restored=day.initial.filter(id=>day.shown.includes(id)&&!day.off.includes(id));
+        for(const [ids,worked] of [[day.off,false],[restored,true]]){
+          if(!ids.length)continue;
+          const {error:equipmentError}=await supabase.rpc('marcar_equipos_dia_cuadrilla',{p_empresa:user.empresa,p_obra:selectedObra.id,p_fecha:avanceFecha,p_equipos:ids.map(Number),p_trabajo:worked});
+          if(equipmentError){notificationWarning+=` El reporte quedó guardado, pero no los equipos que no trabajaron: ${equipmentError.message}.`;break;}
+        }
+        if(day.shown.length)loadMachineryCharges(selectedObra.nombre);
+      }
       // Las actividades anotadas al crear el reporte se guardan en el primer reporte recién creado.
       if (draftActivities.length) {
         const { error: activityError } = await supabase.rpc('report_progress_activities', { p_report: savedReports[0].id, p_entries: draftActivities.map(({ inicio, termino, actividad, partida_id }) => ({ inicio, termino, actividad, partida_id: partida_id ?? null })), p_revision: 0 });
@@ -9271,6 +9284,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 <Plus className="w-4 h-4" />
                 <span>Agregar Otra Partida al Reporte</span>
               </button>
+
+              {avanceFecha && <CrewEquipmentDay key={`${selectedObra.id}:${avanceFecha}`} company={user.empresa} obra={selectedObra} crewIds={avanceItems.map(item=>item.cuadrilla_id)} date={avanceFecha} equipment={getEquiposParaObraActual()} crews={cuadrillasList} disabled={modalLoading} onChange={value=>{crewEquipmentDay.current=value;}} />}
 
               <div>
                 <label htmlFor="avance-observaciones" className="block text-[10px] font-bold uppercase text-slate-500 mb-1">

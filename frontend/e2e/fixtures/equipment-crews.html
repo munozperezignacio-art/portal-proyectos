@@ -1,25 +1,28 @@
 <!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="fixture"></div><script type="module">
 import React,{useState,useMemo} from 'react';import {createRoot} from 'react-dom/client';import '../../src/index.css';
-import Panel from '../../src/components/MachineryCostControl.jsx';import Assign from '../../src/components/EquipmentCrewAssign.jsx';import {supabase} from '../../src/supabaseClient.js';
+import Panel from '../../src/components/MachineryCostControl.jsx';import Assign from '../../src/components/EquipmentCrewAssign.jsx';import Day from '../../src/components/CrewEquipmentDay.jsx';import {supabase} from '../../src/supabaseClient.js';
 import {applyMachineryAllocations,crewMachineryAllocations,equipmentCrewOn} from '../../src/utils/costControl.js';
-window.calls=[];window.links=[];window.failAssign=false;
-supabase.from=()=>{const q={select:()=>q,eq:()=>q,maybeSingle:()=>Promise.resolve({data:null})};return q;};
+window.calls=[];window.links=[];window.failAssign=false;window.idle=[];window.dayValue=null;
+supabase.from=table=>{const filters={};const rows=()=>table==='obra_equipos_cuadrilla'?window.links:table==='obra_equipos_dias_sin_trabajo'?window.idle.filter(d=>!filters.fecha||d.fecha===filters.fecha):[];const q={select:()=>q,eq:(k,v)=>{filters[k]=v;return q;},order:()=>q,maybeSingle:()=>Promise.resolve({data:null}),then:(ok,fail)=>Promise.resolve({data:rows()}).then(ok,fail)};return q;};
 const equipment=[{id:10,tipo:'Excavadora',patente:'EX-01'},{id:11,tipo:'Martillo',patente:'MV-01'},{id:12,tipo:'Camión',patente:'CM-07'}];
 const crews=[{id:4,nombre:'IMPACT',especialidad:'Pilas'},{id:5,nombre:'VIGAS',especialidad:'Hormigón'}];
 const parts=[{id:1,partida:'Pilas',cantidad:3,pu:100,cantidad_presupuestada:3,costo_por_dia:100},{id:2,partida:'Logística',cantidad:1,pu:100,cantidad_presupuestada:1,costo_por_dia:100}];
 const reports=[{id:1,cuadrilla_id:4,partida_id:1,partida:'Pilas',cantidad:2,created_at:'2026-10-21T15:00:00Z'},{id:2,cuadrilla_id:4,partida_id:2,partida:'Logística',cantidad:1,created_at:'2026-10-21T16:00:00Z'}];
 const base=[{equipo_id:10,fecha:'2026-10-21',monto:100000,equipo_tipo:'Excavadora',equipo_patente:'EX-01',estado_costo:'pendiente'},{equipo_id:10,fecha:'2026-10-22',monto:100000,equipo_tipo:'Excavadora',equipo_patente:'EX-01',estado_costo:'pendiente'},{equipo_id:11,fecha:'2026-10-21',monto:60000,equipo_tipo:'Martillo',equipo_patente:'MV-01',estado_costo:'pendiente'},{equipo_id:12,fecha:'2026-10-21',monto:40000,equipo_tipo:'Camión',equipo_patente:'CM-07',estado_costo:'pendiente'}];
 supabase.rpc=async(name,args)=>{if(name==='permisos_imputaciones_personal_obra')return {data:{ver:true,editar:true,aprobar:true}};
+ if(name==='marcar_equipos_dia_cuadrilla'){window.calls.push(args);window.idle=window.idle.filter(d=>!(d.fecha===args.p_fecha&&args.p_equipos.includes(d.equipo_id)));if(!args.p_trabajo)for(const id of args.p_equipos)window.idle.push({equipo_id:id,fecha:args.p_fecha});return {data:args.p_equipos.length};}
  if(name!=='asignar_equipos_cuadrilla')throw Error('RPC inesperada');
  if(window.failAssign)return {error:{message:'Error controlado'}};
  window.calls.push(args);for(const id of args.p_equipos)window.links.push({id:window.links.length+1,equipo_id:id,cuadrilla_id:args.p_cuadrilla,desde:args.p_desde});return {data:args.p_equipos.length};};
 function Fixture(){const [revision,setRevision]=useState(0),[pick,setPick]=useState([]),[message,setMessage]=useState('');
- const rows=useMemo(()=>applyMachineryAllocations(base,[],crewMachineryAllocations({rows:base,links:window.links,reports,parts})),[revision]);
+ const rows=useMemo(()=>applyMachineryAllocations(base,[],crewMachineryAllocations({rows:base,links:window.links,reports,parts,idle:window.idle})),[revision]);
  const e=React.createElement;
  return e('main',{className:'mx-auto max-w-5xl space-y-4 p-4'},
   message&&e('p',{role:'status',className:'rounded-xl bg-emerald-50 p-3 text-sm'},message),
   e(Assign,{selected:equipment.filter(m=>pick.includes(m.id)),crews,company:'TEST',obra:{id:1},onClear:()=>setPick([]),onSaved:async text=>{setPick([]);setRevision(x=>x+1);setMessage(text);}}),
   e('table',{className:'w-full text-left text-sm'},e('tbody',null,equipment.map(m=>{const crew=crews.find(c=>c.id===equipmentCrewOn(window.links,m.id,'2026-12-31'));return e('tr',{key:m.id,className:'border-t'},e('td',{className:'p-2'},e('input',{type:'checkbox','aria-label':`Seleccionar equipo ${m.patente}`,checked:pick.includes(m.id),onChange:ev=>setPick(old=>ev.target.checked?[...old,m.id]:old.filter(id=>id!==m.id))})),e('td',{className:'p-2'},`${m.tipo} ${m.patente}`),e('td',{className:'p-2','data-crew':m.patente},crew?crew.nombre:'Sin cuadrilla'));}))),
+  e('div',{key:revision},e(Day,{company:'TEST',obra:{id:1},crewIds:[4],date:'2026-10-21',equipment,crews,onChange:value=>{window.dayValue=value;}})),
+  e('button',{type:'button',className:'rounded border px-3 py-2 text-sm',onClick:async()=>{const day=window.dayValue,restored=day.initial.filter(id=>day.shown.includes(id)&&!day.off.includes(id));for(const [ids,worked] of [[day.off,false],[restored,true]])if(ids.length)await supabase.rpc('marcar_equipos_dia_cuadrilla',{p_empresa:'TEST',p_obra:1,p_fecha:'2026-10-21',p_equipos:ids.map(Number),p_trabajo:worked});setRevision(x=>x+1);}},'Guardar reporte de prueba'),
   e(Panel,{rows,periods:[],obra:{id:1,empresa:'TEST'},user:{empresa:'TEST'},company:'TEST',canEdit:false,parts,onSaved:()=>setRevision(x=>x+1)}));}
 createRoot(document.getElementById('fixture')).render(React.createElement(Fixture));
 </script></body></html>

@@ -2,6 +2,8 @@ import {ufCost} from './equipmentUf.js';
 export const costDate=c=>String(c.fecha_costo||c.fecha||c.created_at||'').slice(0,10);
 export const costState=(c,cutoff)=>costDate(c)>cutoff?'proyectado':['pendiente','proyectado'].includes(c.estado_costo)?'pendiente':'confirmado';
 export const costStateLabel={confirmado:'Confirmado',pendiente:'Incurrido · pendiente de confirmar',proyectado:'Futuro proyectado'};
+// Equipos que una cuadrilla tiene vigentes en una fecha.
+export const crewEquipmentOn=(links,crewId,date)=>[...new Set((links||[]).map(l=>String(l.equipo_id)))].filter(id=>String(equipmentCrewOn(links,id,date))===String(crewId));
 // La cuadrilla vigente de un equipo en una fecha: rige la asignación más reciente
 // cuya fecha de inicio ya llegó. null = sin cuadrilla.
 export function equipmentCrewOn(links,equipoId,date){
@@ -13,10 +15,10 @@ const santiagoDay=value=>new Date(value).toLocaleDateString('en-CA',{timeZone:'A
 // Reparto automático de maquinaria: el cargo del día de un equipo va a las partidas
 // donde su cuadrilla reportó avance ese día, ponderadas por presupuesto (igual que el
 // personal). Devuelve por cargo la distribución o el motivo por el que queda pendiente.
-export function crewMachineryAllocations({rows=[],links=[],reports=[],parts=[]}) {
+export function crewMachineryAllocations({rows=[],links=[],reports=[],parts=[],idle=[]}) {
  const usable=parts.filter(p=>p.id&&!p.es_titulo&&!['TITULO','GRUPO'].includes(p.unidad||''));
  const norm=text=>String(text||'').trim().toLowerCase();
- const byDay=new Map(),out=new Map();
+ const byDay=new Map(),out=new Map(),off=new Set(idle.map(d=>`${d.equipo_id}:${d.fecha}`));
  for(const r of reports){
   if(r.cuadrilla_id==null||!(Number(r.cantidad)>0)||!r.created_at)continue;
   const k=`${r.cuadrilla_id}:${santiagoDay(r.created_at)}`;if(!byDay.has(k))byDay.set(k,[]);byDay.get(k).push(r);
@@ -24,6 +26,8 @@ export function crewMachineryAllocations({rows=[],links=[],reports=[],parts=[]})
  for(const row of rows){
   const k=`${row.equipo_id}:${row.fecha}`,crew=equipmentCrewOn(links,row.equipo_id,row.fecha);
   if(crew==null){out.set(k,{motivo:'sin cuadrilla asignada'});continue;}
+  // Marcado al registrar el avance: sigue en la cuadrilla, pero ese día no trabajó con ella.
+  if(off.has(k)){out.set(k,{cuadrilla_id:crew,motivo:'no trabajó con su cuadrilla ese día'});continue;}
   const list=byDay.get(`${crew}:${row.fecha}`);
   if(!list){out.set(k,{cuadrilla_id:crew,motivo:'su cuadrilla no reportó avance ese día'});continue;}
   const found=list.map(r=>{
