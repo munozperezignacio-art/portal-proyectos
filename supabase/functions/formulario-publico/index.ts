@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {loadCompanyBranding,publicBranding} from "../_shared/companyBranding.mjs";
 import {storeDataUrlsDeep,removeUploaded,isDataUrl} from "../_shared/storedFiles.mjs";
-import { workCatalog, responsibleCatalog, removeHiddenAnswers, validateFormAnswers } from "../_shared/formFields.mjs";
+import { workCatalog, responsibleCatalog, personnelCatalog, removeHiddenAnswers, validateFormAnswers } from "../_shared/formFields.mjs";
 import { normalizeRut, checklistCandidates } from '../_shared/equipmentQr.mjs';
 import {signMobileForm,verifyMobileForm,mobileFormPermission,mobileWorkAllowed} from '../_shared/mobileForms.mjs';
 import {resolveWorkQr,workQrAction} from '../_shared/workQr.ts';
@@ -151,6 +151,26 @@ Deno.serve(async(req)=>{
         ]);
         return responsibleCatalog(field,people,assignments,centers,today);
       }
+      if(field.source==="personnel"){
+        // La app sólo recibe personal de las obras a las que el usuario tiene acceso.
+        const scope=mobileActor?centers.filter((center:any)=>!center.obra_nombre||mobileWorkAllowed(mobileActor,center.obra_nombre)):centers;
+        if(!scope.length)return [];
+        const today=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Santiago"}).format(new Date());
+        const readAll=async(table:string,columns:string)=>{
+          const rows:any[]=[];
+          for(let offset=0;;offset+=1000){
+            const {data,error}=await db.from(table).select(columns).eq("empresa",form.empresa).order("id").range(offset,offset+999);
+            if(error)throw error;
+            rows.push(...(data||[]));if(!data||data.length<1000)return rows;
+          }
+        };
+        // Columnas explícitas: nunca RUT, remuneraciones, previsión, banco ni contacto.
+        const [people,assignments]=await Promise.all([
+          readAll("maestro_personal","id,nombre,cargo,area,centro_gestion_id,obra_nombre,fecha_asig,fecha_inicio_contrato,fecha_vencimiento_contrato"),
+          readAll("rrhh_personal_centros","id,trabajador_id,centro_gestion_id,fecha_inicio,fecha_termino")
+        ]);
+        return personnelCatalog(field,people,assignments,scope,today);
+      }
       if(field.source==="works"){
         const ids=centers.map((center:any)=>center.id);
         if(!ids.length)return [];
@@ -164,13 +184,15 @@ Deno.serve(async(req)=>{
     };
 
     if(action==="personal_centro"){
-      if(form.campos?.control_documental?.personal_por_centro!==true)return json({error:"Acción no habilitada"},400);
+      const byCenter=form.campos?.control_documental?.personal_por_centro===true;
+      const peopleFields=fields.filter((f:any)=>f.type==="data_lookup"&&(f.source==="personnel"||(byCenter&&f.source==="responsibles")));
+      if(!peopleFields.length)return json({error:"Acción no habilitada"},400);
       const {data:centers,error}=await db.rpc("formulario_centros_gestion",{p_token:token});
       if(error)throw error;
       const center=(centers||[]).find((c:any)=>Number(c.id)===Number(body.centro_gestion_id));
       if(workQr&&Number(center?.obra_id)!==Number(workQr.work.id))return json({error:'Centro no autorizado para este QR.'},403);
       if(!center){await log(false);return json({error:"Centro no autorizado"},403);}
-      const entries=await Promise.all(fields.filter((f:any)=>f.type==="data_lookup"&&f.source==="responsibles").map(async(f:any)=>[String(f.id),await catalogFor(f,[center])]));
+      const entries=await Promise.all(peopleFields.map(async(f:any)=>[String(f.id),await catalogFor(f,[center])]));
       await log(true);return json({catalogos:Object.fromEntries(entries)});
     }
     if(action==="cargar"){
@@ -181,7 +203,9 @@ Deno.serve(async(req)=>{
       if(workQr&&!centers?.length)return json({error:'El formulario no está habilitado para esta obra.'},403);
       const storedFields:any=form.campos;
       const fields=Array.isArray(storedFields)?storedFields:(storedFields?.items||[]);
-      const linkedFields=fields.filter((field:any)=>field?.type==="data_lookup"&&field?.id&&(workQr||!(storedFields?.control_documental?.personal_por_centro===true&&field.source==="responsibles")));
+      const linkedFields=fields.filter((field:any)=>field?.type==="data_lookup"&&field?.id&&(workQr||!(storedFields?.control_documental?.personal_por_centro===true&&field.source==="responsibles"))
+        // En el enlace abierto el personal se entrega sólo al elegir la obra o centro, nunca la nómina completa.
+        &&(workQr||mobile||field.source!=="personnel"));
       const catalogEntries=await Promise.all(linkedFields.map(async(field:any)=>{
         return[String(field.id),await catalogFor(field,Array.isArray(centers)?centers:[])];
       }));
