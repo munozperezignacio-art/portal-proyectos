@@ -59,9 +59,12 @@ test('equipment follows its crew: the newest assignment already in force wins, a
  const manual=applied.find(r=>r.fecha==='2026-10-28');assert.equal(manual.reparto_automatico,false);assert.equal(manual.obra_liquidaciones_partidas[0].partida,'Vigas');assert.equal(manual.version_imputacion,2);
  assert.deepEqual(pendingMachineryAllocations(applied,'2026-10-31').map(r=>`${r.equipo_id}:${r.fecha}`).sort(),['20:2026-10-23','20:2026-10-26','20:2026-10-27','21:2026-10-21']);
  assert.deepEqual(applyMachineryAllocations(rows,[]).map(r=>r.obra_liquidaciones_partidas.length),[0,0,0,0,0,0]);
- const {crewEquipmentOn}=await import('./costControl.js');
- assert.deepEqual(crewEquipmentOn(links,4,'2026-10-22'),['10']);assert.deepEqual(crewEquipmentOn(links,5,'2026-10-22'),[]);
- // Marcado como que no trabajó con su cuadrilla: ese día queda pendiente aunque la cuadrilla haya reportado.
- const idle=crewMachineryAllocations({rows,links:[{id:1,equipo_id:20,cuadrilla_id:4,desde:'2026-10-01'}],reports,parts,idle:[{equipo_id:20,fecha:'2026-10-21'}]});
- assert.match(idle.get('20:2026-10-21').motivo,/no trabajó con su cuadrilla/);assert.equal(idle.get('20:2026-10-21').distribucion,undefined);assert.ok(idle.get('20:2026-10-28').distribucion);
+ // Cruce con el reporte diario de maquinaria: 0 horas no trabajó; sin reporte solo frena a los equipos con reporte obligatorio.
+ const link=[{id:1,equipo_id:20,cuadrilla_id:4,desde:'2026-10-01'}],dayRows=rows.filter(r=>r.equipo_id===20&&r.fecha==='2026-10-21');
+ const cross=extra=>crewMachineryAllocations({rows:dayRows,links:link,reports,parts,...extra}).get('20:2026-10-21');
+ assert.match(cross({usage:[{equipo_id:'20',fecha:'2026-10-21',horas_trabajadas:0}]}).motivo,/0 horas/);
+ assert.ok(cross({usage:[{equipo_id:'20',fecha:'2026-10-21',horas_trabajadas:0},{equipo_id:20,fecha:'2026-10-21',horas_trabajadas:6}]}).distribucion);
+ assert.ok(cross({usage:[{equipo_id:20,fecha:'2026-10-21',horas_trabajadas:null}],required:[20]}).distribucion);
+ assert.match(cross({required:[20]}).motivo,/sin reporte de maquinaria/);
+ assert.ok(cross({required:[21]}).distribucion);assert.ok(cross({usage:[{equipo_id:20,fecha:'2026-10-20',horas_trabajadas:0}]}).distribucion);
 });

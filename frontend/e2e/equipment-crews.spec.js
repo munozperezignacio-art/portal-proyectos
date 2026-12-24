@@ -43,23 +43,19 @@ test('several machines are assigned to a crew and their daily charge follows tha
  await expect(detail).toContainText('Cuadrilla del equipo: avances del día');
  await expect(detail).toContainText('$75.000 · 75.00%');
  await page.keyboard.press('Escape');
- // Al registrar avance se ven los equipos de la cuadrilla marcados; desmarcar uno saca su cargo del reparto del día.
- const day=page.getByRole('group',{name:'Equipos de la cuadrilla este día'});
- await expect(day.getByLabel('Trabajó Excavadora EX-01')).toBeChecked();
- await expect(day.getByLabel('Trabajó Martillo MV-01')).toBeChecked();
- await expect(day.getByLabel('Trabajó Camión CM-07')).toHaveCount(0);
- await day.getByLabel('Trabajó Martillo MV-01').uncheck();
- await expect(day).toContainText('No trabajó');
- await page.getByRole('button',{name:'Guardar reporte de prueba'}).click();
+ // Cruce con el reporte diario de maquinaria: 0 horas saca el cargo del reparto; un equipo con reporte obligatorio sin reporte queda pendiente.
+ await page.evaluate(()=>{window.usage=[{equipo_id:11,fecha:'2026-10-21',horas_trabajadas:0}];});
+ await page.getByRole('button',{name:'Recalcular'}).click();
  await expect(summary.getByText('Repartido automático',{exact:true}).locator('..')).toContainText('$100.000 · 1 cargo');
- expect((await page.evaluate(()=>window.calls)).at(-1)).toEqual({p_empresa:'TEST',p_obra:1,p_fecha:'2026-10-21',p_equipos:[11],p_trabajo:false});
  await page.getByRole('tab',{name:/^Por repartir/}).click();
- await expect(page.getByRole('button',{name:'No trabajó con su cuadrilla ese día · 1 · $60.000',exact:true})).toBeVisible();
- await expect(day.getByLabel('Trabajó Martillo MV-01')).not.toBeChecked();
- await day.getByLabel('Trabajó Martillo MV-01').check();
- await page.getByRole('button',{name:'Guardar reporte de prueba'}).click();
+ await expect(page.getByRole('button',{name:'Su reporte de maquinaria indica 0 horas ese día · 1 · $60.000',exact:true})).toBeVisible();
+ await page.evaluate(()=>{window.usage=[{equipo_id:11,fecha:'2026-10-21',horas_trabajadas:7}];window.required=[10];});
+ await page.getByRole('button',{name:'Recalcular'}).click();
+ await expect(summary.getByText('Repartido automático',{exact:true}).locator('..')).toContainText('$60.000 · 1 cargo');
+ await expect(page.getByRole('button',{name:'Sin reporte de maquinaria ese día · 2 · $200.000',exact:true})).toBeVisible();
+ await page.evaluate(()=>{window.usage=[];window.required=[];});
+ await page.getByRole('button',{name:'Recalcular'}).click();
  await expect(summary.getByText('Repartido automático',{exact:true}).locator('..')).toContainText('$160.000 · 2 cargos');
- expect((await page.evaluate(()=>window.calls)).at(-1)).toEqual({p_empresa:'TEST',p_obra:1,p_fecha:'2026-10-21',p_equipos:[11],p_trabajo:true});
  // Quitar de la cuadrilla deja el cargo otra vez pendiente.
  await page.getByLabel('Seleccionar equipo MV-01',{exact:true}).check();
  await page.getByRole('button',{name:'Asignar a cuadrilla',exact:true}).click();
