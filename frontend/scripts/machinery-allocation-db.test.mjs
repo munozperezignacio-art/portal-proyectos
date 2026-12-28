@@ -62,6 +62,23 @@ test('machinery allocation permissions, audit, stale edits and unchanged costs',
  assert.equal(decision.tipo,'no_uso');assert.equal(decision.motivo,'No corresponde a esta obra');
  assert.equal(decision.actualizado_por,'10000000-0000-0000-0000-000000000001');
  await assert.rejects(asUser(1,exclude),/ya no está vigente/);
+ // Un equipo sin tarifa se puede sacar del costo de la obra, pero no distribuir a partidas.
+ await db.exec(await readFile(new URL('../../supabase/migrations/20261228174000_excluir_cargo_sin_tarifa.sql',import.meta.url),'utf8'));
+ await db.exec(`insert into maquinaria_periodos_costo values(3,'A',12,1,'2026-10-01',null,null,3),(4,'A',13,1,'2026-10-01',null,50,4)`);
+ await assert.rejects(asUser(1,`select guardar_imputacion_maquinaria_partidas('A',1,'12:2026-10-21',0,0,'[{"partida_id":1,"porcentaje":100}]','Sin tarifa no se distribuye')`),/costo válido/);
+ const blank=`select excluir_cargo_maquinaria_obra('A',1,'12:2026-10-21',0,null,'Sin ejecución ese día')`;
+ await assert.rejects(asUser(3,blank),{code:'42501'});
+ await assert.rejects(asUser(1,blank.replace(',0,null,',',0,0,')),/cargo cambió/);
+ await assert.rejects(asUser(1,blank.replace(',0,null,',',1,null,')),/cargo cambió/);
+ await asUser(1,blank);
+ assert.equal((await db.query(`select tipo from maquinaria_decisiones_costo where equipo_id=12`)).rows[0].tipo,'no_uso');
+ await assert.rejects(asUser(1,blank),/ya no está vigente/);
+ // Con tarifa válida la comprobación del monto no cambia.
+ const priced=`select excluir_cargo_maquinaria_obra('A',1,'13:2026-10-21',0,50,'No corresponde a esta obra')`;
+ await assert.rejects(asUser(1,priced.replace(',0,50,',',0,null,')),/cargo cambió/);
+ await assert.rejects(asUser(1,priced.replace(',0,50,',',0,49,')),/cargo cambió/);
+ await asUser(1,priced);
+ assert.equal((await db.query(`select count(*) from maquinaria_decisiones_costo where tipo='no_uso'`)).rows[0].count,4);
  assert.equal((await db.query('select count(*) from maquinaria_partidas_decisiones')).rows[0].count,2);
  await db.exec(`alter table obras add column centro_gestion_id integer;update obras set centro_gestion_id=id;
  create table generated_cost_days(fecha date);

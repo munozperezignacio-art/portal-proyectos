@@ -71,3 +71,20 @@ test('unauthorized roles cannot select or approve equipment',async({page})=>{
  await expect(page.getByRole('region',{name:'Detalle del cargo'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Revisar y aprobar'})).toHaveCount(0);
 });
+test('an equipment without a rate can be left out of the work but not distributed',async({page})=>{
+ await page.goto('/e2e/fixtures/machinery-allocations.html?sintarifa');
+ await page.locator('summary').filter({hasText:'Control de costos de maquinaria'}).click();
+ await page.getByRole('button',{name:'Por día',exact:true}).click();
+ await page.getByRole('button',{name:'Repartir Camión CM-09 2026-10-21',exact:true}).click();
+ const editor=page.getByRole('region',{name:'Editar distribución de maquinaria'});
+ await editor.getByLabel('Motivo de la aprobación o edición').fill('Sin ejecución ese día');
+ await editor.getByRole('button',{name:'Seleccionar todas las partidas y ponderar'}).click();
+ await editor.getByRole('button',{name:'Aprobar distribución',exact:true}).click();
+ await expect(page.getByRole('alert')).toContainText('Falta la tarifa de algún equipo');
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+ await editor.getByRole('button',{name:'No cargar a obra',exact:true}).click();
+ await editor.getByRole('button',{name:'Confirmar no cargar a obra',exact:true}).click();
+ await expect(page.getByText('Cargos excluidos del costo de la obra.',{exact:false})).toBeVisible();
+ expect(await page.evaluate(()=>window.excluded)).toEqual(['12:2026-10-21']);
+ expect(await page.evaluate(()=>window.calls[0].p_monto)).toBeNull();
+});

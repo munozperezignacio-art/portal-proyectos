@@ -6,6 +6,7 @@ const readonly=location.search.includes('readonly');window.calls=[];window.decis
 window.period=null;
 supabase.from=()=>{const q={select:()=>q,eq:()=>q,maybeSingle:()=>Promise.resolve({data:window.period})};return q;};
 const base=[{equipo_id:10,fecha:'2026-10-21',monto:101,equipo_tipo:'Excavadora',equipo_patente:'EX-01',estado_costo:'pendiente'}, {equipo_id:11,fecha:'2026-10-21',monto:203,equipo_tipo:'Martillo',equipo_patente:'MV-01',estado_costo:'confirmado'}];
+if(location.search.includes('sintarifa'))base.push({equipo_id:12,fecha:'2026-10-21',monto:null,equipo_tipo:'Camión',equipo_patente:'CM-09',estado_costo:'pendiente'});
 supabase.rpc=async(name,args)=>{if(name==='permisos_imputaciones_personal_obra')return {data:{ver:true,editar:!readonly,aprobar:!readonly}};
  if(name==='guardar_periodo_cargos_obra'){window.period={desde:args.p_desde,hasta:args.p_hasta,version:args.p_version+1};return{data:{guardado:true}};}
  if(name==='excluir_cargo_maquinaria_obra'){window.calls.push(args);window.excluded.push(args.p_cargo);return{data:{guardado:true,excluido:true}};}
