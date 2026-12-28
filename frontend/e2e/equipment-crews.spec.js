@@ -31,6 +31,11 @@ test('several machines are assigned to a crew and their daily charge follows tha
  await expect(summary.getByText('Repartido automático',{exact:true}).locator('..')).toContainText('$160.000 · 2 cargos');
  await expect(page.getByRole('button',{name:'Su cuadrilla no reportó avance ese día · 1 · $100.000',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Sin cuadrilla asignada · 1 · $40.000',exact:true})).toBeVisible();
+ // Cada motivo tiene su color, el mismo en su tarjeta y en los días de la franja.
+ await expect(page.locator('[data-cause-color="sin cuadrilla asignada"]')).toHaveClass(/bg-rose-500/);
+ await expect(page.locator('[data-cause="sin cuadrilla asignada"]').first()).toHaveClass(/bg-rose-500/);
+ await expect(page.locator('[data-cause-color="su cuadrilla no reportó avance ese día"]')).toHaveClass(/bg-amber-400/);
+ await expect(page.locator('[data-cause="su cuadrilla no reportó avance ese día"]').first()).toHaveClass(/bg-amber-400/);
  await page.getByRole('tab',{name:'Por partida'}).click();
  const byPart=page.getByRole('region',{name:'Costo por partida'});
  await expect(byPart).toContainText('$120.000');
