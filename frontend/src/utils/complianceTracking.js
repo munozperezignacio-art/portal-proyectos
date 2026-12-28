@@ -129,3 +129,20 @@ export function weekCompliance(assignment, weekDays, logs = [], responses = [], 
   }
   return { cells, ...totals, pct: percent(totals.done, totals.late) };
 }
+
+/**
+ * Registro de formulario que respalda un día cumplido de la grilla, para abrir sus respuestas o su PDF.
+ * Primero el que el servidor anotó al marcar el cumplimiento ("registro N.º 170"); si no, el que esa persona
+ * envió en el periodo: ese día, o el más reciente de la semana o del mes. Devuelve null si se marcó a mano.
+ */
+export function complianceResponse(assignment, formId, log, day, weekDays = [], responses = []) {
+  if (!formId) return null;
+  const own = (responses || []).filter(row => Number(row.formulario_id) === Number(formId) && row.created_at);
+  const noted = /registro N\.º\s*(\d+)/.exec(log?.observaciones || '')?.[1];
+  const linked = noted && own.find(row => String(row.id) === noted);
+  if (linked) return linked;
+  const inPeriod = date => assignment.frecuencia === 'Semanal' ? weekDays.includes(date) : assignment.frecuencia === 'Mensual' ? date.startsWith(day.slice(0, 7)) : date === day;
+  const sent = own.filter(row => samePerson(row.inspector, assignment.trabajador_nombre) && inPeriod(complianceDay(new Date(row.created_at))))
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  return sent.find(row => complianceDay(new Date(row.created_at)) === day) || sent[0] || null;
+}
