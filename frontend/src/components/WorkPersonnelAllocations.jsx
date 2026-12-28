@@ -13,6 +13,9 @@ const addDays=(d,n)=>{const t=new Date(`${d}T12:00:00Z`);t.setUTCDate(t.getUTCDa
 const weekend=d=>[0,6].includes(new Date(`${d}T12:00:00Z`).getUTCDay());
 const shortDay=d=>new Date(`${d}T12:00:00Z`).toLocaleDateString('es-CL',{timeZone:'UTC',day:'numeric',month:'short'});
 const hints=[[/sin cuadrilla asignada/i,'Asígnalo a una cuadrilla en Maquinaria, pestaña Asignaciones, y se repartirá solo.'],[/0 horas/i,'Su reporte de maquinaria dice que no trabajó. Elige otras partidas o usa No cargar a obra.'],[/sin reporte de maquinaria/i,'Es un equipo con reporte obligatorio y ese día no lo tiene. Al cargar el reporte se reparte solo.'],[/no reportó avance/i,'La cuadrilla del equipo no registró avance ese día. Elige las partidas donde trabajó.'],[/sin reporte de avance/i,'Ese día no se registró avance en la obra. Elige las partidas donde se trabajó.'],[/cuadrilla/i,'No integra la cuadrilla que reportó avance ese día.'],[/sin vínculo/i,'La partida del reporte no calza con una sola partida de la obra.'],[/aprobación/i,'Falta indicar en qué partidas trabajó.']];
+// Color de cada motivo pendiente: el mismo en su tarjeta y en los días de la franja.
+const tones=[[/sin cuadrilla asignada/i,'bg-rose-500'],[/0 horas/i,'bg-slate-600'],[/sin reporte de maquinaria/i,'bg-sky-500'],[/no reportó avance/i,'bg-amber-400'],[/sin reporte de avance/i,'bg-amber-400'],[/cuadrilla/i,'bg-fuchsia-500'],[/sin vínculo/i,'bg-orange-700']];
+const spareTones=['bg-teal-700','bg-pink-300','bg-stone-500'];
 const hint=name=>hints.find(([pattern])=>pattern.test(name))?.[1]||'';
 const shares=r=>(r.obra_liquidaciones_partidas||[]).map(p=>({id:p.partida_id,name:p.partida,amount:Number(p.monto_imputado ?? Number(p.factor)*Number(r.monto_real))||0,pct:Number(p.factor ?? Number(p.monto_imputado)/Number(r.monto_real))*100||0,criterio:p.criterio}));
 const statusLabel=r=>status(r)==='Pendiente'?(r.estado_imputacion_partidas||'Sin distribución a partidas').replace(/^Pendiente de aprobación:\s*/,'').replace(/^Pendiente de revisión:\s*/,''):status(r);
@@ -103,6 +106,8 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
  const pendingRows=byKind('Pendiente'),autoRows=byKind('Automática'),manualRows=byKind('Manual'),outsideRows=byKind('Fuera de período');
  const causes=[...new Set(pendingRows.map(statusLabel))].map(name=>({name,rows:pendingRows.filter(r=>statusLabel(r)===name)})).sort((a,b)=>sum(b.rows)-sum(a.rows));
  const activeCause=causes.some(c=>c.name===cause)?cause:null;
+ const unknownCauses=causes.map(c=>c.name).filter(name=>!tones.some(([pattern])=>pattern.test(name))).sort();
+ const tone=name=>tones.find(([pattern])=>pattern.test(name))?.[1]||spareTones[unknownCauses.indexOf(name)%spareTones.length]||'bg-amber-400';
  const distributed=[...autoRows,...manualRows];
  const shownPending=activeCause?pendingRows.filter(r=>statusLabel(r)===activeCause):pendingRows;
  const shownDistributed=origin==='Automática'?autoRows:origin==='Manual'?manualRows:distributed;
@@ -151,10 +156,10 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
   return <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
     <span>{count(people.length,one,many)} · mayor monto primero · franja del {shortDay(first)} al {shortDay(last)}</span>
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-1" aria-hidden="true">{[['bg-amber-400','Por repartir'],['bg-emerald-300','Repartido'],['bg-indigo-300','Editado a mano'],['bg-slate-200','Fin de semana']].map(([color,label])=><span key={label} className="flex items-center gap-1"><span className={`h-2.5 w-2.5 rounded-sm ${color}`}/>{label}</span>)}</span>
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1" aria-hidden="true">{kind==='Pendiente'&&<span className="flex items-center gap-1"><span className="flex gap-0.5">{[...new Set(causes.map(c=>tone(c.name)))].map(color=><span key={color} className={`h-2.5 w-2.5 rounded-sm ${color}`}/>)}</span>Por repartir, con el color de su motivo</span>}{[...(kind==='Pendiente'?[]:[['bg-amber-400','Por repartir']]),['bg-emerald-300','Repartido'],['bg-indigo-300','Editado a mano'],['bg-slate-200','Fin de semana']].map(([color,label])=><span key={label} className="flex items-center gap-1"><span className={`h-2.5 w-2.5 rounded-sm ${color}`}/>{label}</span>)}</span>
    </div>
    <ul className="divide-y divide-slate-100">{people.map(p=>{
-    const mine=filtered.filter(r=>r.trabajador===p.name),state=Object.fromEntries(mine.map(r=>[r.fecha,status(r)]));
+    const mine=filtered.filter(r=>r.trabajador===p.name),state=Object.fromEntries(mine.map(r=>[r.fecha,status(r)])),why=Object.fromEntries(mine.filter(r=>status(r)==='Pendiente').map(r=>[r.fecha,statusLabel(r)]));
     const chosen=p.rows.filter(r=>workers.includes(r.id)),opened=open.includes(p.name);
     const reasons=[...new Set(p.rows.map(statusLabel))],totals={};
     p.rows.forEach(r=>shares(r).forEach(s=>{totals[s.name]=(totals[s.name]||0)+s.amount;}));
@@ -164,7 +169,7 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3">
       {allowed&&<input type="checkbox" className="h-4 w-4 shrink-0" aria-label={`Seleccionar todos ${kind} ${p.name}`} disabled={saving} checked={chosen.length===p.rows.length} onChange={e=>setWorkers(old=>e.target.checked?[...new Set([...old,...p.rows.map(r=>r.id)])]:old.filter(id=>!p.rows.some(r=>r.id===id)))}/>}
       <div className="min-w-0 flex-1 lg:w-48 lg:flex-none"><p className="break-words text-sm font-semibold text-slate-900">{p.name}</p><p className="break-words text-xs text-slate-500">{count(p.rows.length,'día','días')} · {note}</p></div>
-      <div className="order-last flex w-full gap-0.5 lg:order-none lg:w-auto lg:flex-1" aria-hidden="true">{strip.map(d=><span key={d} title={`${dayTitle(d)}${state[d]?` · ${badgeText[state[d]]}`:''}`} className={`h-5 min-w-0 flex-1 rounded-sm lg:max-w-[14px] ${cell[state[d]]||(weekend(d)?'bg-slate-200':'border border-slate-200 bg-white')}`}/>)}</div>
+      <div className="order-last flex w-full gap-0.5 lg:order-none lg:w-auto lg:flex-1" aria-hidden="true">{strip.map(d=><span key={d} data-day={d} data-cause={why[d]||undefined} title={`${dayTitle(d)}${state[d]?` · ${why[d]?capital(why[d]):badgeText[state[d]]}`:''}`} className={`h-5 min-w-0 flex-1 rounded-sm lg:max-w-[14px] ${why[d]?tone(why[d]):cell[state[d]]||(weekend(d)?'bg-slate-200':'border border-slate-200 bg-white')}`}/>)}</div>
       <span className="w-24 shrink-0 text-right text-sm font-bold tabular-nums">{money(sum(p.rows))}</span>
       <div className="order-last flex w-full gap-2 lg:order-none lg:w-auto">
        <button type="button" aria-label={`Ver días ${p.name}`} aria-expanded={opened} onClick={()=>setOpen(old=>opened?old.filter(name=>name!==p.name):[...old,p.name])} className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 lg:flex-none">{opened?'Ocultar días':'Ver días'}</button>
@@ -218,7 +223,7 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
      <p className="hidden text-xs font-bold uppercase tracking-wide text-slate-500 lg:block">Por qué quedaron sin partida</p>
      {causes.map(c=><div key={c.name} className={`w-60 shrink-0 rounded-2xl border bg-white p-3 lg:w-auto ${activeCause===c.name?'border-indigo-900 ring-1 ring-indigo-900':'border-slate-200'}`}>
       <button type="button" aria-label={`${capital(c.name)} · ${c.rows.length} · ${money(sum(c.rows))}`} aria-pressed={activeCause===c.name} onClick={()=>{setCause(activeCause===c.name?null:c.name);setWorkers([]);}} className="block w-full text-left">
-       <span className="block text-sm font-bold text-slate-900">{capital(c.name)}</span>
+       <span className="flex items-start gap-2 text-sm font-bold text-slate-900"><span data-cause-color={c.name} aria-hidden="true" className={`mt-1 h-3 w-3 shrink-0 rounded-sm ${tone(c.name)}`}/><span className="min-w-0">{capital(c.name)}</span></span>
        <span className="mt-1 block text-lg font-black tabular-nums text-slate-900">{money(sum(c.rows))}</span>
        <span className="block text-xs text-slate-500">{count(c.rows.length,'cargo','cargos')} · {count(new Set(c.rows.map(r=>r.trabajador)).size,one,many)}</span>
       </button>
