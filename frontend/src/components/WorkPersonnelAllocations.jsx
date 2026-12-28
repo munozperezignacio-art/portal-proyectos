@@ -86,14 +86,16 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
  };
  const save=async()=>{
   if(inFlight.current||!editing)return;
-  if(machinery&&(batch.length?batch:[editing]).some(r=>r.monto_real==null||String(r.monto_real).trim()===''||!Number.isFinite(Number(r.monto_real))||Number(r.monto_real)<0)){setError('Falta una tarifa válida en algún equipo. Una tarifa de $0 sí está permitida.');return;}
+  // Distribuir exige tarifa válida; sacar el cargo de la obra no, porque deja de sumar al costo.
+  const noRate=r=>r.monto_real==null||String(r.monto_real).trim()===''||!Number.isFinite(Number(r.monto_real))||Number(r.monto_real)<0;
+  if(machinery&&action!=='exclude'&&(batch.length?batch:[editing]).some(noRate)){setError('Falta la tarifa de algún equipo. Cárgala (puede ser $0) para repartirlo a partidas, o usa No cargar a obra.');return;}
   if(action!=='exclude'&&(Math.abs(total-100)>0.000001||!Object.keys(selection).length||Object.values(selection).some(v=>!(Number(v)>0)))){setError('Los porcentajes deben ser positivos y sumar 100%.');return;}
   if(reason.trim().length<5){setError('Indica un motivo de al menos 5 caracteres.');return;}
   inFlight.current=true;setSaving(true);setError('');
   try{
    const targets=batch.length?batch:[editing];let confirmed=0;
    for(const row of targets){
-    const result=await supabase.rpc(action==='exclude'?'excluir_cargo_maquinaria_obra':machinery?'guardar_imputacion_maquinaria_partidas':'guardar_imputacion_personal_partidas',{p_empresa:company,p_obra:obra.id,p_cargo:row.id,p_version:Number(row.version_imputacion)||0,p_monto:Number(row.monto_real),...(action==='exclude'?{}:{p_distribucion:Object.entries(selection).map(([id,porcentaje])=>({partida_id:Number(id),porcentaje:Number(porcentaje)}))}),p_motivo:reason.trim()});
+    const result=await supabase.rpc(action==='exclude'?'excluir_cargo_maquinaria_obra':machinery?'guardar_imputacion_maquinaria_partidas':'guardar_imputacion_personal_partidas',{p_empresa:company,p_obra:obra.id,p_cargo:row.id,p_version:Number(row.version_imputacion)||0,p_monto:action==='exclude'&&noRate(row)?null:Number(row.monto_real),...(action==='exclude'?{}:{p_distribucion:Object.entries(selection).map(([id,porcentaje])=>({partida_id:Number(id),porcentaje:Number(porcentaje)}))}),p_motivo:reason.trim()});
     if(result.error){if(targets.length>1){setEditing(null);setBatch([]);setWorkers([]);await load();await onSaved?.();throw new Error(`${confirmed} de ${targets.length} guardados. Se detuvo el lote: ${result.error.message}. Actualiza y revisa antes de continuar.`);}throw result.error;}
     confirmed++;
    }
