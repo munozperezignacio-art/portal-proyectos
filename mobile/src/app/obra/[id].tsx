@@ -17,6 +17,7 @@ import { emptyWorkData, loadWorkData, rememberActiveWork, savedAtLabel, upcoming
 import { gapLabel } from '@/lib/homeSummary.mjs';
 import { ManualAttendance } from '@/components/ManualAttendance';
 import { WorkEntryActions } from '@/components/WorkEntryActions';
+import { WorkStoppageEntry } from '@/components/WorkStoppageEntry';
 
 import { can, canAccessWork } from '@/lib/types';
 
@@ -44,6 +45,8 @@ export default function WorkDetail() {
     if(seccion&&permissions[seccion]&&can(profile,permissions[seccion]))setTab(seccion);
   },[seccion,profile]);
   const authorized = canAccessWork(profile, nombre);
+  // Mismos permisos que exige la base de datos para registrar una paralización.
+  const canStop = ['obras.avances.crear','obras.avances.editar','obras.ficha.crear','obras.ficha.editar','obras.gestion.crear','obras.gestion.editar'].some(key => can(profile, key));
   const [tab, setTab] = useState(() => (can(profile,'obras.avances.ver')||can(profile,'obras.topografia.editar')) ? 'avance' : can(profile,'obras.maquinaria.ver') ? 'equipos' : can(profile,'obras.personal.ver') ? 'asistencia' : can(profile,'obras.subcontratos.ver') ? 'subcontratos' : can(profile,'obras.prevencion.ver') ? 'prevencion' : 'estadisticas'); const [loading, setLoading] = useState(true); const [error, setError] = useState('');
   const [specialtyOpen,setSpecialtyOpen]=useState(especialidad==='1');
   const [expandedAttendance, setExpandedAttendance] = useState<string | null>(null);
@@ -85,6 +88,7 @@ export default function WorkDetail() {
     {tab==='operacionales'&&authorized&&profile&&<OfflineWorkForms profile={profile} workId={Number(id)} workName={data.work?.nombre||nombre||''}/>}
     {tab==='prevencion'&&authorized&&profile&&data.work&&<WorkPrevention profile={profile} workName={data.work.nombre}/>}
     {tab === 'avance' && authorized && profile && <SpecialtyJournal key={id} onOpenChange={setSpecialtyOpen} initialOpen={especialidad==='1'} profile={profile} workId={Number(id)} parts={data.parts||[]} onSaved={load} renderQuantityAction={({pileParts,closedDays,openPile})=>can(profile,'obras.avances.crear')?<WorkEntryActions mode="progress" autoOpen={accion==='registrar'} profile={profile} workId={Number(id)} workName={data.work?.nombre || nombre || ''} parts={data.parts} onSaved={load} pileParts={pileParts} closedDays={closedDays} onPile={openPile}/>:null}/>}
+    {tab === 'avance' && !specialtyOpen && authorized && profile && data.work && canStop && <WorkStoppageEntry profile={profile} workId={Number(id)} work={data.work} parts={data.parts} equipment={data.equip} />}
     {tab === 'asistencia' && data.work && can(profile,'obras.personal.crear') && <ManualAttendance profile={profile!} workId={Number(id)} workName={data.work?.nombre || nombre || ''} work={data.work} onSaved={load} />}
     <ErrorBox text={error} />
     {loading && !data.parts.length ? <Loading /> : <>
