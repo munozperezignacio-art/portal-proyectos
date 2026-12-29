@@ -1,24 +1,97 @@
 import {test,expect} from '@playwright/test';
-import {readFile} from 'node:fs/promises';
-test('real persisted history renders and filters by cutoff and partida',async({page})=>{
- test.skip(!process.env.PILE_STATE,'Provide the verified database response fixture');
- const state=JSON.parse(await readFile(process.env.PILE_STATE,'utf8'));
+// Two buildings of 6×8 piles 2 m apart, Ø 1 m (0.785 m³ per metre), project length 10 m for the whole work.
+// Day 1 (01-12) leaves row 0 of Edificio A as designed; day 2 (05-12) leaves row 1 with one pile of each flag.
+function fixture(fixed={diametro:'1',longitud_proyecto:'10'}){
+ const elements=[],byKey={};
+ for(const [b,frente] of ['Edificio A','Edificio B'].entries())for(let r=0;r<6;r++)for(let c=0;c<8;c++){
+  const numero=String(b*48+r*8+c+1),e={id:`p${numero}`,partida_id:1,numero,etapa:'General',norte:5921000+r*2,este:668100+b*30+c*2,frente,longitud_diseno:null,sesion_id:null,topografia:{}};
+  elements.push(e);byKey[`${b}:${r}:${c}`]=e.id;}
+ elements.push({id:'x1',partida_id:2,numero:'900',etapa:'General',norte:5921020,este:668100,frente:'Anexo',longitud_diseno:6,sesion_id:null,topografia:{}});
+ const row=(key,longitud,volumen)=>({element_id:byKey[key],longitud,volumen,paladas:10,terminada:true});
+ const sessions=[
+  {id:'s1',partida_id:1,fecha:'2026-12-01',estado:'cerrada',datos:{pilas:Array.from({length:8},(_,c)=>row(`0:0:${c}`,10,7.8))}},
+  {id:'s2',partida_id:1,fecha:'2026-12-05',estado:'cerrada',datos:{pilas:[row('0:1:0',10,7.8),row('0:1:1',10,9.5),row('0:1:2',8,6),row('0:1:3',7.5,9),...[4,5,6,7].map(c=>row(`0:1:${c}`,10,7.8))]}},
+  {id:'s3',partida_id:1,fecha:'2026-12-09',estado:'abierta',datos:{pilas:[row('1:0:0',10,7.8)]}},
+ ];
+ return {settings:[{obra_id:7,partida_id:1,datos_fijos:fixed},{obra_id:7,partida_id:2,datos_fijos:fixed}],elements,sessions,protocols:[]};
+}
+async function open(page,state){
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.route('**/__pile-state',async route=>{expect(route.request().postDataJSON()).toEqual({name:'specialty_progress_state',payload:{p_work:32}});await route.fulfill({json:{data:state,error:null}});});
+ await page.route('**/__pile-state',async route=>{expect(route.request().postDataJSON()).toEqual({name:'specialty_api',payload:{p_work:7,p_action:'state',p_data:{}}});await route.fulfill({json:{data:state,error:null}});});
  await page.route('https://**',route=>route.abort());
  await page.goto('/e2e/fixtures/pile-statistics.html');
- await expect(page.getByText('● Ejecutadas: 381')).toBeVisible();
- await expect(page.getByText('○ Pendientes: 102')).toBeVisible();
- await expect(page.locator('svg g[role="button"]')).toHaveCount(483);
- await page.locator('svg g[role="button"]').first().click();
- await expect(page.getByRole('status')).toContainText('Norte:');
- await page.getByLabel('Fecha de corte').fill('2026-11-05');
- await expect(page.getByText('● Ejecutadas: 361')).toBeVisible();
- await page.getByLabel('Partida',{exact:true}).selectOption('161');
- await expect(page.locator('svg g[role="button"]')).toHaveCount(20);
- await expect(page.getByText('● Ejecutadas: 20')).toBeVisible();
- await page.getByLabel('Partida',{exact:true}).selectOption('all');
- await page.getByLabel('Fecha de corte').fill('2026-11-06');
- await page.screenshot({path:test.info().outputPath('pile-diagram.png'),fullPage:true});
+ return errors;
+}
+const count=(page,label)=>page.getByRole('list',{name:'Leyenda de cumplimiento'}).getByRole('listitem').filter({hasText:label});
+
+test('el plano 2D distingue grava sobre la geométrica y largo inferior al de proyecto',async({page})=>{
+ const errors=await open(page,fixture());
+ await expect(page.getByRole('status').first()).toContainText('16 de 97 pilas ejecutadas');
+ await expect(count(page,'Conforme')).toContainText('13');
+ await expect(count(page,'Más grava que la geométrica')).toContainText('1');
+ await expect(count(page,'Largo inferior al de proyecto')).toContainText('1');
+ await expect(count(page,'Más grava y largo inferior')).toContainText('1');
+ await expect(count(page,'Por ejecutar')).toContainText('81');
+ const plan=page.getByRole('group',{name:'Plano de pilas ejecutadas y pendientes'});
+ await expect(plan.getByRole('button')).toHaveCount(97);
+ // Each flag has its own colour on the plan.
+ for(const [numero,fill] of [['9','#10b981'],['10','#f59e0b'],['11','#ef4444'],['12','#7c3aed'],['17','#ffffff']])
+  await expect(plan.getByRole('button',{name:`Pila ${numero} · Edificio A`,exact:true}).locator('circle')).toHaveAttribute('fill',fill);
+ await plan.getByRole('button',{name:'Pila 11 · Edificio A',exact:true}).click();
+ const detail=page.getByRole('status',{name:'Detalle de la pila'});
+ await expect(detail).toContainText('Largo inferior al de proyecto · ejecutada el 05-12-2026');
+ await expect(detail).toContainText('8 m · faltan 2 m');
+ await plan.getByRole('button',{name:'Pila 10 · Edificio A',exact:true}).click();
+ await expect(detail).toContainText('9,5 m³');
+ await expect(detail).toContainText('7,85 m³ · +21 %');
+ // The cutoff date rewinds the plan; an open day never counts.
+ await page.getByLabel('Fecha del visor').fill('2026-12-02');
+ await expect(page.getByRole('status').first()).toContainText('8 de 97 pilas ejecutadas');
+ await page.getByLabel('Fecha del visor').fill('2026-12-10');
+ // Filtering by structure redraws only that building.
+ await page.getByRole('group',{name:'Estructura',exact:true}).getByRole('button',{name:/Edificio B/}).click();
+ await expect(plan.getByRole('button')).toHaveCount(48);
+ await expect(page.getByRole('status').first()).toContainText('0 de 48 pilas ejecutadas');
+ await page.getByLabel('Partida',{exact:true}).selectOption('2');
+ await expect(plan.getByRole('button')).toHaveCount(1);
+ expect(errors).toEqual([]);
+});
+
+test('la vista 3D gira, se filtra por estructura y muestra el detalle de la pila tocada',async({page})=>{
+ const errors=await open(page,fixture());
+ await page.getByRole('group',{name:'Tipo de vista'}).getByRole('button',{name:'Vista 3D'}).click();
+ const canvas=page.getByRole('img',{name:/Vista 3D de pilas ejecutadas y pendientes/});
+ await expect(canvas).toBeVisible();
+ const painted=()=>canvas.evaluate(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0,h=0;for(let i=0;i<d.length;i+=4)if(d[i+3]){n++;h=(h*31+d[i]+d[i+1]*3+d[i+2]*7+i)%1000000007;}return {n,h};});
+ const before=await painted();
+ expect(before.n).toBeGreaterThan(1000);
+ // Dragging turns the field.
+ const box=await canvas.boundingBox();
+ await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+90,box.y+box.height/2+25,{steps:5});await page.mouse.up();
+ await expect.poll(async()=>(await painted()).h).not.toBe(before.h);
+ // In plan view the piles sit where the 2D plan draws them: pile 11 (row 1, column 2 of Edificio A) can be picked.
+ await page.getByRole('group',{name:'Estructura',exact:true}).getByRole('button',{name:/Edificio A/}).click();
+ await page.getByRole('group',{name:'Vista de la cámara'}).getByRole('button',{name:'Planta'}).click();
+ const spot=await canvas.evaluate(c=>{const w=c.clientWidth,h=c.clientHeight,R=Math.hypot(8.5,6.5),s=Math.min((w-110)/(2*R),(h-48)/Math.hypot(2*R,10));return {x:w/2+(4-7)*s,y:h/2-(2-5)*s};});
+ await canvas.click({position:spot});
+ const detail=page.getByRole('status',{name:'Detalle de la pila'});
+ await expect(detail).toContainText('Pila 11 · Edificio A');
+ await expect(detail).toContainText('faltan 2 m');
+ await page.getByRole('button',{name:'Profundidad ×2'}).click();
+ await page.getByRole('group',{name:'Vista de la cámara'}).getByRole('button',{name:'Lateral'}).click();
+ await page.getByRole('group',{name:'Colorear por'}).getByRole('button',{name:'Profundidad'}).click();
+ await expect(page.getByText('7,5 m',{exact:true})).toBeVisible();
+ await canvas.focus();await page.keyboard.press('ArrowLeft');await page.keyboard.press('+');
+ await page.getByRole('button',{name:'Restablecer la vista 3D'}).click();
+ await expect(page.getByRole('group',{name:'Vista de la cámara'}).getByRole('button',{name:'Isométrica'})).toHaveAttribute('aria-pressed','true');
+ expect(errors).toEqual([]);
+});
+
+test('sin diámetro ni largo de proyecto el visor avisa dónde ingresarlos y no inventa colores',async({page})=>{
+ const errors=await open(page,fixture({}));
+ await expect(page.getByText(/Falta el diámetro de las pilas/)).toBeVisible();
+ await expect(page.getByText(/16 pilas ejecutadas no tienen largo de proyecto/)).toBeVisible();
+ await expect(count(page,'Ejecutada sin datos para evaluar')).toContainText('16');
+ await expect(count(page,'Conforme')).toContainText('0');
  expect(errors).toEqual([]);
 });
