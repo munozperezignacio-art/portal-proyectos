@@ -1,6 +1,8 @@
 import {test,expect} from '@playwright/test';
 // Two buildings of 6×8 piles 2 m apart, Ø 1 m (0.785 m³ per metre), project length 10 m for the whole work.
 // Day 1 (01-12) leaves row 0 of Edificio A as designed; day 2 (05-12) leaves row 1 with one pile of each flag.
+// The company accepts gravel within ±5 % of the geometric volume (factor 1) unless a test says otherwise.
+const CRITERIA={factor_compactacion:1,tolerancia_inferior:5,tolerancia_superior:5};
 function fixture(fixed={diametro:'1',longitud_proyecto:'10'}){
  const elements=[],byKey={};
  for(const [b,frente] of ['Edificio A','Edificio B'].entries())for(let r=0;r<6;r++)for(let c=0;c<8;c++){
@@ -10,32 +12,34 @@ function fixture(fixed={diametro:'1',longitud_proyecto:'10'}){
  const row=(key,longitud,volumen)=>({element_id:byKey[key],longitud,volumen,paladas:10,terminada:true});
  const sessions=[
   {id:'s1',partida_id:1,fecha:'2026-12-01',estado:'cerrada',datos:{pilas:Array.from({length:8},(_,c)=>row(`0:0:${c}`,10,7.8))}},
-  {id:'s2',partida_id:1,fecha:'2026-12-05',estado:'cerrada',datos:{pilas:[row('0:1:0',10,7.8),row('0:1:1',10,9.5),row('0:1:2',8,6),row('0:1:3',7.5,9),...[4,5,6,7].map(c=>row(`0:1:${c}`,10,7.8))]}},
+  {id:'s2',partida_id:1,fecha:'2026-12-05',estado:'cerrada',datos:{pilas:[row('0:1:0',10,7.8),row('0:1:1',10,9.5),row('0:1:2',8,6),row('0:1:3',7.5,9),row('0:1:4',10,6),...[5,6,7].map(c=>row(`0:1:${c}`,10,7.8))]}},
   {id:'s3',partida_id:1,fecha:'2026-12-09',estado:'abierta',datos:{pilas:[row('1:0:0',10,7.8)]}},
  ];
  return {settings:[{obra_id:7,partida_id:1,datos_fijos:fixed},{obra_id:7,partida_id:2,datos_fijos:fixed}],elements,sessions,protocols:[]};
 }
-async function open(page,state){
+async function open(page,state,criteria=CRITERIA){
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/__pile-state',async route=>{expect(route.request().postDataJSON()).toEqual({name:'specialty_api',payload:{p_work:7,p_action:'state',p_data:{}}});await route.fulfill({json:{data:state,error:null}});});
+ await page.route('**/__pile-defaults',async route=>{expect(route.request().postData()).toBe('calidad_especialidades_config');await route.fulfill({json:criteria?{data:{datos:criteria},error:null}:{data:null,error:{code:'PGRST205',message:"Could not find the table 'public.calidad_especialidades_config' in the schema cache"}}});});
  await page.route('https://**',route=>route.abort());
  await page.goto('/e2e/fixtures/pile-statistics.html');
  return errors;
 }
 const count=(page,label)=>page.getByRole('list',{name:'Leyenda de cumplimiento'}).getByRole('listitem').filter({hasText:label});
 
-test('el plano 2D distingue grava sobre la geométrica y largo inferior al de proyecto',async({page})=>{
+test('el plano 2D distingue grava fuera del rango y largo inferior al de proyecto',async({page})=>{
  const errors=await open(page,fixture());
  await expect(page.getByRole('status').first()).toContainText('16 de 97 pilas ejecutadas');
- await expect(count(page,'Conforme')).toContainText('13');
- await expect(count(page,'Más grava que la geométrica')).toContainText('1');
+ await expect(count(page,'Conforme')).toContainText('12');
+ await expect(count(page,'Más grava que el rango')).toContainText('1');
+ await expect(count(page,'Menos grava que el rango')).toContainText('1');
  await expect(count(page,'Largo inferior al de proyecto')).toContainText('1');
- await expect(count(page,'Más grava y largo inferior')).toContainText('1');
+ await expect(count(page,'Largo inferior y grava fuera de rango')).toContainText('1');
  await expect(count(page,'Por ejecutar')).toContainText('81');
  const plan=page.getByRole('group',{name:'Plano de pilas ejecutadas y pendientes'});
  await expect(plan.getByRole('button')).toHaveCount(97);
  // Each flag has its own colour on the plan.
- for(const [numero,fill] of [['9','#10b981'],['10','#f59e0b'],['11','#ef4444'],['12','#7c3aed'],['17','#ffffff']])
+ for(const [numero,fill] of [['9','#10b981'],['10','#f59e0b'],['11','#ef4444'],['12','#7c3aed'],['13','#0ea5e9'],['17','#ffffff']])
   await expect(plan.getByRole('button',{name:`Pila ${numero} · Edificio A`,exact:true}).locator('circle')).toHaveAttribute('fill',fill);
  await plan.getByRole('button',{name:'Pila 11 · Edificio A',exact:true}).click();
  const detail=page.getByRole('status',{name:'Detalle de la pila'});
@@ -43,7 +47,13 @@ test('el plano 2D distingue grava sobre la geométrica y largo inferior al de pr
  await expect(detail).toContainText('8 m · faltan 2 m');
  await plan.getByRole('button',{name:'Pila 10 · Edificio A',exact:true}).click();
  await expect(detail).toContainText('9,5 m³');
- await expect(detail).toContainText('7,85 m³ · +21 %');
+ await expect(detail).toContainText('7,85 m³ · conforme entre 7,46 y 8,25 m³');
+ await expect(detail).toContainText('+21 % respecto de lo esperado');
+ // Setting the conforming piles aside leaves only the flagged ones in colour.
+ await page.getByRole('group',{name:'Mostrar'}).getByRole('button',{name:/Solo con observaciones/}).click();
+ await expect(plan.getByRole('button',{name:'Pila 9 · Edificio A',exact:true}).locator('circle')).toHaveAttribute('fill','#f1f5f9');
+ await expect(plan.getByRole('button',{name:'Pila 11 · Edificio A',exact:true}).locator('circle')).toHaveAttribute('fill','#ef4444');
+ await page.getByRole('group',{name:'Mostrar'}).getByRole('button',{name:'Todas'}).click();
  // The cutoff date rewinds the plan; an open day never counts.
  await page.getByLabel('Fecha del visor').fill('2026-12-02');
  await expect(page.getByRole('status').first()).toContainText('8 de 97 pilas ejecutadas');
@@ -66,6 +76,8 @@ test('la vista 3D gira, se filtra por estructura y muestra el detalle de la pila
  const before=await painted();
  expect(before.n).toBeGreaterThan(1000);
  // Dragging turns the field.
+ // On a phone the drawing starts below the fold: bring it into view before dragging over it.
+ await canvas.scrollIntoViewIfNeeded();
  const box=await canvas.boundingBox();
  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+90,box.y+box.height/2+25,{steps:5});await page.mouse.up();
  await expect.poll(async()=>(await painted()).h).not.toBe(before.h);
@@ -93,5 +105,26 @@ test('sin diámetro ni largo de proyecto el visor avisa dónde ingresarlos y no 
  await expect(page.getByText(/16 pilas ejecutadas no tienen largo de proyecto/)).toBeVisible();
  await expect(count(page,'Ejecutada sin datos para evaluar')).toContainText('16');
  await expect(count(page,'Conforme')).toContainText('0');
+ expect(errors).toEqual([]);
+});
+
+test('el factor de compactación y la tolerancia de la empresa definen el rango conforme',async({page})=>{
+ // Geometric 7,85 m³ × 1,2 = 9,42 m³ expected; conforming between 8,48 (−10 %) and 9,90 m³ (+5 %).
+ const errors=await open(page,fixture(),{factor_compactacion:1.2,tolerancia_inferior:10,tolerancia_superior:5});
+ await expect(count(page,'Menos grava que el rango')).toContainText('13');
+ await expect(count(page,'Conforme')).toContainText('1');
+ await expect(page.getByText(/factor de compactación 1,2\. Es conforme entre −10 % y \+5 %/)).toBeVisible();
+ const plan=page.getByRole('group',{name:'Plano de pilas ejecutadas y pendientes'});
+ await plan.getByRole('button',{name:'Pila 10 · Edificio A',exact:true}).click();
+ const detail=page.getByRole('status',{name:'Detalle de la pila'});
+ await expect(detail).toContainText('Conforme');
+ await expect(detail).toContainText('9,42 m³ · conforme entre 8,48 y 9,9 m³');
+ expect(errors).toEqual([]);
+});
+
+test('sin la configuración general el visor compara contra el volumen geométrico',async({page})=>{
+ const errors=await open(page,fixture(),null);
+ await expect(page.getByText(/factor de compactación 1\. Es conforme entre −0 % y \+0 %/)).toBeVisible();
+ await expect(count(page,'Más grava que el rango')).toContainText('1');
  expect(errors).toEqual([]);
 });

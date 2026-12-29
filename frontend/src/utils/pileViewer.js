@@ -6,27 +6,48 @@ const positive = value => { const n = number(value); return n > 0 ? n : null; };
 // Executed lengths are typed with two decimals: half a centimetre is not a shorter pile.
 const LENGTH_SLACK = 0.005;
 
-// Base data Calidad sets once per work (Configurar → Datos de los protocolos → Antecedentes).
+// Base data of one work (Calidad → Pilas de grava → Configurar → Datos de los protocolos).
 export function viewerSettings(fixed = {}) {
-  return { diametro: positive(fixed?.diametro), longitud: positive(fixed?.longitud_proyecto), tolerancia: positive(fixed?.sobreconsumo_admitido) ?? 0 };
+  return { diametro: positive(fixed?.diametro), longitud: positive(fixed?.longitud_proyecto) };
+}
+
+// Acceptance criteria of the specialty, the same for every work of the company (Calidad → Configuración
+// de especialidades). Compacted gravel takes more volume than the hole: expected = geometric × factor,
+// and a pile conforms while its gravel stays between −inferior % and +superior % of the expected volume.
+const percent = value => { const n = number(value); return n != null && n >= 0 ? n : 0; };
+export function gravelCriteria(datos = {}) {
+  return { factor: positive(datos?.factor_compactacion) ?? 1, inferior: Math.min(100, percent(datos?.tolerancia_inferior)), superior: percent(datos?.tolerancia_superior) };
+}
+export function criteriaIssue(draft = {}) {
+  const text = key => clean(draft[key]), factor = number(draft.factor_compactacion);
+  if (text('factor_compactacion') && !(factor > 0)) return 'El factor de compactación debe ser un número mayor que cero, por ejemplo 1,3.';
+  for (const [key, label] of [['tolerancia_inferior', 'hacia abajo'], ['tolerancia_superior', 'hacia arriba']]) {
+    const n = number(draft[key]);
+    if (text(key) && !(n != null && n >= 0)) return `La tolerancia ${label} debe ser un porcentaje igual o mayor que cero.`;
+    if (key === 'tolerancia_inferior' && n > 100) return 'La tolerancia hacia abajo no puede superar 100 %.';
+  }
+  return '';
 }
 
 export const VIEWER_KINDS = {
   pending: { label: 'Por ejecutar', fill: '#ffffff', stroke: '#1e3a8a', text: '#1e3a8a' },
   ok: { label: 'Conforme', fill: '#10b981', stroke: '#047857', text: '#ffffff' },
-  over: { label: 'Más grava que la geométrica', fill: '#f59e0b', stroke: '#b45309', text: '#451a03' },
+  over: { label: 'Más grava que el rango', fill: '#f59e0b', stroke: '#b45309', text: '#451a03' },
+  under: { label: 'Menos grava que el rango', fill: '#0ea5e9', stroke: '#0369a1', text: '#ffffff' },
   short: { label: 'Largo inferior al de proyecto', fill: '#ef4444', stroke: '#991b1b', text: '#ffffff' },
-  both: { label: 'Más grava y largo inferior', fill: '#7c3aed', stroke: '#4c1d95', text: '#ffffff' },
+  both: { label: 'Largo inferior y grava fuera de rango', fill: '#7c3aed', stroke: '#4c1d95', text: '#ffffff' },
   unknown: { label: 'Ejecutada sin datos para evaluar', fill: '#94a3b8', stroke: '#475569', text: '#ffffff' },
 };
-export const VIEWER_ORDER = ['ok', 'over', 'short', 'both', 'unknown', 'pending'];
+export const VIEWER_ORDER = ['ok', 'over', 'under', 'short', 'both', 'unknown', 'pending'];
+// Piles that need a look: everything executed that did not come out as designed.
+export const isFlagged = pile => ['over', 'under', 'short', 'both'].includes(pile.kind);
 
 // One entry per pile of the catalogue, as it stood on `cutoff` (closed days only: an open day is not progress yet).
 // - geometrico: π·d²/4 × executed length (design length when the executed one is missing).
-// - over: placed gravel above the geometric volume plus the admitted overconsumption.
+// - esperado: geometric × compaction factor; [minimo, maximo] is the accepted range around it.
 // - short: executed length below the project length (the pile's own, else the work default).
-export function pileStates({ elements = [], sessions = [], fixed = {}, cutoff = '' }) {
-  const cfg = viewerSettings(fixed), done = new Map();
+export function pileStates({ elements = [], sessions = [], fixed = {}, criteria = {}, cutoff = '' }) {
+  const cfg = viewerSettings(fixed), rule = gravelCriteria(criteria), done = new Map();
   for (const session of [...sessions].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))) {
     if (!['cerrada', 'historica'].includes(session.estado) || (cutoff && session.fecha > cutoff)) continue;
     for (const row of session.datos?.pilas || []) if (row.terminada) done.set(row.element_id, { ...row, fecha: session.fecha });
@@ -34,15 +55,19 @@ export function pileStates({ elements = [], sessions = [], fixed = {}, cutoff = 
   return elements.map(element => {
     const diseno = positive(element.longitud_diseno) ?? cfg.longitud, row = done.get(element.id);
     const base = { ...element, frente: element.frente || 'Sin frente', diseno };
-    if (!row) return { ...base, executed: false, kind: 'pending', fecha: null, longitud: null, volumen: null, diametro: cfg.diametro, geometrico: null, exceso: null, faltante: null };
+    const blank = { longitud: null, volumen: null, geometrico: null, esperado: null, minimo: null, maximo: null, desvio: null, faltante: null };
+    if (!row) return { ...base, ...blank, executed: false, kind: 'pending', fecha: null, diametro: cfg.diametro };
     const longitud = positive(row.longitud), volumen = positive(row.volumen), diametro = positive(row.diametro) ?? cfg.diametro;
     const length = longitud ?? diseno;
     const geometrico = diametro && length ? Math.PI * diametro * diametro / 4 * length : null;
-    const exceso = volumen != null && geometrico ? volumen / geometrico - 1 : null;
-    const over = exceso != null && exceso * 100 > cfg.tolerancia + 1e-9;
+    const esperado = geometrico ? geometrico * rule.factor : null;
+    const minimo = esperado ? esperado * (1 - rule.inferior / 100) : null, maximo = esperado ? esperado * (1 + rule.superior / 100) : null;
+    const judged = volumen != null && esperado != null;
+    const over = judged && volumen > maximo * (1 + 1e-9), under = judged && volumen < minimo * (1 - 1e-9);
     const comparable = longitud != null && diseno != null, short = comparable && longitud < diseno - LENGTH_SLACK;
-    const kind = over && short ? 'both' : over ? 'over' : short ? 'short' : exceso == null && !comparable ? 'unknown' : 'ok';
-    return { ...base, executed: true, kind, fecha: row.fecha, longitud, volumen, diametro, geometrico, exceso, faltante: short ? diseno - longitud : null };
+    const kind = short && (over || under) ? 'both' : over ? 'over' : under ? 'under' : short ? 'short' : !judged && !comparable ? 'unknown' : 'ok';
+    return { ...base, executed: true, kind, fecha: row.fecha, longitud, volumen, diametro, geometrico, esperado, minimo, maximo,
+      desvio: judged ? volumen / esperado - 1 : null, gravel: over ? 'over' : under ? 'under' : judged ? 'ok' : null, faltante: short ? diseno - longitud : null };
   });
 }
 
@@ -93,7 +118,7 @@ export function scene3d(piles, { yaw = -0.6, pitch = 0.62, zoom = 1, width = 600
   };
   const items = usable.map(p => {
     const x = Number(p.este) - cx, y = Number(p.norte) - cy, top = project(x, y, 0);
-    const rx = Math.max(1.6, (p.diametro || 0.8) / 2 * s);
+    const rx = Math.max(1.1, (p.diametro || 0.8) / 2 * s);
     return { pile: p, X: top.X, top: top.Y, far: top.far, rx, ry: rx * sinP,
       bottom: p.executed && p.longitud ? project(x, y, -p.longitud).Y : null,
       design: p.diseno ? project(x, y, -p.diseno).Y : null };

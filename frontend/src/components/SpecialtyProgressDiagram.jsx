@@ -2,23 +2,28 @@ import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {supabase} from '../supabaseClient';
 import PilePlan from './PilePlan';
 import PilePlan3D from './PilePlan3D';
-import {VIEWER_KINDS, VIEWER_ORDER, depthColor, depthRange, pileStates, viewerSettings, viewerSummary} from '../utils/pileViewer';
+import {VIEWER_KINDS, VIEWER_ORDER, depthColor, depthRange, gravelCriteria, isFlagged, pileStates, viewerSettings, viewerSummary} from '../utils/pileViewer';
+import {loadSpecialtyDefaults} from '../utils/specialtyDefaults';
 
 // Progress viewer of the pile specialty (Estadísticas → Avance): the plan by coordinates in 2D, or the same
-// field in 3D with each pile hanging down to its executed length. Colours flag the piles that took more
-// gravel than their geometric volume and the ones shorter than the project length.
+// field in 3D with each pile hanging down to its executed length. Colours flag the piles whose gravel fell
+// outside the range the company accepts (geometric volume × compaction factor ± tolerance) and the ones
+// shorter than the project length.
 const fmt = (value, digits = 2) => value == null ? '—' : Number(value).toLocaleString('es-CL', {maximumFractionDigits: digits});
 const day2 = date => String(date || '').split('-').reverse().join('-');
 const chip = active => `rounded-full border px-3 py-1 text-[11px] font-bold cursor-pointer ${active ? 'border-blue-900 bg-blue-900 text-white' : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'}`;
 const caption = 'text-[10px] font-extrabold uppercase tracking-wider text-slate-500';
+// Conforming and pending piles step back so the flagged ones can be found in a dense field.
+const FADED = {fill: '#f1f5f9', stroke: '#cbd5e1', text: '#94a3b8', faded: true};
 const Dot = ({colour}) => <span aria-hidden="true" className="inline-block h-3 w-3 shrink-0 rounded-full border" style={{background: colour.fill, borderColor: colour.stroke}}/>;
 
-export default function SpecialtyProgressDiagram({workId, parts, cutoff}) {
+export default function SpecialtyProgressDiagram({workId, company, parts, cutoff}) {
   const [state, setState] = useState(null);
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [chosenDay, setDay] = useState('');
   const [mode, setMode] = useState('2d'), [paint, setPaint] = useState('status'), [front, setFront] = useState('');
+  const [criteria, setCriteria] = useState({}), [focus, setFocus] = useState(false);
   const day = chosenDay || cutoff;
   useEffect(() => {
     let active = true;
@@ -30,21 +35,29 @@ export default function SpecialtyProgressDiagram({workId, parts, cutoff}) {
     }).catch(() => {if (active) setError('No se pudo consultar el visor de pilas.');});
     return () => {active = false;};
   }, [workId]);
+  useEffect(() => {
+    let active = true;
+    setCriteria({});
+    // Without the company settings the viewer still works: it compares against the bare geometric volume.
+    loadSpecialtyDefaults(company, 'pilas_grava').then(({datos}) => {if (active) setCriteria(datos);}).catch(() => {});
+    return () => {active = false;};
+  }, [company]);
   const partKey = parts.map(p => p.id).join(',');
   const fixed = state?.settings?.[0]?.datos_fijos;
   const all = useMemo(() => {
     const allowed = new Set(partKey.split(','));
-    return pileStates({elements: (state?.elements || []).filter(e => allowed.has(String(e.partida_id)) && e.norte != null && e.este != null), sessions: (state?.sessions || []).filter(s => allowed.has(String(s.partida_id))), fixed, cutoff: day});
-  }, [state, partKey, fixed, day]);
+    return pileStates({elements: (state?.elements || []).filter(e => allowed.has(String(e.partida_id)) && e.norte != null && e.este != null), sessions: (state?.sessions || []).filter(s => allowed.has(String(s.partida_id))), fixed, criteria, cutoff: day});
+  }, [state, partKey, fixed, criteria, day]);
   const fronts = useMemo(() => [...new Set(all.map(p => p.frente))].sort((a, b) => a.localeCompare(b, 'es', {numeric: true})), [all]);
   const current = fronts.includes(front) ? front : '';
   const piles = useMemo(() => current ? all.filter(p => p.frente === current) : all, [all, current]);
   const summary = useMemo(() => viewerSummary(piles), [piles]);
   const range = useMemo(() => depthRange(piles), [piles]);
-  const colourOf = useCallback(p => paint === 'depth' ? (p.executed ? depthColor(p.longitud, range?.min, range?.max) : VIEWER_KINDS.pending) : VIEWER_KINDS[p.kind], [paint, range]);
+  const colourOf = useCallback(p => paint === 'depth' ? (p.executed ? depthColor(p.longitud, range?.min, range?.max) : VIEWER_KINDS.pending) : focus && !isFlagged(p) ? FADED : VIEWER_KINDS[p.kind], [paint, range, focus]);
   const selected = piles.find(p => p.id === selectedId);
   const daily = piles.filter(p => p.fecha === day);
-  const cfg = viewerSettings(fixed);
+  const cfg = viewerSettings(fixed), rule = gravelCriteria(criteria);
+  const flagged = piles.filter(isFlagged).length;
   const pick = p => setSelectedId(p ? p.id : null);
   return <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -54,6 +67,7 @@ export default function SpecialtyProgressDiagram({workId, parts, cutoff}) {
     <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
       <label className={caption}>Fecha del visor<input type="date" value={day} onChange={e => {setDay(e.target.value); setSelectedId(null);}} className="mt-1 block rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal normal-case tracking-normal text-slate-900"/></label>
       <div><span className={caption}>Colorear por</span><div role="group" aria-label="Colorear por" className="mt-1 flex flex-wrap gap-1.5">{[['status', 'Cumplimiento'], ['depth', 'Profundidad']].map(([id, text]) => <button type="button" key={id} aria-pressed={paint === id} className={chip(paint === id)} onClick={() => setPaint(id)}>{text}</button>)}</div></div>
+      {paint === 'status' && <div><span className={caption}>Mostrar</span><div role="group" aria-label="Mostrar" className="mt-1 flex flex-wrap gap-1.5">{[[false, 'Todas'], [true, 'Solo con observaciones']].map(([value, text]) => <button type="button" key={text} aria-pressed={focus === value} className={chip(focus === value)} onClick={() => setFocus(value)}>{text}{value && <span className="ml-1 font-normal opacity-80">{flagged}</span>}</button>)}</div></div>}
       {fronts.length > 1 && (fronts.length <= 6
         ? <div className="min-w-0"><span className={caption}>Estructura</span><div role="group" aria-label="Estructura" className="mt-1 flex flex-wrap gap-1.5">{[['', 'Todas'], ...fronts.map(f => [f, f])].map(([value, text]) => <button type="button" key={value} aria-pressed={current === value} className={chip(current === value)} onClick={() => {setFront(value); setSelectedId(null);}}>{text}<span className="ml-1 font-normal opacity-80">{value ? all.filter(p => p.frente === value).length : all.length}</span></button>)}</div></div>
         : <label className={caption}>Estructura<select aria-label="Estructura" value={current} onChange={e => {setFront(e.target.value); setSelectedId(null);}} className="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal normal-case tracking-normal text-slate-900"><option value="">Todas las estructuras ({all.length})</option>{fronts.map(f => <option key={f} value={f}>{f} ({all.filter(p => p.frente === f).length})</option>)}</select></label>)}
@@ -70,8 +84,8 @@ export default function SpecialtyProgressDiagram({workId, parts, cutoff}) {
           : <PilePlan elements={piles} label="Plano de pilas ejecutadas y pendientes" tone={colourOf} legend={[]} frontFilter={false} pickedIds={selectedId ? [selectedId] : []} onPick={p => pick(p.id === selectedId ? null : p)}/>}</div>
         <div className="min-w-0 space-y-3">
           {paint === 'status' ? <div>
-            <ul aria-label="Leyenda de cumplimiento" className="space-y-1.5">{VIEWER_ORDER.filter(kind => summary.counts[kind] > 0 || ['ok', 'over', 'short', 'pending'].includes(kind)).map(kind => <li key={kind} className="flex items-center gap-2 text-xs text-slate-700"><Dot colour={VIEWER_KINDS[kind]}/><span className="min-w-0 flex-1 font-bold">{VIEWER_KINDS[kind].label}</span><span className="tabular-nums font-black text-slate-900">{summary.counts[kind]}</span></li>)}</ul>
-            <p className="mt-2 text-[11px] text-slate-500">Volumen geométrico = área de la pila{cfg.diametro ? ` (Ø ${fmt(cfg.diametro)} m)` : ''} × largo ejecutado.{cfg.tolerancia > 0 ? ` Se admite hasta ${fmt(cfg.tolerancia, 1)} % sobre ese volumen.` : ''}</p>
+            <ul aria-label="Leyenda de cumplimiento" className="space-y-1.5">{VIEWER_ORDER.filter(kind => summary.counts[kind] > 0 || ['ok', 'over', 'under', 'short', 'pending'].includes(kind)).map(kind => <li key={kind} className="flex items-center gap-2 text-xs text-slate-700"><Dot colour={VIEWER_KINDS[kind]}/><span className="min-w-0 flex-1 font-bold">{VIEWER_KINDS[kind].label}</span><span className="tabular-nums font-black text-slate-900">{summary.counts[kind]}</span></li>)}</ul>
+            <p className="mt-2 text-[11px] text-slate-500">Grava esperada = volumen geométrico{cfg.diametro ? ` (Ø ${fmt(cfg.diametro)} m × largo ejecutado)` : ''} × factor de compactación {fmt(rule.factor)}. Es conforme entre −{fmt(rule.inferior, 1)} % y +{fmt(rule.superior, 1)} % de lo esperado. El factor y la tolerancia se definen en Calidad → Configuración de especialidades.</p>
           </div> : <div>
             <p className={caption}>Largo ejecutado</p>
             {range ? <><div aria-hidden="true" className="mt-1.5 h-3 rounded-full border border-slate-300" style={{background: `linear-gradient(to right, ${depthColor(0, 0, 1).fill}, ${depthColor(1, 0, 1).fill})`}}/><p className="mt-1 flex justify-between text-xs font-bold tabular-nums text-slate-700"><span>{fmt(range.min)} m</span><span>{fmt(range.max)} m</span></p></> : <p className="mt-1 text-xs text-slate-500">Todavía no hay pilas ejecutadas con largo registrado.</p>}
@@ -85,7 +99,9 @@ export default function SpecialtyProgressDiagram({workId, parts, cutoff}) {
               <dt className="text-slate-500">Largo de proyecto</dt><dd className="tabular-nums">{selected.diseno == null ? 'Sin definir' : `${fmt(selected.diseno)} m`}</dd>
               {selected.executed && <><dt className="text-slate-500">Largo ejecutado</dt><dd className="tabular-nums">{selected.longitud == null ? 'Sin registrar' : `${fmt(selected.longitud)} m`}{selected.faltante > 0 ? ` · faltan ${fmt(selected.faltante)} m` : ''}</dd>
               <dt className="text-slate-500">Grava colocada</dt><dd className="tabular-nums">{selected.volumen == null ? 'Sin registrar' : `${fmt(selected.volumen)} m³`}</dd>
-              <dt className="text-slate-500">Volumen geométrico</dt><dd className="tabular-nums">{selected.geometrico == null ? 'Sin datos' : `${fmt(selected.geometrico)} m³`}{selected.exceso != null ? ` · ${selected.exceso >= 0 ? '+' : '−'}${fmt(Math.abs(selected.exceso) * 100, 1)} %` : ''}</dd></>}
+              <dt className="text-slate-500">Volumen geométrico</dt><dd className="tabular-nums">{selected.geometrico == null ? 'Sin datos' : `${fmt(selected.geometrico)} m³`}</dd>
+              <dt className="text-slate-500">Grava esperada</dt><dd className="tabular-nums">{selected.esperado == null ? 'Sin datos' : `${fmt(selected.esperado)} m³ · conforme entre ${fmt(selected.minimo)} y ${fmt(selected.maximo)} m³`}</dd>
+              {selected.desvio != null && <><dt className="text-slate-500">Desviación</dt><dd className="tabular-nums font-bold" style={{color: selected.gravel === 'ok' ? '#047857' : VIEWER_KINDS[selected.gravel].stroke}}>{selected.desvio >= 0 ? '+' : '−'}{fmt(Math.abs(selected.desvio) * 100, 1)} % respecto de lo esperado</dd></>}</>}
               <dt className="text-slate-500">Coordenadas</dt><dd className="tabular-nums">N {fmt(selected.norte, 3)} · E {fmt(selected.este, 3)}</dd>
             </dl>
           </div> : <p className="rounded-xl border border-dashed border-slate-200 p-3 text-xs text-slate-500">Toca una pila para ver su largo, su grava y su fecha de ejecución.</p>}

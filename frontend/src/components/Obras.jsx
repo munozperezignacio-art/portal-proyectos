@@ -5806,7 +5806,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         {/* TABLA DETALLADA DE AVANCE POR PARTIDAS */}
                         <PartidaProgressSummary rows={pAvanceRates} cutoff={fCorteStr} />
                         <React.Suspense fallback={<p>Cargando esquema de pilas…</p>}>
-                          <SpecialtyProgressDiagram key={selectedObra.id} workId={selectedObra.id} parts={targetPartidas} cutoff={fCorteStr}/>
+                          <SpecialtyProgressDiagram key={selectedObra.id} workId={selectedObra.id} company={selectedObra.empresa || user.empresa} parts={targetPartidas} cutoff={fCorteStr}/>
                         </React.Suspense>
                       </div>
                     )}

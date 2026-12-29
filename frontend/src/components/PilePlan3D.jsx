@@ -16,9 +16,11 @@ const missing={fill:'rgba(239,68,68,0.12)',stroke:'rgba(185,28,28,0.9)'};
 function stones(seed){let h=2166136261;for(const ch of String(seed))h=Math.imul(h^ch.charCodeAt(0),16777619);return()=>{h=Math.imul(h^(h>>>15),2246822507);h=Math.imul(h^(h>>>13),3266489909);h^=h>>>16;return (h>>>0)/4294967296;};}
 function gravelPile(ctx,item,c){
  const {X,top,rx,ry,pile}=item,bottom=item.bottom,height=bottom-top;
- const lifts=Math.min(60,Math.max(1,Math.round(pile.longitud/((pile.diametro||0.7)*0.95)))),step=height/lifts,bulbs=step>=4,rnd=stones(pile.id);
- // Neck at the seams, belly in the middle of each lift; every bulb a little different.
- const neck=bulbs?rx*0.84:rx,belly=Array.from({length:lifts},()=>bulbs?rx*(1.42+rnd()*0.22):rx);
+ const lifts=Math.min(60,Math.max(1,Math.round(pile.longitud/((pile.diametro||0.7)*0.95)))),step=height/lifts,bulbs=step>=6&&rx>=3.5,rnd=stones(pile.id);
+ // Neck at the seams, belly in the middle of each lift; every bulb a little different. The belly stays
+ // close to the real width so neighbouring piles keep the gap they have on site. From far away a pile is
+ // too thin for any of this and is drawn as a plain slim shaft.
+ const neck=bulbs?rx*0.8:rx,belly=Array.from({length:lifts},()=>bulbs?rx*(1.3+rnd()*0.16):rx);
  ctx.beginPath();ctx.moveTo(X-neck,top);
  for(let i=0;i<lifts;i++)ctx.quadraticCurveTo(X-belly[i],top+step*(i+0.5),X-neck,top+step*(i+1));
  ctx.ellipse(X,bottom,neck,Math.max(ry*0.84,0.01),0,Math.PI,0,true);
@@ -27,11 +29,11 @@ function gravelPile(ctx,item,c){
  const shade=ctx.createLinearGradient(X-rx*1.2,0,X+rx*1.2,0);shade.addColorStop(0,c.stroke);shade.addColorStop(0.35,c.fill);shade.addColorStop(1,c.stroke);
  ctx.fillStyle=shade;ctx.fill();
  ctx.save();ctx.clip();
- const wide=rx*1.3;
+ const wide=rx*1.15;
  // Each bulb is darker towards its seams, which is what makes the stack read as separate lifts.
  if(bulbs)for(let i=0;i<lifts;i++){const y=top+step*i,round=ctx.createLinearGradient(0,y,0,y+step);round.addColorStop(0,'rgba(15,23,42,0.42)');round.addColorStop(0.28,'rgba(255,255,255,0.10)');round.addColorStop(0.6,'rgba(15,23,42,0)');round.addColorStop(1,'rgba(15,23,42,0.46)');ctx.fillStyle=round;ctx.fillRect(X-wide,y,wide*2,step+ry);}
  // The stones: light and dark flecks over the status colour.
- const size=Math.max(1,Math.min(3.4,rx*0.36)),count=Math.min(320,Math.round(wide*2*height/(size*size*2.6)));
+ const size=Math.max(1,Math.min(3.4,rx*0.36)),count=rx<3?0:Math.min(260,Math.round(wide*2*height/(size*size*(bulbs?3.2:6))));
  for(let i=0;i<count;i++){const x=X+(rnd()*2-1)*wide,y=top+rnd()*(height+ry),w=size*(0.55+rnd()*0.9);ctx.fillStyle=rnd()<0.55?'rgba(255,255,255,0.42)':'rgba(15,23,42,0.34)';ctx.beginPath();ctx.ellipse(x,y,w/2,w*0.38,rnd()*Math.PI,0,Math.PI*2);ctx.fill();}
  ctx.restore();ctx.lineWidth=0.8;ctx.strokeStyle=c.stroke;ctx.stroke();
  return rnd;
@@ -67,18 +69,21 @@ function draw(canvas,scene,{colourOf,selectedId,width,height,vscale}){
  ctx.lineWidth=0.8;
  for(const item of scene.items){
   const {pile:p,X,top,rx,ry}=item,c=colourOf(p);let grain=null;
+  // Piles set aside by the viewer are drawn faint, so the ones behind them show through.
+  ctx.globalAlpha=c.faded?0.3:1;
   if(!p.executed){
    if(item.design!=null)cylinder(ctx,X,top,item.design,rx,ry,ghost.fill,ghost.stroke,[3,3]);
   }else{
    const bottom=item.bottom??top;
    // The length still missing to reach the project length hangs below the executed pile.
    if(item.design!=null&&p.faltante>0)cylinder(ctx,X,bottom,item.design,rx,ry,missing.fill,missing.stroke,[3,2]);
-   if(item.bottom!=null)grain=gravelPile(ctx,item,c);
+   if(item.bottom!=null){if(c.faded)cylinder(ctx,X,top,bottom,rx,ry,c.fill,c.stroke);else grain=gravelPile(ctx,item,c);}
   }
   ctx.beginPath();ctx.ellipse(X,top,rx,Math.max(ry,0.01),0,0,Math.PI*2);ctx.fillStyle=c.fill;ctx.fill();
   if(grain)gravelTop(ctx,item,grain);
   ctx.beginPath();ctx.ellipse(X,top,rx,Math.max(ry,0.01),0,0,Math.PI*2);ctx.strokeStyle=c.stroke;ctx.stroke();
  }
+ ctx.globalAlpha=1;
  const chosen=scene.items.find(i=>i.pile.id===selectedId);
  if(chosen){
   const end=Math.max(chosen.bottom??chosen.top,chosen.design??chosen.top);

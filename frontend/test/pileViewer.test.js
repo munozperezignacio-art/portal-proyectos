@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clampPitch, depthColor, depthRange, depthTicks, pick3d, pileStates, scene3d, viewerSettings, viewerSummary } from '../src/utils/pileViewer.js';
+import { clampPitch, criteriaIssue, depthColor, depthRange, depthTicks, gravelCriteria, isFlagged, pick3d, pileStates, scene3d, viewerSettings, viewerSummary } from '../src/utils/pileViewer.js';
 
 const el = (id, extra = {}) => ({ id, numero: id, partida_id: 1, norte: 100 + Number(id), este: 200 + Number(id) * 2, frente: 'Edificio A', longitud_diseno: 10, ...extra });
 const session = (fecha, pilas, estado = 'cerrada') => ({ id: fecha, partida_id: 1, fecha, estado, datos: { pilas } });
@@ -10,34 +10,56 @@ const fixed = { diametro: '1,0' };
 const kinds = piles => Object.fromEntries(piles.map(p => [p.id, p.kind]));
 
 test('base data accepts decimal commas and ignores blanks or non-positive values', () => {
-  assert.deepEqual(viewerSettings({ diametro: '0,66', longitud_proyecto: '12.5', sobreconsumo_admitido: '20' }), { diametro: 0.66, longitud: 12.5, tolerancia: 20 });
-  assert.deepEqual(viewerSettings({ diametro: '', longitud_proyecto: '0', sobreconsumo_admitido: 'x' }), { diametro: null, longitud: null, tolerancia: 0 });
-  assert.deepEqual(viewerSettings(undefined), { diametro: null, longitud: null, tolerancia: 0 });
+  assert.deepEqual(viewerSettings({ diametro: '0,66', longitud_proyecto: '12.5' }), { diametro: 0.66, longitud: 12.5 });
+  assert.deepEqual(viewerSettings({ diametro: '', longitud_proyecto: '0' }), { diametro: null, longitud: null });
+  assert.deepEqual(viewerSettings(undefined), { diametro: null, longitud: null });
 });
 
-test('a pile is flagged for gravel over its geometric volume, for a short length, or for both', () => {
-  const piles = pileStates({ fixed, elements: ['1', '2', '3', '4', '5'].map(id => el(id)),
-    sessions: [session('2026-12-01', [row('1', 10, 7.8), row('2', 10, 9), row('3', 8, 6), row('4', 8, 9)])] });
-  assert.deepEqual(kinds(piles), { 1: 'ok', 2: 'over', 3: 'short', 4: 'both', 5: 'pending' });
+test('the company criteria default to the bare geometric volume and reject nonsense', () => {
+  assert.deepEqual(gravelCriteria({ factor_compactacion: '1,3', tolerancia_inferior: 5, tolerancia_superior: '10' }), { factor: 1.3, inferior: 5, superior: 10 });
+  assert.deepEqual(gravelCriteria({}), { factor: 1, inferior: 0, superior: 0 });
+  assert.deepEqual(gravelCriteria({ factor_compactacion: '0', tolerancia_inferior: '-3', tolerancia_superior: 'x' }), { factor: 1, inferior: 0, superior: 0 });
+  assert.equal(criteriaIssue({ factor_compactacion: '1,3', tolerancia_inferior: '5', tolerancia_superior: '10' }), '');
+  assert.equal(criteriaIssue({}), '');
+  assert.match(criteriaIssue({ factor_compactacion: '0' }), /factor de compactación/);
+  assert.match(criteriaIssue({ tolerancia_superior: '-1' }), /hacia arriba/);
+  assert.match(criteriaIssue({ tolerancia_superior: 'mucho' }), /hacia arriba/);
+  assert.match(criteriaIssue({ tolerancia_inferior: '120' }), /100 %/);
+});
+
+test('without company criteria a pile is flagged for gravel over its geometric volume, for a short length, or for both', () => {
+  const piles = pileStates({ fixed, elements: ['1', '2', '3', '4', '5', '6'].map(id => el(id)),
+    sessions: [session('2026-12-01', [row('1', 10, Math.PI / 4 * 10), row('2', 10, 9), row('3', 8, Math.PI / 4 * 8), row('4', 8, 9), row('6', 10, 7)])] });
+  assert.deepEqual(kinds(piles), { 1: 'ok', 2: 'over', 3: 'short', 4: 'both', 5: 'pending', 6: 'under' });
   const [ok, over, short] = piles;
   assert.ok(Math.abs(ok.geometrico - Math.PI / 4 * 10) < 1e-9);
-  assert.ok(Math.abs(over.exceso - (9 / (Math.PI / 4 * 10) - 1)) < 1e-9);
+  assert.ok(Math.abs(over.desvio - (9 / (Math.PI / 4 * 10) - 1)) < 1e-9);
   // The geometric volume follows the executed length, not the design one.
   assert.ok(Math.abs(short.geometrico - Math.PI / 4 * 8) < 1e-9);
   assert.equal(short.faltante, 2);
-  assert.deepEqual(viewerSummary(piles).counts, { ok: 1, over: 1, short: 1, both: 1, unknown: 0, pending: 1 });
+  assert.deepEqual(viewerSummary(piles).counts, { ok: 1, over: 1, under: 1, short: 1, both: 1, unknown: 0, pending: 1 });
+  assert.deepEqual(piles.filter(isFlagged).map(p => p.id), ['2', '3', '4', '6']);
 });
 
-test('the admitted overconsumption moves the gravel threshold', () => {
-  const data = { elements: [el('1'), el('2')], sessions: [session('2026-12-01', [row('1', 10, 9), row('2', 10, 11)])] };
-  // 9 m³ is +14.6 % and 11 m³ is +40 % over 7.854 m³.
-  assert.deepEqual(kinds(pileStates({ ...data, fixed })), { 1: 'over', 2: 'over' });
-  assert.deepEqual(kinds(pileStates({ ...data, fixed: { ...fixed, sobreconsumo_admitido: '20' } })), { 1: 'ok', 2: 'over' });
+test('expected gravel = geometric × compaction factor, conforming inside the ± range', () => {
+  // Ø 1.1284 m gives 1 m³ per metre, so a 10 m pile has a geometric volume of 10 m³.
+  const d = Math.sqrt(4 / Math.PI), criteria = { factor_compactacion: 1.3, tolerancia_inferior: 10, tolerancia_superior: 10 };
+  const volumes = { 1: 13, 2: 11.7, 3: 14.3, 4: 11.6, 5: 14.4, 6: 10 };
+  const piles = pileStates({ fixed: { diametro: String(d) }, criteria, elements: Object.keys(volumes).map(id => el(id)),
+    sessions: [session('2026-12-01', Object.entries(volumes).map(([id, v]) => row(id, 10, v)))] });
+  assert.deepEqual(kinds(piles), { 1: 'ok', 2: 'ok', 3: 'ok', 4: 'under', 5: 'over', 6: 'under' });
+  const [first] = piles;
+  assert.ok(Math.abs(first.esperado - 13) < 1e-9 && Math.abs(first.minimo - 11.7) < 1e-9 && Math.abs(first.maximo - 14.3) < 1e-9);
+  assert.ok(Math.abs(first.desvio) < 1e-9);
+  // The range can be uneven: nothing accepted below, 20 % above.
+  const uneven = pileStates({ fixed: { diametro: String(d) }, criteria: { factor_compactacion: 1.3, tolerancia_superior: 20 }, elements: [el('1'), el('2')],
+    sessions: [session('2026-12-01', [row('1', 10, 12.9), row('2', 10, 15.5)])] });
+  assert.deepEqual(kinds(uneven), { 1: 'under', 2: 'ok' });
 });
 
 test('the work length applies to piles without their own, and rounding is not a short pile', () => {
   const elements = [el('1', { longitud_diseno: null }), el('2', { longitud_diseno: 6 }), el('3', { longitud_diseno: null })];
-  const sessions = [session('2026-12-01', [row('1', 11.5, 1), row('2', 6, 1), row('3', 11.996, 1)])];
+  const sessions = [session('2026-12-01', [row('1', 11.5, Math.PI / 4 * 11.5), row('2', 6, Math.PI / 4 * 6), row('3', 11.996, Math.PI / 4 * 11.996)])];
   const piles = pileStates({ elements, sessions, fixed: { ...fixed, longitud_proyecto: '12' } });
   assert.deepEqual(piles.map(p => p.diseno), [12, 6, 12]);
   assert.deepEqual(kinds(piles), { 1: 'short', 2: 'ok', 3: 'ok' });
@@ -48,17 +70,17 @@ test('missing base data never invents a verdict', () => {
   const sessions = [session('2026-12-01', [row('1', 10, 9), row('2', '', '')])];
   const none = pileStates({ elements, sessions, fixed: {} });
   assert.deepEqual(kinds(none), { 1: 'unknown', 2: 'unknown' });
-  assert.deepEqual(viewerSummary(none), { counts: { ok: 0, over: 0, short: 0, both: 0, unknown: 2, pending: 0 }, total: 2, executed: 2, sinLargoProyecto: 2, sinLargoEjecutado: 1, sinDiametro: 2, sinVolumen: 1 });
+  assert.deepEqual(viewerSummary(none), { counts: { ok: 0, over: 0, under: 0, short: 0, both: 0, unknown: 2, pending: 0 }, total: 2, executed: 2, sinLargoProyecto: 2, sinLargoEjecutado: 1, sinDiametro: 2, sinVolumen: 1 });
   // With the diameter alone the gravel check already works.
   assert.equal(pileStates({ elements, sessions, fixed })[0].kind, 'over');
   // The diameter stored with the day wins over the configured one.
-  assert.equal(pileStates({ elements, sessions: [session('2026-12-01', [row('1', 10, 9, { diametro: '1.2' })])], fixed })[0].kind, 'ok');
+  assert.equal(pileStates({ elements, sessions: [session('2026-12-01', [row('1', 10, 9, { diametro: '1.2' })])], fixed })[0].kind, 'under');
 });
 
 test('only closed days up to the cutoff count; unfinished piles stay pending', () => {
-  const elements = [el('1'), el('2'), el('3'), el('4')];
-  const sessions = [session('2026-12-01', [row('1', 10, 7)]), session('2026-12-05', [row('2', 10, 7)]), session('2026-12-02', [row('3', 10, 7)], 'abierta'),
-    session('2026-12-01', [row('4', 10, 7, { terminada: false })], 'historica')];
+  const elements = [el('1'), el('2'), el('3'), el('4')], V = Math.PI / 4 * 10;
+  const sessions = [session('2026-12-01', [row('1', 10, V)]), session('2026-12-05', [row('2', 10, V)]), session('2026-12-02', [row('3', 10, V)], 'abierta'),
+    session('2026-12-01', [row('4', 10, V, { terminada: false })], 'historica')];
   assert.deepEqual(kinds(pileStates({ elements, sessions, fixed, cutoff: '2026-12-03' })), { 1: 'ok', 2: 'pending', 3: 'pending', 4: 'pending' });
   assert.equal(pileStates({ elements, sessions, fixed, cutoff: '2026-12-05' })[1].fecha, '2026-12-05');
 });

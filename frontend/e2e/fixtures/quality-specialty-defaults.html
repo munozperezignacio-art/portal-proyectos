@@ -1,0 +1,9 @@
+<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><main id="fixture"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';
+import '../../src/index.css';
+import QualitySpecialtyDefaults from '../../src/components/QualitySpecialtyDefaults.jsx';
+import {supabase} from '../../src/supabaseClient.js';
+const send=async body=>(await fetch('/__specialty-defaults',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
+supabase.from=table=>{const filters={};return {select(){return this;},eq(k,v){filters[k]=v;return this;},maybeSingle:()=>send({table,action:'read',filters}),upsert:(row,options)=>send({table,action:'save',row:{...row,updated_at:undefined},options})};};
+createRoot(document.getElementById('fixture')).render(React.createElement('div',{className:'p-4 bg-slate-50'},React.createElement(QualitySpecialtyDefaults,{empresa:'A'})));
+</script></body></html>
