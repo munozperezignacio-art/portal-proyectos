@@ -2,7 +2,7 @@ import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {supabase} from '../supabaseClient';
 import PilePlan from './PilePlan';
 import PilePlan3D from './PilePlan3D';
-import {VIEWER_KINDS, VIEWER_ORDER, depthColor, depthRange, gravelCriteria, isFlagged, pileStates, viewerSettings, viewerSummary} from '../utils/pileViewer';
+import {SCALE_KINDS, VIEWER_KINDS, VIEWER_ORDER, depthColor, depthRange, gravelCriteria, isFlagged, pileStates, scaleColor, scaleInfo, scaleValue, viewerSettings, viewerSummary} from '../utils/pileViewer';
 import {loadSpecialtyDefaults} from '../utils/specialtyDefaults';
 
 // Progress viewer of the pile specialty (Estadísticas → Avance): the plan by coordinates in 2D, or the same
@@ -23,7 +23,7 @@ export default function SpecialtyProgressDiagram({workId, company, parts, cutoff
   const [selectedId, setSelectedId] = useState(null);
   const [chosenDay, setDay] = useState('');
   const [mode, setMode] = useState('2d'), [paint, setPaint] = useState('status'), [front, setFront] = useState('');
-  const [criteria, setCriteria] = useState({}), [focus, setFocus] = useState(false);
+  const [criteria, setCriteria] = useState({}), [focus, setFocus] = useState(false), [chosenScale, setScale] = useState('');
   const day = chosenDay || cutoff;
   useEffect(() => {
     let active = true;
@@ -53,7 +53,13 @@ export default function SpecialtyProgressDiagram({workId, company, parts, cutoff
   const piles = useMemo(() => current ? all.filter(p => p.frente === current) : all, [all, current]);
   const summary = useMemo(() => viewerSummary(piles), [piles]);
   const range = useMemo(() => depthRange(piles), [piles]);
-  const colourOf = useCallback(p => paint === 'depth' ? (p.executed ? depthColor(p.longitud, range?.min, range?.max) : VIEWER_KINDS.pending) : focus && !isFlagged(p) ? FADED : VIEWER_KINDS[p.kind], [paint, range, focus]);
+  // A flag picked in the key takes over the colours: only its piles, graded by how far off they are.
+  const scale = useMemo(() => paint === 'status' && chosenScale ? scaleInfo(piles, chosenScale) : null, [paint, chosenScale, piles]);
+  const colourOf = useCallback(p => {
+    if (paint === 'depth') return p.executed ? depthColor(p.longitud, range?.min, range?.max) : VIEWER_KINDS.pending;
+    if (scale) {const value = scaleValue(p, scale.kind); return value == null ? FADED : scaleColor(scale.kind, value, scale.min, scale.max);}
+    return focus && !isFlagged(p) ? FADED : VIEWER_KINDS[p.kind];
+  }, [paint, range, focus, scale]);
   const selected = piles.find(p => p.id === selectedId);
   const daily = piles.filter(p => p.fecha === day);
   const cfg = viewerSettings(fixed), rule = gravelCriteria(criteria);
@@ -67,7 +73,7 @@ export default function SpecialtyProgressDiagram({workId, company, parts, cutoff
     <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
       <label className={caption}>Fecha del visor<input type="date" value={day} onChange={e => {setDay(e.target.value); setSelectedId(null);}} className="mt-1 block rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal normal-case tracking-normal text-slate-900"/></label>
       <div><span className={caption}>Colorear por</span><div role="group" aria-label="Colorear por" className="mt-1 flex flex-wrap gap-1.5">{[['status', 'Cumplimiento'], ['depth', 'Profundidad']].map(([id, text]) => <button type="button" key={id} aria-pressed={paint === id} className={chip(paint === id)} onClick={() => setPaint(id)}>{text}</button>)}</div></div>
-      {paint === 'status' && <div><span className={caption}>Mostrar</span><div role="group" aria-label="Mostrar" className="mt-1 flex flex-wrap gap-1.5">{[[false, 'Todas'], [true, 'Solo con observaciones']].map(([value, text]) => <button type="button" key={text} aria-pressed={focus === value} className={chip(focus === value)} onClick={() => setFocus(value)}>{text}{value && <span className="ml-1 font-normal opacity-80">{flagged}</span>}</button>)}</div></div>}
+      {paint === 'status' && !scale && <div><span className={caption}>Mostrar</span><div role="group" aria-label="Mostrar" className="mt-1 flex flex-wrap gap-1.5">{[[false, 'Todas'], [true, 'Solo con observaciones']].map(([value, text]) => <button type="button" key={text} aria-pressed={focus === value} className={chip(focus === value)} onClick={() => setFocus(value)}>{text}{value && <span className="ml-1 font-normal opacity-80">{flagged}</span>}</button>)}</div></div>}
       {fronts.length > 1 && (fronts.length <= 6
         ? <div className="min-w-0"><span className={caption}>Estructura</span><div role="group" aria-label="Estructura" className="mt-1 flex flex-wrap gap-1.5">{[['', 'Todas'], ...fronts.map(f => [f, f])].map(([value, text]) => <button type="button" key={value} aria-pressed={current === value} className={chip(current === value)} onClick={() => {setFront(value); setSelectedId(null);}}>{text}<span className="ml-1 font-normal opacity-80">{value ? all.filter(p => p.frente === value).length : all.length}</span></button>)}</div></div>
         : <label className={caption}>Estructura<select aria-label="Estructura" value={current} onChange={e => {setFront(e.target.value); setSelectedId(null);}} className="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal normal-case tracking-normal text-slate-900"><option value="">Todas las estructuras ({all.length})</option>{fronts.map(f => <option key={f} value={f}>{f} ({all.filter(p => p.frente === f).length})</option>)}</select></label>)}
@@ -84,7 +90,20 @@ export default function SpecialtyProgressDiagram({workId, company, parts, cutoff
           : <PilePlan elements={piles} label="Plano de pilas ejecutadas y pendientes" tone={colourOf} legend={[]} frontFilter={false} pickedIds={selectedId ? [selectedId] : []} onPick={p => pick(p.id === selectedId ? null : p)}/>}</div>
         <div className="min-w-0 space-y-3">
           {paint === 'status' ? <div>
-            <ul aria-label="Leyenda de cumplimiento" className="space-y-1.5">{VIEWER_ORDER.filter(kind => summary.counts[kind] > 0 || ['ok', 'over', 'under', 'short', 'pending'].includes(kind)).map(kind => <li key={kind} className="flex items-center gap-2 text-xs text-slate-700"><Dot colour={VIEWER_KINDS[kind]}/><span className="min-w-0 flex-1 font-bold">{VIEWER_KINDS[kind].label}</span><span className="tabular-nums font-black text-slate-900">{summary.counts[kind]}</span></li>)}</ul>
+            <ul aria-label="Leyenda de cumplimiento" className="space-y-0.5">{VIEWER_ORDER.filter(kind => summary.counts[kind] > 0 || ['ok', 'over', 'under', 'short', 'pending'].includes(kind)).map(kind => {
+              const row = <><Dot colour={VIEWER_KINDS[kind]}/><span className="min-w-0 flex-1 font-bold">{VIEWER_KINDS[kind].label}</span><span className="tabular-nums font-black text-slate-900">{summary.counts[kind]}</span></>;
+              return <li key={kind}>{SCALE_KINDS.includes(kind)
+                ? <button type="button" aria-pressed={chosenScale === kind} title="Ver solo estas pilas, con escala de color" onClick={() => {setScale(chosenScale === kind ? '' : kind); setSelectedId(null);}} className={`flex w-full items-center gap-2 rounded-lg border px-2 py-1 text-left text-xs text-slate-700 cursor-pointer ${chosenScale === kind ? 'border-blue-900 bg-blue-50' : 'border-transparent hover:bg-slate-50'}`}>{row}</button>
+                : <div className="flex items-center gap-2 border border-transparent px-2 py-1 text-xs text-slate-700">{row}</div>}</li>;
+            })}</ul>
+            {scale ? <div role="status" aria-label="Escala de color" className="mt-2 rounded-xl border border-slate-200 p-3">
+              <p className={caption}>{scale.title}</p>
+              {scale.count ? <><div aria-hidden="true" className="mt-1.5 h-3 rounded-full border border-slate-300" style={{background: `linear-gradient(to right, ${scaleColor(scale.kind, 0, 0, 1).fill}, ${scaleColor(scale.kind, 1, 0, 1).fill})`}}/>
+                <p className="mt-1 flex justify-between text-xs font-bold tabular-nums text-slate-700"><span>{fmt(scale.min, scale.digits)} {scale.unit}</span><span>{fmt(scale.max, scale.digits)} {scale.unit}</span></p>
+                <p className="mt-1 text-[11px] text-slate-500">{scale.count} {scale.count === 1 ? 'pila' : 'pilas'}, de la más leve (clara) a la más marcada (oscura){scale.kind === 'short' ? '' : ', en porcentaje respecto de la grava esperada'}. Incluye las que además tienen otra observación.</p></>
+                : <p className="mt-1 text-xs text-slate-500">No hay pilas con esta observación en lo que se está mostrando.</p>}
+              <button type="button" className="mt-2 text-xs font-bold text-blue-900 hover:underline cursor-pointer" onClick={() => setScale('')}>Volver a ver todas</button>
+            </div> : <p className="mt-1 px-2 text-[11px] text-slate-500">Toca "Más grava", "Menos grava" o "Largo inferior" para ver solo esas pilas con una escala de color.</p>}
             <p className="mt-2 text-[11px] text-slate-500">Grava esperada = volumen geométrico{cfg.diametro ? ` (Ø ${fmt(cfg.diametro)} m × largo ejecutado)` : ''} × factor de compactación {fmt(rule.factor)}. Es conforme entre −{fmt(rule.inferior, 1)} % y +{fmt(rule.superior, 1)} % de lo esperado. El factor y la tolerancia se definen en Calidad → Configuración de especialidades.</p>
           </div> : <div>
             <p className={caption}>Largo ejecutado</p>

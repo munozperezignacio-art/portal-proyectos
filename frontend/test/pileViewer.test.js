@@ -131,3 +131,27 @@ test('the depth ruler uses round steps', () => {
   assert.deepEqual(depthTicks(6.5), [2, 4, 6]);
   assert.deepEqual(depthTicks(0), []);
 });
+
+test('picking a flag grades its piles from the mildest (light) to the worst (dark)', async () => {
+  const { SCALE_KINDS, scaleColor, scaleInfo, scaleValue } = await import('../src/utils/pileViewer.js');
+  // Ø 1.1284 m gives 1 m³ per metre: a 10 m pile expects 13 m³ and conforms between 11.7 and 14.3 m³.
+  const d = Math.sqrt(4 / Math.PI), criteria = { factor_compactacion: 1.3, tolerancia_inferior: 10, tolerancia_superior: 10 };
+  const piles = pileStates({ fixed: { diametro: String(d) }, criteria, elements: ['1', '2', '3', '4', '5', '6'].map(id => el(id)),
+    sessions: [session('2026-12-01', [row('1', 10, 13), row('2', 10, 15.6), row('3', 10, 19.5), row('4', 10, 10.4), row('5', 8, 10.4), row('6', 6, 13)])] });
+  assert.deepEqual(kinds(piles), { 1: 'ok', 2: 'over', 3: 'over', 4: 'under', 5: 'short', 6: 'both' });
+  assert.deepEqual(SCALE_KINDS, ['over', 'under', 'short']);
+  const round = v => v == null ? null : Number(v.toFixed(6));
+  // Excess and deficit are percentages of the expected gravel; a pile with two flags is in both scales.
+  assert.deepEqual(piles.map(p => round(scaleValue(p, 'over'))), [null, 20, 50, null, null, round((13 / 7.8 - 1) * 100)]);
+  assert.deepEqual(piles.map(p => round(scaleValue(p, 'under'))), [null, null, null, 20, null, null]);
+  assert.deepEqual(piles.map(p => round(scaleValue(p, 'short'))), [null, null, null, null, 2, 4]);
+  const over = scaleInfo(piles, 'over');
+  assert.deepEqual([over.count, round(over.min), over.unit], [3, 20, '%']);
+  assert.deepEqual({ ...scaleInfo(piles, 'short'), title: undefined }, { kind: 'short', title: undefined, unit: 'm', digits: 2, count: 2, min: 2, max: 4 });
+  assert.equal(scaleInfo(piles, 'ok'), null);
+  assert.equal(scaleInfo([], 'under').count, 0);
+  assert.equal(scaleColor('short', 2, 2, 4).fill, 'rgb(254,202,202)');
+  assert.equal(scaleColor('short', 4, 2, 4).fill, 'rgb(127,29,29)');
+  // A single value has no range: it takes the strongest colour.
+  assert.equal(scaleColor('under', 20, 20, 20).fill, 'rgb(12,74,110)');
+});

@@ -128,3 +128,36 @@ test('sin la configuración general el visor compara contra el volumen geométri
  await expect(count(page,'Más grava que el rango')).toContainText('1');
  expect(errors).toEqual([]);
 });
+
+test('la leyenda permite ver solo más grava, menos grava o largo corto, con escala de color',async({page})=>{
+ const errors=await open(page,fixture());
+ const plan=page.getByRole('group',{name:'Plano de pilas ejecutadas y pendientes'}),legend=page.getByRole('list',{name:'Leyenda de cumplimiento'});
+ const fill=numero=>plan.getByRole('button',{name:`Pila ${numero} · Edificio A`,exact:true}).locator('circle');
+ const scale=page.getByRole('status',{name:'Escala de color'});
+ // Over the range: pile 10 (+21 %) is the mildest and pile 12 (+52,8 %, also short) the worst.
+ await legend.getByRole('button',{name:/Más grava que el rango/}).click();
+ await expect(scale).toContainText('Grava sobre lo esperado');
+ await expect(scale).toContainText('21 %');await expect(scale).toContainText('52,8 %');await expect(scale).toContainText('2 pilas');
+ await expect(fill('10')).toHaveAttribute('fill','rgb(253,230,138)');
+ await expect(fill('12')).toHaveAttribute('fill','rgb(154,52,18)');
+ for(const numero of ['9','11','13','17'])await expect(fill(numero)).toHaveAttribute('fill','#f1f5f9');
+ // Under the range: one pile, so it takes the strongest colour.
+ await legend.getByRole('button',{name:/Menos grava que el rango/}).click();
+ await expect(scale).toContainText('23,6 %');await expect(scale).toContainText('1 pila,');
+ await expect(fill('13')).toHaveAttribute('fill','rgb(12,74,110)');
+ await expect(fill('10')).toHaveAttribute('fill','#f1f5f9');
+ // Short piles are graded by the metres they miss: pile 11 misses 2 m and pile 12 misses 2,5 m.
+ await legend.getByRole('button',{name:/Largo inferior al de proyecto/}).click();
+ await expect(scale).toContainText('Largo que faltó');await expect(scale).toContainText('2 m');await expect(scale).toContainText('2,5 m');
+ await expect(fill('11')).toHaveAttribute('fill','rgb(254,202,202)');
+ await expect(fill('12')).toHaveAttribute('fill','rgb(127,29,29)');
+ // The same selection carries over to 3D, and leaving it brings every colour back.
+ await page.getByRole('group',{name:'Tipo de vista'}).getByRole('button',{name:'Vista 3D'}).click();
+ await expect(page.getByRole('img',{name:/Vista 3D de pilas/})).toBeVisible();
+ await expect(legend.getByRole('button',{name:/Largo inferior al de proyecto/})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('group',{name:'Tipo de vista'}).getByRole('button',{name:'Plano 2D'}).click();
+ await scale.getByRole('button',{name:'Volver a ver todas'}).click();
+ await expect(fill('9')).toHaveAttribute('fill','#10b981');
+ await expect(fill('11')).toHaveAttribute('fill','#ef4444');
+ expect(errors).toEqual([]);
+});

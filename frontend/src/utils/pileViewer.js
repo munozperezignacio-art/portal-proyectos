@@ -71,6 +71,29 @@ export function pileStates({ elements = [], sessions = [], fixed = {}, criteria 
   });
 }
 
+const mix = (a, b, t) => Math.round(a + (b - a) * t);
+
+// --- Scales ----------------------------------------------------------------------------------
+// Picking a flag in the key paints only its piles, light to dark by how far each one is from what was
+// accepted: gravel as a percentage over or under the expected volume, length as metres missing.
+const SCALES = {
+  over: { from: [253, 230, 138], to: [154, 52, 18], unit: '%', digits: 1, title: 'Grava sobre lo esperado', value: p => p.gravel === 'over' ? p.desvio * 100 : null },
+  under: { from: [186, 230, 253], to: [12, 74, 110], unit: '%', digits: 1, title: 'Grava bajo lo esperado', value: p => p.gravel === 'under' ? -p.desvio * 100 : null },
+  short: { from: [254, 202, 202], to: [127, 29, 29], unit: 'm', digits: 2, title: 'Largo que faltó', value: p => p.faltante > 0 ? p.faltante : null },
+};
+export const SCALE_KINDS = Object.keys(SCALES);
+export const scaleValue = (pile, kind) => SCALES[kind]?.value(pile) ?? null;
+export function scaleInfo(piles, kind) {
+  const scale = SCALES[kind];
+  if (!scale) return null;
+  const values = piles.map(p => scale.value(p)).filter(v => v != null);
+  return { kind, title: scale.title, unit: scale.unit, digits: scale.digits, count: values.length, min: values.length ? Math.min(...values) : null, max: values.length ? Math.max(...values) : null };
+}
+export function scaleColor(kind, value, min, max) {
+  const { from, to } = SCALES[kind], t = max > min ? Math.min(1, Math.max(0, (value - min) / (max - min))) : 1;
+  return { fill: `rgb(${from.map((c, i) => mix(c, to[i], t)).join(',')})`, stroke: `rgb(${to.map(c => Math.round(c * 0.8)).join(',')})`, text: t > 0.5 ? '#ffffff' : '#1e293b' };
+}
+
 export function viewerSummary(piles) {
   const counts = Object.fromEntries(VIEWER_ORDER.map(kind => [kind, 0]));
   for (const pile of piles) counts[pile.kind] += 1;
@@ -81,7 +104,6 @@ export function viewerSummary(piles) {
 }
 
 // Sequential scale for "colour by depth": light = shallow, dark = deep.
-const mix = (a, b, t) => Math.round(a + (b - a) * t);
 export function depthColor(length, min, max) {
   if (length == null) return VIEWER_KINDS.unknown;
   const t = max > min ? Math.min(1, Math.max(0, (length - min) / (max - min))) : 1;
