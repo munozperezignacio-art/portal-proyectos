@@ -1,0 +1,32 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body class="bg-slate-50"><div id="fixture" class="mx-auto max-w-6xl space-y-4 p-4"></div><script type="module">
+import React, {useState} from 'react';import {createRoot} from 'react-dom/client';
+import {WorkStoppageBanner, WorkStoppageCard, WorkStoppageModal, WorkStoppageRate, WorkStoppageStats} from '../../src/components/WorkStoppages.jsx';
+import {workdayChecker} from '../../src/utils/workStoppages.js';
+import {supabase} from '../../src/supabaseClient.js';
+import '../../src/index.css';
+const h=React.createElement;
+const base={empresa:'PRUEBA',obra_id:7,modalidad:'horas',horas_jornada:9,alcance:'obra',alcance_detalle:null,partida_id:null,responsable:'Mandante',se_cobra:true,monto_hora:185000,moneda:'CLP',da_plazo:true,creado_por_nombre:'J. Soto',origen:'web'};
+const seed=[
+ {...base,id:1,modalidad:'dias',fecha:'2026-12-14',fecha_hasta:'2026-12-15',horas:18,dias_equivalentes:2,motivo:'Falta entrega de terreno',folio_libro:'37',estado:'Aprobada',resuelto_por_nombre:'ITO mandante',resuelto_el:'2026-12-16T12:00:00Z'},
+ {...base,id:2,fecha:'2026-12-17',fecha_hasta:'2026-12-17',hora_desde:'08:00:00',hora_hasta:'12:30:00',horas:4.5,dias_equivalentes:0.5,alcance:'partida',partida_id:10,alcance_detalle:'Pilotes',motivo:'Interferencia no informada',detalle:'Ducto eléctrico no indicado en planos en eje C.',estado:'Presentada'},
+ {...base,id:3,fecha:'2026-12-21',fecha_hasta:'2026-12-21',hora_desde:'14:00:00',hora_hasta:'18:00:00',horas:4,dias_equivalentes:0.44,responsable:'Clima / fuerza mayor',motivo:'Lluvia / clima',se_cobra:false,monto_hora:0,estado:'Aprobada',resuelto_por_nombre:'ITO mandante',resuelto_el:'2026-12-22T12:00:00Z'},
+ {...base,id:4,fecha:'2026-12-22',fecha_hasta:'2026-12-22',hora_desde:'10:00:00',hora_hasta:'13:00:00',horas:3,dias_equivalentes:0.33,alcance:'equipo',alcance_detalle:'Pilotera AC84645',responsable:'Propio',motivo:'Falla de equipo',se_cobra:false,monto_hora:0,da_plazo:false,estado:'Registrada',origen:'app'},
+ {...base,id:5,modalidad:'dias',fecha:'2026-12-23',fecha_hasta:'2026-12-23',horas:9,dias_equivalentes:1,motivo:'Orden de detención del mandante o ITO',folio_libro:'41',estado:'Presentada'}];
+window.saved=[];let nextId=6;
+supabase.from=table=>{const q={payload:null,select(){return this;},eq(){return this;},insert(row){this.payload={...row,id:nextId++,estado:row.estado||'Registrada',dias_equivalentes:Math.round(row.horas/row.horas_jornada*100)/100};window.saved.push({table,op:'insert',row});return this;},update(row){this.payload=row;window.saved.push({table,op:'update',row});return this;},single(){return Promise.resolve({data:this.payload,error:null});},then(resolve){resolve({data:this.payload,error:null});}};return q;};
+const isWorkday=workdayChecker(['2026-12-25','2027-01-01']);
+const parts=[{id:10,partida:'Pilotes',unidad:'UND'},{id:11,partida:'Vigas de coronación',unidad:'M3'},{id:12,partida:'OBRAS PREVIAS',unidad:'TITULO'}];
+function App(){
+ const [obra,setObra]=useState({id:7,empresa:'PRUEBA',nombre:'Obra MTV',tarifa_paralizacion_hora:185000,tarifa_paralizacion_moneda:'CLP',jornada_ordinaria_horas:9});
+ const [rows,setRows]=useState(seed);const [editor,setEditor]=useState(null);const [note,setNote]=useState('');
+ const role=new URLSearchParams(location.search).get('rol')||'admin';const canResolve=role==='admin';
+ return h('div',{className:'space-y-4'},
+  h('div',{className:'flex flex-wrap items-center gap-2'},h(WorkStoppageRate,{obra,canEdit:canResolve,onSaved:p=>setObra(o=>({...o,...p}))}),h('button',{onClick:()=>setEditor({}),className:'rounded-xl bg-amber-700 px-3.5 py-2 text-xs font-bold text-white'},'Registrar paralización')),
+  note&&h('p',{role:'status',className:'rounded-xl bg-emerald-50 p-2 text-xs font-bold text-emerald-900'},note),
+  h(WorkStoppageBanner,{rows,original:'2027-01-15',isWorkday,onStats:()=>{}}),
+  h('div',{className:'space-y-3',id:'timeline'},rows.map(row=>h(WorkStoppageCard,{key:row.id,row,canWrite:true,canResolve,onEdit:setEditor,onState:(r,estado)=>setRows(list=>list.map(x=>x.id===r.id?{...x,estado,resuelto_por_nombre:'Jefa de obra',resuelto_el:'2026-12-28T12:00:00Z'}:x)),onDelete:r=>setRows(list=>list.filter(x=>x.id!==r.id))}))),
+  editor&&h(WorkStoppageModal,{key:editor.id||'nueva',obra,user:{nombre:'Jefa de obra',empresa:'PRUEBA'},row:editor.id?editor:null,parts,crews:['Cuadrilla pilotes'],equipment:['Pilotera · AC84645'],isWorkday,today:'2026-12-28',onClose:()=>setEditor(null),onSaved:(row,message)=>{setRows(list=>[...list.filter(x=>x.id!==row.id),{...(list.find(x=>x.id===row.id)||{}),...row}].sort((a,b)=>a.fecha.localeCompare(b.fecha)));setEditor(null);setNote(message);}}),
+  h('section',{id:'stats',className:'border-t border-slate-300 pt-4'},h(WorkStoppageStats,{rows,cutoff:'2026-12-28',original:'2027-01-15',isWorkday,projectedFinish:'2027-02-03',shiftedParts:[{id:10,name:'Pilotes',before:'2027-01-08',after:'2027-01-12'}],onOpenBitacora:()=>{}})));
+}
+createRoot(document.getElementById('fixture')).render(h(App));
+</script></body></html>

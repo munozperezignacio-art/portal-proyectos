@@ -35,7 +35,7 @@ import {
   Building2, ArrowLeft, Users, Truck, Wrench, FileSpreadsheet, 
   ExternalLink, Calendar, Plus, UserCheck, ArrowRightLeft, FileText, AlertCircle, AlertTriangle, Camera,
   QrCode, MapPin, Printer, Navigation, RotateCcw, CheckCircle2, ShieldAlert, Settings, Edit, Trash2, Download,
-  History, BarChart3, ShieldCheck, ClipboardCheck, DollarSign, CalendarRange, CalendarDays, Loader2, FolderPlus, Send, Filter, TrendingUp, BookOpenCheck, ReceiptText, Search
+  History, BarChart3, ShieldCheck, ClipboardCheck, DollarSign, CalendarRange, CalendarDays, Loader2, FolderPlus, Send, Filter, TrendingUp, BookOpenCheck, ReceiptText, Search, PauseCircle
 } from 'lucide-react';
 import { canCreateObras } from '../utils/userLevel';
 import { sendSystemEmail } from '../utils/emailService';
@@ -53,6 +53,9 @@ import ExpenseReportImporter from './ExpenseReportImporter';
 import ImportedExpenseAllocations from './ImportedExpenseAllocations';
 import { calculateEarnedValue } from '../utils/earnedValue';
 import { registrarEventoBitacora } from '../utils/bitacoraService';
+import { WorkStoppageBanner, WorkStoppageCard, WorkStoppageModal, WorkStoppageRate, WorkStoppageStats } from './WorkStoppages';
+import { effectiveFinish, formatStoppageDate, formatStoppageMoney, stoppageAmount, stoppageDurationLabel, stoppageIdleDays, stoppageNonWorkingDays, stoppageScopeLabel, stoppageTermLabel, stoppageWhen, workdayChecker } from '../utils/workStoppages';
+import { deleteWorkStoppage, loadWorkStoppages, resolveWorkStoppage } from '../utils/workStoppagesStore';
 import WorkCompletionStatus from './WorkCompletionStatus';
 import WorkEquipmentCompletion from './WorkEquipmentCompletion';
 import FormAnswerDisplay from './FormAnswerDisplay';
@@ -691,6 +694,52 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     setSelectedObra(prev => prev ? { ...prev, fecha_inicio_real: inicio, fecha_termino_estimada: termino } : prev);
   };
 
+  // Paralizaciones de la obra: se registran en la Bitácora. Las aprobadas con derecho a
+  // plazo corren el término vigente y sacan sus días completos del calendario de la obra.
+  const [paralizacionesState, setParalizacionesState] = useState({ obraId: null, rows: [] });
+  const [stoppageEditor, setStoppageEditor] = useState(null);
+  const [stoppageBusy, setStoppageBusy] = useState(false);
+  const paralizacionesObra = React.useMemo(() => paralizacionesState.obraId === selectedObra?.id ? paralizacionesState.rows : [], [paralizacionesState, selectedObra?.id]);
+  const loadParalizaciones = useCallback(async () => {
+    const obraId = selectedObra?.id;
+    if (!obraId) { setParalizacionesState({ obraId: null, rows: [] }); return; }
+    try { const rows = await loadWorkStoppages(selectedObra.empresa || user.empresa, obraId); setParalizacionesState({ obraId, rows }); }
+    catch (error) { console.warn('No fue posible cargar las paralizaciones:', error.message); setParalizacionesState({ obraId, rows: [] }); }
+  }, [selectedObra?.id, selectedObra?.empresa, user.empresa]);
+  useEffect(() => { loadParalizaciones(); }, [loadParalizaciones]);
+  const baseWorkday = React.useMemo(() => workdayChecker(CHILEAN_HOLIDAYS), []);
+  const stoppageHolidays = React.useMemo(() => stoppageNonWorkingDays(paralizacionesObra, baseWorkday), [paralizacionesObra, baseWorkday]);
+  // Feriados más días completos de paralización aprobada: calendario hábil de esta obra.
+  const workHolidays = React.useMemo(() => stoppageHolidays.length ? [...CHILEAN_HOLIDAYS, ...stoppageHolidays] : CHILEAN_HOLIDAYS, [stoppageHolidays]);
+  const fechaTerminoVigente = React.useMemo(() => fechaTerminoEstimada ? effectiveFinish(fechaTerminoEstimada, paralizacionesObra, baseWorkday) : '', [fechaTerminoEstimada, paralizacionesObra, baseWorkday]);
+  const projectionIdleDays = React.useMemo(() => [...diasSinTrabajo, ...stoppageIdleDays(paralizacionesObra, baseWorkday)], [diasSinTrabajo, paralizacionesObra, baseWorkday]);
+  const canStoppageWrite = !user?._rolePreview && !permissionsLoading && ['obras.ficha.crear', 'obras.ficha.editar', 'obras.ficha.configurar', 'obras.gestion.crear', 'obras.gestion.editar', 'obras.gestion.configurar', 'obras.avances.crear', 'obras.avances.editar'].some(key => can(user, userPermissions, key));
+  const canStoppageResolve = !user?._rolePreview && !permissionsLoading && ['obras.ficha.editar', 'obras.ficha.configurar', 'obras.gestion.editar', 'obras.gestion.configurar'].some(key => can(user, userPermissions, key));
+  const changeStoppageState = async (row, estado) => {
+    let note = '';
+    if (estado === 'Aprobada' && !confirm(row.da_plazo ? 'Al aprobar, esta paralización suma plazo a la obra y puede mover la fecha de término vigente. ¿Marcarla como aprobada?' : '¿Marcar esta paralización como aprobada?')) return;
+    if (estado === 'Rechazada') { note = prompt('Motivo del rechazo (opcional):', ''); if (note === null) return; }
+    setStoppageBusy(true);
+    const { data, error } = await resolveWorkStoppage(row, estado, user, note.trim());
+    setStoppageBusy(false);
+    if (error) { setErrorMsg(`No fue posible cambiar el estado de la paralización: ${error}`); return; }
+    setParalizacionesState(current => ({ ...current, rows: current.rows.map(item => item.id === data.id ? data : item) }));
+    setErrorMsg(''); setSuccessMsg(`Paralización ${estado.toLowerCase()}.`);
+  };
+  const removeStoppage = async row => {
+    if (!confirm(`¿Eliminar la paralización del ${formatStoppageDate(row.fecha)} (${row.motivo})?`)) return;
+    setStoppageBusy(true);
+    const { error } = await deleteWorkStoppage(row);
+    setStoppageBusy(false);
+    if (error) { setErrorMsg(`No fue posible eliminar la paralización: ${error}`); return; }
+    setParalizacionesState(current => ({ ...current, rows: current.rows.filter(item => item.id !== row.id) }));
+    setErrorMsg(''); setSuccessMsg('Paralización eliminada.');
+  };
+  const saveStoppage = (row, message) => {
+    setParalizacionesState(current => ({ ...current, rows: [...current.rows.filter(item => item.id !== row.id), row].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || a.id - b.id) }));
+    setStoppageEditor(null); setErrorMsg(''); setSuccessMsg(message);
+  };
+
   const [customSalariesMap, setCustomSalariesMap] = useState(() => {
     try {
       const saved = localStorage.getItem('obraxis_custom_salaries_' + (selectedObra?.nombre || ''));
@@ -907,7 +956,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     return ()=>{current=false};
   },[statWork,fCorteEstadisticas,obraActiveSubmodule]);
   const historicalStats=periodStats?.key===statKey?periodStats.data:null;
-  const countChileanBusinessDays = (startStr, endStr) => {
+  const countChileanBusinessDays = (startStr, endStr, holidays = workHolidays) => {
     if (!startStr || !endStr) return 0;
     const start = new Date(startStr + 'T00:00:00');
     const end = new Date(endStr + 'T00:00:00');
@@ -919,7 +968,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       const dayOfWeek = cur.getDay(); // 0 = Sunday, 6 = Saturday
       const dateStr = cur.getFullYear() + '-' + String(cur.getMonth() + 1).padStart(2, '0') + '-' + String(cur.getDate()).padStart(2, '0');
       const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-      const isHoliday = CHILEAN_HOLIDAYS.includes(dateStr);
+      const isHoliday = holidays.includes(dateStr);
 
       if (!isWeekend && !isHoliday) {
         count++;
@@ -929,7 +978,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     return Math.max(1, count);
   };
 
-  const addChileanBusinessDays = (startStr, workingDays) => {
+  const addBusinessDaysOfWork = (startStr, workingDays, holidays = workHolidays) => {
     if (!startStr) return '';
     const daysToAdd = Math.max(1, Math.round(workingDays));
     let cur = new Date(startStr + 'T00:00:00');
@@ -940,7 +989,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       const dayOfWeek = cur.getDay(); // 0 = Sun, 6 = Sat
       const dateStr = cur.getFullYear() + '-' + String(cur.getMonth() + 1).padStart(2, '0') + '-' + String(cur.getDate()).padStart(2, '0');
       const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-      const isHoliday = CHILEAN_HOLIDAYS.includes(dateStr);
+      const isHoliday = holidays.includes(dateStr);
 
       if (!isWeekend && !isHoliday) {
         added++;
@@ -978,7 +1027,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     }
   };
 
-  const subtractChileanBusinessDays = (endStr, workingDays) => {
+  const subtractBusinessDaysOfWork = (endStr, workingDays, holidays = workHolidays) => {
     if (!endStr) return '';
     const daysToSubtract = Math.max(1, Math.round(workingDays));
     let cur = new Date(endStr + 'T00:00:00');
@@ -989,7 +1038,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       const dayOfWeek = cur.getDay();
       const dateStr = cur.getFullYear() + '-' + String(cur.getMonth() + 1).padStart(2, '0') + '-' + String(cur.getDate()).padStart(2, '0');
       const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-      const isHoliday = CHILEAN_HOLIDAYS.includes(dateStr);
+      const isHoliday = holidays.includes(dateStr);
 
       if (!isWeekend && !isHoliday) {
         subtracted++;
@@ -1335,7 +1384,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
     return { totalVentaProyectadaObra, totalCostoProyectado, margenProyectado, pctMargen };
   };
-  const getPartidaScheduledStart = (partidaObj, fInicioFallback) => {
+  const addChileanBusinessDays = addBusinessDaysOfWork;
+  const subtractChileanBusinessDays = subtractBusinessDaysOfWork;
+  const getPartidaScheduledStart = (partidaObj, fInicioFallback, calendar) => {
+    // Con "calendar" se calcula con otros feriados (p. ej. sin paralizaciones, para comparar).
+    const addDays = (start, days) => addBusinessDaysOfWork(start, days, calendar);
+    const subtractDays = (end, days) => subtractBusinessDaysOfWork(end, days, calendar);
     if (!partidaObj) return fInicioFallback || new Date().toISOString().substring(0, 10);
 
     const fInicioObraDefault = selectedObra?.fecha_inicio ? String(selectedObra.fecha_inicio).split('T')[0] : (fechaInicioReal || new Date().toISOString().substring(0, 10));
@@ -1350,7 +1404,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
         const rend = parseFloat(p.rendimiento_meta || p.rendimiento) || 10;
         const duracionDias = isGroup ? 0 : Math.max(1, parseInt(p.duracion_programada, 10) || Math.ceil(cant / rend));
         const fechaInicio = p.fecha_inicio ? String(p.fecha_inicio).split('T')[0] : fInicioObraDefault;
-        const fechaTermino = isGroup ? '' : addChileanBusinessDays(fechaInicio, duracionDias);
+        const fechaTermino = isGroup ? '' : addDays(fechaInicio, duracionDias);
         return { ...p, isGroup, cant, rend, duracionDias, fechaInicio, fechaTermino };
       });
 
@@ -1378,24 +1432,24 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
           if (relType === 'FS') {
             const predEnd = pred.fechaTermino || pred.fechaInicio;
-            const nextBus = addChileanBusinessDays(predEnd, 2);
-            calcStart = lag !== 0 ? (lag > 0 ? addChileanBusinessDays(nextBus, lag + 1) : subtractChileanBusinessDays(nextBus, Math.abs(lag) + 1)) : nextBus;
+            const nextBus = addDays(predEnd, 2);
+            calcStart = lag !== 0 ? (lag > 0 ? addDays(nextBus, lag + 1) : subtractDays(nextBus, Math.abs(lag) + 1)) : nextBus;
           } else if (relType === 'SS') {
             const predStart = pred.fechaInicio;
-            calcStart = lag !== 0 ? (lag > 0 ? addChileanBusinessDays(predStart, lag + 1) : subtractChileanBusinessDays(predStart, Math.abs(lag) + 1)) : predStart;
+            calcStart = lag !== 0 ? (lag > 0 ? addDays(predStart, lag + 1) : subtractDays(predStart, Math.abs(lag) + 1)) : predStart;
           } else if (relType === 'FF') {
             const predEnd = pred.fechaTermino;
-            const calcEnd = lag !== 0 ? (lag > 0 ? addChileanBusinessDays(predEnd, lag + 1) : subtractChileanBusinessDays(predEnd, Math.abs(lag) + 1)) : predEnd;
-            calcStart = subtractChileanBusinessDays(calcEnd, curr.duracionDias);
+            const calcEnd = lag !== 0 ? (lag > 0 ? addDays(predEnd, lag + 1) : subtractDays(predEnd, Math.abs(lag) + 1)) : predEnd;
+            calcStart = subtractDays(calcEnd, curr.duracionDias);
           } else if (relType === 'SF') {
             const predStart = pred.fechaInicio;
-            const calcEnd = lag !== 0 ? (lag > 0 ? addChileanBusinessDays(predStart, lag + 1) : subtractChileanBusinessDays(predStart, Math.abs(lag) + 1)) : predStart;
-            calcStart = subtractChileanBusinessDays(calcEnd, curr.duracionDias);
+            const calcEnd = lag !== 0 ? (lag > 0 ? addDays(predStart, lag + 1) : subtractDays(predStart, Math.abs(lag) + 1)) : predStart;
+            calcStart = subtractDays(calcEnd, curr.duracionDias);
           }
 
           if (calcStart) {
             curr.fechaInicio = calcStart;
-            curr.fechaTermino = addChileanBusinessDays(calcStart, curr.duracionDias);
+            curr.fechaTermino = addDays(calcStart, curr.duracionDias);
           }
         });
       }
@@ -2612,7 +2666,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
             parts:partidasList.map(p=>({ ...p,dailyRate:dailyBudgetRate(p),quantity:Number(p.cantidad ?? p.cantidad_presupuestada)||0,unitPrice:partidasCostos[p.partida] !== undefined ? Number(partidasCostos[p.partida]) : Number(p.pu)||0,
               start:getPartidaScheduledStart(p),duration:Math.max(1,parseInt(p.duracion_programada,10)||Math.ceil((Number(p.cantidad ?? p.cantidad_presupuestada)||0)/(Number(p.rendimiento_meta || p.rendimiento)||10))) })),
             reports:snapshotReports,cutoff:fechaStr,start:selectedObra.fecha_inicio?.slice(0,10)||fechaInicioReal,businessDays:countChileanBusinessDays,
-            isBusinessDay:date => ![0,6].includes(new Date(`${date}T12:00:00Z`).getUTCDay()) && !CHILEAN_HOLIDAYS.includes(date)
+            isBusinessDay:date => ![0,6].includes(new Date(`${date}T12:00:00Z`).getUTCDay()) && !workHolidays.includes(date)
           });
           let curveImage=null;
           try { curveImage=advanceCurveAttachment(summary); } catch(imageError) { console.warn('No se pudo generar la imagen de curva S:',imageError.message); }
@@ -3032,6 +3086,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       title: item.titulo || 'Nota / Comentario de Bitácora', description: item.comentario,
       author: item.autor || 'Supervisor', badge: 'Nota de faena'
     }));
+    paralizacionesObra.forEach((item) => addEvent({
+      filter: 'paralizaciones', date: item.fecha,
+      title: `Paralización · ${item.motivo}`,
+      description: [stoppageWhen(item), stoppageScopeLabel(item), `Responsable: ${item.responsable}`, `Duración: ${stoppageDurationLabel(item)}`, item.se_cobra ? `A cobrar: ${formatStoppageMoney(stoppageAmount(item), item.moneda)} (${formatStoppageMoney(item.monto_hora, item.moneda)} por hora)` : 'No se cobra', `Plazo: ${stoppageTermLabel(item)}`, item.folio_libro ? `Libro de obra folio ${item.folio_libro}` : '', item.detalle].filter(Boolean).join(' · '),
+      author: item.creado_por_nombre || 'Supervisor', badge: `Paralización · ${item.estado}`
+    }));
     (libroObraBitacoraList || []).forEach((item) => addEvent({
       filter: 'libro_obra', date: item.fecha || item.created_at,
       title: `Libro de Obra · ${item.folio || 'Folio sin número'} · ${item.asunto || 'Registro'}`,
@@ -3078,7 +3138,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
     const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[character]));
     const filterLabels = {
-      todos: 'Todos', notas: 'Notas y comentarios', libro_obra: 'Libro de Obra', avances: 'Avances', asistencia: 'Asistencia', calidad: 'Calidad y RDI', prevencion: 'Prevención', estados_pago: 'Estados de Pago'
+      todos: 'Todos', notas: 'Notas y comentarios', paralizaciones: 'Paralizaciones', libro_obra: 'Libro de Obra', avances: 'Avances', asistencia: 'Asistencia', calidad: 'Calidad y RDI', prevencion: 'Prevención', estados_pago: 'Estados de Pago'
     };
     const selectedFilters = bitacoraFilters.includes('todos') ? 'Todos los registros' : bitacoraFilters.map((item) => filterLabels[item] || item).join(', ');
     const logo = companyLogoSrc(companyBranding);
@@ -3431,7 +3491,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       ) : (
         // ================= VISTA CENTRO DE OBRA (DASHBOARD OBRA) =================
         <div className="space-y-6">
-          <WorkCompletionStatus completion={workCompletion?.obra_id===selectedObra.id?workCompletion:null} period={workChargePeriod?.obra_id===selectedObra.id?workChargePeriod:null} plannedEnd={fechaTerminoEstimada} error={completionError} />
+          <WorkCompletionStatus completion={workCompletion?.obra_id===selectedObra.id?workCompletion:null} period={workChargePeriod?.obra_id===selectedObra.id?workChargePeriod:null} plannedEnd={fechaTerminoVigente || fechaTerminoEstimada} error={completionError} />
           
           {/* Cabecera */}
           <header className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:justify-between sm:items-center">
@@ -4815,6 +4875,15 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         <Printer className="w-4 h-4" />
                         <span>Exportar / Imprimir PDF</span>
                       </button>
+                      <WorkStoppageRate obra={selectedObra} canEdit={canStoppageResolve} onSaved={patch => setSelectedObra(prev => prev ? { ...prev, ...patch } : prev)} />
+                      {canStoppageWrite && <button
+                        onClick={() => setStoppageEditor({})}
+                        className="bg-amber-700 hover:bg-amber-800 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        title="Registrar una paralización por horas o por días, con su monto a cobrar y su plazo"
+                      >
+                        <PauseCircle className="w-4 h-4" />
+                        <span>Registrar paralización</span>
+                      </button>}
                       <button
                         onClick={() => {
                           setBitacoraNoteFormData({
@@ -4836,6 +4905,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                       {[
                         { id: 'todos', label: 'Todos' },
                         { id: 'notas', label: '📝 Notas & Comentarios' },
+                        { id: 'paralizaciones', label: '⏸️ Paralizaciones' },
                         { id: 'libro_obra', label: '📖 Libro de Obra' },
                         { id: 'avances', label: '📊 Avances' },
                         { id: 'asistencia', label: '⏱️ Asistencia' },
@@ -4869,6 +4939,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         );
                       })}
                     </div>
+
+              <WorkStoppageBanner rows={paralizacionesObra} original={fechaTerminoEstimada} isWorkday={baseWorkday} onStats={() => { setEstadisticasTab('paralizaciones'); setObraActiveSubmodule('estadisticas'); }} />
 
               {/* LÍNEA DE TIEMPO VERTICAL (PASADO ARRIBA -> PRESENTE ABAJO) */}
               <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-6">
@@ -4932,6 +5004,13 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                       }
                     });
 
+                    if (bitacoraFilters.includes('todos') || bitacoraFilters.includes('paralizaciones')) {
+                      paralizacionesObra.forEach(row => {
+                        const rawDt = String(row.fecha).substring(0, 10);
+                        unifiedBitacoraEvents.push({ type: 'paralizacion', dateStr: rawDt, dateObj: new Date(rawDt + 'T12:00:00'), stoppage: row });
+                      });
+                    }
+
                     (libroObraBitacoraList || []).forEach(folio => {
                       if (bitacoraFilters.includes('todos') || bitacoraFilters.includes('libro_obra')) {
                         const rawDt = folio.fecha || (folio.created_at ? String(folio.created_at).substring(0, 10) : fechaInicioReal);
@@ -4993,6 +5072,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     unifiedBitacoraEvents.sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime());
 
                     return unifiedBitacoraEvents.map((item, idx) => {
+                      if (item.stoppage) return (
+                        <div key={`paralizacion-${item.stoppage.id}`} className="relative group">
+                          <div className="absolute -left-[31px] top-1.5 w-4 h-4 rounded-full border-2 border-white bg-amber-700 ring-2 ring-amber-200"></div>
+                          <WorkStoppageCard row={item.stoppage} canWrite={canStoppageWrite} canResolve={canStoppageResolve} busy={stoppageBusy} onEdit={setStoppageEditor} onState={changeStoppageState} onDelete={removeStoppage} />
+                        </div>
+                      );
                       const isAmber = item.color === 'amber';
                       const isBlue = item.color === 'blue';
                       const isRose = item.color === 'rose';
@@ -5048,6 +5133,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         </div>
                       </div>
                       <p className="text-xs text-slate-700 font-medium">Fecha hito contractual de término y recepción de obras.</p>
+                      {fechaTerminoVigente && fechaTerminoVigente !== String(fechaTerminoEstimada).substring(0, 10) && <p className="text-xs font-bold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">Término vigente: {formatStoppageDate(fechaTerminoVigente)}. La fecha de arriba es la original; las paralizaciones aprobadas le suman plazo.</p>}
                       <span className="inline-block text-xs bg-amber-900 text-white px-2 py-0.5 rounded-md font-bold">Hito Obra Contractual Final</span>
                     </div>
                   </div>
@@ -5065,6 +5151,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               </div>
             </div>
           )}
+
+          {stoppageEditor && selectedObra && <WorkStoppageModal key={stoppageEditor.id || 'nueva'} obra={selectedObra} user={user} row={stoppageEditor.id ? stoppageEditor : null} parts={partidasList} crews={[...new Set((cuadrillasList || []).map(c => c.nombre || c.cuadrilla).filter(Boolean))]} equipment={[...new Set((maquinariaList || []).map(e => [e.nombre, e.patente].filter(Boolean).join(' · ')).filter(Boolean))]} isWorkday={baseWorkday} today={chileanAttendanceToday()} onClose={() => setStoppageEditor(null)} onSaved={saveStoppage} />}
 
           {/* VISTA DEDICADA 8: LIBRO DE OBRAS DIGITAL */}
           {obraActiveSubmodule === 'libro_obra' && (
@@ -5170,6 +5258,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                       { id: 'resumen', label: '🎯 Resumen y prioridades' },
                       { id: 'lastplanner', label: '📋 Lookahead / Last Planner' },
                       { id: 'avance', label: '📈 Avance Físico' },
+                      { id: 'paralizaciones', label: '⏸️ Paralizaciones y plazo' },
                       { id: 'cuadrillas', label: '👷 Cuadrillas & RRHH' },
                       { id: 'maquinarias', label: '🚜 Maquinarias & Flota' },
                       { id: 'prevencion', label: '🛡️ Prevención & HSE' },
@@ -5271,7 +5360,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 const maxPartida = pAvanceRates.length > 0 ? [...pAvanceRates].sort((a, b) => b.pct - a.pct)[0] : null;
                 const minPartida = pAvanceRates.length > 0 ? [...pAvanceRates].sort((a, b) => a.pct - b.pct)[0] : null;
                 // Avance valorizado por semana (ponderado por venta) contra el ritmo semanal necesario para el plazo.
-                const weeklyProgress = weeklyEarnedProgress({ parts: targetPartidas, reports: filteredAvances, cutoff: fCorteStr, baselineFinish: fechaTerminoEstimada ? String(fechaTerminoEstimada).substring(0, 10) : '', priceOf: p => partidasCostos[p.partida] !== undefined ? Number(partidasCostos[p.partida]) || 0 : (parseFloat(p.pu) || 0) });
+                const weeklyProgress = weeklyEarnedProgress({ parts: targetPartidas, reports: filteredAvances, cutoff: fCorteStr, baselineFinish: (fechaTerminoVigente || fechaTerminoEstimada) ? String(fechaTerminoVigente || fechaTerminoEstimada).substring(0, 10) : '', priceOf: p => partidasCostos[p.partida] !== undefined ? Number(partidasCostos[p.partida]) || 0 : (parseFloat(p.pu) || 0) });
                 const fmtPct = value => value == null ? '—' : `${value.toLocaleString('es-CL', { maximumFractionDigits: 2 })}%`;
 
                 // 3. Curva S diaria: incluye fines de semana, feriados y la fecha de corte.
@@ -5330,7 +5419,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   while (last5BusinessDays.length < 5) {
                     const dayOfWeek = curDay.getDay();
                     const dStr = curDay.getFullYear() + '-' + String(curDay.getMonth() + 1).padStart(2, '0') + '-' + String(curDay.getDate()).padStart(2, '0');
-                    if (dayOfWeek !== 0 && dayOfWeek !== 6 && !CHILEAN_HOLIDAYS.includes(dStr)) {
+                    if (dayOfWeek !== 0 && dayOfWeek !== 6 && !workHolidays.includes(dStr)) {
                       last5BusinessDays.unshift(dStr);
                     }
                     curDay.setDate(curDay.getDate() - 1);
@@ -5498,9 +5587,10 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 const partidasSinAvance = partidaExecutiveStats.filter(p => !p.hasProgress && p.plannedPct > 0).length;
                 const plannedGlobalPct = totalVentaPresupuestada > 0 ? (PV / totalVentaPresupuestada) * 100 : 0;
                 const scheduleGapGlobal = Number(pctAvanceGlobal) - plannedGlobalPct;
-                const contractualFinish = fechaTerminoEstimada ? String(fechaTerminoEstimada).substring(0, 10) : '';
+                // Término vigente: fecha original más el plazo de las paralizaciones aprobadas.
+                const contractualFinish = (fechaTerminoVigente || fechaTerminoEstimada) ? String(fechaTerminoVigente || fechaTerminoEstimada).substring(0, 10) : '';
                 const actualFinishAtCutoff = isGlobalStats && workCompletion?.obra_id===selectedObra.id && workCompletion.estado==='completada' && workCompletion.fecha_termino<=fCorteStr ? workCompletion.fecha_termino : null;
-                const workOffset = date => date && fInicioObraDefault ? calendarTimeline(fInicioObraDefault,date).filter(d=>d.dateStr<date && ![0,6].includes(new Date(d.dateStr+'T12:00:00Z').getUTCDay()) && !CHILEAN_HOLIDAYS.includes(d.dateStr)).length : NaN;
+                const workOffset = date => date && fInicioObraDefault ? calendarTimeline(fInicioObraDefault,date).filter(d=>d.dateStr<date && ![0,6].includes(new Date(d.dateStr+'T12:00:00Z').getUTCDay()) && !workHolidays.includes(d.dateStr)).length : NaN;
                 const pathAnalysis = scheduleDelay(partidaExecutiveStats.map(p=>({...p,name:p.partida,start:workOffset(p.startDate),delay:p.scheduleDays===null?NaN:Math.max(0,-p.scheduleDays),started:p.hasProgress,complete:p.actualPct>=100})));
                 const scheduleDaysGlobal = isGlobalStats && pathAnalysis.delay !== null ? -pathAnalysis.delay : null;
                 const scheduleFinish = partidaExecutiveStats.map(p=>p.scheduledFinish).filter(Boolean).sort().at(-1);
@@ -5512,21 +5602,21 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   ...costosList.filter(c=>costDate(c)>fCorteStr).map(c=>({...c,fecha:costDate(c)})),
                   ...liquidacionesList.filter(c=>costDate(c)>fCorteStr).map(c=>({...c,fecha:costDate(c),monto:c.monto_real,categoria_proyeccion:'Mano de obra'})),
                   ...machineryCharges.filter(c=>c.fecha>fCorteStr).map(c=>({...c,categoria_proyeccion:'Uso diario de maquinaria'})),
-                  ...scheduledProjectedCosts({items:proyeccionesList,parts:productionParts,cutoff:fCorteStr,baselineFinish:contractualFinish,holidays:CHILEAN_HOLIDAYS})
+                  ...scheduledProjectedCosts({items:proyeccionesList,parts:productionParts,cutoff:fCorteStr,baselineFinish:contractualFinish,holidays:workHolidays})
                 ] : [];
                 const costLoadIssue = proyeccionesError || laborCostError || machineryChargeError;
                 // Una jornada de máquina sin tarifa no anula el costo: se calcula igual y se avisa que es un mínimo.
                 const untariffedMachinery = dailyMachineryCharges.filter(c=>c.monto==null);
                 const machineryGap = untariffedMachinery.length ? `${untariffedMachinery.length} jornada(s) de maquinaria sin tarifa (${[...new Set(untariffedMachinery.map(c=>`${c.equipo_patente||c.patente||`equipo ${c.equipo_id}`} el ${String(c.fecha).split('-').reverse().join('/')}`))].slice(0,3).join(', ')}${untariffedMachinery.length>3?'…':''}): se cuentan en $0, por lo que el costo es un mínimo. Asigna la tarifa en Maquinaria para corregirlo.` : '';
                 const laborStartDate = isGlobalStats ? (liquidacionesList||[]).map(l=>l.fecha||(l.created_at?String(l.created_at).substring(0,10):'')).filter(d=>d&&d<=fCorteStr).sort()[0]||'' : '';
-                const operationalForecast = forecastModel({cutoff:fCorteStr,baselineFinish:contractualFinish,actualProgress:BAC>0?EV/BAC*100:0,plannedProgress:plannedGlobalPct,actualCost:AC,costBudget,holidays:CHILEAN_HOLIDAYS,costError:costLoadIssue,productionParts,reports:filteredAvances,futureCosts:futureControlCosts,machineryActual:dailyMachineryCharges.reduce((s,c)=>s+(Number(c.monto)||0),0),idleDays:diasSinTrabajo,laborActual:AC_personal,laborStart:laborStartDate,costGaps:machineryGap});
+                const operationalForecast = forecastModel({cutoff:fCorteStr,baselineFinish:contractualFinish,actualProgress:BAC>0?EV/BAC*100:0,plannedProgress:plannedGlobalPct,actualCost:AC,costBudget,holidays:workHolidays,costError:costLoadIssue,productionParts,reports:filteredAvances,futureCosts:futureControlCosts,machineryActual:dailyMachineryCharges.reduce((s,c)=>s+(Number(c.monto)||0),0),idleDays:projectionIdleDays,laborActual:AC_personal,laborStart:laborStartDate,costGaps:machineryGap});
                 const EAC = operationalForecast.baseCost;
                 // A sale/cost ratio is useful without a cost baseline, but is NOT CPI.
                 const displayedCostIndex = CPI;
                 const costIndexLabel = 'CPI · margen presupuestado';
                 const marginForecast=marginIndicators({margin:budgetMargin,sale:BAC,earnedSale:EV,actualCost:AC,estimatedCost:EAC,costError:costLoadIssue});
-                const daysToFinish = fechaTerminoEstimada
-                  ? Math.max(0, countChileanBusinessDays(fCorteStr, String(fechaTerminoEstimada).substring(0, 10)))
+                const daysToFinish = contractualFinish
+                  ? Math.max(0, countChileanBusinessDays(fCorteStr, contractualFinish))
                   : null;
                 const upcomingHorizon = addCalendarDays(fCorteStr, 14);
                 const upcomingPartidas = targetPartidas.map(partida => {
@@ -5661,12 +5751,29 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     )}
 
                     {['prediccion','costos','resumen'].includes(estadisticasTab) && <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-xs space-y-2"><p>Margen presupuestado: <b>{validBudgetMargin(budgetMargin)?`${budgetMargin}%`:'Pendiente · configurar en Presupuesto de obra'}</b></p><p>Margen al corte: <b>{marginMetrics.actualMargin?.toFixed(2)??'N/D'}%</b> · Margen proyectado al término: <b>{marginForecast.projectedMargin?.toFixed(2)??'N/D'}%</b></p><p>Diferencia contra el margen objetivo al término: <b>{marginForecast.projectedVariance==null?'Pendiente':`${Math.round(marginForecast.projectedVariance).toLocaleString('es-CL')}`}</b> · Positivo: mayor margen; negativo: consumo del margen.</p></div>}
+                    {estadisticasTab === 'paralizaciones' && (
+                      <WorkStoppageStats
+                        rows={paralizacionesObra}
+                        cutoff={fCorteStr}
+                        original={fechaTerminoEstimada ? String(fechaTerminoEstimada).substring(0, 10) : ''}
+                        isWorkday={baseWorkday}
+                        projectedFinish={projectedFinish}
+                        shiftedParts={stoppageHolidays.length ? targetPartidas.filter(p => !p.fecha_termino).map(p => {
+                          const duration = Number(p.duracion_programada) > 0 ? Number(p.duracion_programada) : dailyBudgetRate(p) > 0 ? Math.ceil((parseFloat(p.cantidad) || 0) / dailyBudgetRate(p)) : NaN;
+                          if (!Number.isFinite(duration)) return null;
+                          const beforeStart = getPartidaScheduledStart(p, undefined, CHILEAN_HOLIDAYS), afterStart = getPartidaScheduledStart(p);
+                          const before = beforeStart ? addBusinessDaysOfWork(beforeStart, duration, CHILEAN_HOLIDAYS) : '', after = afterStart ? addChileanBusinessDays(afterStart, duration) : '';
+                          return before && after && before !== after ? { id: p.id, name: p.partida, before, after } : null;
+                        }).filter(Boolean) : []}
+                        onOpenBitacora={() => setObraActiveSubmodule('bitacora')}
+                      />
+                    )}
                     {estadisticasTab === 'prediccion' && (
                       <PredictiveScenarioPanel
                         obra={selectedObra}
                         user={user}
                         cutoff={fCorteStr}
-                        baselineFinish={fechaTerminoEstimada || getObraDateRange(selectedObra).end}
+                        baselineFinish={fechaTerminoVigente || fechaTerminoEstimada || getObraDateRange(selectedObra).end}
                         bac={BAC}
                         costBudget={costBudget}
                         actualCost={AC}
@@ -5675,7 +5782,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         costGaps={machineryGap}
                         laborActual={AC_personal}
                         laborStart={laborStartDate}
-                        holidays={CHILEAN_HOLIDAYS}
+                        holidays={workHolidays}
                         canConfigure={can(user,userPermissions,'obras.gestion.configurar')}
                         eac={EAC}
                         spi={SPI}
