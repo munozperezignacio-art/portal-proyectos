@@ -13,7 +13,7 @@ test('specialty defaults are read by the company and written only by its adminis
  grant usage on schema private,auth to authenticated;grant execute on all functions in schema private,auth to authenticated;`);
  const sql=await readFile(new URL('../../supabase/schema/quality-specialty-defaults.sql',import.meta.url),'utf8');
  await db.exec(sql);await db.exec(sql); // idempotent
- assert.equal(sql,await readFile(new URL('../../supabase/migrations/20261229210000_calidad_especialidades_config.sql',import.meta.url),'utf8'));
+ assert.equal(sql,await readFile(new URL('../../supabase/migrations/20261229211643_calidad_especialidades_config.sql',import.meta.url),'utf8'));
  const as=async(company,admin,fn)=>{await db.exec(`set test.uid='00000000-0000-4000-8000-000000000001';set test.company='${company}';set test.admin='${admin?'yes':'no'}';set role authenticated`);try{return await fn();}finally{await db.exec('reset role');}};
  const save=(company,datos)=>db.query(`insert into public.calidad_especialidades_config(empresa,especialidad,datos) values($1,'pilas_grava',$2) on conflict(empresa,especialidad) do update set datos=excluded.datos`,[company,JSON.stringify(datos)]);
  const read=()=>db.query('select empresa,datos from public.calidad_especialidades_config order by empresa').then(r=>r.rows);
