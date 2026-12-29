@@ -11,7 +11,7 @@ create table if not exists public.calidad_especialidades_config (
  primary key(empresa,especialidad)
 );
 alter table public.calidad_especialidades_config enable row level security;
-revoke all on public.calidad_especialidades_config from public,anon;
+revoke all on public.calidad_especialidades_config from public,anon,authenticated;
 grant select,insert,update on public.calidad_especialidades_config to authenticated;
 
 drop policy if exists calidad_especialidades_config_select on public.calidad_especialidades_config;
