@@ -6,6 +6,7 @@ import {pileDiagram} from '../../../mobile/src/lib/specialtyJournal.mjs';
 // Default colours: yellow = chosen now, outlined = available, grey = already registered elsewhere.
 // With `tone`, every pile is painted by its own state instead (see `tones`) and `legend` is [[tone,label],…].
 // `legend={[]}` leaves the key to the caller, and `frontFilter={false}` the choice of structure.
+// `className` sizes the drawing and `toolbarClass` places its zoom buttons, for callers that fill the screen.
 const tones={
  picked:{fill:'#facc15',stroke:'#92400e',text:'#713f12'},
  ok:{fill:'#10b981',stroke:'#047857',text:'#ffffff'},
@@ -24,7 +25,7 @@ function radius(points){
 // A tone is a name from `tones` or its own {fill,stroke,text}, for plans that paint by a measured value.
 const colour=kind=>typeof kind==='object'&&kind?kind:tones[kind]||tones.idle;
 const frontOf=e=>e.frente||'Sin frente';
-export default function PilePlan({elements,pickedIds=[],isTaken=e=>!!e.sesion_id,onPick,tone,label='Plano de pilas',legend=['Elegidas','Disponibles','Ya registradas'],className='max-h-[420px]',front,onFront,frontFilter=true}){
+export default function PilePlan({elements,pickedIds=[],isTaken=e=>!!e.sesion_id,onPick,tone,label='Plano de pilas',legend=['Elegidas','Disponibles','Ya registradas'],className='max-h-[420px]',front,onFront,frontFilter=true,toolbarClass='right-2 top-2'}){
  const [zoom,setZoom]=useState(1),[ownFront,setOwnFront]=useState('');
  // Drawing one structure at a time rescales the plan to it, so its piles come out larger.
  const fronts=useMemo(()=>[...new Set(elements.map(frontOf))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true})),[elements]);
@@ -50,7 +51,7 @@ export default function PilePlan({elements,pickedIds=[],isTaken=e=>!!e.sesion_id
       </g>;})}
     </svg>
    </div>
-   {dense&&<div className="absolute right-2 top-2 flex items-center gap-1 rounded-xl border border-slate-200 bg-white/95 p-1 shadow-sm">
+   {dense&&<div className={`absolute ${toolbarClass} flex items-center gap-1 rounded-xl border border-slate-200 bg-white/95 p-1 shadow-sm`}>
     <button type="button" aria-label="Alejar el plano" disabled={zoom<=1} onClick={()=>setZoom(z=>Math.max(1,z-1))} className="rounded-lg p-1.5 text-blue-900 hover:bg-slate-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"><Minus className="h-4 w-4"/></button>
     <span className="w-9 text-center text-[11px] font-extrabold tabular-nums text-slate-700">{zoom}×</span>
     <button type="button" aria-label="Acercar el plano" disabled={zoom>=8} onClick={()=>setZoom(z=>Math.min(8,z+1))} className="rounded-lg p-1.5 text-blue-900 hover:bg-slate-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"><Plus className="h-4 w-4"/></button>

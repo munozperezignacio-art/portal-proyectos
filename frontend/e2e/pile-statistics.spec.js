@@ -204,3 +204,33 @@ test('la leyenda también deja ver solo las conformes o las por ejecutar',async(
  await expect(page.getByRole('group',{name:'Mostrar'})).toBeVisible();
  expect(errors).toEqual([]);
 });
+
+test('el visor se abre en pantalla completa con las opciones y la leyenda encima',async({page})=>{
+ const errors=await open(page,fixture());
+ const viewer=page.getByRole('region',{name:'Visor de avance de pilas'}),size=page.viewportSize();
+ await page.getByRole('group',{name:'Tipo de vista'}).getByRole('button',{name:'Vista 3D'}).click();
+ await page.getByRole('button',{name:'Ver en pantalla completa'}).click();
+ // The drawing takes the whole screen.
+ const canvas=page.getByRole('img',{name:/Vista 3D de pilas/});
+ await expect.poll(async()=>(await canvas.boundingBox()).height).toBeGreaterThanOrEqual(size.height-2);
+ expect((await viewer.boundingBox()).width).toBeGreaterThanOrEqual(size.width-2);
+ // Options and key stay at hand: open them if the screen is narrow and they start folded.
+ const options=page.getByRole('button',{name:/opciones/}),key=page.getByRole('button',{name:/Leyenda y detalle/});
+ if(await options.getAttribute('aria-expanded')==='false')await options.click();
+ await expect(page.getByLabel('Fecha del visor')).toBeVisible();
+ await options.click();
+ await expect(page.getByLabel('Fecha del visor')).toHaveCount(0);
+ if(await key.getAttribute('aria-expanded')==='false')await key.click();
+ const legend=page.getByRole('list',{name:'Leyenda de cumplimiento'});
+ await legend.getByRole('button',{name:/Conforme/}).click();
+ await expect(page.getByRole('status',{name:'Estado seleccionado'})).toContainText('Conforme');
+ await key.click();
+ await expect(legend).toHaveCount(0);
+ // The 2D plan fills the screen too, and leaving brings the page layout back with the same choices.
+ await page.getByRole('group',{name:'Tipo de vista'}).getByRole('button',{name:'Plano 2D'}).click();
+ await expect.poll(async()=>(await page.getByRole('group',{name:'Plano de pilas ejecutadas y pendientes'}).boundingBox()).height).toBeGreaterThanOrEqual(size.height-2);
+ await page.getByRole('button',{name:'Salir de pantalla completa'}).click();
+ await expect(page.getByRole('button',{name:'Ver en pantalla completa'})).toBeVisible();
+ await expect(page.getByRole('list',{name:'Leyenda de cumplimiento'}).getByRole('button',{name:/Conforme/})).toHaveAttribute('aria-pressed','true');
+ expect(errors).toEqual([]);
+});

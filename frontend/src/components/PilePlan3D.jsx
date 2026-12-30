@@ -5,6 +5,7 @@ import {clampPitch,depthTicks,pick3d,scene3d} from '../utils/pileViewer';
 // Pile field in depth: every pile hangs from the ground down to its executed length, as a stack of smooth bulbs.
 // Drag to turn it or, with "Mover" chosen, to slide it; the buttons (or the wheel, once clicked) to zoom. Drawn on a canvas so hundreds of
 // piles stay smooth while turning; the 2D plan remains the keyboard and screen-reader route to one pile.
+// With `fill` the drawing takes the whole `height` and its controls float over it (full-screen viewer).
 const HOME={yaw:-0.6,pitch:0.62,zoom:1,panX:0,panY:0};
 const VIEWS=[['Isométrica',{yaw:-0.6,pitch:0.62}],['Planta',{yaw:0,pitch:Math.PI/2}],['Lateral',{yaw:0,pitch:0.06}]];
 const ghost={fill:'rgba(148,163,184,0.10)',stroke:'rgba(100,116,139,0.55)'};
@@ -83,7 +84,7 @@ function draw(canvas,scene,{colourOf,selectedId,width,height,vscale}){
  if(vscale>1){ctx.font='10px sans-serif';ctx.textAlign='left';ctx.fillStyle='#64748b';ctx.fillText(`Profundidad exagerada ×${vscale}`,48,height-12);}
 }
 
-export default function PilePlan3D({piles,colourOf,selectedId,onPick,label='Vista 3D de las pilas',height=440}){
+export default function PilePlan3D({piles,colourOf,selectedId,onPick,label='Vista 3D de las pilas',height=440,fill=false}){
  const frame=useRef(null),canvas=useRef(null),drag=useRef(null);
  const [view,setView]=useState(HOME),[vscale,setVscale]=useState(1),[width,setWidth]=useState(600),[tool,setTool]=useState('turn');
  useEffect(()=>{const el=frame.current;if(!el)return;const observer=new ResizeObserver(([entry])=>setWidth(Math.max(240,Math.round(entry.contentRect.width))));observer.observe(el);return()=>observer.disconnect();},[]);
@@ -107,21 +108,21 @@ export default function PilePlan3D({piles,colourOf,selectedId,onPick,label='Vist
  const chip=active=>`rounded-full border px-3 py-1 text-[11px] font-bold cursor-pointer ${active?'border-blue-900 bg-blue-900 text-white':'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'}`;
  const same=(a,b)=>Math.abs(a-b)<0.01;
  if(!scene)return <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Las pilas de esta partida no tienen coordenadas para dibujar la vista 3D.</p>;
- return <div className="space-y-2">
-  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+ return <div className={fill?'relative':'space-y-2'}>
+  <div className={fill?'absolute bottom-16 left-1/2 z-10 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-xl border border-slate-200 bg-white/85 px-3 py-2 shadow-sm backdrop-blur sm:bottom-3':'flex flex-wrap items-center gap-x-4 gap-y-2'}>
    <div role="group" aria-label="Vista de la cámara" className="flex flex-wrap gap-1.5">{VIEWS.map(([name,angles])=><button type="button" key={name} aria-pressed={same(view.yaw,angles.yaw)&&same(view.pitch,angles.pitch)} className={chip(same(view.yaw,angles.yaw)&&same(view.pitch,angles.pitch))} onClick={()=>setView(v=>({...v,...angles}))}>{name}</button>)}</div>
    <div role="group" aria-label="Escala de la profundidad" className="flex flex-wrap items-center gap-1.5"><span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Profundidad</span>{[1,2,3].map(n=><button type="button" key={n} aria-pressed={vscale===n} aria-label={`Profundidad ×${n}`} className={chip(vscale===n)} onClick={()=>setVscale(n)}>×{n}</button>)}</div>
   </div>
-  <div ref={frame} className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+  <div ref={frame} className={fill?'relative overflow-hidden bg-slate-50':'relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50'}>
    <canvas ref={canvas} role="img" tabIndex={0} aria-label={`${label}. Arrastra para ${tool==='move'?'mover':'girar'}; flechas para ${tool==='move'?'mover':'girar'} y + o − para acercar.`} data-pan={`${Math.round(view.panX)},${Math.round(view.panY)}`} style={{width:'100%',height,touchAction:tool==='move'?'none':'pan-y',cursor:tool==='move'?'move':'grab',display:'block'}} className="outline-none focus-visible:ring-2 focus-visible:ring-blue-900"
     onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={()=>{drag.current=null;}} onKeyDown={key} onContextMenu={e=>e.preventDefault()}/>
-   <div className="absolute right-2 top-2 flex items-center gap-1 rounded-xl border border-slate-200 bg-white/95 p-1 shadow-sm">
+   <div className={`absolute right-2 ${fill?'top-[5.75rem] sm:top-3 sm:right-3':'top-2'} flex items-center gap-1 rounded-xl border border-slate-200 bg-white/95 p-1 shadow-sm`}>
     <div role="group" aria-label="Al arrastrar" className="flex items-center gap-1 border-r border-slate-200 pr-1">{[['turn','Girar',Rotate3d],['move','Mover',Move]].map(([id,name,Icon])=><button type="button" key={id} aria-pressed={tool===id} title={`Arrastrar para ${name.toLowerCase()}`} onClick={()=>setTool(id)} className={`flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold cursor-pointer ${tool===id?'bg-blue-900 text-white':'text-blue-900 hover:bg-slate-100'}`}><Icon className="h-4 w-4"/>{name}</button>)}</div>
     <button type="button" aria-label="Alejar la vista 3D" onClick={()=>zoomBy(0.8)} className="rounded-lg p-1.5 text-blue-900 hover:bg-slate-100 cursor-pointer"><Minus className="h-4 w-4"/></button>
     <button type="button" aria-label="Acercar la vista 3D" onClick={()=>zoomBy(1.25)} className="rounded-lg p-1.5 text-blue-900 hover:bg-slate-100 cursor-pointer"><Plus className="h-4 w-4"/></button>
     <button type="button" aria-label="Restablecer la vista 3D" title="Restablecer la vista" onClick={()=>{setView(HOME);setVscale(1);}} className="rounded-lg p-1.5 text-blue-900 hover:bg-slate-100 cursor-pointer"><RotateCcw className="h-4 w-4"/></button>
    </div>
   </div>
-  <p className="text-xs text-slate-500">Elige Girar o Mover y arrastra sobre el dibujo; con Mayús y arrastrar también se desplaza. Acerca con + y −. Toca una pila para ver su detalle.</p>
+  {!fill&&<p className="text-xs text-slate-500">Elige Girar o Mover y arrastra sobre el dibujo; con Mayús y arrastrar también se desplaza. Acerca con + y −. Toca una pila para ver su detalle.</p>}
  </div>;
 }

@@ -1,4 +1,5 @@
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {ChevronDown, ChevronUp, Maximize2, Minimize2} from 'lucide-react';
 import {supabase} from '../supabaseClient';
 import PilePlan from './PilePlan';
 import PilePlan3D from './PilePlan3D';
@@ -15,6 +16,9 @@ const chip = active => `rounded-full border px-3 py-1 text-[11px] font-bold curs
 const caption = 'text-[10px] font-extrabold uppercase tracking-wider text-slate-500';
 // Conforming and pending piles step back so the flagged ones can be found in a dense field.
 const FADED = {fill: '#f1f5f9', stroke: '#cbd5e1', text: '#94a3b8', faded: true};
+// Full screen: the drawing takes the whole screen and the options and the key float over it, see-through.
+const floating = 'rounded-xl border border-slate-200 bg-white/85 shadow-sm backdrop-blur';
+const iconButton = 'rounded-lg p-1.5 text-blue-900 hover:bg-slate-100 cursor-pointer';
 const Dot = ({colour}) => <span aria-hidden="true" className="inline-block h-3 w-3 shrink-0 rounded-full border" style={{background: colour.fill, borderColor: colour.stroke}}/>;
 
 const today = () => new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
@@ -26,6 +30,30 @@ export default function SpecialtyProgressDiagram({workId, company, parts, cutoff
   const [mode, setMode] = useState('2d'), [paint, setPaint] = useState('status'), [front, setFront] = useState('');
   const [companyCriteria, setCriteria] = useState({}), [focus, setFocus] = useState(false), [chosenScale, setScale] = useState('');
   const day = chosenDay || cutoff;
+  const root = useRef(null);
+  const [full, setFull] = useState(false), [openOptions, setOpenOptions] = useState(true), [openKey, setOpenKey] = useState(true), [screen, setScreen] = useState(600);
+  // The browser's own full screen where it exists (it also hides the rest of the app); elsewhere, as on
+  // an iPhone, the viewer simply covers the page.
+  const enterFull = () => {
+    const wide = window.innerWidth >= 640;
+    setOpenOptions(wide); setOpenKey(wide); setScreen(window.innerHeight); setFull(true);
+    try {root.current?.requestFullscreen?.()?.catch?.(() => {});} catch {/* covers the page instead */}
+  };
+  const leaveFull = useCallback(() => {
+    setFull(false);
+    if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
+  }, []);
+  useEffect(() => {
+    if (!full) return undefined;
+    const resize = () => setScreen(window.innerHeight);
+    let entered = !!document.fullscreenElement;
+    const native = () => {resize(); if (document.fullscreenElement) entered = true; else if (entered) setFull(false);};
+    const key = e => {if (e.key === 'Escape') leaveFull();};
+    const scroll = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('resize', resize); document.addEventListener('fullscreenchange', native); window.addEventListener('keydown', key);
+    return () => {document.body.style.overflow = scroll; window.removeEventListener('resize', resize); document.removeEventListener('fullscreenchange', native); window.removeEventListener('keydown', key);};
+  }, [full, leaveFull]);
   useEffect(() => {
     let active = true;
     setState(null); setError(''); setSelectedId(null); setFront('');
@@ -71,30 +99,41 @@ export default function SpecialtyProgressDiagram({workId, company, parts, cutoff
   const cfg = viewerSettings(fixed), rule = gravelCriteria(criteria);
   const flagged = piles.filter(isFlagged).length;
   const pick = p => setSelectedId(p ? p.id : null);
-  return <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><h3 className="font-bold text-slate-900">Visor de avance · Pilas de grava</h3><p className="mt-1 text-xs text-slate-500">Plano por coordenadas o vista 3D con la profundidad ejecutada de cada pila.</p></div>
+  const ready = !error && !!state && all.length > 0;
+  return <section ref={root} aria-label="Visor de avance de pilas" className={full ? 'fixed inset-0 z-[1000] overflow-hidden bg-slate-50' : 'rounded-2xl border border-slate-200 bg-white p-5 space-y-4'}>
+   <div className={full ? `${floating} absolute left-3 top-3 z-20 max-h-[calc(100%-1.5rem)] w-[calc(100%-1.5rem)] space-y-3 overflow-y-auto p-3 sm:w-[26rem]` : 'space-y-4'}>
+    <div className={`flex flex-wrap justify-between gap-3 ${full ? 'items-center' : 'items-start'}`}>
+      <div className="min-w-0">{full ? <h3 className="text-sm font-bold text-slate-900">Pilas de grava</h3> : <><h3 className="font-bold text-slate-900">Visor de avance · Pilas de grava</h3><p className="mt-1 text-xs text-slate-500">Plano por coordenadas o vista 3D con la profundidad ejecutada de cada pila.</p></>}</div>
+      <div className="flex items-center gap-2">
       <div role="group" aria-label="Tipo de vista" className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">{[['2d', 'Plano 2D'], ['3d', 'Vista 3D']].map(([id, text]) => <button type="button" key={id} aria-pressed={mode === id} onClick={() => setMode(id)} className={`rounded-lg px-3.5 py-1.5 text-xs font-bold cursor-pointer ${mode === id ? 'bg-white text-blue-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>{text}</button>)}</div>
+      {full && <button type="button" aria-expanded={openOptions} aria-label={openOptions ? 'Ocultar opciones' : 'Mostrar opciones'} title={openOptions ? 'Ocultar opciones' : 'Mostrar opciones'} onClick={() => setOpenOptions(v => !v)} className={iconButton}>{openOptions ? <ChevronUp className="h-4 w-4"/> : <ChevronDown className="h-4 w-4"/>}</button>}
+      {ready && <button type="button" aria-pressed={full} aria-label={full ? 'Salir de pantalla completa' : 'Ver en pantalla completa'} title={full ? 'Salir de pantalla completa (Esc)' : 'Ver en pantalla completa'} onClick={full ? leaveFull : enterFull} className={`flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-blue-900 hover:bg-slate-50 cursor-pointer`}>{full ? <Minimize2 className="h-4 w-4"/> : <><Maximize2 className="h-4 w-4"/><span className="hidden sm:inline">Pantalla completa</span></>}</button>}
+      </div>
     </div>
-    <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+    {(!full || openOptions) && <div className={`flex flex-wrap items-end gap-y-3 ${full ? 'gap-x-4' : 'gap-x-6'}`}>
       <label className={caption}>Fecha del visor<input type="date" value={day} onChange={e => {setDay(e.target.value); setSelectedId(null);}} className="mt-1 block rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal normal-case tracking-normal text-slate-900"/></label>
       <div><span className={caption}>Colorear por</span><div role="group" aria-label="Colorear por" className="mt-1 flex flex-wrap gap-1.5">{[['status', 'Cumplimiento'], ['depth', 'Profundidad']].map(([id, text]) => <button type="button" key={id} aria-pressed={paint === id} className={chip(paint === id)} onClick={() => setPaint(id)}>{text}</button>)}</div></div>
       {paint === 'status' && !scale && !only && <div><span className={caption}>Mostrar</span><div role="group" aria-label="Mostrar" className="mt-1 flex flex-wrap gap-1.5">{[[false, 'Todas'], [true, 'Solo con observaciones']].map(([value, text]) => <button type="button" key={text} aria-pressed={focus === value} className={chip(focus === value)} onClick={() => setFocus(value)}>{text}{value && <span className="ml-1 font-normal opacity-80">{flagged}</span>}</button>)}</div></div>}
       {fronts.length > 1 && (fronts.length <= 6
         ? <div className="min-w-0"><span className={caption}>Estructura</span><div role="group" aria-label="Estructura" className="mt-1 flex flex-wrap gap-1.5">{[['', 'Todas'], ...fronts.map(f => [f, f])].map(([value, text]) => <button type="button" key={value} aria-pressed={current === value} className={chip(current === value)} onClick={() => {setFront(value); setSelectedId(null);}}>{text}<span className="ml-1 font-normal opacity-80">{value ? all.filter(p => p.frente === value).length : all.length}</span></button>)}</div></div>
         : <label className={caption}>Estructura<select aria-label="Estructura" value={current} onChange={e => {setFront(e.target.value); setSelectedId(null);}} className="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal normal-case tracking-normal text-slate-900"><option value="">Todas las estructuras ({all.length})</option>{fronts.map(f => <option key={f} value={f}>{f} ({all.filter(p => p.frente === f).length})</option>)}</select></label>)}
-    </div>
-    {error ? <p role="alert">{error}</p> : !state ? <p role="status">Cargando visor de pilas…</p> : !all.length ? <p>No hay pilas con coordenadas en las partidas seleccionadas.</p> : <>
-      <p className="text-sm text-slate-700" role="status">Al {day2(day)}: <strong>{summary.executed}</strong> de {summary.total} pilas ejecutadas · {daily.length ? `${daily.length} ese día (${daily.map(p => p.numero).join(', ')})` : 'ninguna terminada ese día'}.</p>
+    </div>}
+    {error ? <p role="alert">{error}</p> : !state ? <p role="status">Cargando visor de pilas…</p> : !all.length ? <p>No hay pilas con coordenadas en las partidas seleccionadas.</p> : (!full || openOptions) && <>
+      <p className={full ? 'text-xs text-slate-700' : 'text-sm text-slate-700'} role="status">Al {day2(day)}: <strong>{summary.executed}</strong> de {summary.total} pilas ejecutadas · {daily.length ? `${daily.length} ese día (${daily.map(p => p.numero).join(', ')})` : 'ninguna terminada ese día'}.</p>
       {summary.executed > 0 && (summary.sinDiametro > 0 || summary.sinLargoProyecto > 0) && <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
         {summary.sinDiametro > 0 && <p>Falta el diámetro de las pilas, así que no se puede comparar la grava colocada con el volumen geométrico. Se ingresa en Calidad → Pilas de grava → Configurar → Datos de los protocolos.</p>}
         {summary.sinLargoProyecto > 0 && <p>{summary.sinLargoProyecto === 1 ? '1 pila ejecutada no tiene' : `${summary.sinLargoProyecto} pilas ejecutadas no tienen`} largo de proyecto, así que no se puede saber si quedaron cortas. Se ingresa en Calidad → Pilas de grava → Configurar: un largo para toda la obra en Datos de los protocolos, o pila a pila en Pilas y coordenadas.</p>}
       </div>}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="min-w-0">{mode === '3d'
-          ? <PilePlan3D piles={piles} colourOf={colourOf} selectedId={selectedId} onPick={pick} label="Vista 3D de pilas ejecutadas y pendientes"/>
-          : <PilePlan elements={piles} label="Plano de pilas ejecutadas y pendientes" tone={colourOf} legend={[]} frontFilter={false} pickedIds={selectedId ? [selectedId] : []} onPick={p => pick(p.id === selectedId ? null : p)}/>}</div>
-        <div className="min-w-0 space-y-3">
+    </>}
+   </div>
+    {ready && <>
+      <div className={full ? '' : 'grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'}>
+        <div className={full ? 'absolute inset-0' : 'min-w-0'}>{mode === '3d'
+          ? <PilePlan3D piles={piles} colourOf={colourOf} selectedId={selectedId} onPick={pick} label="Vista 3D de pilas ejecutadas y pendientes" fill={full} height={full ? screen : undefined}/>
+          : <PilePlan elements={piles} label="Plano de pilas ejecutadas y pendientes" tone={colourOf} legend={[]} frontFilter={false} className={full ? 'h-[100dvh]' : undefined} toolbarClass={full ? 'right-3 top-[5.75rem] sm:top-3' : undefined} pickedIds={selectedId ? [selectedId] : []} onPick={p => pick(p.id === selectedId ? null : p)}/>}</div>
+        <div className={full ? `${floating} absolute inset-x-3 bottom-3 z-20 max-h-[50%] space-y-3 overflow-y-auto p-3 sm:inset-x-auto sm:bottom-auto sm:right-3 sm:top-16 sm:max-h-[calc(100%-5rem)] sm:w-80` : 'min-w-0 space-y-3'}>
+          {full && <button type="button" aria-expanded={openKey} onClick={() => setOpenKey(v => !v)} className="flex w-full items-center justify-between gap-2 text-left cursor-pointer"><span className={caption}>Leyenda y detalle{!openKey && selected ? ` · Pila ${selected.numero}` : ''}</span>{openKey ? <ChevronDown className="h-4 w-4 text-blue-900"/> : <ChevronUp className="h-4 w-4 text-blue-900"/>}</button>}
+          {(!full || openKey) && <>
           {paint === 'status' ? <div>
             <ul aria-label="Leyenda de cumplimiento" className="space-y-0.5">{VIEWER_ORDER.filter(kind => summary.counts[kind] > 0 || ['ok', 'over', 'under', 'short', 'pending'].includes(kind)).map(kind => {
               const row = <><Dot colour={VIEWER_KINDS[kind]}/><span className="min-w-0 flex-1 font-bold">{VIEWER_KINDS[kind].label}</span><span className="tabular-nums font-black text-slate-900">{summary.counts[kind]}</span></>;
@@ -112,14 +151,14 @@ export default function SpecialtyProgressDiagram({workId, company, parts, cutoff
             </div> : only ? <div role="status" aria-label="Estado seleccionado" className="mt-2 rounded-xl border border-slate-200 p-3">
               <p className="text-xs text-slate-700">Se muestran en color solo las pilas en estado <strong>{VIEWER_KINDS[only].label}</strong>: {summary.counts[only] || 0}.</p>
               <button type="button" className="mt-2 text-xs font-bold text-blue-900 hover:underline cursor-pointer" onClick={() => setScale('')}>Volver a ver todas</button>
-            </div> : <p className="mt-1 px-2 text-[11px] text-slate-500">Toca un estado para ver solo esas pilas. "Más grava", "Menos grava" y "Largo inferior" se muestran además con una escala de color.</p>}
-            <p className="mt-2 text-[11px] text-slate-500">Grava esperada = volumen geométrico{cfg.diametro ? ` (Ø ${fmt(cfg.diametro)} m × largo ejecutado)` : ''} × factor de compactación {fmt(rule.factor)}. Es conforme entre −{fmt(rule.inferior, 1)} % y +{fmt(rule.superior, 1)} % de lo esperado. El factor y la tolerancia se definen en Calidad global → Especialidades, para toda la empresa o para esta obra.</p>
+            </div> : !full && <p className="mt-1 px-2 text-[11px] text-slate-500">Toca un estado para ver solo esas pilas. "Más grava", "Menos grava" y "Largo inferior" se muestran además con una escala de color.</p>}
+            {!full && <p className="mt-2 text-[11px] text-slate-500">Grava esperada = volumen geométrico{cfg.diametro ? ` (Ø ${fmt(cfg.diametro)} m × largo ejecutado)` : ''} × factor de compactación {fmt(rule.factor)}. Es conforme entre −{fmt(rule.inferior, 1)} % y +{fmt(rule.superior, 1)} % de lo esperado. El factor y la tolerancia se definen en Calidad global → Especialidades, para toda la empresa o para esta obra.</p>}
           </div> : <div>
             <p className={caption}>Largo ejecutado</p>
             {range ? <><div aria-hidden="true" className="mt-1.5 h-3 rounded-full border border-slate-300" style={{background: `linear-gradient(to right, ${depthColor(0, 0, 1).fill}, ${depthColor(1, 0, 1).fill})`}}/><p className="mt-1 flex justify-between text-xs font-bold tabular-nums text-slate-700"><span>{fmt(range.min)} m</span><span>{fmt(range.max)} m</span></p></> : <p className="mt-1 text-xs text-slate-500">Todavía no hay pilas ejecutadas con largo registrado.</p>}
             <p className="mt-2 flex items-center gap-2 text-xs font-bold text-slate-700"><Dot colour={VIEWER_KINDS.pending}/>Por ejecutar<span className="ml-auto tabular-nums font-black text-slate-900">{summary.counts.pending}</span></p>
           </div>}
-          {mode === '3d' && <p className="text-[11px] text-slate-500">En 3D, el tramo punteado en rojo es lo que le faltó a la pila para llegar al largo de proyecto; las pilas por ejecutar se ven en gris hasta su largo de proyecto.</p>}
+          {mode === '3d' && !full && <p className="text-[11px] text-slate-500">En 3D, el tramo punteado en rojo es lo que le faltó a la pila para llegar al largo de proyecto; las pilas por ejecutar se ven en gris hasta su largo de proyecto.</p>}
           {selected ? <div role="status" aria-label="Detalle de la pila" className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-slate-800">
             <p className="flex flex-wrap items-center gap-2 font-bold text-slate-900"><Dot colour={VIEWER_KINDS[selected.kind]}/>Pila {selected.numero} · {selected.frente}</p>
             <p className="mt-0.5 text-xs font-bold" style={{color: VIEWER_KINDS[selected.kind].stroke}}>{VIEWER_KINDS[selected.kind].label}{selected.fecha ? ` · ejecutada el ${day2(selected.fecha)}` : ''}</p>
@@ -132,7 +171,8 @@ export default function SpecialtyProgressDiagram({workId, company, parts, cutoff
               {selected.desvio != null && <><dt className="text-slate-500">Desviación</dt><dd className="tabular-nums font-bold" style={{color: selected.gravel === 'ok' ? '#047857' : VIEWER_KINDS[selected.gravel].stroke}}>{selected.desvio >= 0 ? '+' : '−'}{fmt(Math.abs(selected.desvio) * 100, 1)} % respecto de lo esperado</dd></>}</>}
               <dt className="text-slate-500">Coordenadas</dt><dd className="tabular-nums">N {fmt(selected.norte, 3)} · E {fmt(selected.este, 3)}</dd>
             </dl>
-          </div> : <p className="rounded-xl border border-dashed border-slate-200 p-3 text-xs text-slate-500">Toca una pila para ver su largo, su grava y su fecha de ejecución.</p>}
+          </div> : !full && <p className="rounded-xl border border-dashed border-slate-200 p-3 text-xs text-slate-500">Toca una pila para ver su largo, su grava y su fecha de ejecución.</p>}
+          </>}
         </div>
       </div>
     </>}
