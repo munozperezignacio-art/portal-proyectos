@@ -4672,7 +4672,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   </button></WorkHeaderActions>
                 )}
 
-              {maqSubTab === 'costos' && canObraGestionView && <MachineryCostControl failures={paralizacionesMaquinariaList} sharedDays={sharedEquipmentDays} parts={partidasList} user={user} rows={machineryCharges} periods={machineryPeriods} decisions={machineryDecisions} obra={selectedObra} company={user.empresa} canEdit={canEquipmentEdit||can(user,userPermissions,'obras.gestion.configurar')} onSaved={()=>loadMachineryCharges(selectedObra.nombre)}/>}
+              {maqSubTab === 'costos' && canObraGestionView && <MachineryCostControl works={obras} failures={paralizacionesMaquinariaList} sharedDays={sharedEquipmentDays} parts={partidasList} user={user} rows={machineryCharges} periods={machineryPeriods} decisions={machineryDecisions} obra={selectedObra} company={user.empresa} canEdit={canEquipmentEdit||can(user,userPermissions,'obras.gestion.configurar')} onSaved={()=>loadMachineryCharges(selectedObra.nombre)}/>}
 
               {/* CONTENIDO PESTAÑA 1: ASIGNACIONES DE EMPRESA */}
               {maqSubTab === 'asignaciones' && (

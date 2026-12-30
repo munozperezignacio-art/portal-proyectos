@@ -3,11 +3,13 @@ import {createPortal} from 'react-dom';
 import {supabase} from '../supabaseClient';
 import WorkPersonnelAllocations from './WorkPersonnelAllocations';
 const money=n=>n==null?'Tarifa pendiente':Number(n).toLocaleString('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0});
-export default function MachineryCostControl({rows,periods,sharedDays=[],decisions=[],obra,company,canEdit,onSaved,parts=[],user,failures=[]}){
+export default function MachineryCostControl({rows,periods,sharedDays=[],decisions=[],obra,company,canEdit,onSaved,parts=[],user,failures=[],works=[]}){
  const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'});
  const [edit,setEdit]=useState(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const reactivationDialog=useRef(null),offDialog=useRef(null);
- const [tab,setTab]=useState('partidas'),[offOpen,setOffOpen]=useState(false),[actionsHost,setActionsHost]=useState(null),[shownGroups,setShownGroups]=useState(12);
+ const [tab,setTab]=useState('partidas'),[offOpen,setOffOpen]=useState(false),[actionsHost,setActionsHost]=useState(null),[shownGroups,setShownGroups]=useState(12),[sharedOpen,setSharedOpen]=useState(false),[sharedDaysOpen,setSharedDaysOpen]=useState([]),[picked,setPicked]=useState([]),[target,setTarget]=useState(''),[sharedReason,setSharedReason]=useState(''),[sharedAmount,setSharedAmount]=useState(''),[sharedError,setSharedError]=useState(false);
+ const sharedDialog=useRef(null);
+ useEffect(()=>{if(sharedOpen&&!sharedDialog.current?.open)sharedDialog.current?.showModal();},[sharedOpen]);
  useEffect(()=>{if(offOpen&&!offDialog.current?.open)offDialog.current?.showModal();},[offOpen]);
  useEffect(()=>{if(edit?.tipo==='restablecer'&&!reactivationDialog.current?.open)reactivationDialog.current?.showModal();},[edit]);
  const [offDate,setOffDate]=useState(today),[offPeriod,setOffPeriod]=useState('');
@@ -21,7 +23,7 @@ export default function MachineryCostControl({rows,periods,sharedDays=[],decisio
    const {error}=await supabase.from('maquinaria_decisiones_costo').upsert(payload,{onConflict:'empresa,equipo_id,fecha'});if(error)throw error;
    await onSaved();setEdit(null);setMessage(edit.tipo==='restablecer'?'Cargo reactivado. Se actualizó el listado sin duplicar cargos.':'Decisión guardada. El cargo se recalculó sin duplicarse.');
  }catch(error){setMessage(error.message);}finally{setBusy(false);}};
- const choose=(r,tipo)=>setEdit({...r,tipo,motivo:'',monto:r.monto??'',periodo_id:r.periodo_id||periods.find(p=>String(p.equipo_id)===String(r.equipo_id)&&String(p.obra_id)===String(obra.id)&&p.desde<=r.fecha&&(!p.hasta||r.fecha<p.hasta))?.id});
+ const periodFor=r=>r.periodo_id||periods.find(p=>String(p.equipo_id)===String(r.equipo_id)&&String(p.obra_id)===String(obra.id)&&p.desde<=r.fecha&&(!p.hasta||r.fecha<p.hasta))?.id;
  // Nombre legible de cada equipo: las decisiones solo guardan su id.
  const names=new Map();
  [...periods,...rows,...sharedDays].forEach(x=>{const label=[x.equipo_tipo,x.equipo_patente].filter(Boolean).join(' ');if(label&&!names.has(String(x.equipo_id)))names.set(String(x.equipo_id),label);});
@@ -35,17 +37,35 @@ export default function MachineryCostControl({rows,periods,sharedDays=[],decisio
   const key=`${d.fecha}|${d.tipo}|${d.motivo||''}`;let g=groups.find(x=>x.key===key);if(!g){g={key,fecha:d.fecha,tipo:d.tipo,motivo:d.motivo,items:[]};groups.push(g);}g.items.push(d);});
  const shownList=groups.slice(0,shownGroups);
  const shared=sharedDays.filter(r=>String(r.obra_id)===String(obra.id)).sort((a,b)=>b.fecha.localeCompare(a.fecha));
+ const sharedGroups=[...new Set(shared.map(r=>String(r.equipo_id)))].map(id=>{const items=shared.filter(r=>String(r.equipo_id)===id);return {id,items,total:items.reduce((n,r)=>n+(Number(r.monto_candidato)||0),0)};}).sort((a,b)=>b.total-a.total);
+ const sharedVisible=sharedOpen&&shared.length>0;
+ // Selección de varios equipos y días: una sola decisión los manda a la obra elegida.
+ const dayKey=r=>`${r.equipo_id}:${r.fecha}`;
+ const optionsOf=r=>r.opciones?.length?r.opciones:[{obra_id:String(obra.id),periodo_id:periodFor(r)||null,monto:r.monto_candidato}];
+ const chosen=shared.filter(r=>picked.includes(dayKey(r)));
+ const workName=id=>String(id)===String(obra.id)?`Esta obra (${obra.nombre})`:works.find(w=>String(w.id)===String(id))?.nombre||`Obra ${id}`;
+ // Solo se ofrecen las obras donde todos los días marcados tienen asignado el equipo.
+ const targets=chosen.length?optionsOf(chosen[0]).map(o=>String(o.obra_id)).filter(id=>chosen.every(r=>optionsOf(r).some(o=>String(o.obra_id)===id))):[];
+ const dest=targets.includes(target)?target:targets.includes(String(obra.id))?String(obra.id):targets[0]||'';
+ const optionFor=r=>optionsOf(r).find(o=>String(o.obra_id)===dest);
+ const chosenTotal=chosen.reduce((n,r)=>n+(Number(optionFor(r)?.monto)||0),0);
+ const toggle=(items,on)=>{const keys=items.map(dayKey);setPicked(old=>on?[...new Set([...old,...keys])]:old.filter(k=>!keys.includes(k)));setSharedAmount('');};
+ const closeShared=()=>{setSharedOpen(false);setPicked([]);setSharedReason('');setSharedAmount('');setTarget('');};
+ const saveShared=async e=>{e.preventDefault();if(!canEdit||busy||!chosen.length||!dest)return;setBusy(true);setMessage('');try{
+   const payload=chosen.map(r=>{const o=optionFor(r);return {empresa:company,equipo_id:Number(r.equipo_id),obra_id:Number(dest),fecha:r.fecha,tipo:'confirmar',periodo_id:o.periodo_id||null,motivo:sharedReason,monto:chosen.length===1&&sharedAmount!==''?Number(sharedAmount):Number(o.monto)};});
+   const {error}=await supabase.from('maquinaria_decisiones_costo').upsert(payload,{onConflict:'empresa,equipo_id,fecha'});if(error)throw error;
+   const n=chosen.length,where=String(dest)===String(obra.id)?'esta obra':workName(dest);
+   await onSaved();setPicked([]);setSharedReason('');setSharedAmount('');setSharedError(false);setMessage(`${n===1?'Se cargó 1 día':`Se cargaron ${n} días`} a ${where}.`);
+ }catch(error){setSharedError(true);setMessage(error.message);}finally{setBusy(false);}};
+ useEffect(()=>{if(sharedOpen&&!shared.length){setSharedOpen(false);setPicked([]);}},[sharedOpen,shared.length]);
  const tabs=[['partidas','Reparto a partidas',null],['excluidos','No cargados',excluded.length]];
  return <section aria-label="Costos de maquinaria" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm">
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div className="min-w-0 flex-1"><h4 className="text-base font-black text-slate-900">Costos de maquinaria</h4><p className="mt-1 max-w-3xl text-xs text-slate-600">Cada equipo asignado genera un cargo por día hábil. Sábados, domingos y feriados solo cuentan si tienen reporte de uso.</p></div>
-   <div className="flex flex-wrap gap-2"><span ref={setActionsHost} className="contents"/>{canEdit&&<button type="button" onClick={()=>{setMessage('');setOffOpen(true);}} className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">Dar de baja un equipo</button>}</div>
+   <div className="flex flex-wrap gap-2">{shared.length>0&&<button type="button" onClick={()=>{setMessage('');setEdit(null);setSharedError(false);setSharedOpen(true);}} className="shrink-0 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">Equipos compartidos por resolver <span className="ml-1 rounded-full bg-amber-200 px-2 py-0.5 tabular-nums">{shared.length}</span></button>}<span ref={setActionsHost} className="contents"/>{canEdit&&<button type="button" onClick={()=>{setMessage('');setOffOpen(true);}} className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">Dar de baja un equipo</button>}</div>
   </div>
-  {shared.length>0&&<div className="rounded-xl border border-amber-300 bg-amber-50 p-3"><p className="text-sm font-bold text-amber-900">Equipos compartidos · pendientes de elegir obra ({shared.length})</p><p className="mt-1 text-xs text-amber-900">Estos días no suman en ninguna obra hasta que se resuelva el cargo.</p><ul className="mt-2 divide-y divide-amber-200">{shared.map(r=><li key={r.equipo_id+':'+r.fecha} className="flex flex-wrap items-center justify-between gap-3 py-2 text-xs"><span>{longDay(r.fecha)} · {equipmentName(r.equipo_id)} · {money(r.monto_candidato)}</span>{canEdit&&<button type="button" className="rounded-lg border border-amber-400 bg-white px-3 py-1.5 font-bold" onClick={()=>choose({...r,monto:r.monto_candidato},'confirmar')}>Confirmar en esta obra</button>}</li>)}</ul>
-   {edit?.tipo==='confirmar'&&<form onSubmit={save} className="mt-3 grid gap-3 rounded-xl border border-amber-300 bg-white p-3 text-xs sm:grid-cols-2"><b className="text-sm sm:col-span-2">Confirmar costo en esta obra · {equipmentName(edit.equipo_id)} · {longDay(edit.fecha)}</b><label className="font-bold">Monto confirmado<input required min="0" step="1" type="number" value={edit.monto} onChange={e=>setEdit({...edit,monto:e.target.value})} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 font-normal"/></label><label className="font-bold">Motivo / respaldo<input required value={edit.motivo} onChange={e=>setEdit({...edit,motivo:e.target.value})} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 font-normal"/></label><div className="flex gap-3 sm:col-span-2"><button disabled={busy} className="rounded-lg bg-indigo-900 px-3 py-2 font-bold text-white">Guardar decisión</button><button type="button" onClick={()=>setEdit(null)}>Cancelar</button></div></form>}
-  </div>}
   <div role="tablist" aria-label="Secciones de costos de maquinaria" className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">{tabs.map(([id,label,n])=><button key={id} type="button" role="tab" aria-selected={tab===id} onClick={()=>setTab(id)} className="whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold text-slate-600 aria-selected:bg-white aria-selected:text-indigo-900 aria-selected:shadow-sm">{label}{n!=null&&<span className="ml-2 rounded-full bg-slate-200 px-2 py-0.5 text-[11px] tabular-nums text-slate-700">{n}</span>}</button>)}</div>
-  {message&&!offOpen&&edit?.tipo!=='restablecer'&&<p role="status" className="rounded-lg bg-blue-50 p-3 text-sm">{message}</p>}
+  {message&&!offOpen&&!sharedVisible&&edit?.tipo!=='restablecer'&&<p role="status" className="rounded-lg bg-blue-50 p-3 text-sm">{message}</p>}
   <div hidden={tab!=='partidas'}><WorkPersonnelAllocations machinery actionsHost={actionsHost} failures={failures} suppliedRows={rows} obra={obra} user={user||{empresa:company}} parts={parts} onSaved={onSaved}/></div>
   {tab==='excluidos'&&<div className="space-y-3">
    <p className="text-xs text-slate-600">Días que no se cargan a esta obra, agrupados por fecha y motivo.{canEdit?' Toca un equipo para reactivar su cargo.':''}</p>
@@ -80,6 +100,30 @@ export default function MachineryCostControl({rows,periods,sharedDays=[],decisio
    {message&&<p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{message}</p>}
    <div className="flex justify-end gap-2 border-t border-slate-200 pt-4"><button type="button" disabled={busy} onClick={()=>setOffOpen(false)} className="rounded-xl bg-slate-100 px-4 py-3 text-sm font-bold">Cancelar</button><button type="submit" disabled={busy||!offPeriod||offDate>today} className="rounded-xl bg-rose-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{busy?'Guardando…':'Dar de baja en esta obra'}</button></div>
   </form>
+ </dialog>,document.body)}
+ {sharedVisible&&createPortal(<dialog ref={sharedDialog} aria-labelledby="shared-equipment-title" onCancel={e=>{e.preventDefault();if(!busy)closeShared();}} className="fixed inset-0 m-auto max-h-[94dvh] w-[calc(100%-1.5rem)] max-w-2xl overflow-y-auto rounded-2xl border-0 bg-white p-5 shadow-2xl backdrop:bg-slate-950/50 sm:p-6">
+  <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-200 pb-3"><div><h3 id="shared-equipment-title" className="text-lg font-black text-slate-900">Equipos compartidos por resolver</h3><p className="text-xs text-slate-500">{shared.length===1?'1 día':`${shared.length} días`} de {sharedGroups.length===1?'1 equipo':`${sharedGroups.length} equipos`}. Están asignados a más de una obra y no suman en ninguna hasta que elijas a cuál van.{canEdit?' Marca equipos o días y elige la obra.':''}</p></div><button type="button" disabled={busy} aria-label="Cerrar equipos compartidos" onClick={closeShared} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">✕</button></div>
+  {message&&<p role={sharedError?'alert':'status'} className={`mb-3 rounded-lg p-3 text-sm ${sharedError?'bg-rose-50 text-rose-700':'bg-blue-50'}`}>{message}</p>}
+  {canEdit&&<label className="mb-2 flex items-center gap-2 text-xs font-bold text-slate-700"><input type="checkbox" disabled={busy} checked={chosen.length===shared.length} ref={el=>{if(el)el.indeterminate=chosen.length>0&&chosen.length<shared.length;}} onChange={e=>toggle(shared,e.target.checked)} className="h-4 w-4"/>Seleccionar todo</label>}
+  <ul aria-label="Equipos compartidos" className="space-y-2">{sharedGroups.map(g=>{const opened=sharedDaysOpen.includes(g.id),label=equipmentName(g.id),on=g.items.filter(r=>picked.includes(dayKey(r))).length;return <li key={g.id} className={`rounded-xl border p-3 ${on?'border-indigo-300 bg-indigo-50/40':'border-slate-200'}`}>
+   <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    {canEdit&&<input type="checkbox" disabled={busy} aria-label={`Seleccionar ${label}`} checked={on===g.items.length} ref={el=>{if(el)el.indeterminate=on>0&&on<g.items.length;}} onChange={e=>toggle(g.items,e.target.checked)} className="h-4 w-4 shrink-0"/>}
+    <div className="min-w-0 flex-1 basis-56"><p className="break-words text-sm font-bold text-slate-900">{label}</p><p className="text-xs text-slate-600">{g.items.length===1?`1 día · ${longDay(g.items[0].fecha)}`:`${g.items.length} días · del ${longDay(g.items.at(-1).fecha)} al ${longDay(g.items[0].fecha)}`} · <b className="tabular-nums">{money(g.total)}</b>{on>0&&on<g.items.length&&<span className="ml-1 font-bold text-indigo-900">· {on} marcados</span>}</p></div>
+    {g.items.length>1&&<button type="button" aria-expanded={opened} aria-label={`Ver días ${label}`} onClick={()=>setSharedDaysOpen(old=>opened?old.filter(id=>id!==g.id):[...old,g.id])} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700">{opened?'Ocultar días':'Elegir días'}</button>}
+   </div>
+   {opened&&<ul className="mt-2 divide-y divide-slate-100 border-t border-slate-100">{g.items.map(r=><li key={r.fecha}><label className="flex items-center gap-3 py-2 text-xs">{canEdit&&<input type="checkbox" disabled={busy} aria-label={`Seleccionar ${label} ${r.fecha}`} checked={picked.includes(dayKey(r))} onChange={e=>toggle([r],e.target.checked)} className="h-4 w-4"/>}<span>{longDay(r.fecha)}</span><span className="ml-auto tabular-nums">{money(r.monto_candidato)}</span></label></li>)}</ul>}
+  </li>;})}</ul>
+  {canEdit&&chosen.length>0&&<form onSubmit={saveShared} aria-label="Cargar selección" className="sticky bottom-0 -mx-5 -mb-5 mt-4 space-y-3 border-t border-indigo-200 bg-indigo-50 p-4 sm:-mx-6 sm:-mb-6 sm:px-6">
+   <p className="text-sm font-bold text-slate-900">{chosen.length===1?'1 día marcado':`${chosen.length} días marcados`} · <span className="tabular-nums">{money(chosen.length===1&&sharedAmount!==''?Number(sharedAmount):chosenTotal)}</span></p>
+   <div className="grid gap-3 sm:grid-cols-2">
+    <label className="block text-xs font-bold text-slate-700">Cargar a<select required disabled={busy} value={dest} onChange={e=>{setTarget(e.target.value);setSharedAmount('');}} className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal">{targets.map(id=><option key={id} value={id}>{workName(id)}</option>)}</select></label>
+    {chosen.length===1&&<label className="block text-xs font-bold text-slate-700">Monto<input required min="0" step="1" type="number" disabled={busy} value={sharedAmount!==''?sharedAmount:optionFor(chosen[0])?.monto??''} onChange={e=>setSharedAmount(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal"/></label>}
+    <label className={`block text-xs font-bold text-slate-700 ${chosen.length===1?'sm:col-span-2':''}`}>Motivo / respaldo<input required disabled={busy} value={sharedReason} onChange={e=>setSharedReason(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal"/></label>
+   </div>
+   {!targets.length&&<p className="text-xs text-rose-700">Los días marcados no comparten una misma obra. Márcalos por separado.</p>}
+   {chosen.length>1&&<p className="text-xs text-slate-600">Cada día queda con el monto de su tarifa en la obra elegida.</p>}
+   <div className="flex justify-end gap-2"><button type="button" disabled={busy} onClick={()=>{setPicked([]);setSharedAmount('');}} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold">Quitar selección</button><button type="submit" disabled={busy||!dest} className="rounded-xl bg-indigo-900 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{busy?'Guardando…':chosen.length===1?'Cargar 1 día':`Cargar ${chosen.length} días`}</button></div>
+  </form>}
  </dialog>,document.body)}
  </section>;
 }

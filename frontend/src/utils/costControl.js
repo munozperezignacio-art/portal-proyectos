@@ -108,7 +108,7 @@ export function machineryCostControl({periods=[],reports=[],decisions=[],holiday
    if(d){const winner=choices.get(String(d.obra_id));if(winner)result.set(k,{...winner,fecha:d.fecha,periodo_id:winner.id,monto:d.monto,origen_costo:'Confirmación de obra'});continue;}
    if(reported.get(k)?.size===1)continue;
    if(!here){result.delete(k);continue;}
-   result.set(k,{...here,periodo_id:here.id,fecha:k.split(':')[1],monto:0,monto_candidato:amount(here,k.split(':')[1]),pendiente_obra:true,origen_costo:'Pendiente de elegir obra'});
+   result.set(k,{...here,periodo_id:here.id,fecha:k.split(':')[1],monto:0,monto_candidato:amount(here,k.split(':')[1]),pendiente_obra:true,opciones:[...choices].map(([obra_id,c])=>({obra_id,periodo_id:c.id,monto:amount(c,k.split(':')[1])})),origen_costo:'Pendiente de elegir obra'});
  }
  for(const d of decisions){
    const k=key(d.equipo_id,d.fecha),row=result.get(k);
