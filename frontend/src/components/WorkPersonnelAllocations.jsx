@@ -1,4 +1,5 @@
 import React, {useCallback,useEffect,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
 import {supabase} from '../supabaseClient';
 import {outsideChargePeriod} from '../utils/costControl';
 const money=n=>'$'+Math.round(Number(n)||0).toLocaleString('es-CL');
@@ -20,13 +21,15 @@ const hint=name=>hints.find(([pattern])=>pattern.test(name))?.[1]||'';
 const shares=r=>(r.obra_liquidaciones_partidas||[]).map(p=>({id:p.partida_id,name:p.partida,amount:Number(p.monto_imputado ?? Number(p.factor)*Number(r.monto_real))||0,pct:Number(p.factor ?? Number(p.monto_imputado)/Number(r.monto_real))*100||0,criterio:p.criterio}));
 const statusLabel=r=>status(r)==='Pendiente'?(r.estado_imputacion_partidas||'Sin distribución a partidas').replace(/^Pendiente de aprobación:\s*/,'').replace(/^Pendiente de revisión:\s*/,''):status(r);
 
-export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machinery=false,suppliedRows,failures=[]}) {
+export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machinery=false,suppliedRows,failures=[],actionsHost=null}) {
  const company=obra.empresa||user.empresa;
  const [from,setFrom]=useState(initialFrom),[through,setThrough]=useState(today),[search,setSearch]=useState('');
  const [rows,setRows]=useState([]),[permissions,setPermissions]=useState({}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [editing,setEditing]=useState(null),[selection,setSelection]=useState({}),[reason,setReason]=useState(''),[saving,setSaving]=useState(false);
  const [workers,setWorkers]=useState([]),[batch,setBatch]=useState([]);
- const [period,setPeriod]=useState({}),[periodFrom,setPeriodFrom]=useState(''),[periodUntil,setPeriodUntil]=useState(''),[periodReason,setPeriodReason]=useState('');
+ const [period,setPeriod]=useState({}),[periodFrom,setPeriodFrom]=useState(''),[periodUntil,setPeriodUntil]=useState(''),[periodReason,setPeriodReason]=useState(''),[periodOpen,setPeriodOpen]=useState(false),[periodError,setPeriodError]=useState('');
+ const periodDialog=useRef(null);
+ useEffect(()=>{if(periodOpen&&!periodDialog.current?.open)periodDialog.current?.showModal();},[periodOpen]);
  const [action,setAction]=useState('distribute'),[focusRequest,setFocusRequest]=useState(0);
  const [cause,setCause]=useState(null),[partSearch,setPartSearch]=useState(''),[tab,setTab]=useState('pendientes'),[origin,setOrigin]=useState('Todos'),[detail,setDetail]=useState(null),[group,setGroup]=useState('persona'),[open,setOpen]=useState([]);
  const editorRef=useRef(null);
@@ -75,14 +78,14 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
  };
  const savePeriod=async()=>{
   if(inFlight.current)return;
-  if(periodFrom&&periodUntil&&periodFrom>periodUntil){setError('El cierre no puede ser anterior al inicio.');return;}
-  if(periodReason.trim().length<5){setError('Indica el motivo del cambio de período.');return;}
-  inFlight.current=true;setSaving(true);setError('');
+  if(periodFrom&&periodUntil&&periodFrom>periodUntil){setPeriodError('El cierre no puede ser anterior al inicio.');return;}
+  if(periodReason.trim().length<5){setPeriodError('Indica el motivo del cambio de período.');return;}
+  inFlight.current=true;setSaving(true);setPeriodError('');
   try{
    const result=await supabase.rpc('guardar_periodo_cargos_obra',{p_empresa:company,p_obra:obra.id,p_desde:periodFrom||null,p_hasta:periodUntil||null,p_version:period.version||0,p_motivo:periodReason.trim()});
    if(result.error)throw result.error;
-   setPeriodReason('');setEditing(null);setWorkers([]);await load();await onSaved?.();setNotice('Período de cargos actualizado para personal y maquinaria. El historial se conserva.');
-  }catch(e){setError(e.message);}finally{setSaving(false);inFlight.current=false;}
+   setPeriodReason('');setPeriodOpen(false);setEditing(null);setWorkers([]);await load();await onSaved?.();setNotice('Período de cargos actualizado para personal y maquinaria. El historial se conserva.');
+  }catch(e){setPeriodError(e.message);}finally{setSaving(false);inFlight.current=false;}
  };
  const save=async()=>{
   if(inFlight.current||!editing)return;
@@ -201,6 +204,8 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
   {machinery&&<button type="button" disabled={saving} onClick={()=>{beginBatch(chosenRows);setAction('exclude');}} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-bold text-rose-100">No cargar seleccionados a obra</button>}
   <button type="button" onClick={()=>setWorkers([])} className="rounded-lg px-2 py-2 text-xs underline">Quitar selección</button>
  </div>;
+ const longDate=d=>new Date(`${d}T12:00:00Z`).toLocaleDateString('es-CL',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'});
+ const periodButton=permissions.ver?<button type="button" onClick={()=>{setPeriodError('');setPeriodFrom(period.desde||'');setPeriodUntil(period.hasta||'');setPeriodReason('');setPeriodOpen(true);}} className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">Período de cargos · {period.hasta?`cierra el ${longDate(period.hasta)}`:'sin cierre'}</button>:null;
  return <section className="space-y-4" aria-label={machinery?"Imputaciones de maquinaria":"Imputaciones de personal"}>
   <div className="flex flex-wrap items-end justify-between gap-3">
    <div className="min-w-0"><h3 className="text-lg font-black text-slate-900">{machinery?"Imputaciones de maquinaria":"Imputaciones de personal"}</h3><p className="mt-1 max-w-xl text-xs text-slate-600">{machinery?"A qué partidas va el cargo diario de cada equipo. No modifica el costo ni confirma el uso del equipo.":"A qué partidas va el costo diario de cada persona. Se reparte solo con los avances del día; aquí resuelves lo que quedó sin partida. No cambia sueldos ni el costo total."}</p></div>
@@ -208,6 +213,7 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
     <label>Desde<input aria-label="Imputaciones desde" type="date" value={from} onChange={e=>setFrom(e.target.value)} className="block rounded-lg border border-slate-300 bg-white p-2"/></label>
     <label>Hasta<input aria-label="Imputaciones hasta" type="date" value={through} onChange={e=>setThrough(e.target.value)} className="block rounded-lg border border-slate-300 bg-white p-2"/></label>
     <button type="button" onClick={()=>machinery?onSaved?.():load()} disabled={busy||saving} className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-bold text-indigo-900">Actualizar</button>
+    {!actionsHost&&periodButton}
    </div>
   </div>
   <div className="rounded-2xl border border-slate-200 bg-white p-4" role="group" aria-label="Resumen del rango">
@@ -255,7 +261,21 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
    {activeTab==='historial'&&<section aria-label="Fuera de período" className="space-y-3"><p className="text-xs text-slate-600">Cargos anteriores o posteriores al período de cargos de la obra. Se conservan como historial y no requieren revisión.</p>{renderList(outsideRows,'Fuera de período',false)}</section>}
   </>}
   <p className="text-xs text-slate-500">Solo Administrador de Empresa y Administrador de Contratos pueden editar o aprobar.</p>
-  <details className="rounded-xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer text-sm font-bold">Período de cargos de la obra · Personal y maquinaria · {period.desde||'Sin inicio definido'} → {period.hasta||'Sin cierre definido'}</summary><p className="my-3 text-xs">Fechas inclusivas, compartidas por ambos módulos. Desde el día siguiente al cierre no se generan cargos automáticos de maquinaria ni nuevos cargos automáticos de personal para esta obra. El historial, los reportes reales, las confirmaciones y las nóminas existentes no se borran: fuera del período se muestran separados, sin pendientes de revisión. No modifica contratos de arriendo ni remuneraciones. Dejar una fecha vacía elimina ese límite.</p><fieldset disabled={saving||!permissions.editar||!permissions.aprobar} className="flex flex-wrap items-end gap-3 text-xs"><label>Inicio de cargos<input type="date" value={periodFrom} onChange={e=>setPeriodFrom(e.target.value)} className="block rounded-lg border p-2"/></label><label>Cierre de cargos (último día)<input type="date" value={periodUntil} onChange={e=>setPeriodUntil(e.target.value)} className="block rounded-lg border p-2"/></label><label>Motivo del cambio de período<input maxLength={1000} value={periodReason} onChange={e=>setPeriodReason(e.target.value)} className="block rounded-lg border p-2"/></label><button type="button" onClick={savePeriod} className="rounded-lg bg-indigo-900 px-3 py-2 text-white">Guardar período de cargos</button></fieldset>{period.historial?.length>0&&<details className="mt-3"><summary>Historial de períodos</summary>{period.historial.map((h,i)=><p key={i} className="mt-2 text-xs">{new Date(h.fecha).toLocaleString('es-CL')} · {h.desde||'Sin inicio'} → {h.hasta||'Sin cierre'} · {h.motivo}</p>)}</details>}</details>
+  {periodButton&&(actionsHost?createPortal(periodButton,actionsHost):null)}
+  {periodOpen&&createPortal(<dialog ref={periodDialog} aria-labelledby="charge-period-title" onCancel={e=>{e.preventDefault();if(!saving)setPeriodOpen(false);}} className="fixed inset-0 m-auto max-h-[94dvh] w-[calc(100%-1.5rem)] max-w-lg overflow-y-auto rounded-2xl border-0 bg-white p-5 shadow-2xl backdrop:bg-slate-950/50 sm:p-6">
+   <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-200 pb-3"><div><h3 id="charge-period-title" className="text-lg font-black text-slate-900">Período de cargos de la obra</h3><p className="text-xs text-slate-500">Personal y maquinaria · {period.desde?longDate(period.desde):'sin inicio definido'} → {period.hasta?longDate(period.hasta):'sin cierre definido'}</p></div><button type="button" disabled={saving} aria-label="Cerrar período de cargos" onClick={()=>setPeriodOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">✕</button></div>
+   <form onSubmit={e=>{e.preventDefault();savePeriod();}} className="space-y-4">
+    <p className="text-sm text-slate-600">Define desde y hasta qué día esta obra recibe cargos automáticos de personal y de maquinaria. Al poner un cierre, desde el día siguiente dejan de generarse cargos. No se borra nada: lo que quede fuera del período se muestra aparte. Deja una fecha vacía para quitar ese límite.</p>
+    <fieldset disabled={saving||!permissions.editar||!permissions.aprobar} className="space-y-4">
+     <div className="grid gap-3 sm:grid-cols-2"><label className="block text-xs font-bold text-slate-700">Inicio de cargos<input type="date" value={periodFrom} onChange={e=>setPeriodFrom(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm font-normal"/></label><label className="block text-xs font-bold text-slate-700">Cierre de cargos (último día)<input type="date" value={periodUntil} onChange={e=>setPeriodUntil(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm font-normal"/></label></div>
+     <label className="block text-xs font-bold text-slate-700">Motivo del cambio de período<input maxLength={1000} value={periodReason} onChange={e=>setPeriodReason(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm font-normal"/></label>
+    </fieldset>
+    {!(permissions.editar&&permissions.aprobar)&&<p className="text-xs text-slate-500">Solo Administrador de Empresa y Administrador de Contratos pueden cambiar el período.</p>}
+    {periodError&&<p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{periodError}</p>}
+    {period.historial?.length>0&&<div className="rounded-xl bg-slate-50 p-3"><p className="text-xs font-bold text-slate-700">Cambios anteriores</p><ul className="mt-1 space-y-1">{[...period.historial].reverse().slice(0,5).map((h,i)=><li key={i} className="text-xs text-slate-600">{new Date(h.fecha).toLocaleString('es-CL')} · {h.desde||'Sin inicio'} → {h.hasta||'Sin cierre'} · {h.motivo}</li>)}</ul></div>}
+    <div className="flex justify-end gap-2 border-t border-slate-200 pt-4"><button type="button" disabled={saving} onClick={()=>setPeriodOpen(false)} className="rounded-xl bg-slate-100 px-4 py-3 text-sm font-bold">Cancelar</button><button type="submit" disabled={saving||!permissions.editar||!permissions.aprobar} className="rounded-xl bg-indigo-900 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{saving?'Guardando…':'Guardar período de cargos'}</button></div>
+   </form>
+  </dialog>,document.body)}
   {(editing||detailRow)&&<div className="fixed inset-0 z-50 flex justify-end">
    <div className="absolute inset-0 bg-slate-900/40" aria-hidden="true" onClick={closePanel}/>
    {editing?<div ref={editorRef} tabIndex={-1} className="relative flex h-full w-full max-w-lg flex-col bg-white shadow-2xl outline-none" role="region" aria-label={machinery?'Editar distribución de maquinaria':'Editar distribución de personal'}>

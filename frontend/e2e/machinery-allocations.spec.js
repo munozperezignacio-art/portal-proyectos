@@ -2,7 +2,10 @@ import {test,expect} from '@playwright/test';
 test('shared charge period validates dates and separates historical exceptions',async({page})=>{
  await page.goto('/e2e/fixtures/machinery-allocations.html');
  await page.getByRole('button',{name:'Por día',exact:true}).click();
- await page.locator('summary').filter({hasText:'Período de cargos de la obra'}).click();
+ await expect(page.locator('details')).toHaveCount(0);
+ await page.getByRole('button',{name:'Período de cargos · sin cierre',exact:true}).click();
+ const periodDialog=page.getByRole('dialog',{name:'Período de cargos de la obra'});
+ await expect(periodDialog).toBeVisible();
  await page.getByLabel('Inicio de cargos',{exact:true}).fill('2026-10-22');
  await page.getByLabel('Cierre de cargos (último día)',{exact:true}).fill('2026-10-20');
  await page.getByLabel('Motivo del cambio de período',{exact:true}).fill('Cierre de obra revisado');
@@ -11,6 +14,8 @@ test('shared charge period validates dates and separates historical exceptions',
  await page.getByLabel('Inicio de cargos',{exact:true}).fill('2026-10-01');
  await page.getByRole('button',{name:'Guardar período de cargos',exact:true}).click();
  await expect(page.getByRole('status')).toContainText('Período de cargos actualizado');
+ await expect(periodDialog).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Período de cargos · cierra el 20 oct 2026',exact:true})).toBeVisible();
  await expect(page.getByRole('region',{name:'Pendientes',exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:/^Ver detalle Excavadora/})).toHaveCount(0);
  await page.getByRole('tab',{name:/^Fuera de período/}).click();
