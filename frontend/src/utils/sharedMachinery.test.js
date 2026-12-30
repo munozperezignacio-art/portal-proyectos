@@ -14,3 +14,6 @@ test('confirmación prevalece y sobrevive a una baja',()=>{
  const ended=periods.map(p=>p.id===1?{...p,hasta:'2026-10-19'}:p);
  assert.equal(run(1,{periods:ended}).length,0);assert.equal(run(2,{periods:ended})[0].monto,100);
 });
+test('día compartido trae las obras candidatas con su período y monto',()=>{
+ assert.deepEqual(run(1)[0].opciones,[{obra_id:'1',periodo_id:1,monto:100},{obra_id:'2',periodo_id:2,monto:100}]);
+});

@@ -60,23 +60,32 @@ test('los equipos compartidos pendientes se resuelven desde un botón, agrupados
  await expect(list.getByText('Excavadora EXC-65',{exact:true})).toHaveCount(1);
  await expect(list).toContainText('3 días');
  await expect(list).toContainText('$360.000');
- // Varios días del mismo equipo se confirman juntos, cada uno con su monto.
- await list.getByRole('button',{name:'Confirmar en esta obra 3 días Excavadora EXC-65',exact:true}).click();
- await dialog.getByLabel('Motivo / respaldo').fill('Trabajó en esta obra');
- await dialog.getByRole('button',{name:'Guardar decisión',exact:true}).click();
- await expect(dialog.getByRole('status')).toContainText('Se confirmaron 3 días en esta obra.');
+ // Se marcan varios equipos y días, y se cargan juntos a esta obra.
+ await list.getByRole('button',{name:'Ver días Excavadora EXC-65',exact:true}).click();
+ await list.getByLabel('Seleccionar Excavadora EXC-65 2026-11-18',{exact:true}).check();
+ await list.getByLabel('Seleccionar Excavadora EXC-65 2026-11-19',{exact:true}).check();
+ await list.getByLabel('Seleccionar Broca BRG-03',{exact:true}).check();
+ const form=dialog.getByRole('form',{name:'Cargar selección'});
+ await expect(form).toContainText('3 días marcados');
+ await expect(form).toContainText('$272.292');
+ await expect(form.getByLabel('Cargar a').locator('option')).toHaveText(['Esta obra (Mercado Talcahuano)']);
+ await form.getByLabel('Motivo / respaldo').fill('Trabajaron en esta obra');
+ await form.getByRole('button',{name:'Cargar 3 días',exact:true}).click();
+ await expect(dialog.getByRole('status')).toContainText('Se cargaron 3 días a esta obra.');
  const bulk=await page.evaluate(()=>window.saves.at(-1));
  expect(bulk).toHaveLength(3);
- expect(bulk[0]).toMatchObject({equipo_id:65,obra_id:98,tipo:'confirmar',monto:120000,motivo:'Trabajó en esta obra'});
- expect(bulk.map(d=>d.fecha).sort()).toEqual(['2026-11-18','2026-11-19','2026-11-20']);
- await expect(list.getByText('Excavadora EXC-65',{exact:true})).toHaveCount(0);
- // Un solo día permite ajustar el monto.
- await list.getByRole('button',{name:'Confirmar en esta obra 1 día Broca BRG-03',exact:true}).click();
- await dialog.getByLabel('Monto confirmado').fill('30000');
- await dialog.getByLabel('Motivo / respaldo').fill('Monto acordado');
- await dialog.getByRole('button',{name:'Guardar decisión',exact:true}).click();
- expect(await page.evaluate(()=>window.saves.at(-1))).toMatchObject({equipo_id:70,fecha:'2026-11-20',tipo:'confirmar',monto:30000});
+ expect(bulk.find(d=>d.equipo_id===70)).toMatchObject({obra_id:98,tipo:'confirmar',monto:32292,fecha:'2026-11-20',motivo:'Trabajaron en esta obra'});
+ expect(bulk.filter(d=>d.equipo_id===65).map(d=>d.fecha).sort()).toEqual(['2026-11-18','2026-11-19']);
+ await expect(list.getByText('Broca BRG-03',{exact:true})).toHaveCount(0);
+ // El día que queda se puede cargar a la otra obra donde está asignado, con su tarifa de allá.
+ await dialog.getByLabel('Seleccionar todo').check();
+ await expect(form).toContainText('1 día marcado');
+ await form.getByLabel('Cargar a').selectOption({label:'Hospital Coronel'});
+ await expect(form.getByLabel('Monto')).toHaveValue('100000');
+ await form.getByLabel('Motivo / respaldo').fill('Estuvo en Coronel');
+ await form.getByRole('button',{name:'Cargar 1 día',exact:true}).click();
+ expect(await page.evaluate(()=>window.saves.at(-1))).toEqual([expect.objectContaining({equipo_id:65,fecha:'2026-11-20',obra_id:12,periodo_id:9,tipo:'confirmar',monto:100000})]);
  await expect(dialog).toHaveCount(0);
  await expect(page.getByRole('button',{name:/^Equipos compartidos por resolver/})).toHaveCount(0);
- await expect(page.getByRole('status')).toContainText('Decisión guardada');
+ await expect(page.getByRole('status')).toContainText('Se cargó 1 día a Hospital Coronel.');
 });
