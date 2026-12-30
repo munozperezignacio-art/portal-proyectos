@@ -1,9 +1,9 @@
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {Minus,Plus,RotateCcw} from 'lucide-react';
+import {Minus,Move,Plus,Rotate3d,RotateCcw} from 'lucide-react';
 import {clampPitch,depthTicks,pick3d,scene3d} from '../utils/pileViewer';
 
 // Pile field in depth: every pile hangs from the ground down to its executed length, as a stack of smooth bulbs.
-// Drag to turn it, the buttons (or the wheel, once clicked) to zoom. Drawn on a canvas so hundreds of
+// Drag to turn it or, with "Mover" chosen, to slide it; the buttons (or the wheel, once clicked) to zoom. Drawn on a canvas so hundreds of
 // piles stay smooth while turning; the 2D plan remains the keyboard and screen-reader route to one pile.
 const HOME={yaw:-0.6,pitch:0.62,zoom:1,panX:0,panY:0};
 const VIEWS=[['Isométrica',{yaw:-0.6,pitch:0.62}],['Planta',{yaw:0,pitch:Math.PI/2}],['Lateral',{yaw:0,pitch:0.06}]];
@@ -85,7 +85,7 @@ function draw(canvas,scene,{colourOf,selectedId,width,height,vscale}){
 
 export default function PilePlan3D({piles,colourOf,selectedId,onPick,label='Vista 3D de las pilas',height=440}){
  const frame=useRef(null),canvas=useRef(null),drag=useRef(null);
- const [view,setView]=useState(HOME),[vscale,setVscale]=useState(1),[width,setWidth]=useState(600);
+ const [view,setView]=useState(HOME),[vscale,setVscale]=useState(1),[width,setWidth]=useState(600),[tool,setTool]=useState('turn');
  useEffect(()=>{const el=frame.current;if(!el)return;const observer=new ResizeObserver(([entry])=>setWidth(Math.max(240,Math.round(entry.contentRect.width))));observer.observe(el);return()=>observer.disconnect();},[]);
  const scene=useMemo(()=>scene3d(piles,{...view,width,height,vscale}),[piles,view,width,height,vscale]);
  useEffect(()=>{if(canvas.current)draw(canvas.current,scene,{colourOf,selectedId,width,height,vscale});},[scene,colourOf,selectedId,width,height,vscale]);
@@ -93,13 +93,16 @@ export default function PilePlan3D({piles,colourOf,selectedId,onPick,label='Vist
  // The wheel zooms only after a click on the drawing, so scrolling the page over it keeps working.
  useEffect(()=>{const el=canvas.current;if(!el)return;const wheel=e=>{if(document.activeElement!==el)return;e.preventDefault();zoomBy(e.deltaY<0?1.15:1/1.15);};el.addEventListener('wheel',wheel,{passive:false});return()=>el.removeEventListener('wheel',wheel);},[zoomBy]);
  const at=e=>{const box=canvas.current.getBoundingClientRect();return [e.clientX-box.left,e.clientY-box.top];};
- const down=e=>{canvas.current.setPointerCapture?.(e.pointerId);canvas.current.focus({preventScroll:true});drag.current={x:e.clientX,y:e.clientY,moved:false,pan:e.shiftKey||e.button===2,touch:e.pointerType==='touch'};};
+ const down=e=>{canvas.current.setPointerCapture?.(e.pointerId);canvas.current.focus({preventScroll:true});drag.current={x:e.clientX,y:e.clientY,moved:false,pan:tool==='move'||e.shiftKey||e.button===2,touch:e.pointerType==='touch'};};
  const move=e=>{const d=drag.current;if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(!d.moved&&Math.hypot(dx,dy)<4)return;d.moved=true;d.x=e.clientX;d.y=e.clientY;
   // On touch the vertical gesture scrolls the page; the camera height is set with the view buttons.
   setView(v=>d.pan?{...v,panX:v.panX+dx,panY:v.panY+dy}:{...v,yaw:v.yaw+dx*0.01,pitch:d.touch?v.pitch:clampPitch(v.pitch+dy*0.01)});};
  const up=e=>{const d=drag.current;drag.current=null;if(d&&!d.moved){const [x,y]=at(e);onPick?.(pick3d(scene,x,y));}};
  const key=e=>{const step=0.12,moves={ArrowLeft:{yaw:-step},ArrowRight:{yaw:step},ArrowUp:{pitch:step},ArrowDown:{pitch:-step}}[e.key];
-  if(moves){e.preventDefault();setView(v=>({...v,yaw:v.yaw+(moves.yaw||0),pitch:clampPitch(v.pitch+(moves.pitch||0))}));}
+  // With "Mover" chosen, or holding Shift, the arrows slide the drawing instead of turning it.
+  const slide=(tool==='move'||e.shiftKey)&&{ArrowLeft:[-40,0],ArrowRight:[40,0],ArrowUp:[0,-40],ArrowDown:[0,40]}[e.key];
+  if(slide){e.preventDefault();setView(v=>({...v,panX:v.panX+slide[0],panY:v.panY+slide[1]}));}
+  else if(moves){e.preventDefault();setView(v=>({...v,yaw:v.yaw+(moves.yaw||0),pitch:clampPitch(v.pitch+(moves.pitch||0))}));}
   else if(e.key==='+'||e.key==='='){e.preventDefault();zoomBy(1.25);}else if(e.key==='-'){e.preventDefault();zoomBy(0.8);}};
  const chip=active=>`rounded-full border px-3 py-1 text-[11px] font-bold cursor-pointer ${active?'border-blue-900 bg-blue-900 text-white':'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'}`;
  const same=(a,b)=>Math.abs(a-b)<0.01;
@@ -110,14 +113,15 @@ export default function PilePlan3D({piles,colourOf,selectedId,onPick,label='Vist
    <div role="group" aria-label="Escala de la profundidad" className="flex flex-wrap items-center gap-1.5"><span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Profundidad</span>{[1,2,3].map(n=><button type="button" key={n} aria-pressed={vscale===n} aria-label={`Profundidad ×${n}`} className={chip(vscale===n)} onClick={()=>setVscale(n)}>×{n}</button>)}</div>
   </div>
   <div ref={frame} className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-   <canvas ref={canvas} role="img" tabIndex={0} aria-label={`${label}. Arrastra para girar; flechas para girar y + o − para acercar.`} style={{width:'100%',height,touchAction:'pan-y',cursor:'grab',display:'block'}} className="outline-none focus-visible:ring-2 focus-visible:ring-blue-900"
+   <canvas ref={canvas} role="img" tabIndex={0} aria-label={`${label}. Arrastra para ${tool==='move'?'mover':'girar'}; flechas para ${tool==='move'?'mover':'girar'} y + o − para acercar.`} data-pan={`${Math.round(view.panX)},${Math.round(view.panY)}`} style={{width:'100%',height,touchAction:tool==='move'?'none':'pan-y',cursor:tool==='move'?'move':'grab',display:'block'}} className="outline-none focus-visible:ring-2 focus-visible:ring-blue-900"
     onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={()=>{drag.current=null;}} onKeyDown={key} onContextMenu={e=>e.preventDefault()}/>
    <div className="absolute right-2 top-2 flex items-center gap-1 rounded-xl border border-slate-200 bg-white/95 p-1 shadow-sm">
+    <div role="group" aria-label="Al arrastrar" className="flex items-center gap-1 border-r border-slate-200 pr-1">{[['turn','Girar',Rotate3d],['move','Mover',Move]].map(([id,name,Icon])=><button type="button" key={id} aria-pressed={tool===id} title={`Arrastrar para ${name.toLowerCase()}`} onClick={()=>setTool(id)} className={`flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold cursor-pointer ${tool===id?'bg-blue-900 text-white':'text-blue-900 hover:bg-slate-100'}`}><Icon className="h-4 w-4"/>{name}</button>)}</div>
     <button type="button" aria-label="Alejar la vista 3D" onClick={()=>zoomBy(0.8)} className="rounded-lg p-1.5 text-blue-900 hover:bg-slate-100 cursor-pointer"><Minus className="h-4 w-4"/></button>
     <button type="button" aria-label="Acercar la vista 3D" onClick={()=>zoomBy(1.25)} className="rounded-lg p-1.5 text-blue-900 hover:bg-slate-100 cursor-pointer"><Plus className="h-4 w-4"/></button>
     <button type="button" aria-label="Restablecer la vista 3D" title="Restablecer la vista" onClick={()=>{setView(HOME);setVscale(1);}} className="rounded-lg p-1.5 text-blue-900 hover:bg-slate-100 cursor-pointer"><RotateCcw className="h-4 w-4"/></button>
    </div>
   </div>
-  <p className="text-xs text-slate-500">Arrastra para girar. Con Mayús y arrastrar se desplaza; acerca con + y −. Toca una pila para ver su detalle.</p>
+  <p className="text-xs text-slate-500">Elige Girar o Mover y arrastra sobre el dibujo; acerca con + y −. Toca una pila para ver su detalle.</p>
  </div>;
 }

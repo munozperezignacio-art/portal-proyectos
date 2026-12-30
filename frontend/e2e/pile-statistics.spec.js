@@ -161,3 +161,21 @@ test('la leyenda permite ver solo más grava, menos grava o largo corto, con esc
  await expect(fill('11')).toHaveAttribute('fill','#ef4444');
  expect(errors).toEqual([]);
 });
+
+test('la vista 3D se desplaza al elegir Mover y arrastrar',async({page})=>{
+ await open(page,fixture());
+ await page.getByRole('group',{name:'Tipo de vista'}).getByRole('button',{name:'Vista 3D'}).click();
+ const canvas=page.getByRole('img',{name:/Vista 3D de pilas/});
+ await canvas.scrollIntoViewIfNeeded();
+ await expect(canvas).toHaveAttribute('data-pan','0,0');
+ const tools=page.getByRole('group',{name:'Al arrastrar'});
+ await expect(tools.getByRole('button',{name:'Girar'})).toHaveAttribute('aria-pressed','true');
+ await tools.getByRole('button',{name:'Mover'}).click();
+ const box=await canvas.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+ await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+60,y+40,{steps:5});await page.mouse.up();
+ await expect(canvas).not.toHaveAttribute('data-pan','0,0');
+ // Dragging in this mode slides the drawing and does not turn it: the camera chip stays on.
+ await expect(page.getByRole('group',{name:'Vista de la cámara'}).getByRole('button',{name:'Isométrica'})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'Restablecer la vista 3D'}).click();
+ await expect(canvas).toHaveAttribute('data-pan','0,0');
+});
