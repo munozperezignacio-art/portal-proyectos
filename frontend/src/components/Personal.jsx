@@ -10,7 +10,7 @@ import useUserPermissions from '../utils/useUserPermissions';
 import { can } from '../utils/permissionsCatalog';
 import { 
   Users, Search, Plus, Edit, Trash2, Loader2, UserPlus,
-  FileText, DollarSign, Upload, FileUp, Sparkles, RefreshCw, Calculator, BookOpen, Download, Printer, BarChart3, CalendarRange, ListChecks
+  FileText, DollarSign, Upload, FileUp, Sparkles, RefreshCw, Calculator, BookOpen, Download, Printer, BarChart3, CalendarRange, ListChecks, AlertTriangle
 } from 'lucide-react';
 import { HrStatistics } from './OperationalStatistics';
 import WorkforceProjection from './WorkforceProjection';
@@ -29,6 +29,7 @@ import WorkerDossierPanel from './WorkerDossierPanel';
 import WorkerAllowancesEditor from './WorkerAllowancesEditor';
 import WorkerEarningsOverview from './WorkerEarningsOverview';
 import {validateAllowances, allowanceTotals, allowanceMonth} from '../utils/workerAllowances';
+import {workerPendingFields, workerPendingText, pendingSummary} from '../utils/workerPendingData.js';
 
 const afpCommissionRates = {
   'Habitat': { fondo: 10.00, comision: 1.27, total: 11.27 },
@@ -84,6 +85,7 @@ function Personal({ user, onBack }) {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedObraFilter, setSelectedObraFilter] = useState('');
+  const [onlyPending, setOnlyPending] = useState(false);
   const [selectedWorkerIds, setSelectedWorkerIds] = useState([]);
   const [assignmentNotice, setAssignmentNotice] = useState('');
   const [workerCenterLinks,setWorkerCenterLinks]=useState([]);
@@ -458,15 +460,16 @@ function Personal({ user, onBack }) {
       centro_gestion_id: worker.centro_gestion_id || '',
       centro_gestion_defecto_id: worker.centro_gestion_defecto_id || '',
       area: worker.area || 'Construcción',
-      sueldo_base: worker.sueldo_base ? worker.sueldo_base.toString() : '600000',
+      // Lo que falta en la ficha se muestra vacío: no se rellena con un supuesto.
+      sueldo_base: worker.sueldo_base ? worker.sueldo_base.toString() : '',
       gratificacion: worker.gratificacion || 'Art. 50 (25% tope)',
-      tipo_contrato: worker.tipo_contrato || 'Indefinido',
+      tipo_contrato: worker.tipo_contrato || '',
       fecha_inicio_contrato: worker.fecha_inicio_contrato || worker.inicio || new Date().toISOString().substring(0, 10),
       fecha_vencimiento_contrato: worker.fecha_vencimiento_contrato || worker.termino || '',
       banco: worker.banco || 'BancoEstado',
       tipo_cuenta: worker.tipo_cuenta || 'CuentaRUT',
       numero_cuenta: worker.numero_cuenta || '',
-      afp: worker.afp || 'Habitat',
+      afp: worker.afp || '',
       prevision_salud: worker.prevision_salud || 'FONASA',
       colacion: worker.colacion !== undefined && worker.colacion !== null ? worker.colacion.toString() : '0',
       movilizacion: worker.movilizacion !== undefined && worker.movilizacion !== null ? worker.movilizacion.toString() : '0',
@@ -676,14 +679,14 @@ function Personal({ user, onBack }) {
       area: formData.area,
       sueldo_base: parseFloat(formData.sueldo_base) || 0,
       gratificacion: formData.gratificacion || 'Art. 50 (25% tope)',
-      tipo_contrato: formData.tipo_contrato,
+      tipo_contrato: formData.tipo_contrato || null,
       horas_semanales: formData.horas_semanales ? Number(formData.horas_semanales) : null,
       fecha_inicio_contrato: formData.fecha_inicio_contrato || null,
       fecha_vencimiento_contrato: formData.tipo_contrato === 'Indefinido' ? null : (formData.fecha_vencimiento_contrato || null),
       banco: formData.banco,
       tipo_cuenta: formData.tipo_cuenta,
       numero_cuenta: formData.numero_cuenta,
-      afp: formData.afp,
+      afp: formData.afp || null,
       prevision_salud: formData.prevision_salud,
       colacion: parseFloat(formData.colacion) || 0,
       movilizacion: parseFloat(formData.movilizacion) || 0,
@@ -761,8 +764,11 @@ function Personal({ user, onBack }) {
       selectedObraFilter === '' || 
       (selectedObraFilter === '__sin_obra__' ? !p.obra_nombre&&!obras.some(work=>workerAssignedToWork(p,{...work,empresa:user.empresa},workerCenterLinks)) : obras.some(work=>work.nombre===selectedObraFilter&&workerAssignedToWork(p,{...work,empresa:user.empresa},workerCenterLinks)));
 
-    return p.empresa === user?.empresa && workerIsActive(p) && matchesSearch && matchesObra;
+    return p.empresa === user?.empresa && workerIsActive(p) && matchesSearch && matchesObra && (!onlyPending || workerPendingFields(p).length > 0);
   });
+  const pending = pendingSummary(personal.filter(p => p.empresa === user?.empresa && workerIsActive(p)));
+  const pendingDetail = pending.fields.map(item => `${item.label} (${item.count})`).join(' · ');
+  const reviewPending = () => { setSearchQuery(''); setSelectedObraFilter(''); setOnlyPending(true); setActiveSubmodule('personal_empresa'); };
 
   if (permissionsLoading) return <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Cargando permisos…</div>;
   if (!canView) return <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center text-sm font-bold text-amber-900">Tu perfil no tiene permiso para ver Recursos Humanos.</div>;
@@ -786,6 +792,16 @@ function Personal({ user, onBack }) {
       {/* VISTA PRINCIPAL: MENÚ DE RECTÁNGULOS OPERATIVOS DE RRHH */}
       {activeSubmodule === null && (
         <div className="space-y-4">
+          {!loading && pending.total > 0 && (
+            <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4">
+              <AlertTriangle className="h-6 w-6 shrink-0 text-amber-700" aria-hidden="true" />
+              <div className="min-w-[14rem] flex-1">
+                <p className="text-sm font-extrabold text-amber-950">{pending.total === 1 ? 'Hay 1 ficha con datos pendientes' : `Hay ${pending.total} fichas con datos pendientes`}</p>
+                <p className="mt-0.5 text-xs text-amber-900">Datos que faltan: {pendingDetail}. Mientras no se completen, los días de esos trabajadores no cargan costo a la obra.</p>
+              </div>
+              <button type="button" onClick={reviewPending} className="rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-amber-800">Revisar fichas</button>
+            </div>
+          )}
           <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Submódulos de Recursos Humanos</h3>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -922,6 +938,13 @@ function Personal({ user, onBack }) {
             </div>
           </div>
 
+          {!loading && (pending.total > 0 || onlyPending) && (
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-3">
+              <AlertTriangle className="h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
+              <p className="min-w-[12rem] flex-1 text-xs text-amber-950">{pending.total > 0 ? <><b>{pending.total === 1 ? '1 ficha con datos pendientes' : `${pending.total} fichas con datos pendientes`}</b>. Faltan: {pendingDetail}. Sin esos datos no se calcula el costo de sus días.</> : <b>Ya no quedan fichas con datos pendientes.</b>}</p>
+              <button type="button" aria-pressed={onlyPending} onClick={() => setOnlyPending(value => !value)} className="rounded-xl border border-amber-400 bg-white px-3 py-2 text-xs font-bold text-amber-900 aria-pressed:bg-amber-700 aria-pressed:text-white">{onlyPending ? 'Ver todas las fichas' : 'Ver solo pendientes'}</button>
+            </div>
+          )}
           {assignmentNotice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{assignmentNotice}</p>}
           {canEdit&&selectedWorkerIds.length>0&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-4">
             <div><p className="text-sm font-bold">{selectedWorkerIds.length} trabajadores seleccionados</p><p className="text-xs text-slate-600">La selección se conserva al buscar. {selectedWorkerIds.filter(id=>!filteredPersonal.some(worker=>String(worker.id)===id)).length} fuera del filtro actual.</p></div>
@@ -971,6 +994,9 @@ function Personal({ user, onBack }) {
                         <td className="p-3 font-bold text-slate-800">
                           <button type="button" onClick={() => { setSelectedWorkerDoc(p); setShowDocModal(true); }} className="block text-left hover:text-primary hover:underline" aria-label={`Ver ficha de ${p.nombre}`}>{p.nombre}</button>
                           <span className="text-xs text-slate-500 font-mono font-medium">{formatRut(p.rut) || 'Sin RUT'} {p.fono ? `• ${p.fono}` : ''}</span>
+                          {workerPendingFields(p).length > 0 && (canEdit
+                            ? <button type="button" onClick={() => handleOpenEditModal(p)} className="mt-1 flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-left text-xs font-bold text-amber-900 hover:bg-amber-100"><AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />Falta: {workerPendingText(p)}</button>
+                            : <span className="mt-1 flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-900"><AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />Falta: {workerPendingText(p)}</span>)}
                         </td>
                         <td className="p-3">
                           <span className="font-semibold text-primary">{p.cargo}</span>
@@ -1732,6 +1758,7 @@ function Personal({ user, onBack }) {
                       onChange={(e) => setFormData({ ...formData, tipo_contrato: e.target.value })}
                       className="w-full border border-slate-200 rounded-lg p-2.5 text-xs text-slate-800 bg-white font-bold"
                     >
+                      {!formData.tipo_contrato && <option value="">Selecciona…</option>}
                       <option value="Indefinido">Indefinido</option>
                       <option value="Plazo Fijo">Plazo Fijo</option>
                       <option value="Por Obra o Faena">Por Obra o Faena</option>
@@ -1775,6 +1802,7 @@ function Personal({ user, onBack }) {
                       onChange={(e) => setFormData({ ...formData, afp: e.target.value })}
                       className="w-full border border-slate-200 rounded-lg p-2.5 text-xs text-slate-800 bg-white font-bold"
                     >
+                      {!formData.afp && <option value="">Selecciona…</option>}
                       <option value="Habitat">AFP Habitat</option>
                       <option value="Capital">AFP Capital</option>
                       <option value="Cuprum">AFP Cuprum</option>
