@@ -59,19 +59,26 @@ export default function PredictiveScenarioPanel({ obra, user, cutoff, baselineFi
     if (!error) await loadHistory();
   };
   // Foto semanal automática: al abrir la proyección con corte de hoy y obra
-  // completa, si no hay una foto automática de los últimos 7 días.
+  // completa, si no hay una foto automática de los últimos 7 días. Espera a que
+  // los costos terminen de cargar: una foto tomada antes queda sin costo. Si la
+  // foto de la semana quedó sin costo, se completa cuando el costo ya existe.
   const autoTried = useRef('');
   useEffect(() => {
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
     const key = `${obra?.id}:${cutoff}`;
-    if (!historyLoaded || !obra?.id || !isGlobal || dateKey(cutoff) !== today || !baseModel.finish || autoTried.current === key) return;
+    if (!historyLoaded || !obra?.id || !isGlobal || dateKey(cutoff) !== today || !baseModel.finish || costError || autoTried.current === key) return;
     autoTried.current = key;
     const weekAgo = new Date(Date.parse(`${today}T12:00:00Z`) - 6 * DAY).toISOString().slice(0, 10);
-    if (history.some(item => item.origen === 'Automática' && dateKey(item.fecha_corte) >= weekAgo)) return;
+    const recent = history.find(item => item.origen === 'Automática' && dateKey(item.fecha_corte) >= weekAgo);
+    const base = baseModel.scenarios[0];
+    if (recent && (recent.costo_final_predicho != null || base.cost == null || recent.estado_validacion === 'Validada')) return;
     (async () => {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth?.user?.id) return;
-      const { error } = await supabase.from('predicciones_obra_historial').insert(snapshotRow(baseModel.scenarios[0], auth.user.id, 'Automática'));
+      const row = snapshotRow(base, auth.user.id, 'Automática');
+      const { error } = recent
+        ? await supabase.from('predicciones_obra_historial').update({ fecha_corte: row.fecha_corte, fecha_termino_predicha: row.fecha_termino_predicha, fecha_termino_optimista: row.fecha_termino_optimista, fecha_termino_pesimista: row.fecha_termino_pesimista, costo_final_predicho: row.costo_final_predicho, spi: row.spi, cpi: row.cpi, confianza_datos: row.confianza_datos, confianza: row.confianza }).eq('id', recent.id).eq('empresa', company).eq('obra_id', obra.id)
+        : await supabase.from('predicciones_obra_historial').insert(row);
       if (!error) loadHistory();
     })();
   });
