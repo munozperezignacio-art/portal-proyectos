@@ -11,8 +11,8 @@ const field=ui.field,button=ui.button,primary=ui.primary;
 const box=`${ui.card} p-5 space-y-4`;
 const reviewed=r=>r.revision_revisada===r.revision&&!!r.revisado_at;
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-// A work's Calidad only operates its specialties. Calidad global passes `configurable`: there specialties can be added
-// and each one shows its Configurar button (parts, protocol formats and the data it needs).
+// `configurable` lets specialties be added and shows each one's Configurar button (parts, protocol formats and the
+// data it needs). Both the work's Calidad and Calidad global → Especialidades pass it.
 export default function QualitySpecialties({work,user,parts=[],configurable=false}){
  const [state,setState]=useState({specialties:[],types:[],protocols:[]}),[specialty,setSpecialty]=useState('');
  const [pileSettings,setPileSettings]=useState([]),[pileState,setPileState]=useState(null),[status,setStatus]=useState('all'),[loading,setLoading]=useState(true),[configureChoice,setConfigureChoice]=useState('');

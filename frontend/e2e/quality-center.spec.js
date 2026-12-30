@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 // Calidad global es el centro de calidad: estado de las obras activas y, en Especialidades, todo lo de las
-// especialidades (protocolos, configuración y criterios, generales o por obra). Dentro de una obra, Calidad solo opera.
+// especialidades (protocolos, configuración y criterios, generales o por obra). La obra conserva su Configurar.
 async function open(page,search=''){
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('https://**',route=>route.abort());
@@ -92,16 +92,20 @@ test('el factor de compactación y las tolerancias se pueden definir por obra',a
  expect(await page.evaluate(()=>window.__rpc.filter(c=>c.action==='protocol_defaults').at(-1).data.datos_fijos)).toEqual({diametro:'0,66',insumos:[{nombre:'Grava',unidad:'M3'}]});
  expect(errors).toEqual([]);
 });
-test('Calidad dentro de una obra no ofrece configurar especialidades',async({page})=>{
+test('Calidad dentro de una obra mantiene Agregar especialidad y Configurar',async({page})=>{
  const errors=await open(page,'?vista=obra');
  await expect(page.getByRole('button',{name:'Resumen',exact:true})).toBeVisible();
+ // Los criterios generales de la empresa siguen solo en Calidad global.
  await expect(page.getByRole('button',{name:'Configuración de especialidades'})).toHaveCount(0);
  await page.getByRole('button',{name:'Protocolos por especialidad'}).click();
- await expect(page.getByRole('heading',{name:'Especialidades de la obra'})).toBeVisible();
- await expect(page.getByRole('button',{name:/Agregar (otra )?especialidad|Configurar/})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Agregar especialidad',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Abrir especialidad Pilas de grava'}).click();
+ await page.getByRole('button',{name:'Configurar',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Criterios de aceptación'})).toBeVisible();
+ await page.getByRole('button',{name:'Volver a las especialidades de la obra'}).click();
  await page.getByRole('button',{name:'Abrir especialidad Hormigón armado'}).click();
- await expect(page.getByRole('button',{name:'Crear protocolo'})).toBeVisible();
- await expect(page.getByRole('button',{name:/Configurar/})).toHaveCount(0);
+ await page.getByRole('button',{name:'Configurar',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Agregar tipo de protocolo'})).toBeVisible();
  expect(errors).toEqual([]);
 });
 test('sin permiso de configuración, el centro no ofrece configurar',async({page})=>{
