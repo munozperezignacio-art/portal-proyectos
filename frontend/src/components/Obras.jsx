@@ -11793,6 +11793,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           user={user}
           deletePermissions={userPermissions}
           deletePermissionsLoading={permissionsLoading}
+          onReportCorrected={result => { setMaquinariaUsoObra(current => current.map(item => String(item.id) === String(result.id) ? { ...item, horometro_inicial: result.horometro_inicial, horometro_final: result.horometro_final, horas_trabajadas: result.horas_trabajadas } : item)); loadMachineryCharges(selectedObra.nombre); }}
           onReportDeleted={id => { setMaquinariaUsoObra(current => current.filter(item => String(item.id) !== String(id))); loadMachineryCharges(selectedObra.nombre); }}
           failures={paralizacionesMaquinariaList}
           maintenance={mantencionesMaquinariaList}

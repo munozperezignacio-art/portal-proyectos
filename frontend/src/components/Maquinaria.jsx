@@ -2882,6 +2882,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
         usage={usoList}
         deletePermissions={permissions}
           deletePermissionsLoading={permissionsLoading}
+          onReportCorrected={result => setUsoList(current => current.map(item => String(item.id) === String(result.id) ? { ...item, horometro_inicial: result.horometro_inicial, horometro_final: result.horometro_final, horas_trabajadas: result.horas_trabajadas } : item))}
           onReportDeleted={id => setUsoList(current => current.filter(item => String(item.id) !== String(id)))}
         failures={fallasList}
         maintenance={mantencionesList}
