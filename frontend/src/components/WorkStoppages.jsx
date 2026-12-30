@@ -1,21 +1,20 @@
 import React, { useMemo, useState } from 'react';
 import { CalendarClock, CheckCircle2, PauseCircle, Pencil, Send, Trash2, Undo2, XCircle } from 'lucide-react';
 import { supabase } from '../supabaseClient';
-import { scheduleForDate, scheduledDayHours } from '../utils/weeklyWorkSchedule';
 import { stoppageActorName as actorName, stoppageErrorText as explain } from '../utils/workStoppagesStore';
 import {
-  DEFAULT_WORKDAY_HOURS, STOPPAGE_REASONS, STOPPAGE_RESPONSIBLES, STOPPAGE_SCOPES,
+  STOPPAGE_REASONS, STOPPAGE_RESPONSIBLES, STOPPAGE_SCOPES,
   formatStoppageAmounts, formatStoppageDate, formatStoppageMoney, formatStoppageNumber, isWeekday,
   stoppageAmount, stoppageDuration, stoppageDurationLabel, stoppageScopeLabel, stoppageTermLabel, stoppageWhen,
-  summarizeStoppages, termHistory,
+  summarizeStoppages, termHistory, obraWorkWindow, workWindowBounds, workWindowLabel,
 } from '../utils/workStoppages';
 
-const field = 'mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-xs text-slate-900';
-const label = 'block text-[10px] font-bold uppercase text-slate-500';
 const STATE_STYLE = { Registrada: 'bg-slate-100 text-slate-700', Presentada: 'bg-indigo-100 text-indigo-900', Aprobada: 'bg-emerald-100 text-emerald-900', Rechazada: 'bg-rose-100 text-rose-900' };
 const STATE_LABEL = { Registrada: 'Registrada', Presentada: 'Presentada al mandante', Aprobada: 'Aprobada', Rechazada: 'Rechazada' };
 const isExecutable = part => part?.id != null && !part.es_titulo && !['TITULO', 'GRUPO'].includes(part.unidad);
-const workHours = (obra, date) => scheduledDayHours(scheduleForDate(obra, date)) || Number(obra?.jornada_ordinaria_horas) || DEFAULT_WORKDAY_HOURS;
+// La ventana de registro usa letra más grande que el resto de la Bitácora: se llena en terreno y en pantallas chicas.
+const mField = 'mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm text-slate-900';
+const mLabel = 'block text-xs font-bold uppercase text-slate-600';
 
 /** Tarifa por hora de paralización de la obra: valor por defecto de cada registro nuevo. */
 export function WorkStoppageRate({ obra, canEdit, onSaved }) {
@@ -50,23 +49,29 @@ export function WorkStoppageRate({ obra, canEdit, onSaved }) {
 /** Formulario para registrar o corregir una paralización. */
 export function WorkStoppageModal({ obra, user, row, parts = [], crews = [], equipment = [], isWorkday = isWeekday, today, onClose, onSaved }) {
   const editing = Boolean(row?.id);
-  const [form, setForm] = useState(() => row?.id ? {
-    modalidad: row.modalidad, fecha: String(row.fecha).slice(0, 10), fecha_hasta: String(row.fecha_hasta || row.fecha).slice(0, 10),
-    hora_desde: String(row.hora_desde || '08:00').slice(0, 5), hora_hasta: String(row.hora_hasta || '12:00').slice(0, 5),
-    alcance: row.alcance || 'obra', partida_id: row.partida_id ?? '', alcance_detalle: row.alcance_detalle || '',
-    responsable: row.responsable, motivo: STOPPAGE_REASONS.includes(row.motivo) ? row.motivo : 'Otro', motivo_otro: STOPPAGE_REASONS.includes(row.motivo) ? '' : row.motivo,
-    detalle: row.detalle || '', folio_libro: row.folio_libro || '', se_cobra: Boolean(row.se_cobra), monto_hora: row.monto_hora ?? '', moneda: row.moneda || 'CLP', da_plazo: Boolean(row.da_plazo),
-  } : {
-    modalidad: 'horas', fecha: today, fecha_hasta: today, hora_desde: '08:00', hora_hasta: '12:00', alcance: 'obra', partida_id: '', alcance_detalle: '',
-    responsable: 'Mandante', motivo: STOPPAGE_REASONS[0], motivo_otro: '', detalle: '', folio_libro: '',
-    se_cobra: Number(obra?.tarifa_paralizacion_hora) > 0, monto_hora: obra?.tarifa_paralizacion_hora ?? '', moneda: obra?.tarifa_paralizacion_moneda || 'CLP', da_plazo: true,
+  const windowFor = useMemo(() => obraWorkWindow(obra, isWorkday), [obra, isWorkday]);
+  const [form, setForm] = useState(() => {
+    const day = String(row?.fecha || today || '').slice(0, 10), last = String(row?.fecha_hasta || day).slice(0, 10);
+    // Sin horas guardadas (registros antiguos por días completos) se propone la jornada completa.
+    const hours = { hora_desde: String(row?.hora_desde || workWindowBounds(windowFor(day)).start).slice(0, 5), hora_hasta: String(row?.hora_hasta || workWindowBounds(windowFor(last)).end).slice(0, 5) };
+    return row?.id ? {
+      fecha: day, fecha_hasta: last, ...hours,
+      alcance: row.alcance || 'obra', partida_id: row.partida_id ?? '', alcance_detalle: row.alcance_detalle || '',
+      responsable: row.responsable, motivo: STOPPAGE_REASONS.includes(row.motivo) ? row.motivo : 'Otro', motivo_otro: STOPPAGE_REASONS.includes(row.motivo) ? '' : row.motivo,
+      detalle: row.detalle || '', folio_libro: row.folio_libro || '', se_cobra: Boolean(row.se_cobra), monto_hora: row.monto_hora ?? '', moneda: row.moneda || 'CLP', da_plazo: Boolean(row.da_plazo),
+    } : {
+      fecha: day, fecha_hasta: day, ...hours, alcance: 'obra', partida_id: '', alcance_detalle: '',
+      responsable: 'Mandante', motivo: STOPPAGE_REASONS[0], motivo_otro: '', detalle: '', folio_libro: '',
+      se_cobra: Number(obra?.tarifa_paralizacion_hora) > 0, monto_hora: obra?.tarifa_paralizacion_hora ?? '', moneda: obra?.tarifa_paralizacion_moneda || 'CLP', da_plazo: true,
+    };
   });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const set = patch => setForm(current => ({ ...current, ...patch }));
   const duration = useMemo(() => {
-    try { return { value: stoppageDuration(form, date => workHours(obra, date), isWorkday) }; } catch (error) { return { error: error.message }; }
-  }, [form, obra, isWorkday]);
+    try { return { value: stoppageDuration(form, windowFor) }; } catch (error) { return { error: error.message }; }
+  }, [form, windowFor]);
+  const dayWindow = windowFor(form.fecha) || windowFor(form.fecha_hasta);
   const amount = duration.value && form.se_cobra ? stoppageAmount({ se_cobra: true, horas: duration.value.horas, monto_hora: form.monto_hora }) : 0;
   const executable = parts.filter(isExecutable);
   const changeResponsible = responsable => set({ responsable, ...(responsable === 'Mandante' ? {} : { se_cobra: false }) });
@@ -79,8 +84,8 @@ export function WorkStoppageModal({ obra, user, row, parts = [], crews = [], equ
     if (form.se_cobra && !(Number(form.monto_hora) > 0)) return setMessage('Indica el monto por hora a cobrar.');
     const part = form.alcance === 'partida' ? executable.find(p => String(p.id) === String(form.partida_id)) : null;
     const payload = {
-      modalidad: form.modalidad, fecha: duration.value.fecha, fecha_hasta: duration.value.fecha_hasta,
-      hora_desde: form.modalidad === 'horas' ? form.hora_desde : null, hora_hasta: form.modalidad === 'horas' ? form.hora_hasta : null,
+      modalidad: duration.value.modalidad, fecha: duration.value.fecha, fecha_hasta: duration.value.fecha_hasta,
+      hora_desde: duration.value.hora_desde, hora_hasta: duration.value.hora_hasta,
       horas: duration.value.horas, horas_jornada: duration.value.horas_jornada,
       alcance: form.alcance, partida_id: part ? Number(part.id) : null,
       alcance_detalle: form.alcance === 'obra' ? null : part ? part.partida : form.alcance_detalle.trim(),
@@ -97,70 +102,69 @@ export function WorkStoppageModal({ obra, user, row, parts = [], crews = [], equ
     if (error) return setMessage(`No fue posible guardar: ${explain(error)}`);
     onSaved?.(data, editing ? 'Paralización actualizada.' : 'Paralización registrada en la Bitácora.');
   };
-  const toggle = (name, text) => <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-900"><input type="checkbox" checked={form[name]} onChange={e => set({ [name]: e.target.checked })} className="h-4 w-4 accent-indigo-700"/>{text}</label>;
+  const toggle = (name, text) => <label className="flex cursor-pointer items-center gap-2 text-sm font-bold text-slate-900"><input type="checkbox" checked={form[name]} onChange={e => set({ [name]: e.target.checked })} className="h-4 w-4 accent-indigo-700"/>{text}</label>;
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
     <div role="dialog" aria-modal="true" aria-label={editing ? 'Editar paralización' : 'Registrar paralización'} className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
       <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
-        <div><h3 className="flex items-center gap-2 text-sm font-extrabold text-slate-900"><PauseCircle className="h-4 w-4 text-amber-700"/>{editing ? 'Editar paralización' : 'Registrar paralización'}</h3><p className="mt-1 text-[11px] text-slate-500">{obra?.nombre} · queda en la Bitácora de Obra</p></div>
-        <button type="button" onClick={onClose} aria-label="Cerrar" className="cursor-pointer text-sm font-bold text-slate-400 hover:text-slate-600">✕</button>
+        <div><h3 className="flex items-center gap-2 text-lg font-extrabold text-slate-900"><PauseCircle className="h-5 w-5 text-amber-700"/>{editing ? 'Editar paralización' : 'Registrar paralización'}</h3><p className="mt-1 text-sm text-slate-600">{obra?.nombre} · queda en la Bitácora de Obra</p></div>
+        <button type="button" onClick={onClose} aria-label="Cerrar" className="cursor-pointer px-1 text-lg font-bold text-slate-500 hover:text-slate-700">✕</button>
       </div>
-      <form onSubmit={event => { event.preventDefault(); save(editing ? undefined : 'Registrada'); }} className="space-y-4 text-xs">
-        <div><span className={label}>¿Cómo fue la paralización?</span>
-          <div role="group" aria-label="Modalidad" className="mt-1 grid grid-cols-2 overflow-hidden rounded-lg border border-slate-300">{[['horas', 'Por horas'], ['dias', 'Por días completos']].map(([id, text]) => <button key={id} type="button" aria-pressed={form.modalidad === id} onClick={() => set({ modalidad: id })} className={`cursor-pointer p-2 text-xs font-bold ${form.modalidad === id ? 'bg-primary text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}>{text}</button>)}</div>
-        </div>
-        {form.modalidad === 'horas'
-          ? <div className="grid gap-3 sm:grid-cols-3">
-              <label className={label}>Fecha<input type="date" required value={form.fecha} onChange={e => set({ fecha: e.target.value, fecha_hasta: e.target.value })} className={field}/></label>
-              <label className={label}>Desde<input type="time" required value={form.hora_desde} onChange={e => set({ hora_desde: e.target.value })} className={field}/></label>
-              <label className={label}>Hasta<input type="time" required value={form.hora_hasta} onChange={e => set({ hora_hasta: e.target.value })} className={field}/></label>
+      <form onSubmit={event => { event.preventDefault(); save(editing ? undefined : 'Registrada'); }} className="space-y-4 text-sm">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {[['Desde', 'fecha', 'hora_desde', 'de inicio'], ['Hasta', 'fecha_hasta', 'hora_hasta', 'de término']].map(([title, dateKey, timeKey, which]) => <fieldset key={dateKey} className="min-w-0">
+            <legend className={mLabel}>{title}</legend>
+            <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-2">
+              <input type="date" required aria-label={`Fecha ${which}`} min={dateKey === 'fecha_hasta' ? form.fecha : undefined} value={form[dateKey]} onChange={e => set(dateKey === 'fecha' ? { fecha: e.target.value, fecha_hasta: form.fecha_hasta === form.fecha || form.fecha_hasta < e.target.value ? e.target.value : form.fecha_hasta } : { fecha_hasta: e.target.value })} className={mField}/>
+              <input type="time" required aria-label={`Hora ${which}`} value={form[timeKey]} onChange={e => set({ [timeKey]: e.target.value })} className={mField}/>
             </div>
-          : <div className="grid gap-3 sm:grid-cols-2">
-              <label className={label}>Desde<input type="date" required value={form.fecha} onChange={e => set({ fecha: e.target.value, fecha_hasta: form.fecha_hasta < e.target.value ? e.target.value : form.fecha_hasta })} className={field}/></label>
-              <label className={label}>Hasta<input type="date" required min={form.fecha} value={form.fecha_hasta} onChange={e => set({ fecha_hasta: e.target.value })} className={field}/></label>
-            </div>}
-        <p className={`rounded-xl p-3 text-xs ${duration.error ? 'bg-rose-50 font-bold text-rose-800' : 'bg-blue-50 text-blue-950'}`}>{duration.error || <><b>{formatStoppageNumber(duration.value.horas)} horas</b> paralizadas, equivalen a <b>{formatStoppageNumber(duration.value.dias)} {duration.value.dias === 1 ? 'día' : 'días'}</b> de la jornada de la obra ({formatStoppageNumber(duration.value.horas_jornada)} h){form.modalidad === 'dias' ? '. Solo se cuentan días hábiles.' : '.'}</>}</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div><label className={label}>Alcance<select value={form.alcance} onChange={e => set({ alcance: e.target.value, partida_id: '', alcance_detalle: '' })} className={field}>{STOPPAGE_SCOPES.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select></label>
-            {form.alcance === 'partida' && <select aria-label="Partida paralizada" value={form.partida_id} onChange={e => set({ partida_id: e.target.value })} className={field}><option value="">Elige la partida…</option>{executable.map(p => <option key={p.id} value={p.id}>{p.partida}</option>)}</select>}
-            {['cuadrilla', 'equipo'].includes(form.alcance) && <><input aria-label={form.alcance === 'equipo' ? 'Equipo paralizado' : 'Cuadrilla paralizada'} list="paralizacion-alcance" value={form.alcance_detalle} maxLength={200} onChange={e => set({ alcance_detalle: e.target.value })} placeholder={form.alcance === 'equipo' ? 'Equipo o patente' : 'Nombre de la cuadrilla'} className={field}/><datalist id="paralizacion-alcance">{(form.alcance === 'equipo' ? equipment : crews).map(name => <option key={name} value={name}/>)}</datalist></>}
-          </div>
-          <label className={label}>Responsable<select value={form.responsable} onChange={e => changeResponsible(e.target.value)} className={field}>{STOPPAGE_RESPONSIBLES.map(name => <option key={name}>{name}</option>)}</select></label>
+          </fieldset>)}
+        </div>
+        <div className={`rounded-xl p-3 text-sm ${duration.error ? 'bg-rose-50 font-bold text-rose-800' : 'bg-blue-50 text-blue-950'}`}>
+          <p>{duration.error || <><b>{formatStoppageNumber(duration.value.horas)} {duration.value.horas === 1 ? 'hora' : 'horas'}</b> de jornada paralizadas{duration.value.jornadas > 1 ? ` en ${duration.value.jornadas} días de trabajo` : ''}, equivalen a <b>{formatStoppageNumber(duration.value.dias)} {duration.value.dias === 1 ? 'día' : 'días'}</b>.</>}</p>
+          <p className={`mt-1 text-xs ${duration.error ? 'font-semibold' : 'text-blue-900'}`}>Se calculan solas con la jornada de la obra{dayWindow ? ` (${workWindowLabel(dayWindow)})` : ''}: no cuentan la colación, las horas fuera de jornada ni los días sin trabajo.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div><label className={label}>Motivo<select value={form.motivo} onChange={e => set({ motivo: e.target.value })} className={field}>{STOPPAGE_REASONS.map(name => <option key={name}>{name}</option>)}</select></label>
-            {form.motivo === 'Otro' && <input aria-label="Describe el motivo" value={form.motivo_otro} maxLength={120} onChange={e => set({ motivo_otro: e.target.value })} placeholder="Describe el motivo" className={field}/>}
+          <div><label className={mLabel}>Alcance<select value={form.alcance} onChange={e => set({ alcance: e.target.value, partida_id: '', alcance_detalle: '' })} className={mField}>{STOPPAGE_SCOPES.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select></label>
+            {form.alcance === 'partida' && <select aria-label="Partida paralizada" value={form.partida_id} onChange={e => set({ partida_id: e.target.value })} className={mField}><option value="">Elige la partida…</option>{executable.map(p => <option key={p.id} value={p.id}>{p.partida}</option>)}</select>}
+            {['cuadrilla', 'equipo'].includes(form.alcance) && <><input aria-label={form.alcance === 'equipo' ? 'Equipo paralizado' : 'Cuadrilla paralizada'} list="paralizacion-alcance" value={form.alcance_detalle} maxLength={200} onChange={e => set({ alcance_detalle: e.target.value })} placeholder={form.alcance === 'equipo' ? 'Equipo o patente' : 'Nombre de la cuadrilla'} className={mField}/><datalist id="paralizacion-alcance">{(form.alcance === 'equipo' ? equipment : crews).map(name => <option key={name} value={name}/>)}</datalist></>}
           </div>
-          <label className={label}>Folio libro de obra (opcional)<input value={form.folio_libro} maxLength={60} onChange={e => set({ folio_libro: e.target.value })} placeholder="Ej: 41" className={field}/></label>
+          <label className={mLabel}>Responsable<select value={form.responsable} onChange={e => changeResponsible(e.target.value)} className={mField}>{STOPPAGE_RESPONSIBLES.map(name => <option key={name}>{name}</option>)}</select></label>
         </div>
-        <label className={label}>Detalle<textarea value={form.detalle} maxLength={1000} rows={3} onChange={e => set({ detalle: e.target.value })} placeholder="Qué pasó, dónde y quién dio la instrucción" className={field}/></label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><label className={mLabel}>Motivo<select value={form.motivo} onChange={e => set({ motivo: e.target.value })} className={mField}>{STOPPAGE_REASONS.map(name => <option key={name}>{name}</option>)}</select></label>
+            {form.motivo === 'Otro' && <input aria-label="Describe el motivo" value={form.motivo_otro} maxLength={120} onChange={e => set({ motivo_otro: e.target.value })} placeholder="Describe el motivo" className={mField}/>}
+          </div>
+          <label className={mLabel}>Folio libro de obra (opcional)<input value={form.folio_libro} maxLength={60} onChange={e => set({ folio_libro: e.target.value })} placeholder="Ej: 41" className={mField}/></label>
+        </div>
+        <label className={mLabel}>Detalle<textarea value={form.detalle} maxLength={1000} rows={3} onChange={e => set({ detalle: e.target.value })} placeholder="Qué pasó, dónde y quién dio la instrucción" className={mField}/></label>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-2 rounded-xl border border-slate-200 p-3">
             {toggle('se_cobra', 'Se cobra al mandante')}
             {form.se_cobra && <>
               <div className="grid grid-cols-2 gap-2">
-                <label className={label}>Monto por hora<input type="number" min="0" step="0.01" value={form.monto_hora} onChange={e => set({ monto_hora: e.target.value })} className={field}/></label>
-                <label className={label}>Moneda<select value={form.moneda} onChange={e => set({ moneda: e.target.value })} className={field}><option>CLP</option><option>UF</option></select></label>
+                <label className={mLabel}>Monto por hora<input type="number" min="0" step="0.01" value={form.monto_hora} onChange={e => set({ monto_hora: e.target.value })} className={mField}/></label>
+                <label className={mLabel}>Moneda<select value={form.moneda} onChange={e => set({ moneda: e.target.value })} className={mField}><option>CLP</option><option>UF</option></select></label>
               </div>
-              <p className="text-[11px] text-slate-500">Viene de la tarifa de la obra y se puede corregir aquí.</p>
-              <p><span className={label}>Monto a cobrar</span><b className="text-lg font-black text-slate-900">{formatStoppageMoney(amount, form.moneda)}</b>{duration.value && <span className="ml-2 text-[11px] text-slate-500">{formatStoppageNumber(duration.value.horas)} h × {formatStoppageMoney(form.monto_hora, form.moneda)}</span>}</p>
+              <p className="text-xs text-slate-600">Viene de la tarifa de la obra y se puede corregir aquí.</p>
+              <p><span className={mLabel}>Monto a cobrar</span><b className="text-xl font-black text-slate-900">{formatStoppageMoney(amount, form.moneda)}</b>{duration.value && <span className="ml-2 text-xs text-slate-600">{formatStoppageNumber(duration.value.horas)} h × {formatStoppageMoney(form.monto_hora, form.moneda)}</span>}</p>
             </>}
           </div>
           <div className="space-y-2 rounded-xl border border-slate-200 p-3">
             {toggle('da_plazo', 'Da derecho a plazo')}
             {form.da_plazo && <>
-              <p><span className={label}>Plazo que aporta</span><b className="text-lg font-black text-slate-900">+{formatStoppageNumber(duration.value?.dias || 0)} {duration.value?.dias === 1 ? 'día hábil' : 'días hábiles'}</b></p>
-              <p className="text-[11px] text-slate-500">La fecha de término se mueve solo cuando la paralización queda aprobada. Las fracciones se acumulan hasta completar un día.</p>
+              <p><span className={mLabel}>Plazo que aporta</span><b className="text-xl font-black text-slate-900">+{formatStoppageNumber(duration.value?.dias || 0)} {duration.value?.dias === 1 ? 'día hábil' : 'días hábiles'}</b></p>
+              <p className="text-xs text-slate-600">La fecha de término se mueve solo cuando la paralización queda aprobada. Las fracciones se acumulan hasta completar un día.</p>
             </>}
           </div>
         </div>
-        {message && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-[11px] font-bold text-rose-800">{message}</p>}
+        {message && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-800">{message}</p>}
         <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3">
-          <button type="button" onClick={onClose} className="cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700">Cancelar</button>
+          <button type="button" onClick={onClose} className="cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700">Cancelar</button>
           {editing
-            ? <button disabled={busy} className="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white disabled:opacity-60">{busy ? 'Guardando…' : 'Guardar cambios'}</button>
+            ? <button disabled={busy} className="cursor-pointer rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">{busy ? 'Guardando…' : 'Guardar cambios'}</button>
             : <>
-                <button disabled={busy} className="cursor-pointer rounded-xl border border-indigo-200 bg-white px-4 py-2 text-xs font-bold text-indigo-900 disabled:opacity-60">Guardar como registrada</button>
-                <button type="button" disabled={busy} onClick={() => save('Presentada')} className="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white disabled:opacity-60">{busy ? 'Guardando…' : 'Guardar y presentar al mandante'}</button>
+                <button disabled={busy} className="cursor-pointer rounded-xl border border-indigo-200 bg-white px-4 py-2.5 text-sm font-bold text-indigo-900 disabled:opacity-60">Guardar como registrada</button>
+                <button type="button" disabled={busy} onClick={() => save('Presentada')} className="cursor-pointer rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">{busy ? 'Guardando…' : 'Guardar y presentar al mandante'}</button>
               </>}
         </div>
       </form>
