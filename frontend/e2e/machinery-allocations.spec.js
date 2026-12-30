@@ -97,8 +97,8 @@ test('cost sections are tabs instead of collapsible blocks',async({page})=>{
  await page.goto('/e2e/fixtures/machinery-allocations.html');
  await expect(page.locator('details summary').filter({hasText:'Control de costos'})).toHaveCount(0);
  await expect(page.getByRole('tab',{name:'Reparto a partidas'})).toHaveAttribute('aria-selected','true');
- await page.getByRole('tab',{name:'Cargos por día'}).click();
- await expect(page.getByLabel('Mes de costos de maquinaria')).toBeVisible();
+ await expect(page.getByRole('tab',{name:'Cargos por día'})).toHaveCount(0);
+ await expect(page.getByLabel('Mes de costos de maquinaria')).toHaveCount(0);
  await page.getByRole('tab',{name:/^No cargados/}).click();
  await expect(page.getByText('No hay días excluidos ni retiros en esta obra.')).toBeVisible();
  await expect(page.getByRole('button',{name:'Dar de baja un equipo',exact:true})).toHaveCount(0);

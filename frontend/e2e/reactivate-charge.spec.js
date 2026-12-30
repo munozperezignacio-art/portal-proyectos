@@ -50,3 +50,12 @@ test('dar de baja un equipo desde un diálogo',async({page})=>{
  await expect(page.getByRole('status')).toContainText('Asignación cerrada en esta obra');
  expect(await page.evaluate(()=>window.rpcCalls.filter(c=>c.name==='baja_equipo_obra'))).toMatchObject([{name:'baja_equipo_obra',args:{p_empresa:'EMINSG',p_obra:98,p_periodo:1}}]);
 });
+test('un equipo compartido pendiente se confirma en la obra desde el aviso',async({page})=>{
+ await page.goto('/e2e/fixtures/reactivate-charge.html?compartido');
+ await expect(page.getByText('Equipos compartidos · pendientes de elegir obra (1)')).toBeVisible();
+ await page.getByRole('button',{name:'Confirmar en esta obra',exact:true}).click();
+ await page.getByLabel('Motivo / respaldo').fill('Trabajó en esta obra');
+ await page.getByRole('button',{name:'Guardar decisión',exact:true}).click();
+ await expect(page.getByRole('status')).toContainText('Decisión guardada');
+ expect(await page.evaluate(()=>window.saves.at(-1))).toMatchObject({equipo_id:65,obra_id:98,fecha:'2026-11-20',tipo:'confirmar',monto:120000});
+});
