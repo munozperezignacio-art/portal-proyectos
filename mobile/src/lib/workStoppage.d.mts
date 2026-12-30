@@ -1,0 +1,15 @@
+type Row=Record<string,any>;
+export type StoppageDuration={horas:number;horas_jornada:number;dias:number;fecha:string;fecha_hasta:string;jornadas:number};
+export const STOPPAGE_RESPONSIBLES:string[];
+export const STOPPAGE_REASONS:string[];
+export const STOPPAGE_SCOPES:[string,string][];
+export const DEFAULT_WORKDAY_HOURS:number;
+export function stoppageWorkday(date:string,holidays?:string[]):boolean;
+export function timeInput(text:string):string;
+export function normalizeTime(text:string):string;
+export function stoppageDuration(form:Row,hoursForDate?:(date:string)=>number,isWorkday?:(date:string)=>boolean):StoppageDuration;
+export function stoppageAmount(horas:number,montoHora:unknown):number;
+export function stoppageMoney(value:number,moneda?:string):string;
+export function stoppageDurationText(duration:StoppageDuration,modalidad:string):string;
+export function stoppageDaysText(duration:StoppageDuration):string;
+export function stoppagePayload(input:{form:Row;duration:StoppageDuration;empresa:string;workId:number|string;author?:string;parts?:Row[]}):Row;
