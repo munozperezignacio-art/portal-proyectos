@@ -1,15 +1,29 @@
 import {test,expect} from '@playwright/test';
 
-test('bitácora registra una paralización por horas con monto y plazo',async({page})=>{
+test('bitácora registra una paralización de unas horas con monto y plazo',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/e2e/fixtures/work-stoppages.html');
  await expect(page.getByText('5 paralizaciones · 38,5 h · $5.827.500 a cobrar · +2 días hábiles de plazo aprobados')).toBeVisible();
  await page.getByRole('button',{name:'Registrar paralización'}).click();
  const dialog=page.getByRole('dialog',{name:'Registrar paralización'});
- await dialog.getByLabel('Fecha').fill('2026-12-24');
- await dialog.getByLabel('Desde').fill('08:00');
- await dialog.getByLabel('Hasta').fill('12:30');
- await expect(dialog.getByText('4,5 horas paralizadas, equivalen a 0,5 días de la jornada de la obra (9 h).')).toBeVisible();
+ // Un solo tramo: desde (fecha y hora) hasta (fecha y hora). Ya no se elige entre horas y días.
+ await expect(dialog.getByRole('button',{name:/Por horas|Por días/})).toHaveCount(0);
+ await expect(dialog.getByLabel('Hora de inicio')).toHaveValue('08:00');
+ await expect(dialog.getByLabel('Hora de término')).toHaveValue('18:00');
+ await expect(dialog.getByText('9 horas de jornada paralizadas, equivalen a 1 día.')).toBeVisible();
+ await dialog.getByLabel('Fecha de inicio').fill('2026-12-24');
+ await expect(dialog.getByLabel('Fecha de término')).toHaveValue('2026-12-24');
+ await dialog.getByLabel('Hora de término').fill('12:30');
+ await expect(dialog.getByText('4,5 horas de jornada paralizadas, equivalen a 0,5 días.')).toBeVisible();
+ await expect(dialog.getByText('Se calculan solas con la jornada de la obra (08:00 a 18:00, colación 13:00 a 14:00): no cuentan la colación, las horas fuera de jornada ni los días sin trabajo.')).toBeVisible();
+ // La colación no se cuenta: de 12:00 a 15:00 son 2 horas.
+ await dialog.getByLabel('Hora de inicio').fill('12:00');await dialog.getByLabel('Hora de término').fill('15:00');
+ await expect(dialog.getByText('2 horas de jornada paralizadas, equivalen a 0,22 días.')).toBeVisible();
+ await dialog.getByLabel('Hora de inicio').fill('20:00');await dialog.getByLabel('Hora de término').fill('22:00');
+ await expect(dialog.getByText('Ese tramo queda fuera de la jornada de la obra: no hay horas de trabajo paralizadas.')).toBeVisible();
+ await dialog.getByLabel('Hora de inicio').fill('08:00');await dialog.getByLabel('Hora de término').fill('12:30');
+ // La letra de la ventana es de 14 px en los campos.
+ expect(await dialog.getByLabel('Hora de inicio').evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(14);
  // La tarifa de la obra llega propuesta y el monto es horas por tarifa.
  await expect(dialog.getByLabel('Monto por hora')).toHaveValue('185000');
  await expect(dialog.getByText('$832.500')).toBeVisible();
@@ -29,20 +43,21 @@ test('bitácora registra una paralización por horas con monto y plazo',async({p
  expect(errors).toEqual([]);
 });
 
-test('días completos cuentan solo días hábiles y lo no atribuible al mandante no se cobra',async({page})=>{
+test('un tramo de varios días cuenta solo la jornada de los días hábiles y lo no atribuible al mandante no se cobra',async({page})=>{
  await page.goto('/e2e/fixtures/work-stoppages.html');
  await page.getByRole('button',{name:'Registrar paralización'}).click();
  const dialog=page.getByRole('dialog',{name:'Registrar paralización'});
- await dialog.getByRole('button',{name:'Por días completos'}).click();
- await dialog.getByLabel('Desde').fill('2026-12-24');
- await dialog.getByLabel('Hasta').fill('2026-12-28');
- // Jueves 24 y lunes 28: el 25 es feriado y el fin de semana no cuenta.
- await expect(dialog.getByText('18 horas paralizadas, equivalen a 2 días de la jornada de la obra (9 h). Solo se cuentan días hábiles.')).toBeVisible();
+ await dialog.getByLabel('Fecha de inicio').fill('2026-12-24');
+ await dialog.getByLabel('Hora de inicio').fill('15:00');
+ await dialog.getByLabel('Fecha de término').fill('2026-12-28');
+ await dialog.getByLabel('Hora de término').fill('12:00');
+ // Jueves 24 desde las 15:00 (3 h) y lunes 28 hasta las 12:00 (4 h): el 25 es feriado y el fin de semana no cuenta.
+ await expect(dialog.getByText('7 horas de jornada paralizadas en 2 días de trabajo, equivalen a 0,78 días.')).toBeVisible();
  await dialog.getByLabel('Responsable').selectOption('Clima / fuerza mayor');
  await expect(dialog.getByLabel('Se cobra al mandante')).not.toBeChecked();
  await dialog.getByRole('button',{name:'Guardar como registrada'}).click();
  const saved=await page.evaluate(()=>window.saved.at(-1).row);
- expect(saved).toMatchObject({modalidad:'dias',fecha:'2026-12-24',fecha_hasta:'2026-12-28',hora_desde:null,hora_hasta:null,horas:18,horas_jornada:9,se_cobra:false,monto_hora:0,estado:'Registrada'});
+ expect(saved).toMatchObject({modalidad:'dias',fecha:'2026-12-24',fecha_hasta:'2026-12-28',hora_desde:'15:00',hora_hasta:'12:00',horas:7,horas_jornada:9,se_cobra:false,monto_hora:0,estado:'Registrada'});
 });
 
 test('aprobar suma plazo y estadísticas muestra el término vigente sin permitir registrar',async({page})=>{
@@ -81,9 +96,8 @@ test('en la obra: se registra en la Bitácora, aprobar mueve el término vigente
  await expect(page.getByRole('button',{name:'Tarifa de paralización: $185.000 / hora'})).toBeVisible();
  await page.getByRole('button',{name:'Registrar paralización'}).click();
  const dialog=page.getByRole('dialog',{name:'Registrar paralización'});
- await dialog.getByRole('button',{name:'Por días completos'}).click();
- await dialog.getByLabel('Desde').fill('2026-12-14');
- await dialog.getByLabel('Hasta').fill('2026-12-15');
+ await dialog.getByLabel('Fecha de inicio').fill('2026-12-14');
+ await dialog.getByLabel('Fecha de término').fill('2026-12-15');
  await dialog.getByRole('button',{name:'Guardar y presentar al mandante'}).click();
  await expect(page.getByText('Paralización registrada en la Bitácora.')).toBeVisible();
  const saved=await page.evaluate(()=>window.stoppageSaves[0].data);

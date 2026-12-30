@@ -1,5 +1,6 @@
 // Paralizaciones de obra registradas desde terreno. Misma regla que la web (frontend/src/utils/workStoppages.js):
-// por horas dentro de un día, o por días hábiles completos; el plazo solo se suma cuando la oficina la aprueba.
+// un tramo desde (fecha y hora) hasta (fecha y hora) del que solo cuentan las horas de la jornada de la obra;
+// el plazo solo se suma cuando la oficina la aprueba.
 import { COMPLIANCE_HOLIDAYS } from './compliance.mjs';
 
 export const STOPPAGE_RESPONSIBLES = ['Mandante', 'Propio', 'Clima / fuerza mayor', 'Tercero'];
@@ -32,39 +33,70 @@ export function normalizeTime(text) {
   return h > 23 || min > 59 ? '' : `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 }
 
-/** Horas, jornada de referencia y días equivalentes de una paralización. Lanza un error con el dato que falta. */
-export function stoppageDuration({ modalidad, fecha, fecha_hasta, hora_desde, hora_hasta }, hoursForDate = () => DEFAULT_WORKDAY_HOURS, isWorkday = stoppageWorkday) {
-  const start = key(fecha);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) throw new Error('Indica la fecha de la paralización.');
-  const dayHours = date => { const h = Number(hoursForDate(date)); return h > 0 ? h : 0; };
-  if (modalidad === 'horas') {
-    const from = minutes(hora_desde), to = minutes(hora_hasta);
-    if (!Number.isFinite(from) || !Number.isFinite(to)) throw new Error('Indica la hora de inicio y de término, por ejemplo 08:00 y 12:30.');
-    if (to <= from) throw new Error('La hora de término debe ser posterior a la de inicio.');
-    const horas = round2((to - from) / 60);
-    const jornada = dayHours(start) || DEFAULT_WORKDAY_HOURS;
-    return { horas, horas_jornada: round2(jornada), dias: round2(horas / jornada), fecha: start, fecha_hasta: start, jornadas: 1 };
-  }
-  const end = key(fecha_hasta) || start;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(end)) throw new Error('Indica hasta qué día duró la paralización.');
-  if (end < start) throw new Error('La fecha de término debe ser igual o posterior a la de inicio.');
-  let horas = 0, jornadas = 0;
+const overlap = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
+const hhmm = value => `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
+const windowHours = w => (w.end - w.start - (w.breakEnd > w.breakStart ? w.breakEnd - w.breakStart : 0)) / 60;
+
+/** Jornada de 08:00 con una hora de colación a las 13:00, para obras sin horario semanal configurado. */
+export function defaultWorkWindow(hours = DEFAULT_WORKDAY_HOURS) {
+  const total = Math.round((Number(hours) > 0 ? Number(hours) : DEFAULT_WORKDAY_HOURS) * 60);
+  return total > 300 ? { start: 480, end: 540 + total, breakStart: 780, breakEnd: 840 } : { start: 480, end: 480 + total, breakStart: 0, breakEnd: 0 };
+}
+
+/**
+ * Jornada de la obra por fecha: date => { start, end, breakStart, breakEnd } en minutos, o null si ese día no se trabaja.
+ * scheduleFor(date) entrega el día del horario semanal de la obra o null si no lo tiene configurado; en ese caso se
+ * usa la jornada ordinaria en los días hábiles. Misma regla que la web.
+ */
+export function workWindowFor(scheduleFor = () => null, isWorkday = stoppageWorkday, ordinaryHours = DEFAULT_WORKDAY_HOURS) {
+  return date => {
+    const day = scheduleFor(date);
+    if (!day) return isWorkday(date) ? defaultWorkWindow(ordinaryHours) : null;
+    const weekday = new Date(`${key(date)}T12:00:00Z`).getUTCDay();
+    // Un feriado no se trabaja aunque el horario semanal marque ese día de la semana.
+    if (!day.active || (weekday >= 1 && weekday <= 5 && !isWorkday(date))) return null;
+    const start = minutes(day.start), end = minutes(day.end);
+    if (!(end > start)) return null;
+    const breakStart = minutes(day.breakStart), breakEnd = minutes(day.breakEnd);
+    return breakEnd > breakStart ? { start, end, breakStart, breakEnd } : { start, end, breakStart: 0, breakEnd: 0 };
+  };
+}
+export const workWindowLabel = w => w ? `${hhmm(w.start)} a ${hhmm(w.end)}${w.breakEnd > w.breakStart ? `, colación ${hhmm(w.breakStart)} a ${hhmm(w.breakEnd)}` : ''}` : '';
+export const workWindowBounds = w => w ? { start: hhmm(w.start), end: hhmm(w.end) } : { start: '08:00', end: '18:00' };
+
+/**
+ * Horas y días equivalentes de una paralización, desde (fecha y hora) hasta (fecha y hora). Solo cuentan las horas
+ * dentro de la jornada de la obra de cada día, sin la colación. Lanza un error con el dato que falta.
+ */
+export function stoppageDuration({ fecha, fecha_hasta, hora_desde, hora_hasta }, windowForDate = workWindowFor()) {
+  const start = key(fecha), end = key(fecha_hasta) || start;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) throw new Error('Indica la fecha de inicio de la paralización.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(end)) throw new Error('Indica la fecha de término de la paralización.');
+  const from = minutes(hora_desde), to = minutes(hora_hasta);
+  if (!Number.isFinite(from) || !Number.isFinite(to)) throw new Error('Indica la hora de inicio y de término, por ejemplo 08:00 y 12:30.');
+  if (end < start || (end === start && to <= from)) throw new Error('El término debe ser posterior al inicio.');
+  let horas = 0, exact = 0, jornadas = 0;
   for (let d = start, guard = 0; d <= end; d = nextDay(d)) {
     if (++guard > 366) throw new Error('Registra como máximo un año por paralización.');
-    if (!isWorkday(d)) continue;
-    horas += dayHours(d) || DEFAULT_WORKDAY_HOURS; jornadas += 1;
+    const w = windowForDate(d);
+    if (!w) continue;
+    const a = d === start ? from : 0, b = d === end ? to : 1440;
+    const worked = (overlap(a, b, w.start, w.end) - overlap(a, b, w.breakStart, w.breakEnd)) / 60, dayHours = windowHours(w);
+    if (worked > 1e-6 && dayHours > 0) { horas += worked; exact += Math.min(1, worked / dayHours); jornadas += 1; }
   }
-  if (!jornadas) throw new Error('El rango no incluye días hábiles de la obra.');
-  return { horas: round2(horas), horas_jornada: round2(horas / jornadas), dias: jornadas, fecha: start, fecha_hasta: end, jornadas };
+  horas = round2(horas);
+  if (!(horas > 0)) throw new Error('Ese tramo queda fuera de la jornada de la obra: no hay horas de trabajo paralizadas.');
+  // dias_equivalentes se calcula en la base como horas / horas_jornada: se guarda la jornada que reproduce estos días.
+  const horas_jornada = Math.min(24, round2(horas / Math.max(exact, 0.01)));
+  return { modalidad: start === end ? 'horas' : 'dias', horas, horas_jornada, dias: round2(horas / horas_jornada), fecha: start, fecha_hasta: end, hora_desde: hhmm(from), hora_hasta: hhmm(to), jornadas };
 }
 
 export const stoppageAmount = (horas, montoHora) => round2((Number(horas) || 0) * (Number(String(montoHora ?? '').replace(',', '.')) || 0));
 export const stoppageMoney = (value, moneda = 'CLP') => moneda === 'UF' ? `${number(value, 2)} UF` : `$${number(Math.round(Number(value) || 0), 0)}`;
-/** "4,5 horas · 0,5 día de la jornada" o "3 días hábiles · 27 horas". */
-export function stoppageDurationText(duration, modalidad) {
-  const hours = `${number(duration.horas)} ${duration.horas === 1 ? 'hora' : 'horas'}`;
-  if (modalidad === 'dias') return `${duration.jornadas} ${duration.jornadas === 1 ? 'día hábil' : 'días hábiles'} · ${hours}`;
-  return `${hours} · ${number(duration.dias)} día de la jornada`;
+/** "4,5 horas de jornada, equivalen a 0,5 día" o "7 horas de jornada en 2 días de trabajo, equivalen a 0,78 día". */
+export function stoppageDurationText(duration) {
+  const hours = `${number(duration.horas)} ${duration.horas === 1 ? 'hora' : 'horas'} de jornada`;
+  return `${hours}${duration.jornadas > 1 ? ` en ${duration.jornadas} días de trabajo` : ''}, equivalen a ${number(duration.dias)} ${duration.dias > 1 ? 'días' : 'día'}`;
 }
 
 /** Plazo que suma al aprobarse: "0,5 día", "3 días". */
@@ -84,10 +116,9 @@ export function stoppagePayload({ form, duration, empresa, workId, author, parts
   const charged = Boolean(form.se_cobra) && form.responsable === 'Mandante';
   const rate = Number(String(form.monto_hora ?? '').replace(',', '.'));
   if (charged && !(rate > 0)) throw new Error('Indica el monto por hora a cobrar.');
-  const hourly = form.modalidad === 'horas';
   return {
-    empresa, obra_id: Number(workId), modalidad: hourly ? 'horas' : 'dias', fecha: duration.fecha, fecha_hasta: duration.fecha_hasta,
-    hora_desde: hourly ? form.hora_desde : null, hora_hasta: hourly ? form.hora_hasta : null,
+    empresa, obra_id: Number(workId), modalidad: duration.modalidad, fecha: duration.fecha, fecha_hasta: duration.fecha_hasta,
+    hora_desde: duration.hora_desde, hora_hasta: duration.hora_hasta,
     horas: duration.horas, horas_jornada: duration.horas_jornada,
     alcance: form.alcance, partida_id: part ? Number(part.id) : null,
     alcance_detalle: form.alcance === 'obra' ? null : (part ? String(part.partida || '') : detail).slice(0, 200),

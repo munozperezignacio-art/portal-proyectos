@@ -3,27 +3,27 @@ import { useMemo, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DateField } from '@/components/DateField';
-import { ActionButton, Segments } from '@/components/ui';
+import { ActionButton } from '@/components/ui';
 import { insertResilient } from '@/lib/offlineQueue';
 import { localToday } from '@/lib/statisticsDashboard';
 import type { ThemeColors } from '@/lib/theme';
 import type { Profile } from '@/lib/types';
-import { scheduledDayHours, scheduleForDate } from '@/lib/weeklyWorkSchedule';
-import { normalizeTime, STOPPAGE_REASONS, STOPPAGE_RESPONSIBLES, STOPPAGE_SCOPES, stoppageAmount, stoppageDaysText, stoppageDuration, stoppageDurationText, stoppageMoney, stoppagePayload, timeInput } from '@/lib/workStoppage.mjs';
+import { scheduleForDate } from '@/lib/weeklyWorkSchedule';
+import { normalizeTime, STOPPAGE_REASONS, STOPPAGE_RESPONSIBLES, STOPPAGE_SCOPES, stoppageAmount, stoppageDaysText, stoppageDuration, stoppageDurationText, stoppageMoney, stoppagePayload, timeInput, workWindowBounds, workWindowFor, workWindowLabel } from '@/lib/workStoppage.mjs';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
 type Row = Record<string, any>;
 
-/** Horas de la jornada de la obra en una fecha: la jornada semanal configurada o, si no hay, la jornada ordinaria. */
-const workHours = (work: Row | null, date: string) => {
-  try { const hours = scheduledDayHours(scheduleForDate(work, date)); if (hours > 0) return hours; } catch { /* jornada mal configurada: se usa la ordinaria */ }
-  return Number(work?.jornada_ordinaria_horas) || 9;
+/** Jornada de la obra por fecha: su horario semanal vigente o, si no tiene, la jornada ordinaria en días hábiles. */
+const windowOf = (work: Row | null) => workWindowFor(date => scheduleForDate(work, date), undefined, Number(work?.jornada_ordinaria_horas) || 9);
+const blank = (work: Row | null) => {
+  const today = localToday(), bounds = workWindowBounds(windowOf(work)(today));
+  return {
+    fecha: today, fecha_hasta: today, hora_desde: bounds.start, hora_hasta: bounds.end, alcance: 'obra', partida_id: '', alcance_detalle: '',
+    responsable: 'Mandante', motivo: STOPPAGE_REASONS[0], motivo_otro: '', detalle: '',
+    se_cobra: Number(work?.tarifa_paralizacion_hora) > 0, monto_hora: work?.tarifa_paralizacion_hora ? String(work.tarifa_paralizacion_hora) : '', moneda: work?.tarifa_paralizacion_moneda || 'CLP', da_plazo: true,
+  };
 };
-const blank = (work: Row | null) => ({
-  modalidad: 'horas', fecha: localToday(), fecha_hasta: localToday(), hora_desde: '08:00', hora_hasta: '12:00', alcance: 'obra', partida_id: '', alcance_detalle: '',
-  responsable: 'Mandante', motivo: STOPPAGE_REASONS[0], motivo_otro: '', detalle: '',
-  se_cobra: Number(work?.tarifa_paralizacion_hora) > 0, monto_hora: work?.tarifa_paralizacion_hora ? String(work.tarifa_paralizacion_hora) : '', moneda: work?.tarifa_paralizacion_moneda || 'CLP', da_plazo: true,
-});
 
 /**
  * Registro de una paralización desde terreno. Queda como "Registrada" en la Bitácora de Obra de la web, donde la
@@ -34,8 +34,10 @@ export function WorkStoppageEntry({ profile, workId, work, parts = [], equipment
   const s = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false), [saving, setSaving] = useState(false), [form, setForm] = useState<Row>(() => blank(work));
+  const windowFor = useMemo(() => windowOf(work), [work]);
+  const dayWindow = windowFor(form.fecha) || windowFor(form.fecha_hasta);
   const set = (patch: Row) => setForm(current => ({ ...current, ...patch }));
-  const duration = useMemo(() => { try { return { value: stoppageDuration(form, date => workHours(work, date)), error: '' }; } catch (x) { return { value: null, error: x instanceof Error ? x.message : 'Revisa las fechas y horas.' }; } }, [form, work]);
+  const duration = useMemo(() => { try { return { value: stoppageDuration(form, windowFor), error: '' }; } catch (x) { return { value: null, error: x instanceof Error ? x.message : 'Revisa las fechas y horas.' }; } }, [form, windowFor]);
   const executable = useMemo(() => parts.filter(part => !part.es_titulo && part.id != null), [parts]);
   const machines = useMemo(() => [...new Set(equipment.map(item => [item.tipo, item.patente].filter(Boolean).join(' · ')).filter(Boolean))], [equipment]);
   const charged = form.se_cobra && form.responsable === 'Mandante';
@@ -53,19 +55,19 @@ export function WorkStoppageEntry({ profile, workId, work, parts = [], equipment
     setOpen(false); onSaved?.();
     Alert.alert(result.queued ? 'Guardada en el teléfono' : 'Paralización registrada', result.queued ? 'Se enviará automáticamente cuando vuelva la conexión.' : 'Quedó en la Bitácora de Obra. El plazo se suma cuando la oficina la apruebe.');
   };
-  const time = (field: 'hora_desde' | 'hora_hasta', label: string) => <View style={s.half}><Text style={s.label}>{label}</Text><TextInput accessibilityLabel={`Hora ${label.toLowerCase()}`} value={form[field]} onChangeText={text => set({ [field]: timeInput(text) })} onBlur={() => set({ [field]: normalizeTime(form[field]) || form[field] })} keyboardType="number-pad" placeholder="08:00" placeholderTextColor={colors.muted} selectionColor={colors.blue} maxLength={5} style={s.input} /></View>;
+  const time = (field: 'hora_desde' | 'hora_hasta', label: string) => <View style={s.time}><TextInput accessibilityLabel={`Hora ${label}`} value={form[field]} onChangeText={text => set({ [field]: timeInput(text) })} onBlur={() => set({ [field]: normalizeTime(form[field]) || form[field] })} keyboardType="number-pad" placeholder="08:00" placeholderTextColor={colors.muted} selectionColor={colors.blue} maxLength={5} style={s.input} /></View>;
   const pick = (value: string, options: [string, string][], onChange: (key: string) => void) => <View style={s.wrap}>{options.map(([key, label]) => <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: value === key }} onPress={() => onChange(key)} style={[s.pill, value === key && s.pillActive]}><Text style={[s.pillText, value === key && s.pillTextActive]}>{label}</Text></Pressable>)}</View>;
 
   return <>
-    <ActionButton tone="plain" icon="pause-circle-outline" label="Registrar paralización" detail="Horas o días detenidos, con responsable y cobro" onPress={start} />
+    <ActionButton tone="plain" icon="pause-circle-outline" label="Registrar paralización" detail="Desde y hasta, con responsable y cobro" onPress={start} />
     <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}><View style={s.overlay}><View style={[s.sheet, { paddingBottom: Math.max(20, insets.bottom) }]}>
       <View style={s.top}><View style={s.flex}><Text style={s.title}>Registrar paralización</Text><Text style={s.hint}>{work?.nombre ? `${work.nombre} · ` : ''}queda en la Bitácora de Obra</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Cerrar registro" hitSlop={10} onPress={() => setOpen(false)}><Ionicons name="close" size={26} color={colors.ink} /></Pressable></View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.body}>
-        <Segments value={form.modalidad} options={[{ key: 'horas', label: 'Por horas' }, { key: 'dias', label: 'Por días' }]} onChange={modalidad => set({ modalidad })} />
-        <Text style={s.label}>{form.modalidad === 'dias' ? 'Desde el día' : 'Fecha'}</Text>
-        <DateField value={form.fecha} onChange={fecha => set({ fecha, ...(form.fecha_hasta < fecha ? { fecha_hasta: fecha } : {}) })} />
-        {form.modalidad === 'dias' ? <><Text style={s.label}>Hasta el día</Text><DateField label="Fecha de término" value={form.fecha_hasta} onChange={fecha_hasta => set({ fecha_hasta })} /></> : <View style={s.row}>{time('hora_desde', 'Desde')}{time('hora_hasta', 'Hasta')}</View>}
-        <View accessibilityLiveRegion="polite" style={[s.note, duration.error ? s.noteWarn : null]}><Ionicons name={duration.error ? 'alert-circle-outline' : 'time-outline'} size={20} color={duration.error ? colors.orange : colors.blue} /><Text style={s.noteText}>{duration.value ? stoppageDurationText(duration.value, form.modalidad) : duration.error}</Text></View>
+        <Text style={s.label}>Desde</Text>
+        <View style={s.when}><View style={s.flex}><DateField label="Fecha de inicio" value={form.fecha} onChange={fecha => set({ fecha, ...(form.fecha_hasta === form.fecha || form.fecha_hasta < fecha ? { fecha_hasta: fecha } : {}) })} /></View>{time('hora_desde', 'de inicio')}</View>
+        <Text style={s.label}>Hasta</Text>
+        <View style={s.when}><View style={s.flex}><DateField label="Fecha de término" value={form.fecha_hasta} onChange={fecha_hasta => set({ fecha_hasta })} /></View>{time('hora_hasta', 'de término')}</View>
+        <View accessibilityLiveRegion="polite" style={[s.note, duration.error ? s.noteWarn : null]}><Ionicons name={duration.error ? 'alert-circle-outline' : 'time-outline'} size={20} color={duration.error ? colors.orange : colors.blue} /><View style={s.flex}><Text style={s.noteText}>{duration.value ? `${stoppageDurationText(duration.value)}.` : duration.error}</Text><Text style={s.hint}>Se calculan solas con la jornada de la obra{dayWindow ? ` (${workWindowLabel(dayWindow)})` : ''}.</Text></View></View>
 
         <Text style={s.label}>Qué se paralizó</Text>
         {pick(form.alcance, STOPPAGE_SCOPES, alcance => set({ alcance, partida_id: '', alcance_detalle: '' }))}
@@ -96,12 +98,12 @@ export function WorkStoppageEntry({ profile, workId, work, parts = [], equipment
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   overlay: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   sheet: { maxHeight: '92%', backgroundColor: colors.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20, gap: 10 },
-  top: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 }, flex: { flex: 1, minWidth: 0 }, half: { flex: 1, gap: 6 },
+  top: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 }, flex: { flex: 1, minWidth: 0 }, time: { width: 104 }, when: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   title: { fontSize: 21, fontWeight: '700', color: colors.ink }, hint: { fontSize: 13, lineHeight: 18, color: colors.muted },
   body: { gap: 10, paddingBottom: 8 }, row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   label: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', color: colors.muted, marginTop: 5 },
   input: { borderWidth: 1, borderColor: colors.line, borderRadius: 13, padding: 13, fontSize: 15, color: colors.ink, minHeight: 48 }, area: { minHeight: 84, textAlignVertical: 'top' },
-  note: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 13, borderRadius: 13, backgroundColor: colors.blueSoft }, noteWarn: { backgroundColor: colors.amberSoft }, noteText: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.ink },
+  note: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 13, borderRadius: 13, backgroundColor: colors.blueSoft }, noteWarn: { backgroundColor: colors.amberSoft }, noteText: { fontSize: 14, fontWeight: '600', color: colors.ink },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: { minHeight: 44, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 13, borderRadius: 12, backgroundColor: colors.soft, borderWidth: 1, borderColor: colors.line },
   pillActive: { backgroundColor: colors.primary, borderColor: colors.primary }, pillText: { fontSize: 13, fontWeight: '600', color: colors.ink }, pillTextActive: { color: colors.onPrimary },

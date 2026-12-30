@@ -51,7 +51,8 @@
   (`SignatureField.tsx`, `lib/signaturePad.mjs`). Probar en un teléfono Android.
 
 - Incluir "Registrar paralización" (29-12-2026): botón en la pestaña Avance de la obra para
-  informar horas o días detenidos, responsable, cobro por hora y derecho a plazo
+  informar desde y hasta (fecha y hora), responsable, cobro por hora y derecho a plazo; las
+  horas se calculan con la jornada de la obra
   (`WorkStoppageEntry.tsx`, `lib/workStoppage.mjs`). Queda como "Registrada" en la Bitácora
   de Obra de la web. Requiere la tabla `obra_paralizaciones` aplicada en producción.
 

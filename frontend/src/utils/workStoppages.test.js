@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stoppageDuration, stoppageDays, stoppageAmount, grantedTermDays, shiftWorkdays, effectiveFinish, stoppageNonWorkingDays, termHistory, summarizeStoppages, stoppageIdleDays, workdayChecker, formatStoppageAmounts, stoppageTermLabel, stoppageDurationLabel, stoppageWhen } from './workStoppages.js';
+import { stoppageDuration, stoppageDays, stoppageAmount, grantedTermDays, shiftWorkdays, effectiveFinish, stoppageNonWorkingDays, termHistory, summarizeStoppages, stoppageIdleDays, workdayChecker, formatStoppageAmounts, stoppageTermLabel, stoppageDurationLabel, stoppageWhen, stoppageDayFractions, workWindowFor, workWindowLabel, defaultWorkWindow, obraWorkWindow } from './workStoppages.js';
 
-const nine = () => 9;
 const row = (id, extra) => ({ id, modalidad: 'horas', fecha: '2026-12-17', fecha_hasta: '2026-12-17', horas: 4.5, horas_jornada: 9, alcance: 'obra', responsable: 'Mandante', motivo: 'Interferencia', se_cobra: true, monto_hora: 185000, moneda: 'CLP', da_plazo: true, estado: 'Presentada', ...extra });
 const sample = [
   row(1, { modalidad: 'dias', fecha: '2026-12-14', fecha_hasta: '2026-12-15', horas: 18, estado: 'Aprobada', resuelto_el: '2026-12-16T10:00:00Z', motivo: 'Falta entrega de terreno' }),
@@ -12,23 +11,59 @@ const sample = [
   row(5, { modalidad: 'dias', fecha: '2026-12-23', fecha_hasta: '2026-12-23', horas: 9, motivo: 'Orden de detención' }),
 ];
 
-test('hours between two times use the work schedule of that day', () => {
-  assert.deepEqual(stoppageDuration({ modalidad: 'horas', fecha: '2026-12-17', hora_desde: '08:00', hora_hasta: '12:30' }, nine), { horas: 4.5, horas_jornada: 9, dias: 0.5, fecha: '2026-12-17', fecha_hasta: '2026-12-17', jornadas: 1 });
-  assert.equal(stoppageDuration({ modalidad: 'horas', fecha: '2026-12-17', hora_desde: '08:00', hora_hasta: '12:00' }, () => 8).dias, 0.5);
-  assert.equal(stoppageDuration({ modalidad: 'horas', fecha: '2026-12-19', hora_desde: '08:00', hora_hasta: '11:00' }, () => 0).horas_jornada, 9);
-  assert.throws(() => stoppageDuration({ modalidad: 'horas', fecha: '2026-12-17', hora_desde: '12:00', hora_hasta: '08:00' }, nine), /posterior/);
-  assert.throws(() => stoppageDuration({ modalidad: 'horas', fecha: '2026-12-17', hora_desde: '', hora_hasta: '08:00' }, nine), /hora/);
-  assert.throws(() => stoppageDuration({ modalidad: 'horas', fecha: '', hora_desde: '08:00', hora_hasta: '09:00' }, nine), /fecha/);
+// Lunes a viernes 08:00 a 18:00 con colación de 13:00 a 14:00 (9 h); viernes hasta las 17:00 (8 h); sábado medio día.
+const weekly = date => { const d = new Date(`${date}T12:00:00Z`).getUTCDay(); return d === 0 ? { active: false } : d === 6 ? { active: true, start: '08:00', end: '13:00' } : { active: true, start: '08:00', end: d === 5 ? '17:00' : '18:00', breakStart: '13:00', breakEnd: '14:00' }; };
+
+test('a span inside one day counts only hours of the work schedule', () => {
+  const win = workWindowFor(weekly);
+  assert.deepEqual(stoppageDuration({ fecha: '2026-12-17', fecha_hasta: '2026-12-17', hora_desde: '08:00', hora_hasta: '12:30' }, win), { modalidad: 'horas', horas: 4.5, horas_jornada: 9, dias: 0.5, fecha: '2026-12-17', fecha_hasta: '2026-12-17', hora_desde: '08:00', hora_hasta: '12:30', jornadas: 1 });
+  // La colación y lo que queda fuera de la jornada no se cuentan.
+  assert.equal(stoppageDuration({ fecha: '2026-12-17', hora_desde: '12:00', hora_hasta: '15:00' }, win).horas, 2);
+  assert.equal(stoppageDuration({ fecha: '2026-12-17', hora_desde: '06:00', hora_hasta: '22:00' }, win).horas, 9);
+  assert.equal(stoppageDuration({ fecha: '2026-12-18', hora_desde: '08:00', hora_hasta: '12:00' }, win).dias, 0.5);
+  assert.throws(() => stoppageDuration({ fecha: '2026-12-17', hora_desde: '19:00', hora_hasta: '21:00' }, win), /fuera de la jornada/);
+  assert.throws(() => stoppageDuration({ fecha: '2026-12-20', hora_desde: '08:00', hora_hasta: '12:00' }, win), /fuera de la jornada/);
+  assert.throws(() => stoppageDuration({ fecha: '2026-12-17', hora_desde: '12:00', hora_hasta: '08:00' }, win), /posterior/);
+  assert.throws(() => stoppageDuration({ fecha: '2026-12-17', hora_desde: '', hora_hasta: '08:00' }, win), /hora/);
+  assert.throws(() => stoppageDuration({ fecha: '', hora_desde: '08:00', hora_hasta: '09:00' }, win), /fecha/);
 });
 
-test('full days count only working days of the range', () => {
-  const isWorkday = workdayChecker(['2026-12-25']);
-  assert.deepEqual(stoppageDuration({ modalidad: 'dias', fecha: '2026-12-14', fecha_hasta: '2026-12-15' }, nine, isWorkday), { horas: 18, horas_jornada: 9, dias: 2, fecha: '2026-12-14', fecha_hasta: '2026-12-15', jornadas: 2 });
-  // Jueves 24 a lunes 28: el 25 es feriado y el fin de semana no cuenta.
-  assert.equal(stoppageDuration({ modalidad: 'dias', fecha: '2026-12-24', fecha_hasta: '2026-12-28' }, nine, isWorkday).dias, 2);
-  assert.equal(stoppageDuration({ modalidad: 'dias', fecha: '2026-12-14', fecha_hasta: '2026-12-15' }, d => d === '2026-12-14' ? 9 : 8, isWorkday).horas_jornada, 8.5);
-  assert.throws(() => stoppageDuration({ modalidad: 'dias', fecha: '2026-12-26', fecha_hasta: '2026-12-27' }, nine, isWorkday), /hábiles/);
-  assert.throws(() => stoppageDuration({ modalidad: 'dias', fecha: '2026-12-15', fecha_hasta: '2026-12-14' }, nine, isWorkday), /posterior/);
+test('a span across days adds the schedule of each working day', () => {
+  const isWorkday = workdayChecker(['2026-12-25']), win = workWindowFor(weekly, isWorkday);
+  // Lunes 14 desde las 15:00 (3 h) hasta el martes 15 a las 12:00 (4 h).
+  assert.deepEqual(stoppageDuration({ fecha: '2026-12-14', hora_desde: '15:00', fecha_hasta: '2026-12-15', hora_hasta: '12:00' }, win), { modalidad: 'dias', horas: 7, horas_jornada: 9, dias: 0.78, fecha: '2026-12-14', fecha_hasta: '2026-12-15', hora_desde: '15:00', hora_hasta: '12:00', jornadas: 2 });
+  assert.deepEqual(stoppageDuration({ fecha: '2026-12-14', hora_desde: '08:00', fecha_hasta: '2026-12-15', hora_hasta: '18:00' }, win), { modalidad: 'dias', horas: 18, horas_jornada: 9, dias: 2, fecha: '2026-12-14', fecha_hasta: '2026-12-15', hora_desde: '08:00', hora_hasta: '18:00', jornadas: 2 });
+  // Jueves 24 a lunes 28: el 25 es feriado, el sábado 26 la obra trabaja medio día y el domingo no.
+  const holidays = stoppageDuration({ fecha: '2026-12-24', hora_desde: '08:00', fecha_hasta: '2026-12-28', hora_hasta: '18:00' }, win);
+  assert.deepEqual([holidays.horas, holidays.dias, holidays.jornadas], [23, 3, 3]);
+  // Jornadas distintas: jueves 9 h y viernes 8 h son dos días, 17 h.
+  const mixed = stoppageDuration({ fecha: '2026-12-17', hora_desde: '08:00', fecha_hasta: '2026-12-18', hora_hasta: '18:00' }, win);
+  assert.deepEqual([mixed.horas, mixed.dias, mixed.horas_jornada], [17, 2, 8.5]);
+  assert.throws(() => stoppageDuration({ fecha: '2026-12-15', hora_desde: '08:00', fecha_hasta: '2026-12-14', hora_hasta: '18:00' }, win), /posterior/);
+});
+
+test('without a weekly schedule the ordinary workday applies on business days', () => {
+  const win = workWindowFor(() => null, workdayChecker(['2026-12-25']), 8);
+  assert.equal(workWindowLabel(win('2026-12-17')), '08:00 a 17:00, colación 13:00 a 14:00');
+  assert.equal(win('2026-12-25'), null); assert.equal(win('2026-12-26'), null);
+  assert.equal(workWindowLabel(defaultWorkWindow(4)), '08:00 a 12:00');
+  assert.equal(stoppageDuration({ fecha: '2026-12-24', hora_desde: '08:00', fecha_hasta: '2026-12-28', hora_hasta: '18:00' }, win).horas, 16);
+  const obra = obraWorkWindow({ jornada_ordinaria_horas: 9, jornada_semanal: { 1: { active: true, start: '07:30', end: '17:30', breakStart: '12:30', breakEnd: '13:30' } } });
+  assert.equal(workWindowLabel(obra('2026-12-14')), '07:30 a 17:30, colación 12:30 a 13:30');
+  assert.equal(workWindowLabel(obraWorkWindow({})('2026-12-14')), '08:00 a 18:00, colación 13:00 a 14:00');
+});
+
+test('saved rows report which part of each day was stopped', () => {
+  const win = workWindowFor(weekly);
+  assert.deepEqual(stoppageDayFractions({ modalidad: 'dias', fecha: '2026-12-14', fecha_hasta: '2026-12-15' }, win).map(d => [d.date, d.fraction]), [['2026-12-14', 1], ['2026-12-15', 1]]);
+  assert.deepEqual(stoppageDayFractions({ modalidad: 'dias', fecha: '2026-12-14', hora_desde: '13:30:00', fecha_hasta: '2026-12-16', hora_hasta: '12:30:00' }, win).map(d => [d.date, d.fraction]), [['2026-12-14', 4 / 9], ['2026-12-15', 1], ['2026-12-16', 0.5]]);
+  assert.deepEqual(stoppageDayFractions({ modalidad: 'horas', fecha: '2026-12-14', fecha_hasta: '2026-12-14' }, win), []);
+  // Solo los días detenidos por completo salen del calendario; las fracciones se acumulan.
+  const partial = { id: 1, estado: 'Aprobada', da_plazo: true, alcance: 'obra', modalidad: 'dias', fecha: '2026-12-14', hora_desde: '13:30', fecha_hasta: '2026-12-16', hora_hasta: '12:30', horas: 17.5, horas_jornada: 9 };
+  assert.deepEqual(stoppageNonWorkingDays([partial], undefined, win), ['2026-12-15']);
+  assert.deepEqual(stoppageNonWorkingDays([partial, { ...partial, id: 2, modalidad: 'horas', fecha: '2026-12-17', fecha_hasta: '2026-12-17', hora_desde: '08:00', hora_hasta: '09:00' }], undefined, win), ['2026-12-15', '2026-12-17']);
+  assert.deepEqual(stoppageIdleDays([partial], undefined, win).map(d => d.fecha), ['2026-12-15']);
+  assert.deepEqual(stoppageIdleDays([{ ...partial, modalidad: 'horas', fecha_hasta: '2026-12-14', hora_desde: '08:00', hora_hasta: '18:00' }], undefined, win).map(d => d.fecha), ['2026-12-14']);
 });
 
 test('amount is hours times hourly rate only when charged', () => {
@@ -108,4 +143,5 @@ test('labels', () => {
   assert.equal(stoppageDurationLabel(sample[1]), '4,5 h');
   assert.equal(stoppageWhen(sample[0]), '14/12/2026 al 15/12/2026 · días completos');
   assert.equal(stoppageWhen({ ...sample[1], hora_desde: '08:00:00', hora_hasta: '12:30:00' }), '17/12/2026 · 08:00 a 12:30');
+  assert.equal(stoppageWhen({ ...sample[0], hora_desde: '15:00:00', hora_hasta: '12:00:00' }), '14/12/2026 15:00 al 15/12/2026 12:00');
 });

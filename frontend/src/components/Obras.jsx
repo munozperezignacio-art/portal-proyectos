@@ -54,7 +54,7 @@ import ImportedExpenseAllocations from './ImportedExpenseAllocations';
 import { calculateEarnedValue } from '../utils/earnedValue';
 import { registrarEventoBitacora } from '../utils/bitacoraService';
 import { WorkStoppageBanner, WorkStoppageCard, WorkStoppageModal, WorkStoppageRate, WorkStoppageStats } from './WorkStoppages';
-import { effectiveFinish, formatStoppageDate, formatStoppageMoney, stoppageAmount, stoppageDurationLabel, stoppageIdleDays, stoppageNonWorkingDays, stoppageScopeLabel, stoppageTermLabel, stoppageWhen, workdayChecker } from '../utils/workStoppages';
+import { effectiveFinish, obraWorkWindow, formatStoppageDate, formatStoppageMoney, stoppageAmount, stoppageDurationLabel, stoppageIdleDays, stoppageNonWorkingDays, stoppageScopeLabel, stoppageTermLabel, stoppageWhen, workdayChecker } from '../utils/workStoppages';
 import { deleteWorkStoppage, loadWorkStoppages, resolveWorkStoppage } from '../utils/workStoppagesStore';
 import WorkCompletionStatus from './WorkCompletionStatus';
 import WorkEquipmentCompletion from './WorkEquipmentCompletion';
@@ -711,11 +711,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   }, [selectedObra?.id, selectedObra?.empresa, user.empresa]);
   useEffect(() => { loadParalizaciones(); }, [loadParalizaciones]);
   const baseWorkday = React.useMemo(() => workdayChecker(CHILEAN_HOLIDAYS), []);
-  const stoppageHolidays = React.useMemo(() => stoppageNonWorkingDays(paralizacionesObra, baseWorkday), [paralizacionesObra, baseWorkday]);
+  const stoppageWindow = React.useMemo(() => obraWorkWindow(selectedObra, baseWorkday), [selectedObra, baseWorkday]);
+  const stoppageHolidays = React.useMemo(() => stoppageNonWorkingDays(paralizacionesObra, baseWorkday, stoppageWindow), [paralizacionesObra, baseWorkday, stoppageWindow]);
   // Feriados más días completos de paralización aprobada: calendario hábil de esta obra.
   const workHolidays = React.useMemo(() => stoppageHolidays.length ? [...CHILEAN_HOLIDAYS, ...stoppageHolidays] : CHILEAN_HOLIDAYS, [stoppageHolidays]);
   const fechaTerminoVigente = React.useMemo(() => fechaTerminoEstimada ? effectiveFinish(fechaTerminoEstimada, paralizacionesObra, baseWorkday) : '', [fechaTerminoEstimada, paralizacionesObra, baseWorkday]);
-  const projectionIdleDays = React.useMemo(() => [...diasSinTrabajo, ...stoppageIdleDays(paralizacionesObra, baseWorkday)], [diasSinTrabajo, paralizacionesObra, baseWorkday]);
+  const projectionIdleDays = React.useMemo(() => [...diasSinTrabajo, ...stoppageIdleDays(paralizacionesObra, baseWorkday, stoppageWindow)], [diasSinTrabajo, paralizacionesObra, baseWorkday, stoppageWindow]);
   const canStoppageWrite = !user?._rolePreview && !permissionsLoading && ['obras.ficha.crear', 'obras.ficha.editar', 'obras.ficha.configurar', 'obras.gestion.crear', 'obras.gestion.editar', 'obras.gestion.configurar', 'obras.avances.crear', 'obras.avances.editar'].some(key => can(user, userPermissions, key));
   const canStoppageResolve = !user?._rolePreview && !permissionsLoading && ['obras.ficha.editar', 'obras.ficha.configurar', 'obras.gestion.editar', 'obras.gestion.configurar'].some(key => can(user, userPermissions, key));
   const changeStoppageState = async (row, estado) => {
