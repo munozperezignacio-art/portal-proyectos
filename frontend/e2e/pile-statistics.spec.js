@@ -179,3 +179,28 @@ test('la vista 3D se desplaza al elegir Mover y arrastrar',async({page})=>{
  await page.getByRole('button',{name:'Restablecer la vista 3D'}).click();
  await expect(canvas).toHaveAttribute('data-pan','0,0');
 });
+
+test('la leyenda también deja ver solo las conformes o las por ejecutar',async({page})=>{
+ const errors=await open(page,fixture());
+ const plan=page.getByRole('group',{name:'Plano de pilas ejecutadas y pendientes'}),legend=page.getByRole('list',{name:'Leyenda de cumplimiento'});
+ const fill=numero=>plan.getByRole('button',{name:`Pila ${numero} · Edificio A`,exact:true}).locator('circle');
+ const chosen=page.getByRole('status',{name:'Estado seleccionado'});
+ await legend.getByRole('button',{name:/Conforme/}).click();
+ await expect(chosen).toContainText('Conforme');
+ await expect(fill('9')).toHaveAttribute('fill','#10b981');
+ for(const numero of ['10','11','13','17'])await expect(fill(numero)).toHaveAttribute('fill','#f1f5f9');
+ // The "Mostrar" filter gives way to the state picked in the key.
+ await expect(page.getByRole('group',{name:'Mostrar'})).toHaveCount(0);
+ await legend.getByRole('button',{name:/Por ejecutar/}).click();
+ await expect(chosen).toContainText('Por ejecutar');
+ await expect(fill('17')).toHaveAttribute('fill','#ffffff');
+ await expect(fill('9')).toHaveAttribute('fill','#f1f5f9');
+ // The pick carries over to 3D, and leaving it brings every colour back.
+ await page.getByRole('group',{name:'Tipo de vista'}).getByRole('button',{name:'Vista 3D'}).click();
+ await expect(legend.getByRole('button',{name:/Por ejecutar/})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('group',{name:'Tipo de vista'}).getByRole('button',{name:'Plano 2D'}).click();
+ await chosen.getByRole('button',{name:'Volver a ver todas'}).click();
+ await expect(fill('9')).toHaveAttribute('fill','#10b981');
+ await expect(page.getByRole('group',{name:'Mostrar'})).toBeVisible();
+ expect(errors).toEqual([]);
+});
