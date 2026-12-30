@@ -87,8 +87,8 @@ export default function SpecialtyProgressDiagram({workId, company, parts, cutoff
     {error ? <p role="alert">{error}</p> : !state ? <p role="status">Cargando visor de pilas…</p> : !all.length ? <p>No hay pilas con coordenadas en las partidas seleccionadas.</p> : <>
       <p className="text-sm text-slate-700" role="status">Al {day2(day)}: <strong>{summary.executed}</strong> de {summary.total} pilas ejecutadas · {daily.length ? `${daily.length} ese día (${daily.map(p => p.numero).join(', ')})` : 'ninguna terminada ese día'}.</p>
       {summary.executed > 0 && (summary.sinDiametro > 0 || summary.sinLargoProyecto > 0) && <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-        {summary.sinDiametro > 0 && <p>Falta el diámetro de las pilas, así que no se puede comparar la grava colocada con el volumen geométrico. Se ingresa en Calidad global → Especialidades → Pilas de grava → Configurar → Datos de los protocolos.</p>}
-        {summary.sinLargoProyecto > 0 && <p>{summary.sinLargoProyecto === 1 ? '1 pila ejecutada no tiene' : `${summary.sinLargoProyecto} pilas ejecutadas no tienen`} largo de proyecto, así que no se puede saber si quedaron cortas. Se ingresa en Calidad global → Especialidades → Pilas de grava → Configurar: un largo para toda la obra en Datos de los protocolos, o pila a pila en Pilas y coordenadas.</p>}
+        {summary.sinDiametro > 0 && <p>Falta el diámetro de las pilas, así que no se puede comparar la grava colocada con el volumen geométrico. Se ingresa en Calidad → Pilas de grava → Configurar → Datos de los protocolos.</p>}
+        {summary.sinLargoProyecto > 0 && <p>{summary.sinLargoProyecto === 1 ? '1 pila ejecutada no tiene' : `${summary.sinLargoProyecto} pilas ejecutadas no tienen`} largo de proyecto, así que no se puede saber si quedaron cortas. Se ingresa en Calidad → Pilas de grava → Configurar: un largo para toda la obra en Datos de los protocolos, o pila a pila en Pilas y coordenadas.</p>}
       </div>}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0">{mode === '3d'
