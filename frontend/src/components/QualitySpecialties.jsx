@@ -5,23 +5,22 @@ import SpecialtyAssignmentDialog from './SpecialtyAssignmentDialog';
 import ProtocolReviewAction from './ProtocolReviewAction';
 import SpecialtyRegistrationSettings from './SpecialtyRegistrationSettings';
 import {protocolSummary} from './SpecialtyProtocols';
-import {Check,Download,Eye,Layers,Pencil,Plus,Settings} from 'lucide-react';
+import {Check,ChevronRight,Download,Eye,Layers,Pencil,Plus,Settings} from 'lucide-react';
 import {ui,Chip,FilterChips,Notice,SidePanel,SpecialtyHeader,UnderlineTabs,formatDay} from './QualityUi';
 const field=ui.field,button=ui.button,primary=ui.primary;
 const box=`${ui.card} p-5 space-y-4`;
 const reviewed=r=>r.revision_revisada===r.revision&&!!r.revisado_at;
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-// A work's Calidad only operates its specialties. Calidad global passes `configurable`: there each specialty can also
-// be set up (which ones the work has, their parts, protocol formats and the data each one needs).
+// A work's Calidad only operates its specialties. Calidad global passes `configurable`: there specialties can be added
+// and each one shows its Configurar button (parts, protocol formats and the data it needs).
 export default function QualitySpecialties({work,user,parts=[],configurable=false}){
- const [setup,setSetup]=useState(false),configure=configurable&&setup;
  const [state,setState]=useState({specialties:[],types:[],protocols:[]}),[specialty,setSpecialty]=useState('');
  const [pileSettings,setPileSettings]=useState([]),[pileState,setPileState]=useState(null),[status,setStatus]=useState('all'),[loading,setLoading]=useState(true),[configureChoice,setConfigureChoice]=useState('');
  const [part,setPart]=useState(''),[type,setType]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
  const [config,setConfig]=useState(null),[format,setFormat]=useState(null),[draft,setDraft]=useState(null);
  const [workflow,setWorkflow]=useState('protocols');
- const leave=()=>{if(!discard())return;setSpecialty('');setPart('');setType('');setDraft(null);setConfig(null);setConfigureChoice('');setFormat(null);setWorkflow('protocols');setSetup(false);setNotice('');};
- const enter=(id,config=false)=>{setSetup(config);setSpecialty(id);setPart('');setType('');setDraft(null);setConfig(null);setConfigureChoice('');setFormat(null);setWorkflow(config?'settings':'protocols');setStatus('all');setNotice('');};
+ const leave=()=>{if(!discard())return;setSpecialty('');setPart('');setType('');setDraft(null);setConfig(null);setConfigureChoice('');setFormat(null);setWorkflow('protocols');setNotice('');};
+ const enter=(id,config=false)=>{setSpecialty(id);setPart('');setType('');setDraft(null);setConfig(null);setConfigureChoice('');setFormat(null);setWorkflow(config?'settings':'protocols');setStatus('all');setNotice('');};
  const addSpecialty=()=>{setConfigureChoice(pileSettings.length?'new':'pilas_grava');setConfig(pileSettings.length?{nombre:'',part_ids:[]}:null);};
  const choose=id=>{setConfigureChoice(id);setConfig(id==='new'?{nombre:'',part_ids:[]}:state.specialties.find(s=>s.id===id)||null);};
  const closeAssignment=()=>{if(window.confirm('¿Cerrar la asignación? Los cambios que no hayas guardado se descartarán.')){setConfigureChoice('');setConfig(null);}};
@@ -53,11 +52,10 @@ export default function QualitySpecialties({work,user,parts=[],configurable=fals
  const count=fn=>state.protocols.filter(p=>p.especialidad_id===specialty).filter(fn).length;
  const stat=(n,label,tone)=><div className={`rounded-xl p-2 text-center ${tone==='warn'&&n?'bg-amber-50':'bg-slate-50'}`}><div className={`text-lg font-black ${tone==='ok'?'text-emerald-700':tone==='warn'&&n?'text-amber-700':'text-slate-900'}`}>{n}</div><div className={`${ui.label} ${tone==='warn'&&n?'!text-amber-700':''}`}>{label}</div></div>;
  const cardClass=`${ui.card} flex flex-col p-5 text-left transition hover:border-blue-300 hover:shadow-md`;
- // In Calidad global a specialty card offers both: work on its protocols, or set it up for this work.
- const actions=(id,name)=><div className="mt-auto flex flex-wrap items-center justify-end gap-2 pt-4">{configurable&&<button type="button" className={button} aria-label={`Configurar especialidad ${name}`} onClick={()=>enter(id,true)}><Settings className="h-3.5 w-3.5"/>Configurar</button>}<button type="button" className={ui.link} aria-label={`Abrir especialidad ${name}`} onClick={()=>enter(id)}>Abrir especialidad →</button></div>;
+ const actions=(id,name)=><div className="mt-auto flex justify-end pt-4"><button type="button" className={primary} aria-label={`Abrir especialidad ${name}`} onClick={()=>enter(id)}>Abrir especialidad<ChevronRight className="h-3.5 w-3.5"/></button></div>;
  return <section className="space-y-4" aria-label="Calidad por especialidad">
   {!specialty&&<>
-   <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-base font-black text-slate-900">Especialidades de la obra</h3><p className="text-xs text-slate-500">{configurable?'Abre una especialidad para trabajar sus protocolos, o configúrala para esta obra.':'Elige una especialidad para ver sus protocolos y pendientes.'}</p></div>{configurable&&state.can_configure&&<button type="button" className={primary} disabled={busy} onClick={addSpecialty}><Plus className="h-3.5 w-3.5"/>{hasAny?'Agregar especialidad':'Configurar especialidad'}</button>}</div>
+   <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-base font-black text-slate-900">Especialidades de la obra</h3><p className="text-xs text-slate-500">{configurable?'Abre una especialidad para trabajar sus protocolos o configurarla para esta obra.':'Elige una especialidad para ver sus protocolos y pendientes.'}</p></div>{configurable&&state.can_configure&&<button type="button" className={primary} disabled={busy} onClick={addSpecialty}><Plus className="h-3.5 w-3.5"/>{hasAny?'Agregar especialidad':'Configurar especialidad'}</button>}</div>
    {notice&&<Notice>{notice}</Notice>}
    {loading?<p role="status" className="text-sm text-slate-500">Cargando especialidades…</p>:!hasAny?<p className={`${ui.card} p-6 text-center text-sm text-slate-500`}>{configurable?(state.can_configure?'Esta obra no tiene especialidades configuradas. Agrega la primera con Configurar especialidad.':'Esta obra no tiene especialidades configuradas y tu rol no tiene permiso para configurarlas.'):'Esta obra no tiene especialidades configuradas. Se configuran en Calidad global → Especialidades.'}</p>:
    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -87,14 +85,14 @@ export default function QualitySpecialties({work,user,parts=[],configurable=fals
   </form>}
   {notice&&<Notice>{notice}</Notice>}
   </SpecialtyAssignmentDialog>}
-  {specialty==='pilas_grava'&&pileSettings.length>0&&<SpecialtyReports key={`pilas:${configure}`} quality allowSettings={configure} settingsView={configure} work={work} user={user} parts={pileParts} onBack={leave}/>}
+  {specialty==='pilas_grava'&&pileSettings.length>0&&<SpecialtyReports quality allowSettings={configurable} work={work} user={user} parts={pileParts} onBack={leave}/>}
   {specialty!=='pilas_grava'&&chosen&&<>
-   <SpecialtyHeader title={chosen.nombre} onBack={leave} subtitle={`${linked.length} ${linked.length===1?'partida vinculada':'partidas vinculadas'} · ${types.length} ${types.length===1?'tipo de protocolo':'tipos de protocolo'}`}>
-    {!configure&&<UnderlineTabs label="Trabajo de la especialidad" value={workflow} onChange={next=>{setFormat(null);setWorkflow(next);}} items={[['protocols','Protocolos',count(()=>true)||''],]}/>}
+   <SpecialtyHeader title={chosen.nombre} onBack={leave} subtitle={`${linked.length} ${linked.length===1?'partida vinculada':'partidas vinculadas'} · ${types.length} ${types.length===1?'tipo de protocolo':'tipos de protocolo'}`}
+    actions={configurable&&state.can_configure&&<button type="button" aria-label="Configurar" aria-pressed={workflow==='settings'} className={workflow==='settings'?primary:button} disabled={!!draft} onClick={()=>{setFormat(null);setWorkflow(workflow==='settings'?'protocols':'settings');}}><Settings className="h-3.5 w-3.5"/>Configurar</button>}>
+    {<UnderlineTabs label="Trabajo de la especialidad" value={workflow} onChange={next=>{setFormat(null);setWorkflow(next);}} items={[['protocols','Protocolos',count(()=>true)||''],]}/>}
    </SpecialtyHeader>
    {notice&&!draft&&<Notice>{notice}</Notice>}
-   {configure&&!state.can_configure&&!loading&&<p className={`${ui.card} p-5 text-sm text-slate-600`}>Tu rol no tiene permiso para configurar esta especialidad en la obra.</p>}
-   {configure&&workflow==='settings'&&state.can_configure&&<>
+   {configurable&&workflow==='settings'&&state.can_configure&&<>
     <div className={box}><div className="flex flex-wrap items-center justify-between gap-3"><h4 className={ui.title}>Partidas vinculadas</h4><button type="button" className={button} disabled={busy} onClick={()=>{setConfigureChoice(specialty);setConfig({...chosen});}}><Pencil className="h-3.5 w-3.5"/>Asignar especialidades y partidas</button></div>
      {linked.length?<div className="flex flex-wrap gap-2">{linked.map(p=><Chip key={p.id} tone="info">{p.partida} · {p.unidad}</Chip>)}</div>:<p className="text-sm text-slate-500">Esta especialidad todavía no tiene partidas vinculadas.</p>}</div>
     <div className={box}><div className="flex flex-wrap items-center justify-between gap-3"><h4 className={ui.title}>Tipos de protocolo</h4><button type="button" className={primary} disabled={busy} onClick={()=>setFormat({nombre:'',controles:''})}><Plus className="h-3.5 w-3.5"/>Agregar tipo de protocolo</button></div>
@@ -112,7 +110,7 @@ export default function QualitySpecialties({work,user,parts=[],configurable=fals
     <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end"><label className={ui.label}>Partida<select className={field} aria-label="Partida" value={part} disabled={busy} onChange={e=>setPart(e.target.value)}><option value="">Todas las partidas vinculadas</option>{linked.map(p=><option key={p.id} value={p.id}>{p.partida} · {p.unidad}</option>)}</select></label>
      <label className={ui.label}>Tipo de protocolo<select className={field} aria-label="Tipo de protocolo" value={type} disabled={busy} onChange={e=>setType(e.target.value)}><option value="">Todos los tipos</option>{types.map(t=><option key={t.id} value={t.id}>{t.nombre}</option>)}</select></label>
      {state.can_create&&<button type="button" className={`${primary} !py-3`} disabled={!part||!type||busy} onClick={start}><Plus className="h-3.5 w-3.5"/>Crear protocolo</button>}</div>
-    {!types.length?<p className="text-sm text-slate-500">Todavía no hay formatos. Se agregan en Calidad global → Especialidades → Configurar.</p>:state.can_create&&(!part||!type)&&<p className="text-xs text-slate-500">Para crear un protocolo, selecciona una partida y un tipo.</p>}
+    {!types.length?<p className="text-sm text-slate-500">Todavía no hay formatos. {configurable?'Agrega un tipo de protocolo en Configurar.':'Se agregan en Calidad global → Especialidades → Configurar.'}</p>:state.can_create&&(!part||!type)&&<p className="text-xs text-slate-500">Para crear un protocolo, selecciona una partida y un tipo.</p>}
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4"><h4 className={ui.title}>Protocolos · {chosen.nombre} ({records.length})</h4><FilterChips label="Filtrar protocolos" value={status} onChange={setStatus} items={[['all','Todos',records.length],['draft','Borradores',records.filter(r=>r.estado==='borrador'&&!reviewed(r)).length],['ready','Por aprobar',records.filter(r=>r.estado==='borrador'&&reviewed(r)).length],['approved','Aprobados',records.filter(r=>r.estado==='aprobado').length]]}/></div>
     {!filtered.length?<p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No hay protocolos para esta selección.</p>:<div className="overflow-x-auto"><table className="w-full min-w-[760px] border-collapse"><thead><tr>{['N°','Tipo','Partida','Fecha','Autor','Estado','Acciones'].map((h,i)=><th scope="col" key={h} className={`${ui.th} ${i===6?'!text-right':''}`}>{h}</th>)}</tr></thead><tbody>{filtered.map(r=><tr key={r.id}>
      <td className={`${ui.td} font-bold text-slate-900`}>#{r.correlativo}</td><td className={ui.td}>{r.snapshot.tipo}</td><td className={ui.td}>{r.snapshot.partida}</td><td className={`${ui.td} whitespace-nowrap`}>{formatDay(r.fecha)}</td><td className={ui.td}>{r.snapshot.autor}</td>

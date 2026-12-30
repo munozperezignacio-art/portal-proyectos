@@ -44,24 +44,18 @@ test('Especialidades reúne los protocolos y la configuración de cada obra',asy
  await expect(page.getByRole('heading',{name:'Especialidades',exact:true})).toBeVisible();
  await expect(page.getByLabel('Obra',{exact:true})).toHaveValue('MTV Libertad');
  await expect(page.getByRole('button',{name:'Agregar especialidad',exact:true})).toBeVisible();
- // Abrir: se trabaja en los protocolos, sin configuración a la vista.
+ // Dentro de la especialidad se trabajan los protocolos y Configurar abre su configuración, como antes en la obra.
  await page.getByRole('button',{name:'Abrir especialidad Pilas de grava'}).click();
  await expect(page.getByRole('button',{name:'Jornadas y protocolos'})).toBeVisible();
  await expect(page.getByRole('navigation',{name:'Secciones de configuración'})).toHaveCount(0);
- await page.getByRole('button',{name:'Volver a las especialidades de la obra'}).click();
- // Configurar: abre directo en la configuración, sin pestañas de trabajo.
- await page.getByRole('button',{name:'Configurar especialidad Pilas de grava'}).click();
+ await page.getByRole('button',{name:'Configurar',exact:true}).click();
  await expect(page.getByRole('navigation',{name:'Secciones de configuración'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Pilas y coordenadas'})).toBeVisible();
- await expect(page.getByRole('button',{name:'Jornadas y protocolos'})).toHaveCount(0);
- await page.getByRole('button',{name:'Volver a las especialidades de la obra'}).click();
- // Una especialidad propia: Configurar muestra partidas y formatos; Abrir, sus protocolos.
- await page.getByRole('button',{name:'Configurar especialidad Hormigón armado'}).click();
- await expect(page.getByRole('button',{name:'Agregar tipo de protocolo'})).toBeVisible();
- await expect(page.getByRole('button',{name:'Crear protocolo'})).toHaveCount(0);
  await page.getByRole('button',{name:'Volver a las especialidades de la obra'}).click();
  await page.getByRole('button',{name:'Abrir especialidad Hormigón armado'}).click();
  await expect(page.getByRole('button',{name:'Crear protocolo'})).toBeVisible();
+ await page.getByRole('button',{name:'Configurar',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Agregar tipo de protocolo'})).toBeVisible();
  // Cambiar de obra muestra las especialidades de esa obra.
  await page.getByLabel('Obra',{exact:true}).selectOption('Edificio Asturias');
  await expect(page.getByText(/no tiene especialidades configuradas\. Agrega la primera/)).toBeVisible();
@@ -74,7 +68,8 @@ test('el factor de compactación y las tolerancias se pueden definir por obra',a
  await page.getByRole('button',{name:'Especialidades',exact:true}).click();
  await expect(page.getByRole('form',{name:'Configuración general de Pilas de grava'}).getByLabel('Factor de compactación')).toHaveValue('1,3');
  await page.getByLabel('Obra',{exact:true}).selectOption('MTV Libertad');
- await page.getByRole('button',{name:'Configurar especialidad Pilas de grava'}).click();
+ await page.getByRole('button',{name:'Abrir especialidad Pilas de grava'}).click();
+ await page.getByRole('button',{name:'Configurar',exact:true}).click();
  await page.getByRole('button',{name:'Criterios de aceptación'}).click();
  const form=page.getByRole('form',{name:'Criterios de aceptación de esta obra'}),example=form.getByRole('status',{name:'Ejemplo del rango'});
  // La obra parte con los generales: 10 m³ × 1,3 = 13 m³, entre 11,7 y 14,3.
@@ -109,11 +104,12 @@ test('Calidad dentro de una obra no ofrece configurar especialidades',async({pag
  await expect(page.getByRole('button',{name:/Configurar/})).toHaveCount(0);
  expect(errors).toEqual([]);
 });
-test('sin permiso de configuración, el centro lo dice en vez de mostrar opciones',async({page})=>{
+test('sin permiso de configuración, el centro no ofrece configurar',async({page})=>{
  const errors=await open(page,'?rol=consulta');
  await page.getByRole('button',{name:'Especialidades de MTV Libertad'}).click();
  await expect(page.getByRole('button',{name:'Agregar especialidad',exact:true})).toHaveCount(0);
- await page.getByRole('button',{name:'Configurar especialidad Pilas de grava'}).click();
- await expect(page.getByText('Tu rol no tiene permiso para configurar esta especialidad en la obra.')).toBeVisible();
+ await page.getByRole('button',{name:'Abrir especialidad Hormigón armado'}).click();
+ await expect(page.getByRole('button',{name:'Crear protocolo'})).toBeVisible();
+ await expect(page.getByRole('button',{name:/Configurar/})).toHaveCount(0);
  expect(errors).toEqual([]);
 });
