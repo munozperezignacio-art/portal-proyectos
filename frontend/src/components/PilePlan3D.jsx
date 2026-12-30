@@ -2,7 +2,7 @@ import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Minus,Plus,RotateCcw} from 'lucide-react';
 import {clampPitch,depthTicks,pick3d,scene3d} from '../utils/pileViewer';
 
-// Pile field in depth: every pile hangs from the ground down to its executed length, drawn as compacted gravel.
+// Pile field in depth: every pile is a cylinder hanging from the ground down to its executed length.
 // Drag to turn it, the buttons (or the wheel, once clicked) to zoom. Drawn on a canvas so hundreds of
 // piles stay smooth while turning; the 2D plan remains the keyboard and screen-reader route to one pile.
 const HOME={yaw:-0.6,pitch:0.62,zoom:1,panX:0,panY:0};
@@ -10,42 +10,6 @@ const VIEWS=[['Isométrica',{yaw:-0.6,pitch:0.62}],['Planta',{yaw:0,pitch:Math.P
 const ghost={fill:'rgba(148,163,184,0.10)',stroke:'rgba(100,116,139,0.55)'};
 const missing={fill:'rgba(239,68,68,0.12)',stroke:'rgba(185,28,28,0.9)'};
 
-// A gravel pile is built by compacting one lift of aggregate over another, so it is a stack of bulbs
-// about as tall as the pile is wide, pinched where two lifts meet, with the stones showing.
-// Same stones on every redraw: the sequence is seeded by the pile.
-function stones(seed){let h=2166136261;for(const ch of String(seed))h=Math.imul(h^ch.charCodeAt(0),16777619);return()=>{h=Math.imul(h^(h>>>15),2246822507);h=Math.imul(h^(h>>>13),3266489909);h^=h>>>16;return (h>>>0)/4294967296;};}
-function gravelPile(ctx,item,c){
- const {X,top,rx,ry,pile}=item,bottom=item.bottom,height=bottom-top;
- const lifts=Math.min(60,Math.max(1,Math.round(pile.longitud/((pile.diametro||0.7)*0.95)))),step=height/lifts,bulbs=step>=6&&rx>=3.5,rnd=stones(pile.id);
- // Neck at the seams, belly in the middle of each lift; every bulb a little different. The belly stays
- // close to the real width so neighbouring piles keep the gap they have on site. From far away a pile is
- // too thin for any of this and is drawn as a plain slim shaft.
- const neck=bulbs?rx*0.8:rx,belly=Array.from({length:lifts},()=>bulbs?rx*(1.3+rnd()*0.16):rx);
- ctx.beginPath();ctx.moveTo(X-neck,top);
- for(let i=0;i<lifts;i++)ctx.quadraticCurveTo(X-belly[i],top+step*(i+0.5),X-neck,top+step*(i+1));
- ctx.ellipse(X,bottom,neck,Math.max(ry*0.84,0.01),0,Math.PI,0,true);
- for(let i=lifts-1;i>=0;i--)ctx.quadraticCurveTo(X+belly[i],top+step*(i+0.5),X+neck,top+step*i);
- ctx.closePath();
- const shade=ctx.createLinearGradient(X-rx*1.2,0,X+rx*1.2,0);shade.addColorStop(0,c.stroke);shade.addColorStop(0.35,c.fill);shade.addColorStop(1,c.stroke);
- ctx.fillStyle=shade;ctx.fill();
- ctx.save();ctx.clip();
- const wide=rx*1.15;
- // Each bulb is darker towards its seams, which is what makes the stack read as separate lifts.
- if(bulbs)for(let i=0;i<lifts;i++){const y=top+step*i,round=ctx.createLinearGradient(0,y,0,y+step);round.addColorStop(0,'rgba(15,23,42,0.42)');round.addColorStop(0.28,'rgba(255,255,255,0.10)');round.addColorStop(0.6,'rgba(15,23,42,0)');round.addColorStop(1,'rgba(15,23,42,0.46)');ctx.fillStyle=round;ctx.fillRect(X-wide,y,wide*2,step+ry);}
- // The stones: light and dark flecks over the status colour.
- const size=Math.max(1,Math.min(3.4,rx*0.36)),count=rx<3?0:Math.min(260,Math.round(wide*2*height/(size*size*(bulbs?3.2:6))));
- for(let i=0;i<count;i++){const x=X+(rnd()*2-1)*wide,y=top+rnd()*(height+ry),w=size*(0.55+rnd()*0.9);ctx.fillStyle=rnd()<0.55?'rgba(255,255,255,0.42)':'rgba(15,23,42,0.34)';ctx.beginPath();ctx.ellipse(x,y,w/2,w*0.38,rnd()*Math.PI,0,Math.PI*2);ctx.fill();}
- ctx.restore();ctx.lineWidth=0.8;ctx.strokeStyle=c.stroke;ctx.stroke();
- return rnd;
-}
-// Top of an executed pile: the gravel seen from above.
-function gravelTop(ctx,item,rnd){
- const {X,top,rx,ry}=item;if(rx<3||ry<1.5)return;
- ctx.save();ctx.beginPath();ctx.ellipse(X,top,rx,ry,0,0,Math.PI*2);ctx.clip();
- const size=Math.max(1,Math.min(3.2,rx*0.34)),count=Math.min(40,Math.round(rx*ry*3.14/(size*size*2.5)));
- for(let i=0;i<count;i++){const a=rnd()*Math.PI*2,d=Math.sqrt(rnd()),w=size*(0.6+rnd()*0.9);ctx.fillStyle=rnd()<0.5?'rgba(255,255,255,0.4)':'rgba(15,23,42,0.28)';ctx.beginPath();ctx.ellipse(X+Math.cos(a)*d*rx,top+Math.sin(a)*d*ry,w/2,Math.max(0.4,w*0.36*ry/rx),0,0,Math.PI*2);ctx.fill();}
- ctx.restore();
-}
 function cylinder(ctx,x,top,bottom,rx,ry,fill,stroke,dash){
  ctx.beginPath();ctx.moveTo(x-rx,top);ctx.lineTo(x-rx,bottom);ctx.ellipse(x,bottom,rx,Math.max(ry,0.01),0,Math.PI,0,true);ctx.lineTo(x+rx,top);ctx.closePath();
  ctx.fillStyle=fill;ctx.fill();ctx.setLineDash(dash||[]);ctx.strokeStyle=stroke;ctx.stroke();ctx.setLineDash([]);
@@ -68,7 +32,7 @@ function draw(canvas,scene,{colourOf,selectedId,width,height,vscale}){
  }
  ctx.lineWidth=0.8;
  for(const item of scene.items){
-  const {pile:p,X,top,rx,ry}=item,c=colourOf(p);let grain=null;
+  const {pile:p,X,top,rx,ry}=item,c=colourOf(p);
   // Piles set aside by the viewer are drawn faint, so the ones behind them show through.
   ctx.globalAlpha=c.faded?0.3:1;
   if(!p.executed){
@@ -77,11 +41,9 @@ function draw(canvas,scene,{colourOf,selectedId,width,height,vscale}){
    const bottom=item.bottom??top;
    // The length still missing to reach the project length hangs below the executed pile.
    if(item.design!=null&&p.faltante>0)cylinder(ctx,X,bottom,item.design,rx,ry,missing.fill,missing.stroke,[3,2]);
-   if(item.bottom!=null){if(c.faded)cylinder(ctx,X,top,bottom,rx,ry,c.fill,c.stroke);else grain=gravelPile(ctx,item,c);}
+   if(item.bottom!=null){let fill=c.fill;if(!c.faded){fill=ctx.createLinearGradient(X-rx,0,X+rx,0);fill.addColorStop(0,c.fill);fill.addColorStop(1,c.stroke);}cylinder(ctx,X,top,bottom,rx,ry,fill,c.stroke);}
   }
-  ctx.beginPath();ctx.ellipse(X,top,rx,Math.max(ry,0.01),0,0,Math.PI*2);ctx.fillStyle=c.fill;ctx.fill();
-  if(grain)gravelTop(ctx,item,grain);
-  ctx.beginPath();ctx.ellipse(X,top,rx,Math.max(ry,0.01),0,0,Math.PI*2);ctx.strokeStyle=c.stroke;ctx.stroke();
+  ctx.beginPath();ctx.ellipse(X,top,rx,Math.max(ry,0.01),0,0,Math.PI*2);ctx.fillStyle=c.fill;ctx.fill();ctx.strokeStyle=c.stroke;ctx.stroke();
  }
  ctx.globalAlpha=1;
  const chosen=scene.items.find(i=>i.pile.id===selectedId);

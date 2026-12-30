@@ -5,7 +5,7 @@ import PilePlan3D from './PilePlan3D';
 import {SCALE_KINDS, VIEWER_KINDS, VIEWER_ORDER, depthColor, depthRange, gravelCriteria, isFlagged, pileStates, scaleColor, scaleInfo, scaleValue, viewerSettings, viewerSummary} from '../utils/pileViewer';
 import {loadSpecialtyDefaults} from '../utils/specialtyDefaults';
 
-// Progress viewer of the pile specialty (Estadísticas → Avance): the plan by coordinates in 2D, or the same
+// Progress viewer of the pile specialty (Obras → Avance → Visor de pilas): the plan by coordinates in 2D, or the same
 // field in 3D with each pile hanging down to its executed length. Colours flag the piles whose gravel fell
 // outside the range the company accepts (geometric volume × compaction factor ± tolerance) and the ones
 // shorter than the project length.
@@ -17,7 +17,8 @@ const caption = 'text-[10px] font-extrabold uppercase tracking-wider text-slate-
 const FADED = {fill: '#f1f5f9', stroke: '#cbd5e1', text: '#94a3b8', faded: true};
 const Dot = ({colour}) => <span aria-hidden="true" className="inline-block h-3 w-3 shrink-0 rounded-full border" style={{background: colour.fill, borderColor: colour.stroke}}/>;
 
-export default function SpecialtyProgressDiagram({workId, company, parts, cutoff}) {
+const today = () => new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
+export default function SpecialtyProgressDiagram({workId, company, parts, cutoff = today()}) {
   const [state, setState] = useState(null);
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState(null);
