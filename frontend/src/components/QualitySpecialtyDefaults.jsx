@@ -36,7 +36,7 @@ const SPECIALTIES=[GravelPiles];
 
 export default function QualitySpecialtyDefaults({empresa}){
  return <section aria-label="Configuración de especialidades" className="space-y-4">
-  <div><h3 className="text-base font-black text-slate-900">Configuración de especialidades</h3><p className="text-xs text-slate-500">Criterios generales de cada especialidad. Valen para todas las obras de {empresa||'la empresa'}; los datos propios de una obra, como el diámetro o el largo de proyecto, se configuran dentro de esa obra.</p></div>
+  <div><h3 className="text-base font-black text-slate-900">Criterios generales por especialidad</h3><p className="text-xs text-slate-500">Criterios generales de cada especialidad. Valen para todas las obras de {empresa||'la empresa'}; los datos propios de una obra, como el diámetro o el largo de proyecto, se cargan en Configuración por obra.</p></div>
   {SPECIALTIES.map((Card,i)=><Card key={i} empresa={empresa}/>)}
  </section>;
 }
