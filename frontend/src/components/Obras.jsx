@@ -1934,7 +1934,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     setLaborCostError('Cargando costos de personal');
     setLiquidacionesList([]);
     setMachineryCharges([]);
-    setMachineryChargeError('');
+    // Mientras los cargos de maquinaria cargan, el costo no se proyecta con una parte faltante.
+    setMachineryChargeError(obraNombre?'Cargando cargos de maquinaria':'');
     setCostosList([]);
     if (!obraNombre) return;
     const isMatchObra = (itemObra, targetObra) => {
@@ -2063,8 +2064,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           const supaAcc = (allAcc || []).filter(a => isMatchObra(a.obra_nombre, obraNombre));
           setAccidentesPrevencionList(supaAcc);
         } catch (error) { console.warn('No fue posible cargar accidentes:', error); }
-      } catch {}
+      } catch (costLoadError) {
+        // Un fallo aquí no debe quedar como "Cargando…" para siempre: se muestra la causa real.
+        setLaborCostError(current=>current==='Cargando costos de personal'?`No se pudieron cargar los costos de la obra (${costLoadError?.message||'error desconocido'})`:current);
+      }
     } catch (e) {
+      setLaborCostError(current=>current==='Cargando costos de personal'?`No se pudo cargar el personal de la obra (${e?.message||'error desconocido'})`:current);
       console.warn('Aviso personal:', e);
       setErrorMsg(`No fue posible cargar el personal y sus centros asignados: ${e.message}`);
     }
