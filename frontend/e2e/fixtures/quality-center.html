@@ -1,0 +1,29 @@
+<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><main id="fixture"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';
+import '../../src/index.css';
+import CalidadCentro from '../../src/components/CalidadCentro.jsx';
+import CalidadObras from '../../src/components/CalidadObras.jsx';
+import {supabase} from '../../src/supabaseClient.js';
+// ?vista=obra shows Calidad as it appears inside a work; ?rol=consulta is a user without configuration permissions.
+const query=new URLSearchParams(location.search),admin=query.get('rol')!=='consulta';
+const obras=[{id:1,nombre:'MTV Libertad',empresa:'A',cliente:'Inmobiliaria Norte'},{id:2,nombre:'Edificio Asturias',empresa:'A',cliente:'Constructora Sur'},{id:3,nombre:'Bodega Quilicura',empresa:'A',cliente:''},{id:4,nombre:'Galpón Maipú',empresa:'A',cliente:'',estado:'Terminada'}];
+const tables={obras,
+ calidad_pac:[{id:1,obra_nombre:'MTV Libertad',estado:'Activo',partida:'Pilas de grava',procedimiento:'PTS-01',criterios:'Según EETT'},{id:2,obra_nombre:'Edificio Asturias',estado:'Activo',partida:'Losa',procedimiento:'PTS-02',criterios:'Según EETT'}],
+ calidad_rdi:[{id:1,obra_nombre:'MTV Libertad',estado:'Enviada',codigo:'RDI-2026-001',partida:'Pilas de grava',sector:'Eje A',solicitado_por:'Ana'},{id:2,obra_nombre:'MTV Libertad',estado:'Aprobada',codigo:'RDI-2026-002',partida:'Pilas de grava',sector:'Eje B',solicitado_por:'Ana'}],
+ calidad_no_conformidades:[{id:1,obra_nombre:'Edificio Asturias',estado:'Abierta',fecha_compromiso:'2020-01-01',codigo:'NC-2026-001',partida:'Losa',clasificacion:'Mayor',responsable:'Luis',descripcion:'Nidos'},{id:2,obra_nombre:'MTV Libertad',estado:'Abierta',fecha_compromiso:'2099-01-01',codigo:'NC-2026-002',partida:'Pilas de grava',clasificacion:'Menor',responsable:'Ana',descripcion:'Pila corta'},{id:4,obra_nombre:'Galpón Maipú',estado:'Abierta',fecha_compromiso:'2020-01-01',codigo:'NC-2025-001',partida:'Radier',clasificacion:'Menor',responsable:'Ana',descripcion:'Antigua'},{id:3,obra_nombre:'MTV Libertad',estado:'Cerrada',fecha_compromiso:'2020-01-01',codigo:'NC-2026-003',partida:'Pilas de grava',clasificacion:'Menor',responsable:'Ana',descripcion:'Cerrada'}],
+ partidas_obra:[{id:1,obra_id:1,obra_nombre:'MTV Libertad',partida:'Pilas de grava Ø0,66 m',unidad:'UND'},{id:2,obra_id:1,obra_nombre:'MTV Libertad',partida:'Hormigón losa',unidad:'m³'},{id:3,obra_id:2,obra_nombre:'Edificio Asturias',partida:'Losa',unidad:'m³'}],
+ calidad_especialidades_config:[{empresa:'A',especialidad:'pilas_grava',datos:{factor_compactacion:1.3,tolerancia_inferior:10,tolerancia_superior:10}}]};
+supabase.from=table=>{const filters={};const rows=()=>(tables[table]||[]).filter(r=>Object.entries(filters).every(([k,v])=>r[k]===undefined||r[k]===v));
+ const q={select:()=>q,eq:(k,v)=>{filters[k]=v;return q;},order:()=>q,in:()=>q,limit:()=>q,maybeSingle:async()=>({data:rows()[0]||null,error:null}),then:(ok,fail)=>Promise.resolve({data:rows(),error:null}).then(ok,fail)};return q;};
+const elements=Array.from({length:24},(_,i)=>({id:`p${i+1}`,partida_id:1,numero:String(i+1),etapa:'General',norte:5921000+Math.floor(i/8)*3,este:668100+(i%8)*3,frente:i<12?'Edificio A':'Edificio B',sesion_id:null,topografia:{},revision_topografia:0}));
+let fixed={diametro:'0,66',insumos:[{nombre:'Grava',unidad:'M3'}]};
+supabase.rpc=async(name,payload)=>{window.__rpc=[...(window.__rpc||[]),{name,work:payload.p_work,action:payload.p_action,data:payload.p_data}];
+ if(name==='specialty_api'&&payload.p_action==='protocol_defaults'){fixed=payload.p_data.datos_fijos;return {error:null,data:{}};}
+ const mtv=payload.p_work===1;
+ if(name==='quality_specialties_api')return {error:null,data:{specialties:mtv?[{id:'s1',nombre:'Hormigón armado',part_ids:[2]}]:[],types:mtv?[{id:'t1',especialidad_id:'s1',nombre:'Recepción de hormigón',controles:['Dimensiones','Terminación'],revision:1}]:[],protocols:[],can_configure:admin,can_create:true,can_edit:true,can_review:true,can_approve:true,can_download:true}};
+ if(name==='specialty_api')return {error:null,data:{actor:'u1',settings:mtv?[{partida_id:1,activa_desde:'2026-11-01',revision:1,datos_fijos:fixed}]:[],elements:mtv?elements:[],sessions:[],protocols:[],users:[],reports:[],crews:[],can_configure:admin,can_import:admin,can_create_piles:admin,can_edit_piles:admin,protocol_edit:admin,protocol_create:true,can_quality:admin,can_execute:true,can_topography:true}};
+ return {error:null,data:{types:[],forms:[]}};};
+const user={id:1,empresa:'A',rol:'Jefe de calidad',_rolePreview:true,permisos:Object.fromEntries(['ver','crear','editar','enviar','revisar','aprobar'].map(a=>[`obras.calidad.${a}`,true]))};
+const view=query.get('vista')==='obra'?React.createElement(CalidadObras,{user,embedded:true,obraInicial:'MTV Libertad',obraPerfil:obras[0]}):React.createElement(CalidadCentro,{user,onBack:()=>{document.title='volver';}});
+createRoot(document.getElementById('fixture')).render(React.createElement('div',{className:'min-h-screen bg-slate-50 p-4'},view));
+</script></body></html>

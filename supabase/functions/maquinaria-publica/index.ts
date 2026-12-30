@@ -49,9 +49,13 @@ Deno.serve(async (req: Request) => {
       if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha))return reply({error:'Fecha inválida'},400,origin);
       const assignments=await db.rpc('equipo_obras_fecha',{p_equipo:equipment.id,p_fecha:fecha});
       if(assignments.error)return reply({error:'No se pudieron comprobar las obras asignadas.'},503,origin);
+      // The opening reading depends on the report date: a day registered before an existing later
+      // report starts where the previous day ended, not at the equipment's latest reading.
+      const reading=await db.rpc('equipo_lectura_fecha',{p_equipo:equipment.id,p_fecha:fecha});
+      if(reading.error)return reply({error:'No se pudo consultar la lectura del equipo.'},503,origin);
       await db.from('formulario_publico_intentos').update({exitoso:true}).eq('id',attempt.data.id);
-      return reply({ obras:assignments.data||[], equipo: { tipo:equipment.tipo,patente:equipment.patente,marca:equipment.marca,empresa:equipment.empresa,obra_nombre:equipment.obra_nombre,
-      horometro_inicial:equipment.horometro_inicial??0,unidad:equipmentConfig.data?.unidad||'h',codigo:config.data?.codigo||'MAQ-01',revision:config.data?.revision||'01' } },200,origin);
+      return reply({ obras:assignments.data||[], lectura:reading.data||null, equipo: { tipo:equipment.tipo,patente:equipment.patente,marca:equipment.marca,empresa:equipment.empresa,obra_nombre:equipment.obra_nombre,
+      horometro_inicial:reading.data?.inicial??equipment.horometro_inicial??0,lectura_maxima:reading.data?.maxima??null,lectura_fecha_siguiente:reading.data?.fecha_siguiente??null,unidad:equipmentConfig.data?.unidad||'h',codigo:config.data?.codigo||'MAQ-01',revision:config.data?.revision||'01' } },200,origin);
     }
     const rut=normalizeRut(body.rut);
     if(!rut)return reply({error:'Ingresa un RUT válido para continuar.'},400,origin);

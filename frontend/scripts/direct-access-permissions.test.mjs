@@ -7,8 +7,8 @@ import { PERMISSIONS_CATALOG, can, mergePermissions } from '../src/utils/permiss
 // La base debe decidir igual que la aplicación: private.obraxis_tiene_permiso
 // es la versión SQL de can() y la usan las reglas de acceso de cada tabla.
 const migration = new URL('../../supabase/migrations/20261220000527_cerrar_acceso_directo_reglas.sql', import.meta.url);
-const SPECIAL = 'maquinaria.reportes.eliminar'; // tiene su propia regla en la base
-const KEYS = PERMISSIONS_CATALOG.flatMap(module => module.menus.flatMap(menu => menu.actions.map(action => `${module.id}.${menu.id}.${action}`))).filter(key => key !== SPECIAL);
+const SPECIAL = ['maquinaria.reportes.eliminar', 'maquinaria.reportes.corregir']; // tienen su propia regla en la base
+const KEYS = PERMISSIONS_CATALOG.flatMap(module => module.menus.flatMap(menu => menu.actions.map(action => `${module.id}.${menu.id}.${action}`))).filter(key => !SPECIAL.includes(key));
 const ALL_MODULES = PERMISSIONS_CATALOG.map(module => module.id).join(',');
 
 async function database() {

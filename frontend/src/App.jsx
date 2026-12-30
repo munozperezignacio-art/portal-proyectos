@@ -43,7 +43,7 @@ const Maquinaria = lazyWithRetry(() => import('./components/Maquinaria'), 'maqui
 const ConfigCorreos = lazyWithRetry(() => import('./components/ConfigCorreos'), 'config-correos');
 const PresupuestosPlanif = lazyWithRetry(() => import('./components/PresupuestosPlanif'), 'presupuestos');
 const Prevencion = lazyWithRetry(() => import('./components/Prevencion'), 'prevencion');
-const CalidadObras = lazyWithRetry(() => import('./components/CalidadObras'), 'calidad');
+const CalidadCentro = lazyWithRetry(() => import('./components/CalidadCentro'), 'calidad');
 const Facturacion = lazyWithRetry(() => import('./components/FacturacionV2'), 'facturacion');
 const BodegaEmpresa = lazyWithRetry(() => import('./components/BodegaEmpresa'), 'bodega');
 const RendicionGastos = lazyWithRetry(() => import('./components/RendicionGastos'), 'gastos');
@@ -564,7 +564,7 @@ function App() {
       id: 'calidad',
       tone: 'indigo',
       title: 'Calidad Global',
-      description: 'Vista corporativa de PAC, RDI y no conformidades entre todas las obras.',
+      description: 'Centro de calidad: estado de todas las obras, especialidades y su configuración.',
       icon: <Award className="w-5 h-5" />,
       sidebarIcon: <Award className="w-4 h-4" />,
       action: () => { setSelectedObraName(null); setCurrentModule('calidad'); }
@@ -1002,7 +1002,7 @@ function App() {
               }} 
             />
           ) : currentModule === 'calidad' ? (
-            <CalidadObras user={activeUserContext} onBack={() => {
+            <CalidadCentro user={activeUserContext} onBack={() => {
               setSelectedObraName(null);
               setCurrentModule('dashboard');
             }} />
