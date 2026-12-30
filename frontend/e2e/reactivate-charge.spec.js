@@ -50,12 +50,33 @@ test('dar de baja un equipo desde un diálogo',async({page})=>{
  await expect(page.getByRole('status')).toContainText('Asignación cerrada en esta obra');
  expect(await page.evaluate(()=>window.rpcCalls.filter(c=>c.name==='baja_equipo_obra'))).toMatchObject([{name:'baja_equipo_obra',args:{p_empresa:'EMINSG',p_obra:98,p_periodo:1}}]);
 });
-test('un equipo compartido pendiente se confirma en la obra desde el aviso',async({page})=>{
+test('los equipos compartidos pendientes se resuelven desde un botón, agrupados por equipo',async({page})=>{
  await page.goto('/e2e/fixtures/reactivate-charge.html?compartido');
- await expect(page.getByText('Equipos compartidos · pendientes de elegir obra (1)')).toBeVisible();
- await page.getByRole('button',{name:'Confirmar en esta obra',exact:true}).click();
- await page.getByLabel('Motivo / respaldo').fill('Trabajó en esta obra');
- await page.getByRole('button',{name:'Guardar decisión',exact:true}).click();
+ await expect(page.getByText('Confirmar en esta obra')).toHaveCount(0);
+ await page.getByRole('button',{name:'Equipos compartidos por resolver 4',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Equipos compartidos por resolver'});
+ await expect(dialog).toContainText('4 días de 2 equipos');
+ const list=dialog.getByRole('list',{name:'Equipos compartidos'});
+ await expect(list.getByText('Excavadora EXC-65',{exact:true})).toHaveCount(1);
+ await expect(list).toContainText('3 días');
+ await expect(list).toContainText('$360.000');
+ // Varios días del mismo equipo se confirman juntos, cada uno con su monto.
+ await list.getByRole('button',{name:'Confirmar en esta obra 3 días Excavadora EXC-65',exact:true}).click();
+ await dialog.getByLabel('Motivo / respaldo').fill('Trabajó en esta obra');
+ await dialog.getByRole('button',{name:'Guardar decisión',exact:true}).click();
+ await expect(dialog.getByRole('status')).toContainText('Se confirmaron 3 días en esta obra.');
+ const bulk=await page.evaluate(()=>window.saves.at(-1));
+ expect(bulk).toHaveLength(3);
+ expect(bulk[0]).toMatchObject({equipo_id:65,obra_id:98,tipo:'confirmar',monto:120000,motivo:'Trabajó en esta obra'});
+ expect(bulk.map(d=>d.fecha).sort()).toEqual(['2026-11-18','2026-11-19','2026-11-20']);
+ await expect(list.getByText('Excavadora EXC-65',{exact:true})).toHaveCount(0);
+ // Un solo día permite ajustar el monto.
+ await list.getByRole('button',{name:'Confirmar en esta obra 1 día Broca BRG-03',exact:true}).click();
+ await dialog.getByLabel('Monto confirmado').fill('30000');
+ await dialog.getByLabel('Motivo / respaldo').fill('Monto acordado');
+ await dialog.getByRole('button',{name:'Guardar decisión',exact:true}).click();
+ expect(await page.evaluate(()=>window.saves.at(-1))).toMatchObject({equipo_id:70,fecha:'2026-11-20',tipo:'confirmar',monto:30000});
+ await expect(dialog).toHaveCount(0);
+ await expect(page.getByRole('button',{name:/^Equipos compartidos por resolver/})).toHaveCount(0);
  await expect(page.getByRole('status')).toContainText('Decisión guardada');
- expect(await page.evaluate(()=>window.saves.at(-1))).toMatchObject({equipo_id:65,obra_id:98,fecha:'2026-11-20',tipo:'confirmar',monto:120000});
 });
