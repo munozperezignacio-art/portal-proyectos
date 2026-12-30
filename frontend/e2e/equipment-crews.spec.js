@@ -1,7 +1,6 @@
 import {test,expect} from '@playwright/test';
 test('several machines are assigned to a crew and their daily charge follows that crew reports',async({page})=>{
  await page.goto('/e2e/fixtures/equipment-crews.html');
- await page.locator('summary').filter({hasText:'Control de costos de maquinaria'}).click();
  const summary=page.getByRole('group',{name:'Resumen del rango'});
  await expect(summary).toContainText('0% repartido a partidas');
  await expect(page.getByRole('button',{name:'Sin cuadrilla asignada · 4 · $300.000',exact:true})).toBeVisible();
@@ -32,8 +31,8 @@ test('several machines are assigned to a crew and their daily charge follows tha
  await expect(page.getByRole('button',{name:'Su cuadrilla no reportó avance ese día · 1 · $100.000',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Sin cuadrilla asignada · 1 · $40.000',exact:true})).toBeVisible();
  // Cada motivo tiene su color, el mismo en su tarjeta y en los días de la franja.
- await expect(page.locator('[data-cause-color="sin cuadrilla asignada"]')).toHaveClass(/bg-rose-500/);
- await expect(page.locator('[data-cause="sin cuadrilla asignada"]').first()).toHaveClass(/bg-rose-500/);
+ await expect(page.locator('[data-cause-color="sin cuadrilla asignada"]')).toHaveClass(/bg-purple-600/);
+ await expect(page.locator('[data-cause="sin cuadrilla asignada"]').first()).toHaveClass(/bg-purple-600/);
  await expect(page.locator('[data-cause-color="su cuadrilla no reportó avance ese día"]')).toHaveClass(/bg-amber-400/);
  await expect(page.locator('[data-cause="su cuadrilla no reportó avance ese día"]').first()).toHaveClass(/bg-amber-400/);
  await page.getByRole('tab',{name:'Por partida'}).click();
