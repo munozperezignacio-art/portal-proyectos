@@ -42,7 +42,7 @@ export const PERMISSIONS_CATALOG = [
     {id:'enex',label:'Combustible Enex',actions:['ver','importar','editar','enviar']},
     { id: 'inventario', label: 'Inventario de equipos', actions: ['ver', 'crear', 'editar', 'eliminar', 'revisar', 'descargar', 'configurar'] },
     { id: 'arriendos', label: 'Arriendos a terceros', actions: ['ver', 'crear', 'editar', 'descargar'] },
-    { id: 'reportes', label: 'Reportes de maquinaria', actions: ['eliminar'] },
+    { id: 'reportes', label: 'Reportes de maquinaria', actions: ['corregir', 'eliminar'] },
     { id: 'uso', label: 'Registros de uso', actions: ['ver', 'crear', 'editar', 'eliminar', 'descargar'] },
     { id: 'fallas', label: 'Fallas de equipos', actions: ['ver', 'crear', 'editar', 'eliminar', 'revisar', 'descargar'] },
     { id: 'mantenimiento', label: 'Mantenciones', actions: ['ver', 'crear', 'editar', 'eliminar', 'revisar', 'descargar', 'configurar'] },
@@ -99,10 +99,13 @@ export const isSuperUser = user => {
 };
 
 export const MACHINERY_REPORT_DELETE_PERMISSION = 'maquinaria.reportes.eliminar';
+export const MACHINERY_REPORT_CORRECT_PERMISSION = 'maquinaria.reportes.corregir';
+// Opt-in permissions: only company admins hold them by default, and an explicit value always wins.
+const ADMIN_ONLY_PERMISSIONS = new Set([MACHINERY_REPORT_DELETE_PERMISSION, MACHINERY_REPORT_CORRECT_PERMISSION]);
 const companyAdmin = user => [user?.rol, user?.rol_base].some(role => ['administrador de empresa', 'administrador empresa'].includes(String(role || '').trim().toLowerCase()));
 
 export const defaultPermission = (user, key) => {
-  if (key === MACHINERY_REPORT_DELETE_PERMISSION) return companyAdmin(user);
+  if (ADMIN_ONLY_PERMISSIONS.has(key)) return companyAdmin(user);
   if (isSuperUser(user)) return true;
   if (key === 'obras.sueldos.ver' || key.startsWith('obras.haberes.')) return /administrador.*(empresa|contrato)/i.test([user?.rol,user?.rol_base].join(' '));
   const role = String(user?.rol_base || user?.rol || '').toLowerCase();
@@ -118,7 +121,7 @@ export const defaultPermission = (user, key) => {
 };
 
 export const can = (user, permissions, key) => {
-  if (key === MACHINERY_REPORT_DELETE_PERMISSION) {
+  if (ADMIN_ONLY_PERMISSIONS.has(key)) {
     if (user?._rolePreview) return false;
     return Object.hasOwn(permissions || {}, key) ? permissions[key] === true : defaultPermission(user, key);
   }
