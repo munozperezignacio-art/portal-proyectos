@@ -1,7 +1,6 @@
 import {test,expect} from '@playwright/test';
 test('shared charge period validates dates and separates historical exceptions',async({page})=>{
  await page.goto('/e2e/fixtures/machinery-allocations.html');
- await page.locator('summary').filter({hasText:'Control de costos de maquinaria'}).click();
  await page.getByRole('button',{name:'Por día',exact:true}).click();
  await page.locator('summary').filter({hasText:'Período de cargos de la obra'}).click();
  await page.getByLabel('Inicio de cargos',{exact:true}).fill('2026-10-22');
@@ -20,7 +19,6 @@ test('shared charge period validates dates and separates historical exceptions',
 });
 test('selected equipment scrolls to approval and can be excluded without selecting parts',async({page})=>{
  await page.goto('/e2e/fixtures/machinery-allocations.html');
- await page.locator('summary').filter({hasText:'Control de costos de maquinaria'}).click();
  await page.getByRole('button',{name:'Por día',exact:true}).click();
  await page.getByLabel('Seleccionar Excavadora EX-01 2026-10-21',{exact:true}).check();
  await page.getByRole('button',{name:'Distribuir seleccionados (1)',exact:true}).click();
@@ -38,7 +36,6 @@ test('selected equipment scrolls to approval and can be excluded without selecti
 });
 test('approve equipment by day, budget weights, refresh and audited editing',async({page})=>{
  await page.goto('/e2e/fixtures/machinery-allocations.html');
- await page.locator('summary').filter({hasText:'Control de costos de maquinaria'}).click();
  await page.getByRole('button',{name:'Por día',exact:true}).click();
  await page.getByLabel('Seleccionar todos Pendiente 2026-10-21',{exact:true}).check();
  await page.getByRole('button',{name:'Distribuir seleccionados (2)',exact:true}).click();
@@ -62,7 +59,6 @@ test('approve equipment by day, budget weights, refresh and audited editing',asy
 });
 test('unauthorized roles cannot select or approve equipment',async({page})=>{
  await page.goto('/e2e/fixtures/machinery-allocations.html?readonly');
- await page.locator('summary').filter({hasText:'Control de costos de maquinaria'}).click();
  await expect(page.getByRole('button',{name:'Ver días Excavadora EX-01',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Por equipo',exact:true})).toHaveAttribute('aria-pressed','true');
  await page.getByRole('button',{name:'Por día',exact:true}).click();
@@ -73,7 +69,6 @@ test('unauthorized roles cannot select or approve equipment',async({page})=>{
 });
 test('an equipment without a rate can be left out of the work but not distributed',async({page})=>{
  await page.goto('/e2e/fixtures/machinery-allocations.html?sintarifa');
- await page.locator('summary').filter({hasText:'Control de costos de maquinaria'}).click();
  await page.getByRole('button',{name:'Por día',exact:true}).click();
  await page.getByRole('button',{name:'Repartir Camión CM-09 2026-10-21',exact:true}).click();
  const editor=page.getByRole('region',{name:'Editar distribución de maquinaria'});
@@ -87,4 +82,24 @@ test('an equipment without a rate can be left out of the work but not distribute
  await expect(page.getByText('Cargos excluidos del costo de la obra.',{exact:false})).toBeVisible();
  expect(await page.evaluate(()=>window.excluded)).toEqual(['12:2026-10-21']);
  expect(await page.evaluate(()=>window.calls[0].p_monto)).toBeNull();
+});
+test('equipment failures are flagged in red with their hours',async({page})=>{
+ await page.goto('/e2e/fixtures/machinery-allocations.html?falla');
+ const row=page.getByRole('listitem').filter({hasText:'Excavadora EX-01'}).first();
+ await expect(row).toContainText('Presentó falla · 3,5 h fuera de servicio');
+ await expect(page.locator('[data-failure-day="2026-10-21"]').first()).toHaveClass(/ring-red-600/);
+ await expect(page.getByText('Falla del equipo',{exact:true})).toHaveCount(1);
+ await page.getByRole('button',{name:'Por día',exact:true}).click();
+ await expect(page.locator('[data-failure="10:2026-10-21"]')).toHaveText('Presentó falla · 3,5 h fuera de servicio');
+ await expect(page.locator('[data-failure="11:2026-10-21"]')).toHaveCount(0);
+});
+test('cost sections are tabs instead of collapsible blocks',async({page})=>{
+ await page.goto('/e2e/fixtures/machinery-allocations.html');
+ await expect(page.locator('details summary').filter({hasText:'Control de costos'})).toHaveCount(0);
+ await expect(page.getByRole('tab',{name:'Reparto a partidas'})).toHaveAttribute('aria-selected','true');
+ await page.getByRole('tab',{name:'Cargos por día'}).click();
+ await expect(page.getByLabel('Mes de costos de maquinaria')).toBeVisible();
+ await page.getByRole('tab',{name:/^No cargados/}).click();
+ await expect(page.getByText('No hay días excluidos ni retiros en esta obra.')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Dar de baja un equipo',exact:true})).toHaveCount(0);
 });
