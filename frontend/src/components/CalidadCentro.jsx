@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Award, Building2, ChevronRight, ClipboardCheck, FileCheck2, Layers, RefreshCw, Settings, SlidersHorizontal } from 'lucide-react';
+import { AlertTriangle, Archive, Award, Building2, ChevronRight, ClipboardCheck, FileCheck2, Layers, RefreshCw } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import ModuleHeader from './ModuleHeader';
 import CalidadObras from './CalidadObras';
@@ -9,13 +9,14 @@ import useUserPermissions from '../utils/useUserPermissions';
 import { can } from '../utils/permissionsCatalog';
 
 // Calidad global: el centro de calidad de la empresa. Reúne el estado de todas las obras, la operación
-// de cada una y toda la configuración: criterios generales por especialidad y configuración obra por obra.
+// de cada una y, en Especialidades, todo lo de las especialidades: protocolos, configuración y criterios.
 // Dentro de una obra, Calidad solo opera; no configura.
 const SECTIONS = {
-  obras: { title: 'Calidad por obra', Icon: Building2, text: 'PAC, solicitudes RDI, recepciones, no conformidades y protocolos de la obra que elijas.' },
-  especialidades: { title: 'Especialidades', Icon: Layers, text: 'Criterios generales de cada especialidad. Se definen una vez y rigen para todas las obras.' },
-  configurar: { title: 'Configuración por obra', Icon: Settings, text: 'Qué especialidades tiene cada obra, sus partidas, coordenadas, insumos y formatos de protocolo.' },
+  obras: { title: 'Calidad por obra', Icon: Building2, tag: 'PAC · RDI · NC', text: 'PAC, solicitudes RDI, entrega y recepción de partidas y no conformidades de la obra que elijas.' },
+  especialidades: { title: 'Especialidades', Icon: Layers, tag: 'Protocolos y configuración', text: 'Todo lo de las especialidades en un lugar: protocolos de cada obra, su configuración y los criterios de aceptación, generales o por obra.' },
 };
+// Una obra terminada o archivada sale de la vista principal; queda a un clic en "Obras terminadas".
+export const isClosedWork = obra => ['terminada', 'archivada'].includes(String(obra?.estado || '').trim().toLowerCase());
 const today = () => new Date().toISOString().slice(0, 10);
 const open = estado => !['Cerrada', 'Verificada'].includes(estado);
 
@@ -36,6 +37,7 @@ export default function CalidadCentro({ user, onBack }) {
   const [workName, setWorkName] = useState('');
   const [data, setData] = useState({ obras: [], pacs: [], rdis: [], ncs: [] });
   const [parts, setParts] = useState(null);
+  const [showClosed, setShowClosed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
 
@@ -44,7 +46,7 @@ export default function CalidadCentro({ user, onBack }) {
     try {
       const list = (table, columns) => supabase.from(table).select(columns).eq('empresa', empresa);
       const results = await Promise.all([
-        list('obras', 'id, nombre, empresa, cliente, cliente_email, cliente_telefono, admin_contrato').order('nombre'),
+        list('obras', 'id, nombre, empresa, estado, cliente, cliente_email, cliente_telefono, admin_contrato').order('nombre'),
         list('calidad_pac', 'obra_nombre, estado'), list('calidad_rdi', 'obra_nombre, estado'),
         list('calidad_no_conformidades', 'obra_nombre, estado, fecha_compromiso'),
       ]);
@@ -57,13 +59,16 @@ export default function CalidadCentro({ user, onBack }) {
   }, [empresa]);
   useEffect(() => { if (canView) load(); }, [load, canView]);
 
-  const rows = useMemo(() => qualityByWork(data.obras, data.pacs, data.rdis, data.ncs), [data]);
-  const totals = useMemo(() => rows.reduce((t, r) => ({ pac: t.pac + r.pac, rdi: t.rdi + r.rdi, nc: t.nc + r.nc, vencidas: t.vencidas + r.vencidas }), { pac: 0, rdi: 0, nc: 0, vencidas: 0 }), [rows]);
+  const all = useMemo(() => qualityByWork(data.obras, data.pacs, data.rdis, data.ncs), [data]);
+  const closedCount = all.filter(r => isClosedWork(r.obra)).length;
+  const rows = all.filter(r => isClosedWork(r.obra) === showClosed);
+  const active = useMemo(() => all.filter(r => !isClosedWork(r.obra)), [all]);
+  const totals = useMemo(() => active.reduce((t, r) => ({ pac: t.pac + r.pac, rdi: t.rdi + r.rdi, nc: t.nc + r.nc, vencidas: t.vencidas + r.vencidas }), { pac: 0, rdi: 0, nc: 0, vencidas: 0 }), [active]);
   const work = data.obras.find(o => o.nombre === workName) || null;
 
-  // Configurar necesita las partidas de la obra elegida para vincularlas a cada especialidad.
+  // Especialidades necesita las partidas de la obra elegida: se vinculan a cada especialidad y filtran sus protocolos.
   useEffect(() => {
-    if (section !== 'configurar' || !work) return;
+    if (section !== 'especialidades' || !work) return;
     let active = true; setParts(null);
     supabase.from('partidas_obra').select('id, partida, unidad, es_titulo').eq('empresa', empresa).eq('obra_id', work.id).order('id')
       .then(({ data: list, error }) => { if (!active) return; if (error) { setMessage('No fue posible cargar las partidas: ' + error.message); setParts([]); } else setParts((list || []).filter(p => !(p.unidad === 'TITULO' || p.unidad === 'GRUPO' || p.es_titulo))); });
@@ -77,7 +82,7 @@ export default function CalidadCentro({ user, onBack }) {
   if (!canView) return <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center text-sm font-bold text-amber-900">Tu perfil no tiene permiso para ver Calidad.</div>;
 
   const current = SECTIONS[section];
-  const picker = <WorkPicker obras={data.obras} value={workName} onChange={setWorkName} label={section === 'configurar' ? 'Obra a configurar' : 'Obra'} />;
+  const picker = <WorkPicker obras={data.obras} value={workName} onChange={setWorkName} label="Obra" empty={section === 'especialidades' ? 'Toda la empresa · criterios generales' : 'Selecciona una obra'} />;
   return <div className="space-y-5">
     <ModuleHeader title={current ? current.title : 'Calidad Global'} subtitle={current ? 'Calidad Global' : 'Centro de calidad de la empresa: estado de todas las obras, especialidades y su configuración.'} Icon={Award} onBack={back}
       actions={!section && <button type="button" onClick={load} className="flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700"><RefreshCw className="h-3.5 w-3.5" />Actualizar</button>} />
@@ -86,33 +91,34 @@ export default function CalidadCentro({ user, onBack }) {
     {!section && <>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Kpi Icon={AlertTriangle} label="NC vencidas" value={totals.vencidas} detail="Sin cerrar tras su fecha de compromiso" tone={totals.vencidas ? 'rose' : 'slate'} />
-        <Kpi Icon={AlertTriangle} label="NC abiertas" value={totals.nc} detail={`En ${rows.filter(r => r.nc).length} obra(s)`} tone={totals.nc ? 'amber' : 'slate'} />
+        <Kpi Icon={AlertTriangle} label="NC abiertas" value={totals.nc} detail={`En ${active.filter(r => r.nc).length} obra(s)`} tone={totals.nc ? 'amber' : 'slate'} />
         <Kpi Icon={FileCheck2} label="RDI pendientes" value={totals.rdi} detail="Por inspeccionar o resolver" tone="blue" />
-        <Kpi Icon={ClipboardCheck} label="PAC activos" value={totals.pac} detail={`${data.obras.length} obra(s) en la empresa`} tone="emerald" />
+        <Kpi Icon={ClipboardCheck} label="PAC activos" value={totals.pac} detail={`${active.length} obra(s) activas`} tone="emerald" />
       </div>
 
       <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Submódulos de calidad</h3>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {Object.entries(SECTIONS).map(([id, { title, Icon, text }]) => <button type="button" key={id} onClick={() => go(id)} aria-label={title}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {Object.entries(SECTIONS).map(([id, { title, Icon, text, tag }]) => <button type="button" key={id} onClick={() => go(id)} aria-label={title}
           className="group flex min-h-[170px] cursor-pointer flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-primary hover:shadow-md">
           <div className="flex items-start justify-between">
             <div className="rounded-2xl bg-primary/10 p-3.5 text-primary transition-all duration-300 group-hover:bg-primary group-hover:text-white"><Icon className="h-5 w-5" /></div>
-            <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[9px] font-extrabold uppercase text-primary">{id === 'obras' ? `${data.obras.length} obras` : id === 'especialidades' ? 'Toda la empresa' : 'Obra a obra'}</span>
+            <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[9px] font-extrabold uppercase text-primary">{tag}</span>
           </div>
           <div className="mt-3 space-y-1"><h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 transition group-hover:text-primary">{title}</h3><p className="text-[11px] leading-snug text-slate-500">{text}</p></div>
         </button>)}
       </div>
 
       <section aria-label="Estado de calidad por obra" className="rounded-2xl border border-slate-200 bg-white p-5">
-        <div className="mb-3"><h3 className="text-sm font-black text-slate-900">Estado de calidad por obra</h3><p className="text-xs text-slate-500">Primero las obras con no conformidades vencidas. Desde aquí entras a la calidad de la obra o a su configuración.</p></div>
-        {loading ? <p role="status" className="p-6 text-center text-sm text-slate-500">Cargando obras…</p> : !rows.length ? <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-500">La empresa todavía no tiene obras.</p> :
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-sm font-black text-slate-900">{showClosed ? 'Obras terminadas' : 'Estado de calidad por obra'}</h3><p className="text-xs text-slate-500">{showClosed ? 'Obras terminadas o archivadas. No cuentan en los totales de arriba.' : 'Obras activas, primero las que tienen no conformidades vencidas.'}</p></div>
+          {(closedCount > 0 || showClosed) && <button type="button" onClick={() => setShowClosed(!showClosed)} className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"><Archive className="h-3.5 w-3.5" />{showClosed ? 'Volver a obras activas' : `Ver obras terminadas (${closedCount})`}</button>}</div>
+        {loading ? <p role="status" className="p-6 text-center text-sm text-slate-500">Cargando obras…</p> : !rows.length ? <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-500">{showClosed ? 'No hay obras terminadas.' : 'No hay obras activas.'}</p> :
           <div className="overflow-x-auto"><table className="w-full min-w-[720px] border-collapse text-left">
             <thead><tr>{['Obra', 'PAC activos', 'RDI pendientes', 'NC abiertas', 'NC vencidas', ''].map((h, i) => <th scope="col" key={i} className={`border-b border-slate-200 px-3 py-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-500 ${i ? 'text-center' : ''}`}>{h}</th>)}</tr></thead>
             <tbody>{rows.map(r => <tr key={r.obra.id} className="border-b border-slate-100 last:border-0">
               <td className="px-3 py-3"><p className="text-sm font-bold text-slate-900">{r.obra.nombre}</p>{r.obra.cliente && <p className="text-[11px] text-slate-500">{r.obra.cliente}</p>}</td>
               <Count n={r.pac} /><Count n={r.rdi} tone="blue" /><Count n={r.nc} tone="amber" /><Count n={r.vencidas} tone="rose" />
               <td className="px-3 py-3"><div className="flex items-center justify-end gap-2">
-                <button type="button" aria-label={`Configurar calidad de ${r.obra.nombre}`} title="Configurar calidad de esta obra" onClick={() => go('configurar', r.obra.nombre)} className="flex cursor-pointer items-center gap-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"><SlidersHorizontal className="h-3.5 w-3.5" />Configurar</button>
+                <button type="button" aria-label={`Especialidades de ${r.obra.nombre}`} title="Protocolos y configuración de las especialidades de esta obra" onClick={() => go('especialidades', r.obra.nombre)} className="flex cursor-pointer items-center gap-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"><Layers className="h-3.5 w-3.5" />Especialidades</button>
                 <button type="button" aria-label={`Ver calidad de ${r.obra.nombre}`} onClick={() => go('obras', r.obra.nombre)} className="flex cursor-pointer items-center gap-1 rounded-xl bg-blue-900 px-3 py-2 text-xs font-bold text-white hover:bg-blue-800">Ver calidad<ChevronRight className="h-3.5 w-3.5" /></button>
               </div></td>
             </tr>)}</tbody>
@@ -121,24 +127,27 @@ export default function CalidadCentro({ user, onBack }) {
     </>}
 
     {section === 'obras' && <>{picker}{work ? <CalidadObras key={work.id} bare user={user} obraInicial={work.nombre} obraPerfil={work} /> : <Pick text="Elige una obra para ver su control de calidad." />}</>}
-    {section === 'especialidades' && <QualitySpecialtyDefaults empresa={empresa} />}
-    {section === 'configurar' && <>{picker}
-      {!work ? <Pick text="Elige una obra para configurar sus especialidades. Los criterios generales de cada especialidad se definen en Especialidades." /> :
-        parts === null ? <p role="status" className="p-6 text-center text-sm text-slate-500">Cargando partidas…</p> :
-          <QualitySpecialties key={work.id} configure user={user} work={work} parts={parts} />}
+    {section === 'especialidades' && <>{picker}
+      {!work ? <>
+        <Pick text="Elige una obra para trabajar los protocolos de sus especialidades, agregar especialidades o configurarlas. Sin obra, aquí se definen los criterios generales de la empresa." />
+        <QualitySpecialtyDefaults empresa={empresa} />
+      </> : parts === null ? <p role="status" className="p-6 text-center text-sm text-slate-500">Cargando partidas…</p> :
+        <QualitySpecialties key={work.id} configurable user={user} work={work} parts={parts} />}
     </>}
   </div>;
 }
 
-function WorkPicker({ obras, value, onChange, label }) {
+function WorkPicker({ obras, value, onChange, label, empty }) {
+  const open = obras.filter(o => !isClosedWork(o)), closed = obras.filter(isClosedWork);
   return <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
     <label className="flex min-w-0 flex-1 flex-wrap items-center gap-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">{label}
       <select aria-label={label} value={value} onChange={e => onChange(e.target.value)} className="min-w-0 max-w-md flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold normal-case tracking-normal text-slate-900">
-        <option value="">Selecciona una obra</option>{obras.map(o => <option key={o.id} value={o.nombre}>{o.nombre}</option>)}
+        <option value="">{empty}</option>{open.map(o => <option key={o.id} value={o.nombre}>{o.nombre}</option>)}
+        {closed.length > 0 && <optgroup label="Obras terminadas">{closed.map(o => <option key={o.id} value={o.nombre}>{o.nombre}</option>)}</optgroup>}
       </select></label>
   </div>;
 }
-function Pick({ text }) { return <div className="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">{text}</div>; }
+function Pick({ text }) { return <div className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{text}</div>; }
 const TONES = { rose: 'border-rose-200 text-rose-700', amber: 'border-amber-200 text-amber-700', blue: 'border-slate-200 text-blue-800', emerald: 'border-slate-200 text-emerald-700', slate: 'border-slate-200 text-slate-500' };
 function Kpi({ Icon, label, value, detail, tone }) {
   const [border, color] = TONES[tone].split(' ');

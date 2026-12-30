@@ -93,7 +93,7 @@ export function WorkSupplyStatistics({work,user,parts=[],partIds=null,cutoff=''}
  if(error)return <Notice>No se pudieron cargar las especialidades: {error}</Notice>;
  if(!state)return <p role="status" className="text-sm text-slate-500">Cargando especialidades…</p>;
  const settings=(state.settings||[]).filter(s=>!partIds||partIds.some(id=>String(id)===String(s.partida_id)));
- if(!settings.length)return <div className={`${ui.card} p-8 text-center`}><p className="text-sm font-bold text-slate-800">{partIds?'El alcance seleccionado no tiene una especialidad asociada.':'Esta obra aún no tiene especialidades.'}</p><p className="mx-auto mt-1 max-w-md text-xs text-slate-500">Las especialidades se asignan a una partida en Calidad global → Configuración por obra. {partIds&&'Cambia el filtro de alcance a Global para ver todas.'}</p></div>;
+ if(!settings.length)return <div className={`${ui.card} p-8 text-center`}><p className="text-sm font-bold text-slate-800">{partIds?'El alcance seleccionado no tiene una especialidad asociada.':'Esta obra aún no tiene especialidades.'}</p><p className="mx-auto mt-1 max-w-md text-xs text-slate-500">Las especialidades se asignan a una partida en Calidad global → Especialidades. {partIds&&'Cambia el filtro de alcance a Global para ver todas.'}</p></div>;
  return <div className="space-y-6">{settings.map(cfg=>{const part=parts.find(p=>String(p.id)===String(cfg.partida_id));
   return <section key={cfg.partida_id} className="space-y-3" aria-label={`Especialidad de ${part?.partida||'la partida'}`}>
    <div className="flex flex-wrap items-baseline gap-2"><h4 className={ui.title}>Pilas de grava</h4><span className="text-xs text-slate-500">Partida: {part?.partida||cfg.partida_id}</span></div>
@@ -111,7 +111,7 @@ export default function SpecialtyMaterials({work,user,cfg,sessions,elements,cuto
   return()=>{active=false;};},[company,work.nombre,tick,supplies.length]);
  const supply=supplies.find(s=>s.nombre===pick)||supplies[0];
  const stats=useMemo(()=>supply&&rows?supplyStats({supply,materials:cutoff?rows.filter(r=>!r.fecha_movimiento||r.fecha_movimiento<=cutoff):rows,sessions:cutoff?sessions.filter(s=>s.fecha<=cutoff):sessions,elements,fixed:cfg.datos_fijos,partId:cfg.partida_id}):null,[supply,rows,sessions,elements,cfg,cutoff]);
- if(!supplies.length)return <div className={`${ui.card} p-8 text-center`}><p className="text-sm font-bold text-slate-800">Esta especialidad aún no tiene un insumo definido.</p><p className="mx-auto mt-1 max-w-md text-xs text-slate-500">Defínelo una sola vez en Calidad global → Configuración por obra. Después, cada ingreso de Materiales que lo seleccione se suma aquí y se compara con lo colocado en pilas.</p></div>;
+ if(!supplies.length)return <div className={`${ui.card} p-8 text-center`}><p className="text-sm font-bold text-slate-800">Esta especialidad aún no tiene un insumo definido.</p><p className="mx-auto mt-1 max-w-md text-xs text-slate-500">Defínelo una sola vez en Calidad global → Especialidades. Después, cada ingreso de Materiales que lo seleccione se suma aquí y se compara con lo colocado en pilas.</p></div>;
  if(!stats)return <p role="status" className="text-sm text-slate-500">Cargando materiales…</p>;
  const u=unitName(supply.unidad),m3=stats.ingresadoM3!=null;
  return <section className="space-y-4" aria-label="Materiales de la especialidad">

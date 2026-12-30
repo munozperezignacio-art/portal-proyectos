@@ -5,7 +5,7 @@ import {createJournalStore,pileDiagram} from '../../../mobile/src/lib/specialtyJ
 import {blockingReports,crewChoiceNeeded,crewForNewPile,crewName,defaultJournalCrew,elementCrew,findJournal,journalCrewKey,missingCrewPiles,pilesByCrew} from '../../../mobile/src/lib/pileCrew.mjs';
 import SpecialtyProtocols,{protocolSummary,topographyDone} from './SpecialtyProtocols';
 import PilePlan from './PilePlan';
-import {Check,ClipboardList,FileSpreadsheet,Lock,MapPin,Package,Plus,Settings,SlidersHorizontal} from 'lucide-react';
+import {Check,ClipboardList,FileSpreadsheet,Lock,MapPin,Package,Plus,Scale,Settings,SlidersHorizontal} from 'lucide-react';
 import {ui,Chip,FilterChips,Notice,SidePanel,SpecialtyHeader,UnderlineTabs,formatDay} from './QualityUi';
 import SpecialtyWorkbookImport from './SpecialtyWorkbookImport';
 import SpecialtyPileTopography from './SpecialtyPileTopography';
@@ -13,6 +13,7 @@ import SavedPileCoordinates from './SavedPileCoordinates';
 import SpecialtyTopographyEntry from './SpecialtyTopographyEntry';
 import SpecialtyTopographyBoard from './SpecialtyTopographyBoard';
 import {SupplySettings} from './SpecialtyMaterials';
+import {WorkCriteria,criteriaHint} from './QualitySpecialtyDefaults';
 import {configuredAdvanceParts,matchesPile,sortPiles} from '../utils/specialtyAdvance';
 
 const field='rounded-lg border border-slate-300 bg-white p-2 text-sm w-full';
@@ -69,6 +70,7 @@ export default function SpecialtyReports({work,user,parts=[],quality=false,setti
  const sections=[state.can_configure&&['general','Registro',cfg?`Desde ${formatDay(cfg.activa_desde)}`:'Sin configurar',SlidersHorizontal],
   cfg&&['piles','Pilas y coordenadas',`${elements.length} pilas en el plano`,MapPin],
   cfg&&(state.can_configure||state.protocol_edit||state.can_quality===true)&&['supplies','Insumos',supplyNames||'Sin insumo definido',Package],
+  cfg&&(state.can_configure||state.protocol_edit||state.can_quality===true)&&['criteria','Criterios de aceptación',criteriaHint(cfg.datos_fijos),Scale],
   cfg&&['protocols','Datos de los protocolos','Antecedentes, árido y topografía',ClipboardList]].filter(Boolean);
  const sec=sections.some(x=>x[0]===section)?section:sections[0]?.[0];
  const planTone=e=>!e.sesion_id?'idle':crewFilter&&elementCrew(e,sessions,crews)!==crewFilter?'mute':topographyDone(e)?'ok':'warn';
@@ -92,9 +94,9 @@ export default function SpecialtyReports({work,user,parts=[],quality=false,setti
    {!settingsView&&<UnderlineTabs label="Trabajo de la especialidad" value={tab} onChange={next=>{setTopoDay('');setTab(next);}} items={[['protocols','Jornadas y protocolos'],['topography','Topografía',summary.unmeasured?`${summary.unmeasured} ${summary.unmeasured===1?'pendiente':'pendientes'}`:'','warn'],...(state.can_configure?[['reconciliation','Conciliaciones',pendingDays.length?`${pendingDays.length} ${pendingDays.length===1?'día':'días'}`:'','warn']]:[])]}/>}
   </SpecialtyHeader>}
   {notice&&!(journalView&&draft)&&(quality||journalView?<Notice>{notice}</Notice>:<p role="status" className="rounded-lg bg-amber-50 p-3 text-sm">{notice}</p>)}
-  {!cfg&&tab!=='settings'&&<p>Esta partida no tiene una especialidad configurada. La configuración se administra en Calidad global → Configuración por obra.</p>}
+  {!cfg&&tab!=='settings'&&<p>Esta partida no tiene una especialidad configurada. La configuración se administra en Calidad global → Especialidades.</p>}
   {quality&&settingsView&&state.actor&&!canSeeSettings&&<p className={`${ui.card} p-5 text-sm text-slate-600`}>Tu rol no tiene permiso para configurar esta especialidad en la obra.</p>}
-  {quality&&tab==='settings'&&<nav aria-label="Secciones de configuración" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{sections.map(([id,title,hint,Icon])=><button type="button" key={id} aria-label={title} aria-current={sec===id?'page':undefined} onClick={()=>setSection(id)} className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition cursor-pointer ${sec===id?'border-blue-900 bg-blue-50':'border-slate-200 bg-white hover:bg-slate-50'}`}>
+  {quality&&tab==='settings'&&<nav aria-label="Secciones de configuración" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">{sections.map(([id,title,hint,Icon])=><button type="button" key={id} aria-label={title} aria-current={sec===id?'page':undefined} onClick={()=>setSection(id)} className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition cursor-pointer ${sec===id?'border-blue-900 bg-blue-50':'border-slate-200 bg-white hover:bg-slate-50'}`}>
    <span className={`rounded-xl p-2 ${sec===id?'bg-blue-900 text-white':'bg-slate-100 text-slate-600'}`}><Icon className="h-4 w-4"/></span>
    <span className="min-w-0"><span className="block text-xs font-extrabold text-slate-900">{title}</span><span className="mt-0.5 block truncate text-[11px] text-slate-500">{hint}</span></span></button>)}</nav>}
   {(quality?sec==='general':settingsOnly)&&tab==='settings'&&state.can_configure&&<div className={quality?`${ui.card} space-y-3 p-5`:'space-y-4'}>
@@ -105,6 +107,7 @@ export default function SpecialtyReports({work,user,parts=[],quality=false,setti
    <div className={assignmentOnly?'flex justify-end gap-2 border-t border-slate-200 pt-4':''}><button className={assignmentOnly?'rounded-xl bg-blue-900 px-4 py-3 text-sm font-bold text-white disabled:opacity-50':quality?ui.primary:button} disabled={busy} onClick={()=>action(()=>call('configure',{activa_desde:config.activa_desde,revision:config.revision,datos_fijos:config.datos_fijos,partida_id:Number(partId),request_id:crypto.randomUUID()}))}>Guardar configuración de especialidad</button></div>
    {cfg&&!assignmentOnly&&<p className="text-xs text-slate-500">Si ya registraste cantidades, vincula sus pilas en la pestaña Conciliaciones. Esa vinculación no suma avance nuevamente.</p>}
   </div>}
+  {quality&&tab==='settings'&&sec==='criteria'&&cfg&&<WorkCriteria key={`criteria:${partId}`} empresa={user.empresa} cfg={cfg} call={call} refresh={refresh} disabled={busy}/>}
   {quality&&tab==='settings'&&sec==='supplies'&&cfg&&<SupplySettings key={`supplies:${partId}`} cfg={cfg} call={call} refresh={refresh} disabled={busy}/>}
   {(quality?sec==='piles':settingsOnly)&&tab==='settings'&&cfg&&!assignmentOnly&&<SavedPileCoordinates key={`coordinates:${partId}`} elements={elements} workId={work.id} partId={Number(partId)} state={state} onSaved={refresh}/>}
   {settingsOnly&&!quality&&tab==='settings'&&cfg&&state.can_import&&!assignmentOnly&&<SpecialtyWorkbookImport key={`catalog-import:${partId}`} work={work} partId={Number(partId)} state={state} call={call} onSaved={refresh} catalogOnly/>}
