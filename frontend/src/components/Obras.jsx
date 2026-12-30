@@ -350,6 +350,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const [obras, setObras] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedObra, setSelectedObra] = useState(null);
+  // The pile viewer only makes sense in works whose specialty has piles with coordinates.
+  const hasPileViewer=!!selectedObra&&String(specialtyHistory?.workId)===String(selectedObra.id)&&(specialtyHistory.elements||[]).some(e=>e.norte!=null&&e.este!=null);
 
   // Si viene una obra preseleccionada por prop, buscarla y marcarla
   useEffect(() => {
@@ -550,7 +552,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   }, [onOXDestinationHandled, oxDestination]);
 
   // Sub-pestañas para Avance, Asistencia, Maquinaria, Bitácora y Prevención
-  const [avanceSubTab, setAvanceSubTab] = useState('visor'); // 'visor' | 'registro'
+  const [avanceSubTab, setAvanceSubTab] = useState('visor'); // 'visor' | 'registro' | 'pilas' | 'especialidad'
+  useEffect(()=>{if(avanceSubTab==='pilas'&&!hasPileViewer)setAvanceSubTab('visor');},[avanceSubTab,hasPileViewer]);
   const [avanceExpandedGroups, setAvanceExpandedGroups] = useState({});
   const [asistenciaSubTab, setAsistenciaSubTab] = useState('registro'); // 'registro' | 'libro'
   const [maqSubTab, setMaqSubTab] = useState('asignaciones');
@@ -3852,6 +3855,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     >
                       📋 Registro de Reportes
                     </button>
+                    {hasPileViewer && <button
+                      onClick={() => setAvanceSubTab('pilas')}
+                      className={`px-3 py-1.5 rounded-xl transition cursor-pointer ${avanceSubTab === 'pilas' ? 'bg-white text-primary shadow-xs' : 'text-slate-500 hover:text-slate-700'}`}
+                    >
+                      📍 Visor de Pilas
+                    </button>}
                   </div>}
 
                   {canAdvanceCreate&&<button
@@ -4006,6 +4015,13 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     );
                   })()}
                 </div>
+              )}
+
+              {/* SUB-PESTAÑA: VISOR 2D Y 3D DE LAS PILAS DE LA ESPECIALIDAD */}
+              {avanceSubTab === 'pilas' && canObraAvancesView && hasPileViewer && (
+                <React.Suspense fallback={<p>Cargando visor de pilas…</p>}>
+                  <SpecialtyProgressDiagram key={selectedObra.id} workId={selectedObra.id} company={selectedObra.empresa || user.empresa} parts={partidasList}/>
+                </React.Suspense>
               )}
 
               {/* SUB-PESTAÑA 2: PESTAÑA / TABLA DE REGISTRO DE REPORTES (DÍA, SUPERVISOR, FRENTE, PARTIDA, CANTIDAD, COMENTARIOS) */}
@@ -5810,9 +5826,6 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
                         {/* TABLA DETALLADA DE AVANCE POR PARTIDAS */}
                         <PartidaProgressSummary rows={pAvanceRates} cutoff={fCorteStr} />
-                        <React.Suspense fallback={<p>Cargando esquema de pilas…</p>}>
-                          <SpecialtyProgressDiagram key={selectedObra.id} workId={selectedObra.id} parts={targetPartidas} cutoff={fCorteStr}/>
-                        </React.Suspense>
                       </div>
                     )}
 
@@ -11798,6 +11811,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           user={user}
           deletePermissions={userPermissions}
           deletePermissionsLoading={permissionsLoading}
+          onReportCorrected={result => { setMaquinariaUsoObra(current => current.map(item => String(item.id) === String(result.id) ? { ...item, horometro_inicial: result.horometro_inicial, horometro_final: result.horometro_final, horas_trabajadas: result.horas_trabajadas } : item)); loadMachineryCharges(selectedObra.nombre); }}
           onReportDeleted={id => { setMaquinariaUsoObra(current => current.filter(item => String(item.id) !== String(id))); loadMachineryCharges(selectedObra.nombre); }}
           failures={paralizacionesMaquinariaList}
           maintenance={mantencionesMaquinariaList}

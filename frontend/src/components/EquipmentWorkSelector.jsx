@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
 
-export default function EquipmentWorkSelector({ token, date, value, onChange, disabled=false }) {
+export default function EquipmentWorkSelector({ token, date, value, onChange, onEquipment, disabled=false }) {
   const [state,setState]=useState({loading:true,works:[],error:''});
   useEffect(()=>{
     let active=true;
@@ -10,7 +10,7 @@ export default function EquipmentWorkSelector({ token, date, value, onChange, di
     supabase.functions.invoke('maquinaria-publica',{body:{action:'cargar',token,fecha:date}}).then(({data,error})=>{
       if(!active)return;
       if(error||data?.error)throw Error(data?.error||'No se pudieron cargar las obras asignadas.');
-      const works=data.obras||[];setState({loading:false,works,error:''});
+      const works=data.obras||[];onEquipment?.(data.equipo||null);setState({loading:false,works,error:''});
       onChange(works.length===1?works[0]:null,works.length<=1);
     }).catch(error=>{if(active)setState({loading:false,works:[],error:error.message});});
     return()=>{active=false;};
