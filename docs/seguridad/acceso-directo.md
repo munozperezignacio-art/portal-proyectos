@@ -116,6 +116,7 @@ escriben. `frontend/scripts/work-scope.test.mjs` recorre esa lista.
 | `subcontrato_operacion_perfiles` | `obra_id` |  |  |
 | `obra_costos_proyectados` | `obra_id` |  |  |
 | `obra_dias_sin_trabajo` | `obra_id` |  |  |
+| `obra_paralizaciones` | `obra_id` |  |  |
 | `obra_jornadas_historial` | `obra_id` | `rrhh.personal`, `rrhh.imputaciones` |  |
 | `obra_liquidaciones` | `obra_id` |  |  |
 | `obra_liquidaciones_partidas` | `obra_id` |  |  |
@@ -290,6 +291,7 @@ de la empresa puede leer la tabla (datos operativos que usan varias pantallas).
 | `obra_costos_proyectados` | `obras.gestion`, `obras.estados_pago` | `obras.gestion` |
 | `obra_cuadrillas` |  | `obras.personal`, `obras.avances` |
 | `obra_dias_sin_trabajo` |  | `obras.gestion`, `obras.avances` |
+| `obra_paralizaciones` | `obras.ficha`, `obras.gestion`, `obras.avances`, `obras.estados_pago` | `obras.ficha`, `obras.gestion`, `obras.avances` (aprobar o rechazar: solo `obras.ficha` u `obras.gestion` con editar o configurar) |
 | `obra_liquidaciones` | `obras.gestion`, `obras.estados_pago`, `obras.personal`, `obras.subcontratos` | `obras.gestion`, `obras.estados_pago`, `obras.personal`, `obras.subcontratos` |
 | `obra_liquidaciones_partidas` | `obras.gestion`, `obras.estados_pago`, `obras.personal`, `obras.subcontratos` | `obras.gestion`, `obras.estados_pago`, `obras.personal`, `obras.subcontratos` |
 | `obra_presupuestos` |  | `obras.gestion`, `presupuestos.presupuestos` |
