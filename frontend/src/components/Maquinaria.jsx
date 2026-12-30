@@ -24,6 +24,7 @@ import MachineryMeterAI from './MachineryMeterAI';
 import MachineryEquipmentDetailModal from './MachineryEquipmentDetailModal';
 import MachineryDownload from './MachineryDownload';
 import MachineryReportDelete from './MachineryReportDelete';
+import MachineryUsageRegister from './MachineryUsageRegister';
 import MachineryOperators, { OperatorSelect } from './MachineryOperators';
 import EquipmentQrImage from './EquipmentQrImage';
 import EquipmentBulkImport from './EquipmentBulkImport';
@@ -1178,75 +1179,31 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
       {/* 5. SUBMÓDULO 3: USO DE EQUIPOS */}
       {activeSection === 'uso' && allowed('uso','ver') && (
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-6">
-          <div className="flex justify-between items-center border-b border-slate-100 pb-3">
-            <div>
-              <h3 className="text-sm font-extrabold text-slate-850 uppercase tracking-wider">Registro Operacional de Horómetros y Combustible</h3>
-              <p className="text-xs text-slate-500">Bitácora diaria de horas trabajadas y consumo por equipo.</p>
-            </div>
-            <button disabled={!allowed('uso','crear')}
-              onClick={() => {
-                if (!allowed('uso','crear')) return;
-                setUsoForm({
-                  equipo_id: maquinaria[0] ? maquinaria[0].id.toString() : '',
-                  equipo_patente: maquinaria[0] ? maquinaria[0].patente : '',
-                  obra_nombre: '',
-                  fecha: '',
-                  horometro_inicial: maquinaria[0] ? (maquinaria[0].horometro_inicial || 0).toString() : '0',
-                  horometro_final: '',
-                  combustible_cargado: '0',
-                  operador: '', operador_id: '',
-                  observaciones: ''
-                });
-                setUsoModalOpen(true);
-              }}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Registrar Horómetro / Uso</span>
-            </button>
-          </div>
-
-          {usoList.length === 0 ? (
-            <div className="text-center py-12 text-slate-400">
-              <Gauge className="w-12 h-12 mx-auto mb-2 opacity-40" />
-              <p className="text-xs font-bold">No hay registros de horómetros en la bitácora.</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="bg-slate-100 text-slate-700 font-extrabold uppercase border-b border-slate-200">
-                    <th className="p-3">Fecha</th>
-                    <th className="p-3">Equipo / Patente</th>
-                    <th className="p-3">Obra</th>
-                    <th className="p-3">H. Inicial</th>
-                    <th className="p-3">H. Final</th>
-                    <th className="p-3">Hrs Operativas</th>
-                    <th className="p-3">Combustible</th>
-                    <th className="p-3">Operador</th>
-                    <th className="p-3">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {usoList.map((log, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50 font-medium text-slate-800">
-                      <td className="p-3 font-bold text-slate-600">{log.fecha}</td>
-                      <td className="p-3 font-bold">{log.equipo_tipo} ({log.equipo_patente})</td>
-                      <td className="p-3 text-slate-600">{log.obra_nombre || 'Bodega Central'}</td>
-                      <td className="p-3">{log.horometro_inicial} hrs</td>
-                      <td className="p-3">{log.horometro_final} hrs</td>
-                      <td className="p-3 font-black text-emerald-700">+{log.horas_trabajadas} hrs</td>
-                      <td className="p-3">{log.combustible_cargado} Lts</td>
-                      <td className="p-3 text-slate-600">{log.operador}</td>
-                      <td className="p-3"><div className="flex items-center gap-2"><MachineryDownload companyBranding={companyBranding} company={user.empresa} equipmentId={log.equipo_id} reportId={log.id} allowed={!permissionsLoading && can(user, permissions, 'maquinaria.uso.descargar')} /><MachineryReportDelete permissions={permissions} permissionsLoading={permissionsLoading} user={user} report={log} onDeleted={id => setUsoList(current => current.filter(item => String(item.id) !== String(id)))} /></div></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        <MachineryUsageRegister
+          company={user.empresa}
+          equipment={maquinaria}
+          reports={usoList}
+          companyBranding={companyBranding}
+          canReadChecklists={!permissionsLoading && can(user,permissions,'formularios.formularios.ver')}
+          canDownloadChecklists={!permissionsLoading && can(user,permissions,'formularios.formularios.descargar')}
+          canCreateReport={allowed('uso','crear')}
+          onCreateReport={() => {
+            if (!allowed('uso','crear')) return;
+            setUsoForm({
+              equipo_id: maquinaria[0] ? maquinaria[0].id.toString() : '',
+              equipo_patente: maquinaria[0] ? maquinaria[0].patente : '',
+              obra_nombre: '',
+              fecha: '',
+              horometro_inicial: maquinaria[0] ? (maquinaria[0].horometro_inicial || 0).toString() : '0',
+              horometro_final: '',
+              combustible_cargado: '0',
+              operador: '', operador_id: '',
+              observaciones: ''
+            });
+            setUsoModalOpen(true);
+          }}
+          renderReportActions={log => <div className="flex items-center gap-2"><MachineryDownload companyBranding={companyBranding} company={user.empresa} equipmentId={log.equipo_id} reportId={log.id} allowed={!permissionsLoading && can(user, permissions, 'maquinaria.uso.descargar')} /><MachineryReportDelete permissions={permissions} permissionsLoading={permissionsLoading} user={user} report={log} onDeleted={id => setUsoList(current => current.filter(item => String(item.id) !== String(id)))} /></div>}
+        />
       )}
 
       {activeSection === 'estadisticas' && allowed('estadisticas','ver') && (

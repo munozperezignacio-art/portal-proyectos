@@ -1,0 +1,20 @@
+<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Registro de uso</title></head><body><div id="root"></div><script type="module">
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import MachineryUsageRegister from '/src/components/MachineryUsageRegister.jsx';
+import '/src/index.css';
+const params=new URLSearchParams(location.search);
+const equipment=[{id:7,tipo:'Excavadora CAT 320',patente:'EXC-01'},{id:8,tipo:'Pilotera LRB18',patente:'PIL-02'},{id:9,tipo:'Grúa Liebherr',patente:'GRU-03'}];
+const report=(id,equipo,fecha,extra={})=>{const e=equipment.find(item=>item.id===equipo);return {id,equipo_id:equipo,equipo_tipo:e.tipo,equipo_patente:e.patente,fecha,obra_nombre:'Edificio Costanera',horometro_inicial:1200,horometro_final:1208,horas_trabajadas:8,combustible_cargado:120,operador:'Juan Soto',...extra};};
+const reports=[report(70,8,'2026-12-29'),report(69,7,'2026-12-29',{operador:'Pedro Díaz'}),report(68,8,'2026-12-22'),report(67,9,'2026-12-10',{obra_nombre:'',operador:'Luis Rojas'})];
+function Fixture(){
+  const [message,setMessage]=React.useState('');
+  return React.createElement('main',{className:'p-4 sm:p-6 bg-slate-100 min-h-screen'},
+    React.createElement(MachineryUsageRegister,{company:'QA',equipment,reports,
+      canReadChecklists:params.get('checklists')!=='false',canDownloadChecklists:params.get('download')!=='false',
+      canCreateReport:true,onCreateReport:()=>setMessage('Nuevo reporte'),
+      renderReportActions:log=>React.createElement('span',{className:'text-xs text-slate-500'},`Acciones ${log.id}`)}),
+    message&&React.createElement('p',{role:'note'},message));
+}
+createRoot(document.getElementById('root')).render(React.createElement(Fixture));
+</script></body></html>
