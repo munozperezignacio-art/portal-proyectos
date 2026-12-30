@@ -1,0 +1,7 @@
+<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><main id="fixture"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';import '../../src/index.css';
+import SpecialtyReports from '../../src/components/SpecialtyReports.jsx';import {supabase} from '../../src/supabaseClient.js';
+supabase.rpc=async(name,payload)=>{const r=await fetch('/__reconciliation-test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,payload})});return r.json();};
+supabase.from=()=>({select(){return this;},eq(){return this;},maybeSingle:async()=>({data:null,error:null})});
+createRoot(document.getElementById('fixture')).render(React.createElement('div',{className:'p-4 bg-slate-50'},React.createElement(SpecialtyReports,{quality:true,allowSettings:false,work:{id:99,nombre:'Obra de prueba'},user:{id:1,auth_user_id:'00000000-0000-4000-8000-000000000001',empresa:'A'},parts:[{id:1,partida:'Pilas de grava',unidad:'UND'}]})));
+</script></body></html>
