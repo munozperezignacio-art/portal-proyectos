@@ -2,7 +2,7 @@ import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {supabase} from '../supabaseClient';
 import PilePlan from './PilePlan';
 import PilePlan3D from './PilePlan3D';
-import {SCALE_KINDS, VIEWER_KINDS, VIEWER_ORDER, depthColor, depthRange, gravelCriteria, isFlagged, pileStates, scaleColor, scaleInfo, scaleValue, viewerSettings, viewerSummary} from '../utils/pileViewer';
+import {SCALE_KINDS, VIEWER_KINDS, VIEWER_ORDER, depthColor, depthRange, gravelCriteria, workCriteria, isFlagged, pileStates, scaleColor, scaleInfo, scaleValue, viewerSettings, viewerSummary} from '../utils/pileViewer';
 import {loadSpecialtyDefaults} from '../utils/specialtyDefaults';
 
 // Progress viewer of the pile specialty (Obras → Avance → Visor de pilas): the plan by coordinates in 2D, or the same
@@ -24,7 +24,7 @@ export default function SpecialtyProgressDiagram({workId, company, parts, cutoff
   const [selectedId, setSelectedId] = useState(null);
   const [chosenDay, setDay] = useState('');
   const [mode, setMode] = useState('2d'), [paint, setPaint] = useState('status'), [front, setFront] = useState('');
-  const [criteria, setCriteria] = useState({}), [focus, setFocus] = useState(false), [chosenScale, setScale] = useState('');
+  const [companyCriteria, setCriteria] = useState({}), [focus, setFocus] = useState(false), [chosenScale, setScale] = useState('');
   const day = chosenDay || cutoff;
   useEffect(() => {
     let active = true;
@@ -45,6 +45,8 @@ export default function SpecialtyProgressDiagram({workId, company, parts, cutoff
   }, [company]);
   const partKey = parts.map(p => p.id).join(',');
   const fixed = state?.settings?.[0]?.datos_fijos;
+  // A work can set its own factor and tolerances; where it does not, the company's apply.
+  const criteria = useMemo(() => workCriteria(companyCriteria, fixed), [companyCriteria, fixed]);
   const all = useMemo(() => {
     const allowed = new Set(partKey.split(','));
     return pileStates({elements: (state?.elements || []).filter(e => allowed.has(String(e.partida_id)) && e.norte != null && e.este != null), sessions: (state?.sessions || []).filter(s => allowed.has(String(s.partida_id))), fixed, criteria, cutoff: day});
@@ -85,8 +87,8 @@ export default function SpecialtyProgressDiagram({workId, company, parts, cutoff
     {error ? <p role="alert">{error}</p> : !state ? <p role="status">Cargando visor de pilas…</p> : !all.length ? <p>No hay pilas con coordenadas en las partidas seleccionadas.</p> : <>
       <p className="text-sm text-slate-700" role="status">Al {day2(day)}: <strong>{summary.executed}</strong> de {summary.total} pilas ejecutadas · {daily.length ? `${daily.length} ese día (${daily.map(p => p.numero).join(', ')})` : 'ninguna terminada ese día'}.</p>
       {summary.executed > 0 && (summary.sinDiametro > 0 || summary.sinLargoProyecto > 0) && <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-        {summary.sinDiametro > 0 && <p>Falta el diámetro de las pilas, así que no se puede comparar la grava colocada con el volumen geométrico. Se ingresa en Calidad → Pilas de grava → Configurar → Datos de los protocolos.</p>}
-        {summary.sinLargoProyecto > 0 && <p>{summary.sinLargoProyecto === 1 ? '1 pila ejecutada no tiene' : `${summary.sinLargoProyecto} pilas ejecutadas no tienen`} largo de proyecto, así que no se puede saber si quedaron cortas. Se ingresa en Calidad → Pilas de grava → Configurar: un largo para toda la obra en Datos de los protocolos, o pila a pila en Pilas y coordenadas.</p>}
+        {summary.sinDiametro > 0 && <p>Falta el diámetro de las pilas, así que no se puede comparar la grava colocada con el volumen geométrico. Se ingresa en Calidad global → Especialidades → Pilas de grava → Configurar → Datos de los protocolos.</p>}
+        {summary.sinLargoProyecto > 0 && <p>{summary.sinLargoProyecto === 1 ? '1 pila ejecutada no tiene' : `${summary.sinLargoProyecto} pilas ejecutadas no tienen`} largo de proyecto, así que no se puede saber si quedaron cortas. Se ingresa en Calidad global → Especialidades → Pilas de grava → Configurar: un largo para toda la obra en Datos de los protocolos, o pila a pila en Pilas y coordenadas.</p>}
       </div>}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0">{mode === '3d'
@@ -111,7 +113,7 @@ export default function SpecialtyProgressDiagram({workId, company, parts, cutoff
               <p className="text-xs text-slate-700">Se muestran en color solo las pilas en estado <strong>{VIEWER_KINDS[only].label}</strong>: {summary.counts[only] || 0}.</p>
               <button type="button" className="mt-2 text-xs font-bold text-blue-900 hover:underline cursor-pointer" onClick={() => setScale('')}>Volver a ver todas</button>
             </div> : <p className="mt-1 px-2 text-[11px] text-slate-500">Toca un estado para ver solo esas pilas. "Más grava", "Menos grava" y "Largo inferior" se muestran además con una escala de color.</p>}
-            <p className="mt-2 text-[11px] text-slate-500">Grava esperada = volumen geométrico{cfg.diametro ? ` (Ø ${fmt(cfg.diametro)} m × largo ejecutado)` : ''} × factor de compactación {fmt(rule.factor)}. Es conforme entre −{fmt(rule.inferior, 1)} % y +{fmt(rule.superior, 1)} % de lo esperado. El factor y la tolerancia se definen en Calidad → Configuración de especialidades.</p>
+            <p className="mt-2 text-[11px] text-slate-500">Grava esperada = volumen geométrico{cfg.diametro ? ` (Ø ${fmt(cfg.diametro)} m × largo ejecutado)` : ''} × factor de compactación {fmt(rule.factor)}. Es conforme entre −{fmt(rule.inferior, 1)} % y +{fmt(rule.superior, 1)} % de lo esperado. El factor y la tolerancia se definen en Calidad global → Especialidades, para toda la empresa o para esta obra.</p>
           </div> : <div>
             <p className={caption}>Largo ejecutado</p>
             {range ? <><div aria-hidden="true" className="mt-1.5 h-3 rounded-full border border-slate-300" style={{background: `linear-gradient(to right, ${depthColor(0, 0, 1).fill}, ${depthColor(1, 0, 1).fill})`}}/><p className="mt-1 flex justify-between text-xs font-bold tabular-nums text-slate-700"><span>{fmt(range.min)} m</span><span>{fmt(range.max)} m</span></p></> : <p className="mt-1 text-xs text-slate-500">Todavía no hay pilas ejecutadas con largo registrado.</p>}

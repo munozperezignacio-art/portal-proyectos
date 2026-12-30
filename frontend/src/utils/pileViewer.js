@@ -18,6 +18,12 @@ const percent = value => { const n = number(value); return n != null && n >= 0 ?
 export function gravelCriteria(datos = {}) {
   return { factor: positive(datos?.factor_compactacion) ?? 1, inferior: Math.min(100, percent(datos?.tolerancia_inferior)), superior: percent(datos?.tolerancia_superior) };
 }
+// A work may override any of the three values (Calidad global → Especialidades → Configurar → Criterios de
+// aceptación); a blank one falls back to the company's.
+export const CRITERIA_KEYS = ['factor_compactacion', 'tolerancia_inferior', 'tolerancia_superior'];
+export function workCriteria(company = {}, fixed = {}) {
+  return Object.fromEntries(CRITERIA_KEYS.map(key => [key, clean(fixed?.[key]) !== '' ? fixed[key] : company?.[key]]));
+}
 export function criteriaIssue(draft = {}) {
   const text = key => clean(draft[key]), factor = number(draft.factor_compactacion);
   if (text('factor_compactacion') && !(factor > 0)) return 'El factor de compactación debe ser un número mayor que cero, por ejemplo 1,3.';

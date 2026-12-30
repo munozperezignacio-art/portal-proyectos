@@ -155,3 +155,11 @@ test('picking a flag grades its piles from the mildest (light) to the worst (dar
   // A single value has no range: it takes the strongest colour.
   assert.equal(scaleColor('under', 20, 20, 20).fill, 'rgb(12,74,110)');
 });
+
+test('workCriteria: la obra reemplaza solo los valores que define; el resto viene de la empresa', async () => {
+  const { workCriteria, gravelCriteria } = await import('../src/utils/pileViewer.js');
+  const company = { factor_compactacion: 1.3, tolerancia_inferior: 10, tolerancia_superior: 10 };
+  assert.deepEqual(gravelCriteria(workCriteria(company, { diametro: '0,66' })), { factor: 1.3, inferior: 10, superior: 10 });
+  assert.deepEqual(gravelCriteria(workCriteria(company, { factor_compactacion: '1,2', tolerancia_superior: 0, tolerancia_inferior: ' ' })), { factor: 1.2, inferior: 10, superior: 0 });
+  assert.deepEqual(gravelCriteria(workCriteria({}, {})), { factor: 1, inferior: 0, superior: 0 });
+});
