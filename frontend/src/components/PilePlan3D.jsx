@@ -122,6 +122,6 @@ export default function PilePlan3D({piles,colourOf,selectedId,onPick,label='Vist
     <button type="button" aria-label="Restablecer la vista 3D" title="Restablecer la vista" onClick={()=>{setView(HOME);setVscale(1);}} className="rounded-lg p-1.5 text-blue-900 hover:bg-slate-100 cursor-pointer"><RotateCcw className="h-4 w-4"/></button>
    </div>
   </div>
-  <p className="text-xs text-slate-500">Elige Girar o Mover y arrastra sobre el dibujo; acerca con + y −. Toca una pila para ver su detalle.</p>
+  <p className="text-xs text-slate-500">Elige Girar o Mover y arrastra sobre el dibujo; con Mayús y arrastrar también se desplaza. Acerca con + y −. Toca una pila para ver su detalle.</p>
  </div>;
 }
