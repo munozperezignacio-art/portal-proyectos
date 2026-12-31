@@ -46,9 +46,11 @@ export function crewMachineryAllocations({rows=[],links=[],reports=[],parts=[],u
 }
 // Un equipo con falla registrada ese día no se reparte solo: su cargo queda por repartir
 // para decidir cuánto se carga a la obra. Una decisión manual sigue ganando.
-export function holdFailedDays(auto=new Map(),rows=[],failures=[]) {
- const failed=new Set(failures.map(f=>`${f.equipo_id}:${String(f.fecha||'').slice(0,10)}`)),out=new Map(auto);
- for(const row of rows){const k=`${row.equipo_id}:${row.fecha}`;if(!failed.has(k))continue;const crew=auto.get(k)?.cuadrilla_id;out.set(k,{...(crew!=null?{cuadrilla_id:crew}:{}),motivo:'presentó falla ese día'});}
+// Lo mismo vale para un día con mantenimiento registrado; si hubo ambos, manda la falla.
+export function holdFailedDays(auto=new Map(),rows=[],failures=[],maintenances=[]) {
+ const days=list=>new Set(list.map(f=>`${f.equipo_id}:${String(f.fecha||'').slice(0,10)}`));
+ const failed=days(failures),serviced=days(maintenances),out=new Map(auto);
+ for(const row of rows){const k=`${row.equipo_id}:${row.fecha}`;if(!failed.has(k)&&!serviced.has(k))continue;const crew=auto.get(k)?.cuadrilla_id;out.set(k,{...(crew!=null?{cuadrilla_id:crew}:{}),motivo:failed.has(k)?'presentó falla ese día':'tuvo mantenimiento ese día'});}
  return out;
 }
 // Una imputación aprobada a mano siempre gana; sin ella rige el reparto automático

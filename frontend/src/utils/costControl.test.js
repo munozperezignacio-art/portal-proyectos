@@ -77,6 +77,9 @@ test('equipo con falla no se reparte solo y el cargo parcial conserva la tarifa 
  assert.deepEqual(held.get('21:2026-10-13'),{motivo:'presentó falla ese día'});
  assert.ok(held.get('20:2026-10-14').distribucion);
  assert.ok(auto.get('20:2026-10-13').distribucion,'no modifica el mapa original');
+ const serviced=holdFailedDays(auto,rows,[{equipo_id:20,fecha:'2026-10-13'}],[{equipo_id:20,fecha:'2026-10-13'},{equipo_id:20,fecha:'2026-10-14'}]);
+ assert.equal(serviced.get('20:2026-10-13').motivo,'presentó falla ese día','con ambos manda la falla');
+ assert.deepEqual(serviced.get('20:2026-10-14'),{cuadrilla_id:4,motivo:'tuvo mantenimiento ese día'});
  const applied=applyMachineryAllocations(rows,[{equipo_id:21,fecha:'2026-10-13',version:1,distribucion:[{partida_id:2,partida:'B',porcentaje:100}]}],held);
  assert.equal(applied[0].motivo_pendiente,'presentó falla ese día');assert.equal(applied[0].reparto_automatico,false);
  assert.equal(applied[1].reparto_automatico,true);

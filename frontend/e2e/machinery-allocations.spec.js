@@ -168,3 +168,25 @@ test('un equipo con tarifa en UF no admite cargo parcial',async({page})=>{
  await expect(editor.getByRole('alert')).toContainText('tarifa en UF');
  expect(await page.evaluate(()=>window.costSaves.length)).toBe(0);
 });
+test('cada día con falla muestra qué falló y las horas, o avisa por qué no hay horas',async({page})=>{
+ await page.goto('/e2e/fixtures/machinery-allocations.html?detalle');
+ // Vista por equipo: el detalle aparece en el equipo, en el día al abrirlo y al pasar el cursor, sin repetirse.
+ const row=page.getByRole('listitem').filter({hasText:'Excavadora EX-01'}).first();
+ await expect(row).toContainText('Falla: Neumático pinchado · 2 h fuera de servicio');
+ await expect(row.locator('[data-failure-day="2026-10-21"]')).toHaveAttribute('title','Miércoles, 21 de octubre · Pendiente de aprobación · Falla: Neumático pinchado · 2 h fuera de servicio');
+ await row.getByRole('button',{name:/^Ver días/}).click();
+ await expect(page.locator('[data-failure="10:2026-10-21"]')).toHaveText('Falla: Neumático pinchado · 2 h fuera de servicio');
+ // Sin horas registradas porque no detuvo el equipo: lo dice en vez de omitirlo.
+ await page.getByRole('button',{name:'Por día',exact:true}).click();
+ await expect(page.locator('[data-failure="11:2026-10-21"]')).toHaveText('Falla: Correas con sonido irregular · no detuvo el equipo');
+ await page.getByRole('button',{name:/^Ver detalle Martillo MV-01/}).click();
+ await expect(page.locator('[data-failure-detail]')).toHaveText('Falla: Correas con sonido irregular · no detuvo el equipo');
+});
+test('un día con mantenimiento registrado tampoco se reparte solo y muestra su detalle',async({page})=>{
+ await page.goto('/e2e/fixtures/machinery-allocations.html?retenida&mantencion');
+ await expect(page.locator('[data-cause-color="tuvo mantenimiento ese día"]')).toHaveClass(/bg-cyan-600/);
+ await expect(page.locator('[data-cause-color="presentó falla ese día"]')).toHaveCount(1);
+ await page.getByRole('button',{name:'Por día',exact:true}).click();
+ await expect(page.getByRole('button',{name:/^Ver detalle Martillo MV-01/})).toContainText('Tuvo mantenimiento ese día');
+ await expect(page.locator('[data-service="11:2026-10-21"]')).toHaveText('Mantenimiento · Preventiva: Mantención de 500 horas. Aceite de motor.');
+});
