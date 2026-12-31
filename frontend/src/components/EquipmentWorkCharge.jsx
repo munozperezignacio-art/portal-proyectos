@@ -144,10 +144,10 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
     setBusy(true); setError(''); setNotice('');
     try {
       const bytes = await workChargeExcelBytes(reviewed, await logoBytes());
-      if (issued.available) {
-        const wasIssued = editing?.estado === 'emitido', saved = await store(issuedChargeRow({company, reviewed, adjustments: adjustments()}));
-        setNotice(saved.error ? `El Excel se descargó, pero el cargo no quedó guardado en Emitidos (${saved.error}).` : wasIssued ? 'Cambios guardados: el cargo emitido quedó actualizado.' : 'Cargo guardado en Emitidos, con sus montos tal como se emitió.');
-      }
+      // Siempre se intenta guardar: si no se pudo, se avisa en rojo junto con la descarga.
+      const wasIssued = editing?.estado === 'emitido', saved = await store(issuedChargeRow({company, reviewed, adjustments: adjustments()}));
+      if (saved.error) setError(`El Excel se descargó, pero este cargo NO quedó guardado en Emitidos (${saved.error}). Vuelve a emitirlo para que quede registrado.`);
+      else { setIssued(old => ({...old, available: true})); setNotice(wasIssued ? 'Cambios guardados: el cargo emitido quedó actualizado.' : 'Cargo guardado en Emitidos, con sus montos tal como se emitió.'); }
       saveFile(bytes, report.work.nombre, from, through);
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
@@ -329,9 +329,10 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
     <p className="text-xs text-slate-500">Un cargo emitido conserva sus montos aunque después cambien reportes o tarifas. Al editarlo se recalcula con los datos de hoy y te muestra la diferencia antes de volver a emitir.</p>
   </section>;
 
-  return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-2 sm:p-4"><section role="dialog" aria-modal="true" aria-labelledby="work-charge-title" className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white">
-    <div className="min-h-0 flex-1 space-y-4 overflow-auto p-4 sm:p-6">
-      <header className="flex items-start justify-between gap-4"><div><h3 id="work-charge-title" className="text-lg font-black text-slate-900">Cargo a obra · Tarifario de equipos</h3><p className="mt-1 text-sm text-slate-500">Solo equipos propios. La plataforma calcula el cargo y tú resuelves lo que necesita una decisión.</p></div><button type="button" onClick={onClose} disabled={busy} aria-label="Cerrar cargo a obra" className="rounded-xl border px-3 py-2 text-sm">Cerrar</button></header>
+  // Página completa dentro de Maquinaria (antes era una ventana encima de la lista).
+  return <section aria-labelledby="work-charge-title" className="space-y-4">
+    <div className="space-y-4">
+      <header className="flex items-start justify-between gap-4"><div><h3 id="work-charge-title" className="text-lg font-black text-slate-900">Cargo a obra · Tarifario de equipos</h3><p className="mt-1 text-sm text-slate-500">Solo equipos propios. La plataforma calcula el cargo y tú resuelves lo que necesita una decisión.</p></div><button type="button" onClick={onClose} disabled={busy} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700">← Volver a Asignación de equipos</button></header>
       {issued.available && <nav aria-label="Cargos" className="flex flex-wrap gap-2">
         {[['nuevo', editing ? (editing.estado === 'borrador' ? 'Borrador en curso' : 'Editando cargo') : 'Nuevo cargo'], ['emitidos', `Emitidos y borradores (${issued.items.length})`]].map(([id, label]) => <button key={id} type="button" disabled={busy} aria-current={view === id ? 'page' : undefined} className={`rounded-xl border px-3 py-2 text-sm font-bold ${view === id ? 'border-primary bg-primary text-white' : 'border-slate-300 bg-white text-slate-700'}`} onClick={() => { setView(id); setError(''); }}>{label}</button>)}</nav>}
       {view === 'emitidos' ? issuedList() : <>
@@ -365,7 +366,7 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
       </>}
       </>}
     </div>
-    {report && view === 'nuevo' && <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-indigo-100 bg-indigo-50 px-4 py-3 sm:px-6">
+    {report && view === 'nuevo' && <footer className="sticky bottom-2 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 shadow-lg sm:px-6">
       <div className="min-w-0"><p role="status" className="text-sm font-black text-slate-900">{undefinedCount ? `Faltan ${undefinedCount} equipos sin reporte por definir` : decisionsPending ? `Faltan ${decisionsPending} ${decisionsPending === 1 ? 'decisión' : 'decisiones'} para emitir` : reviewed ? `Total ${money(reviewed.total)} · sin pendientes` : reviewError}</p>
         {step === 1 && report.unreported.length > 0 && raw.dependenciesAvailable ? <label className="mt-0.5 flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={saveForWork} disabled={busy} onChange={e => setSaveForWork(e.target.checked)}/>Guardar estas dependencias para toda la obra</label>
           : <p className="text-xs text-slate-500">{reviewed || undefinedCount || decisionsPending ? 'Los ajustes solo afectan este documento.' : ''}</p>}</div>
@@ -374,5 +375,5 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
         {issued.available && editing?.estado !== 'emitido' && <button type="button" disabled={busy} onClick={saveDraft} className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 disabled:opacity-40">Guardar borrador</button>}
         <button type="button" onClick={download} disabled={busy || !reviewed || openSkips.length > 0 || !report.daily.length} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40">{editing?.estado === 'emitido' ? 'Guardar cambios y descargar Excel' : 'Emitir y descargar Excel'}</button></div>
     </footer>}
-  </section></div>;
+  </section>;
 }
