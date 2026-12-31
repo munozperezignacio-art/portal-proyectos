@@ -4,11 +4,26 @@ import {createRoot} from 'react-dom/client';
 import EquipmentWorkCharge from '../../src/components/EquipmentWorkCharge.jsx';
 import {supabase} from '../../src/supabaseClient.js';
 import '../../src/index.css';
+// Noviembre de 2026: el lunes 2 abre la semana. Datos de prueba, sin registros reales.
 const work={id:999,nombre:'PRUEBA — CAM COQUIMBO',centro_costo:'CC820',tipo_obra:'IP',empresa:'EMINSG'};
-const equipment=[{id:1,empresa:'EMINSG',patente:'CZM-01',tipo:'Perforadora CZM',costo_interno:535867,unidad_costo_interno:'$/día'}];
-const usage=[0,2,8].map((hours,i)=>({id:i+1,equipo_id:1,equipo_patente:'CZM-01',equipo_tipo:'Perforadora CZM',empresa:'EMINSG',obra_nombre:work.nombre,fecha:`2026-11-${String(i+1).padStart(2,'0')}`,horas_trabajadas:hours,tarifa_diaria_aplicada:535867,horometro_inicial:100+i*10,horometro_final:100+i*10+hours}));
-const failures=[{...usage[1],id:9,descripcion:'Falla hidráulica. Revisar descuento con obra.',horas_fuera_servicio:4}];
-supabase.from=table=>{const filters=[];const q={select(){return q},eq(k,v){filters.push(r=>String(r[k])===String(v));return q},gte(k,v){filters.push(r=>r[k]>=v);return q},lte(k,v){filters.push(r=>r[k]<=v);return q},order(){return q},async single(){return {data:work}},async range(a,b){return {data:(table==='maquinaria_uso_diario'?usage:failures).filter(r=>filters.every(f=>f(r))).slice(a,b+1)}}};return q;};
+const equipment=[
+  {id:1,empresa:'EMINSG',patente:'CZM-01',tipo:'Perforadora CZM',tipo_activo:'Propio',costo_interno:535867,unidad_costo_interno:'$/día'},
+  {id:2,empresa:'EMINSG',patente:'MAN-01',tipo:'Manipulador 10 M',tipo_activo:'Arrendado',tipo_condicion_minima:'horas_mes',cantidad_minima:180},
+  {id:3,empresa:'EMINSG',patente:'MV-01',tipo:'Martillo vibrador',tipo_activo:'Propio',equipo_principal_id:1},
+  {id:4,empresa:'EMINSG',patente:'BU-01',tipo:'Buzón LRB 18',tipo_activo:'Propio'},
+  {id:5,empresa:'EMINSG',patente:'ROT-12',tipo:'Rotaria',tipo_activo:'Propio'}];
+const report=(id,eq,day,hours,extra={})=>({id,equipo_id:eq.id,equipo_patente:eq.patente,equipo_tipo:eq.tipo,empresa:'EMINSG',obra_nombre:work.nombre,fecha:`2026-11-${String(day).padStart(2,'0')}`,horas_trabajadas:hours,horometro_inicial:100+day*10,horometro_final:100+day*10+hours,...extra});
+const usage=[...[[2,0],[3,2],[4,8],[5,8]].map(([day,hours],i)=>report(i+1,equipment[0],day,hours,{tarifa_diaria_aplicada:535867})),
+  ...[3,4].map((day,i)=>report(20+i,equipment[1],day,8,{tarifa_uf:{valor:150,unidad:'UF/mes'}}))];
+const failures=[{...usage[1],id:90,descripcion:'Falla hidráulica',horas_fuera_servicio:4,detuvo_equipo:true},{...usage[2],id:91,descripcion:'Correas con sonido irregular',horas_fuera_servicio:0,detuvo_equipo:false}];
+const period=(id,eq,tarifa,extra={})=>({id,empresa:'EMINSG',obra_id:999,equipo_id:eq.id,equipo_patente:eq.patente,equipo_tipo:eq.tipo,desde:'2026-11-02',hasta:'2026-11-07',tarifa,...extra});
+const tables={maquinaria_uso_diario:usage,maquinaria_fallas:failures,
+  maquinaria_periodos_costo:[period(1,equipment[0],535867),period(2,equipment[1],null,{tarifa_uf:{valor:150,unidad:'UF/mes'}}),period(3,equipment[2],256780),period(4,equipment[3],null),period(5,equipment[4],233436),{...period(6,equipment[4],233436),obra_id:1000}],
+  maquinaria_dependencias_cobro:JSON.parse(new URLSearchParams(location.search).get('saved')||'[]')};
+window.savedDependencies=[];
+supabase.from=table=>{const filters=[];const q={select(){return q},eq(k,v){filters.push(r=>r[k]===undefined||String(r[k])===String(v));return q},gte(k,v){filters.push(r=>r[k]>=v);return q},lte(k,v){filters.push(r=>r[k]<=v);return q},order(){return q},async single(){return {data:work}},
+  async range(a,b){if(table==='maquinaria_dependencias_cobro'&&new URLSearchParams(location.search).has('sinTabla'))return {data:null,error:{message:'relation does not exist'}};return {data:(tables[table]||[]).filter(r=>filters.every(f=>f(r))).slice(a,b+1),error:null}},
+  async upsert(rows){window.savedDependencies.push(...rows);return {error:null}}};return q;};
 const root=createRoot(document.getElementById('root'));
-root.render(React.createElement(EquipmentWorkCharge,{company:'EMINSG',works:[work],equipment,onClose:()=>root.unmount()}));
+root.render(React.createElement(EquipmentWorkCharge,{company:'EMINSG',works:[work,{id:1000,nombre:'OTRA OBRA'}],equipment,onClose:()=>root.unmount()}));
 </script></body></html>

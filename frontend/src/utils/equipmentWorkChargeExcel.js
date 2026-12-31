@@ -23,7 +23,7 @@ export function workChargeWorkbook(XLSX, report) {
   const putFormula=(ws,address,formula,value,format)=>{ws[address]={t:'n',f:formula,v:value,s:structuredClone(base),...(format?{z:format}:{})};};
   const meta=[['PERÍODO',`${labelDate(report.from)} al ${labelDate(report.through)}`],['EMPRESA',report.company],['CENTRO COSTO',report.work.centro_costo||report.work.codigo_centro_costo||'No informado'],['OBRA',report.work.nombre],['TIPO DE OBRA',report.work.tipo_obra||'No informado'],['Detalles del cobro'],['Código interno','Descripción','Valor diario','Días equivalentes','Monto a cobrar']];
   meta[6][3]='Días con uso';
-  const summary=sheet('CARGO A OBRA',[...meta,...report.rows.map(r=>[r.code,r.description,r.rate,r.days,r.amount===null?'Falta tarifa':r.amount]),['Total','','','',report.total===null?'Incompleto':report.total],[],['Regla','0 horas: sin cobro. Más de 0 horas: un día. Descuentos por falla confirmados en DETALLES.'],['Cálculo','Monto neto después de descuentos revisados. No modifica reportes ni costos históricos.'],...report.rows.filter(r=>r.warnings.length).map(r=>[r.code,r.warnings.join('; ')])],[20,54,18,20,22]);
+  const summary=sheet('CARGO A OBRA',[...meta,...report.rows.map(r=>[r.code,r.description,r.rate,r.days,r.amount===null?'Falta tarifa':r.amount]),['Total','','','',report.total===null?'Incompleto':report.total],[],['Regla','0 horas: sin cobro. Más de 0 horas: un día. Solo equipos propios. Equipos sin reporte propio: según DETALLES. Descuentos por falla en DETALLES.'],['Cálculo','Monto neto después de descuentos revisados. No modifica reportes ni costos históricos.'],...report.rows.filter(r=>r.warnings.length).map(r=>[r.code,r.warnings.join('; ')])],[20,54,18,20,22]);
   summary['!merges']=[{s:{r:0,c:2},e:{r:4,c:4}},{s:{r:5,c:0},e:{r:5,c:4}}];
   summary['!rows'][0]={hpt:32};summary['!rows'][6]={hpt:32};
   for(let r=report.rows.length+10;r<=XLSX.utils.decode_range(summary['!ref']).e.r+1;r++){
@@ -32,7 +32,7 @@ export function workChargeWorkbook(XLSX, report) {
   band(summary,7,5);
   for(let row=1;row<=5;row++)summary[`A${row}`].s={...base,font:{...font,bold:true},fill:{fgColor:{rgb:'F2F2F2'}}};
   summary.A6.s={...base,font:{...font,bold:true,color:{rgb:'5D929F'}},alignment:{horizontal:'center'}};
-  const detailData=[['Fecha','Código interno','Descripción','Horas reales','Días con uso','Tarifa diaria CLP','Cargo neto CLP','Comentarios por fallas','Reportes','Origen de tarifa','Descuento %','Descuento CLP','Motivo de ajuste']];
+  const detailData=[['Fecha','Código interno','Descripción','Horas reales','Días con uso','Tarifa diaria CLP','Cargo neto CLP','Comentarios','Reportes','Origen de tarifa','Descuento %','Descuento CLP','Motivo de ajuste']];
   report.daily.forEach(d=>detailData.push([d.date,d.code,d.description,d.hours,d.fraction,d.rate,d.amount===null?'Falta tarifa':d.amount,d.comments,d.reports.map(r=>r.id).join(', '),d.warning||d.rateSource,(d.discount||0)/100,d.discountAmount||0,d.adjustmentReason||'']));
   // Include failures with no usage as evidence, without manufacturing hours or a charge.
   report.failures.filter(f=>!report.daily.some(d=>String(f.equipo_id)===d.equipmentId&&String(f.fecha).slice(0,10)===d.date)).forEach(f=>detailData.push([String(f.fecha).slice(0,10),f.equipo_patente||String(f.equipo_id),f.equipo_tipo||'',null,null,null,null,f.descripcion||'', '', 'Falla sin reporte de uso en esta fecha']));
@@ -42,7 +42,8 @@ export function workChargeWorkbook(XLSX, report) {
   details['!autofilter']={ref:`A1:M${detailData.length}`};
   report.daily.forEach((d,i)=>{
     const row=i+2;
-    putFormula(details,`E${row}`,`IF(D${row}>0,1,0)`,d.fraction,'0');
+    // Días cobrados sin horas propias (dependencia o día hábil) van como valor, no como fórmula de horas.
+    if(d.fraction===(d.hours>0?1:0))putFormula(details,`E${row}`,`IF(D${row}>0,1,0)`,d.fraction,'0');
     putFormula(details,`L${row}`,d.fraction===0?'0':`ROUND(ROUND(E${row}*F${row},0)*K${row},0)`,d.discountAmount||0,money);
     details[`K${row}`].z='0.00%';
     if(d.amount!==null)putFormula(details,`G${row}`,d.fraction===0?'0':`ROUND(E${row}*F${row},0)-L${row}`,d.amount,money);
