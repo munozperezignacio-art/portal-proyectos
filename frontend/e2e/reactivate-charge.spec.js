@@ -68,6 +68,10 @@ test('los equipos compartidos pendientes se resuelven desde un botón, agrupados
  const form=dialog.getByRole('form',{name:'Cargar selección'});
  await expect(form).toContainText('3 días marcados');
  await expect(form).toContainText('$272.292');
+ // El panel de carga queda pegado al borde inferior de la ventana y no tapa la lista.
+ const boxes=await dialog.evaluate(d=>{const r=x=>x.getBoundingClientRect();return {dialog:r(d).bottom,form:r(d.querySelector('form')).bottom,formTop:r(d.querySelector('form')).top,list:r(d.querySelector('[data-shared-list]')).bottom};});
+ expect(Math.abs(boxes.dialog-boxes.form)).toBeLessThan(1);
+ expect(boxes.list).toBeLessThanOrEqual(boxes.formTop+0.5);
  await expect(form.getByLabel('Cargar a').locator('option')).toHaveText(['Esta obra (Mercado Talcahuano)']);
  await form.getByLabel('Motivo / respaldo').fill('Trabajaron en esta obra');
  await form.getByRole('button',{name:'Cargar 3 días',exact:true}).click();
