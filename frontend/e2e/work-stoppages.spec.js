@@ -64,7 +64,7 @@ test('aprobar suma plazo y estadísticas muestra el término vigente sin permiti
  await page.goto('/e2e/fixtures/work-stoppages.html');
  const stats=page.locator('#stats');
  await expect(stats.getByRole('heading',{name:'Término vigente 19/01/2027'})).toBeVisible();
- await expect(stats.getByText('Término original 15/01/2027 + 2 días hábiles por paralizaciones aprobadas')).toBeVisible();
+ await expect(stats.getByText('Término programado 15/01/2027 + 2 días hábiles por paralizaciones aprobadas')).toBeVisible();
  await expect(stats.getByText('20/01/2027',{exact:true})).toBeVisible();
  await expect(stats.getByText('15/01/2027 → 19/01/2027')).toBeVisible();
  await expect(stats.getByRole('button',{name:/Registrar|Marcar aprobada|Editar/})).toHaveCount(0);
@@ -106,13 +106,21 @@ test('en la obra: se registra en la Bitácora, aprobar mueve el término vigente
  // El filtro deja solo las paralizaciones en la línea de tiempo.
  await page.getByRole('button',{name:'⏸️ Paralizaciones'}).click();
  await expect(page.getByText('Falta entrega de terreno')).toBeVisible();
- await expect(page.getByText('Término vigente:')).toHaveCount(0);
+ // El término sale de la programación: no hay fecha que ingresar a mano ni un plazo inventado.
+ await expect(page.getByText('Fecha de término proyectada')).toBeVisible();
+ await expect(page.getByText(/Término programado: \d{2}\/\d{2}\/\d{4}\./)).toBeVisible();
+ await expect(page.getByText('el término vigente es')).toHaveCount(0);
  await page.getByRole('button',{name:'Marcar aprobada'}).click();
  await expect(page.getByText('+2 días hábiles de plazo aprobados')).toBeVisible();
- await expect(page.getByText('Término vigente: 19/01/2027.',{exact:false})).toBeVisible();
+ const line=await page.getByText(/Término programado: .* el término vigente es/).textContent();
+ const [,programado,vigente]=line.match(/Término programado: (\S+)\. Con las paralizaciones aprobadas, el término vigente es (\S+?)\./);
+ const iso=d=>d.split('/').reverse().join('-');
+ expect(iso(vigente)>iso(programado)).toBe(true);
  await page.getByRole('button',{name:'Ver indicadores en Estadísticas →'}).click();
- await expect(page.getByRole('heading',{name:'Término vigente 19/01/2027'})).toBeVisible();
- await expect(page.getByText('Término original 15/01/2027 + 2 días hábiles por paralizaciones aprobadas')).toBeVisible();
+ await expect(page.getByRole('heading',{name:`Término vigente ${vigente}`})).toBeVisible();
+ await expect(page.getByText(`Término programado ${programado} + 2 días hábiles por paralizaciones aprobadas`)).toBeVisible();
+ await expect(page.getByText('El término programado sale del cronograma')).toBeVisible();
+ await expect(page.getByText('Última partida del cronograma')).toBeVisible();
  await expect(page.getByRole('button',{name:'Registrar paralización'})).toHaveCount(0);
  expect(errors).toEqual([]);
 });

@@ -391,7 +391,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     if (selectedObra?.nombre) {
       const defaults = getObraDateRange(selectedObra);
       const savedStart = selectedObra.fecha_inicio_real || defaults.start;
-      const savedEnd = selectedObra.fecha_termino_estimada || defaults.end;
+      const savedEnd = toDateKey(selectedObra.fecha_termino_estimada) || '';
       setFechaInicioReal(savedStart);
       setFechaTerminoEstimada(savedEnd);
 
@@ -685,7 +685,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
   const [fechaInicioReal, setFechaInicioReal] = useState(() => getObraDateRange(selectedObra).start);
 
-  const [fechaTerminoEstimada, setFechaTerminoEstimada] = useState(() => getObraDateRange(selectedObra).end);
+  // Fecha de término ingresada a mano para la obra. Es opcional: el plazo se mide contra la programación.
+  const [fechaTerminoEstimada, setFechaTerminoEstimada] = useState(() => toDateKey(selectedObra?.fecha_termino_estimada) || '');
 
   const persistObraDates = async (inicio = fechaInicioReal, termino = fechaTerminoEstimada) => {
     if (!selectedObra?.id) throw new Error('La obra no tiene un identificador persistente.');
@@ -715,7 +716,6 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const stoppageHolidays = React.useMemo(() => stoppageNonWorkingDays(paralizacionesObra, baseWorkday, stoppageWindow), [paralizacionesObra, baseWorkday, stoppageWindow]);
   // Feriados más días completos de paralización aprobada: calendario hábil de esta obra.
   const workHolidays = React.useMemo(() => stoppageHolidays.length ? [...CHILEAN_HOLIDAYS, ...stoppageHolidays] : CHILEAN_HOLIDAYS, [stoppageHolidays]);
-  const fechaTerminoVigente = React.useMemo(() => fechaTerminoEstimada ? effectiveFinish(fechaTerminoEstimada, paralizacionesObra, baseWorkday) : '', [fechaTerminoEstimada, paralizacionesObra, baseWorkday]);
   const projectionIdleDays = React.useMemo(() => [...diasSinTrabajo, ...stoppageIdleDays(paralizacionesObra, baseWorkday, stoppageWindow)], [diasSinTrabajo, paralizacionesObra, baseWorkday, stoppageWindow]);
   const canStoppageWrite = !user?._rolePreview && !permissionsLoading && ['obras.ficha.crear', 'obras.ficha.editar', 'obras.ficha.configurar', 'obras.gestion.crear', 'obras.gestion.editar', 'obras.gestion.configurar', 'obras.avances.crear', 'obras.avances.editar'].some(key => can(user, userPermissions, key));
   const canStoppageResolve = !user?._rolePreview && !permissionsLoading && ['obras.ficha.editar', 'obras.ficha.configurar', 'obras.gestion.editar', 'obras.gestion.configurar'].some(key => can(user, userPermissions, key));
@@ -1560,6 +1560,52 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const [maquinariaUsoObra, setMaquinariaUsoObra] = useState([]);
   const [partidasList, setPartidasList] = useState([]);
   const calculatedAdvances=React.useMemo(()=>dependentProgress(partidasList,reportesAvanceList),[partidasList,reportesAvanceList]);
+  // Término de la obra según la programación. Se calcula una vez por render y solo si alguna vista lo pide.
+  //  - programado: término de la última partida del cronograma, sin contar paralizaciones.
+  //  - vigente: el programado más los días hábiles de paralizaciones aprobadas.
+  //  - proyectado: el cronograma más el atraso actual de la ruta crítica según el avance real a hoy.
+  //  - completado: fecha del último avance cuando todas las partidas llegaron al 100%.
+  let schedulePlanCache = null;
+  const schedulePlan = () => {
+    if (schedulePlanCache) return schedulePlanCache;
+    const today = new Date().toISOString().substring(0, 10);
+    const parts = (partidasList || []).filter(p => !(p.unidad === 'TITULO' || p.unidad === 'GRUPO' || p.es_titulo));
+    const norm = value => String(value || '').trim().toLowerCase();
+    const sameName = (a, b) => { if (!a || !b) return false; if (norm(a) === norm(b)) return true; const x = norm(a).replace(/[^a-z0-9]/g, ''), y = norm(b).replace(/[^a-z0-9]/g, ''); return Boolean(x && y) && (x === y || x.includes(y) || y.includes(x)); };
+    const matches = (report, part) => report.partida_id != null && part?.id != null ? String(report.partida_id) === String(part.id) : sameName(report.partida, part?.partida);
+    const reportDate = r => r.fecha || r.fecha_avance || (r.created_at ? String(r.created_at).substring(0, 10) : '');
+    const reports = (calculatedAdvances || []).filter(r => reportDate(r) <= today);
+    const firstStart = parts.reduce((min, p) => { const f = p.fecha_inicio ? String(p.fecha_inicio).split('T')[0] : null; return f && (!min || f < min) ? f : min; }, null) || fechaInicioReal || getObraDateRange(selectedObra).start;
+    const offset = date => date && firstStart ? calendarTimeline(firstStart, date).filter(d => d.dateStr < date && ![0, 6].includes(new Date(d.dateStr + 'T12:00:00Z').getUTCDay()) && !workHolidays.includes(d.dateStr)).length : NaN;
+    let lastProgress = '';
+    const rows = parts.map(p => {
+      const quantity = parseFloat(p.cantidad) || 0, rate0 = dailyBudgetRate(p);
+      const own = reports.filter(r => matches(r, p));
+      const executed = own.reduce((sum, r) => sum + (parseFloat(r.cantidad) || 0), 0);
+      own.forEach(r => { if (reportDate(r) > lastProgress) lastProgress = reportDate(r); });
+      const duration = Number(p.duracion_programada) > 0 ? Number(p.duracion_programada) : rate0 > 0 ? Math.ceil(quantity / rate0) : NaN;
+      const start = getPartidaScheduledStart(p);
+      const comparison = physicalProgressAt({ quantity, executed, start, duration, dailyRate: rate0 }, today, countChileanBusinessDays);
+      const rate = rate0 || quantity / duration;
+      const days = comparison.difference !== null && rate > 0 ? comparison.difference / rate : null;
+      const baseStart = stoppageHolidays.length ? getPartidaScheduledStart(p, undefined, CHILEAN_HOLIDAYS) : start;
+      return {
+        id: p.id, name: p.partida, predecessor: p.predecesora, relation: p.tipo_relacion || 'FS', lag: Number(p.desfase_dias) || 0, duration,
+        start: offset(start), delay: days === null ? NaN : Math.max(0, -days), started: own.length > 0, complete: quantity > 0 && executed >= quantity,
+        finish: toDateKey(p.fecha_termino) || (start && Number.isFinite(duration) ? addBusinessDaysOfWork(start, duration) : ''),
+        baseFinish: toDateKey(p.fecha_termino) || (baseStart && Number.isFinite(duration) ? addBusinessDaysOfWork(baseStart, duration, CHILEAN_HOLIDAYS) : ''),
+      };
+    });
+    const last = key => rows.map(r => r[key]).filter(Boolean).sort().at(-1) || '';
+    const programado = last('baseFinish') || fechaTerminoEstimada || '';
+    const vigente = programado ? effectiveFinish(programado, paralizacionesObra, baseWorkday) : '';
+    const delay = rows.length ? scheduleDelay(rows).delay : null;
+    const proyectado = last('finish') && delay !== null ? addBusinessDaysOfWork(last('finish'), Math.ceil(delay) + 1) : '';
+    const auto = workCompletion?.obra_id === selectedObra?.id && workCompletion.estado === 'completada' ? toDateKey(workCompletion.fecha_termino) : '';
+    const completado = auto || (rows.length && rows.every(r => r.complete) ? lastProgress : '');
+    schedulePlanCache = { programado, vigente, proyectado, completado, delay, fromSchedule: Boolean(last('baseFinish')) };
+    return schedulePlanCache;
+  };
   const budgetDisplayOptions={mode:budgetCurrencyView,overrides:partidasCostos,projectCurrency:workBudgetFinancials.currency,quotes:budgetDisplayQuotes};
   const budgetDisplayTotals=budgetViewTotals(partidasList,budgetDisplayOptions);
   useEffect(()=>{
@@ -3500,7 +3546,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       ) : (
         // ================= VISTA CENTRO DE OBRA (DASHBOARD OBRA) =================
         <div className="space-y-6">
-          <WorkCompletionStatus completion={workCompletion?.obra_id===selectedObra.id?workCompletion:null} period={workChargePeriod?.obra_id===selectedObra.id?workChargePeriod:null} plannedEnd={fechaTerminoVigente || fechaTerminoEstimada} error={completionError} />
+          <WorkCompletionStatus completion={workCompletion?.obra_id===selectedObra.id?workCompletion:null} period={workChargePeriod?.obra_id===selectedObra.id?workChargePeriod:null} plannedEnd={schedulePlan().vigente} error={completionError} />
           
           {/* Cabecera */}
           <header className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:justify-between sm:items-center">
@@ -4962,7 +5008,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                       })}
                     </div>
 
-              <WorkStoppageBanner rows={paralizacionesObra} original={fechaTerminoEstimada} isWorkday={baseWorkday} onStats={() => { setEstadisticasTab('paralizaciones'); setObraActiveSubmodule('estadisticas'); }} />
+              <WorkStoppageBanner rows={paralizacionesObra} original={schedulePlan().programado} isWorkday={baseWorkday} onStats={() => { setEstadisticasTab('paralizaciones'); setObraActiveSubmodule('estadisticas'); }} />
 
               {/* LÍNEA DE TIEMPO VERTICAL (PASADO ARRIBA -> PRESENTE ABAJO) */}
               <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-6">
@@ -5131,34 +5177,28 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     });
                   })()}
 
-                  {/* HITO 2: FECHA DE TÉRMINO DE OBRA (AL FINAL / ABAJO) */}
-                  <div className="relative group pt-4">
-                    <div className="absolute -left-[31px] top-5 w-4 h-4 bg-amber-600 rounded-full border-2 border-white ring-2 ring-amber-200"></div>
-                    <div className="bg-amber-50/90 border-2 border-amber-300 p-4 rounded-xl space-y-2 shadow-sm">
-                      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs font-bold text-slate-800">
-                        <span className="text-amber-950 font-extrabold text-sm flex items-center gap-1.5">
-                          🏁 Hito Contractual: Fecha de Término y Entrega Final de Obra
-                        </span>
-                        <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-amber-300 shadow-2xs">
-                          <label className="text-[10px] font-bold text-amber-900 uppercase">Fecha Término:</label>
-                          <input
-                            type="date"
-                            value={fechaTerminoEstimada}
-                            onChange={(e) => {
-                              const newVal = e.target.value;
-                              setFechaTerminoEstimada(newVal);
-                              setSelectedObra(prev => prev ? { ...prev, fecha_termino_estimada: newVal } : prev);
-                            }}
-                            onBlur={() => persistObraDates().catch(error => setErrorMsg(`No fue posible guardar las fechas: ${error.message}`))}
-                            className="bg-white text-slate-900 font-mono font-bold text-xs outline-none"
-                          />
+                  {/* HITO 2: TÉRMINO DE OBRA. Proyectado mientras avanza; término de proyecto al completar las partidas. */}
+                  {(() => {
+                    const plan = schedulePlan(), done = Boolean(plan.completado);
+                    const date = done ? plan.completado : plan.proyectado || plan.vigente;
+                    const late = !done && plan.proyectado && plan.vigente && plan.proyectado > plan.vigente;
+                    return <div className="relative group pt-4">
+                      <div className={`absolute -left-[31px] top-5 w-4 h-4 rounded-full border-2 border-white ring-2 ${done ? 'bg-emerald-600 ring-emerald-200' : 'bg-amber-600 ring-amber-200'}`}></div>
+                      <div className={`border-2 p-4 rounded-xl space-y-2 shadow-sm ${done ? 'bg-emerald-50/90 border-emerald-300' : 'bg-amber-50/90 border-amber-300'}`}>
+                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs font-bold text-slate-800">
+                          <span className={`font-extrabold text-sm flex items-center gap-1.5 ${done ? 'text-emerald-950' : 'text-amber-950'}`}>🏁 {done ? 'Fecha de término de proyecto' : 'Fecha de término proyectada'}</span>
+                          <span className={`bg-white px-2.5 py-1 rounded-lg border shadow-2xs font-mono text-sm font-bold text-slate-900 ${done ? 'border-emerald-300' : 'border-amber-300'}`}>{date ? formatStoppageDate(date) : 'Sin programación'}</span>
                         </div>
+                        <p className="text-xs text-slate-700 font-medium">{done
+                          ? 'Todas las partidas llegaron al 100%. Es la fecha del último avance registrado.'
+                          : !date ? 'Programa las partidas en el cronograma para calcular el término de la obra.'
+                          : plan.proyectado ? `Se calcula sola: el término de la programación más el atraso actual según el avance real${plan.delay > 0 ? ` (${Math.ceil(plan.delay)} ${Math.ceil(plan.delay) === 1 ? 'día hábil' : 'días hábiles'} de atraso)` : ' (sin atraso)'}. Al completar todas las partidas pasa a ser la fecha de término de proyecto.`
+                          : 'Aún no se puede proyectar con el avance: se muestra el término programado.'}</p>
+                        {plan.programado && <p className={`text-xs font-bold rounded-lg px-2.5 py-1.5 border ${late ? 'text-rose-900 bg-rose-50 border-rose-200' : 'text-emerald-900 bg-emerald-50 border-emerald-200'}`}>Término programado: {formatStoppageDate(plan.programado)}{plan.fromSchedule ? '' : ' (fecha ingresada a mano; la obra no tiene cronograma)'}{plan.vigente !== plan.programado ? `. Con las paralizaciones aprobadas, el término vigente es ${formatStoppageDate(plan.vigente)}` : ''}.{late ? ' La proyección lo supera.' : ''}</p>}
+                        <span className={`inline-block text-xs text-white px-2 py-0.5 rounded-md font-bold ${done ? 'bg-emerald-800' : 'bg-amber-900'}`}>{done ? 'Obra terminada' : 'Hito de término de obra'}</span>
                       </div>
-                      <p className="text-xs text-slate-700 font-medium">Fecha hito contractual de término y recepción de obras.</p>
-                      {fechaTerminoVigente && fechaTerminoVigente !== String(fechaTerminoEstimada).substring(0, 10) && <p className="text-xs font-bold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">Término vigente: {formatStoppageDate(fechaTerminoVigente)}. La fecha de arriba es la original; las paralizaciones aprobadas le suman plazo.</p>}
-                      <span className="inline-block text-xs bg-amber-900 text-white px-2 py-0.5 rounded-md font-bold">Hito Obra Contractual Final</span>
-                    </div>
-                  </div>
+                    </div>;
+                  })()}
 
                 </div>
 
@@ -5382,7 +5422,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 const maxPartida = pAvanceRates.length > 0 ? [...pAvanceRates].sort((a, b) => b.pct - a.pct)[0] : null;
                 const minPartida = pAvanceRates.length > 0 ? [...pAvanceRates].sort((a, b) => a.pct - b.pct)[0] : null;
                 // Avance valorizado por semana (ponderado por venta) contra el ritmo semanal necesario para el plazo.
-                const weeklyProgress = weeklyEarnedProgress({ parts: targetPartidas, reports: filteredAvances, cutoff: fCorteStr, baselineFinish: (fechaTerminoVigente || fechaTerminoEstimada) ? String(fechaTerminoVigente || fechaTerminoEstimada).substring(0, 10) : '', priceOf: p => partidasCostos[p.partida] !== undefined ? Number(partidasCostos[p.partida]) || 0 : (parseFloat(p.pu) || 0) });
+                const weeklyProgress = weeklyEarnedProgress({ parts: targetPartidas, reports: filteredAvances, cutoff: fCorteStr, baselineFinish: schedulePlan().vigente, priceOf: p => partidasCostos[p.partida] !== undefined ? Number(partidasCostos[p.partida]) || 0 : (parseFloat(p.pu) || 0) });
                 const fmtPct = value => value == null ? '—' : `${value.toLocaleString('es-CL', { maximumFractionDigits: 2 })}%`;
 
                 // 3. Curva S diaria: incluye fines de semana, feriados y la fecha de corte.
@@ -5609,8 +5649,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 const partidasSinAvance = partidaExecutiveStats.filter(p => !p.hasProgress && p.plannedPct > 0).length;
                 const plannedGlobalPct = totalVentaPresupuestada > 0 ? (PV / totalVentaPresupuestada) * 100 : 0;
                 const scheduleGapGlobal = Number(pctAvanceGlobal) - plannedGlobalPct;
-                // Término vigente: fecha original más el plazo de las paralizaciones aprobadas.
-                const contractualFinish = (fechaTerminoVigente || fechaTerminoEstimada) ? String(fechaTerminoVigente || fechaTerminoEstimada).substring(0, 10) : '';
+                // Término vigente: el de la programación más el plazo de las paralizaciones aprobadas.
+                const contractualFinish = schedulePlan().vigente;
                 const actualFinishAtCutoff = isGlobalStats && workCompletion?.obra_id===selectedObra.id && workCompletion.estado==='completada' && workCompletion.fecha_termino<=fCorteStr ? workCompletion.fecha_termino : null;
                 const workOffset = date => date && fInicioObraDefault ? calendarTimeline(fInicioObraDefault,date).filter(d=>d.dateStr<date && ![0,6].includes(new Date(d.dateStr+'T12:00:00Z').getUTCDay()) && !workHolidays.includes(d.dateStr)).length : NaN;
                 const pathAnalysis = scheduleDelay(partidaExecutiveStats.map(p=>({...p,name:p.partida,start:workOffset(p.startDate),delay:p.scheduleDays===null?NaN:Math.max(0,-p.scheduleDays),started:p.hasProgress,complete:p.actualPct>=100})));
@@ -5777,7 +5817,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                       <WorkStoppageStats
                         rows={paralizacionesObra}
                         cutoff={fCorteStr}
-                        original={fechaTerminoEstimada ? String(fechaTerminoEstimada).substring(0, 10) : ''}
+                        original={schedulePlan().programado}
+                        fromSchedule={schedulePlan().fromSchedule}
+                        completed={schedulePlan().completado}
                         isWorkday={baseWorkday}
                         projectedFinish={projectedFinish}
                         shiftedParts={stoppageHolidays.length ? targetPartidas.filter(p => !p.fecha_termino).map(p => {
@@ -5795,7 +5837,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                         obra={selectedObra}
                         user={user}
                         cutoff={fCorteStr}
-                        baselineFinish={fechaTerminoVigente || fechaTerminoEstimada || getObraDateRange(selectedObra).end}
+                        baselineFinish={schedulePlan().vigente || getObraDateRange(selectedObra).end}
                         bac={BAC}
                         costBudget={costBudget}
                         actualCost={AC}
@@ -10901,15 +10943,14 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">🏁 🏁 Hito: Fecha de Término de Obra / Contratada</label>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">🏁 Fecha de término contratada (opcional)</label>
                 <input
                   type="date"
-                  required
                   value={fechaTerminoEstimada}
                   onChange={(e) => setFechaTerminoEstimada(e.target.value)}
                   className="w-full border border-amber-300 rounded-lg p-2.5 text-xs font-mono font-bold text-slate-800 bg-amber-50/40"
                 />
-                <span className="text-xs text-slate-500 block mt-1">Fecha hito de término del proyecto para control temporal.</span>
+                <span className="text-xs text-slate-500 block mt-1">Solo se usa si la obra no tiene cronograma. Con cronograma, el término sale de la programación.</span>
               </div>
 
               <button
