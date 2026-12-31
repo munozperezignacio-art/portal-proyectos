@@ -1,0 +1,26 @@
+<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module">
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import Maquinaria from '../../src/components/Maquinaria.jsx';
+import {supabase} from '../../src/supabaseClient.js';
+import '../../src/index.css';
+const readOnly=new URLSearchParams(location.search).get('view')==='lectura';
+const user=readOnly
+ ?{id:2,usuario:'Consulta',nombre:'Consulta',empresa:'EMINSG',rol:'Visita',rol_base:'Visita',permisos:{'maquinaria.estadisticas.ver':true}}
+ :{id:1,usuario:'Demo',nombre:'Jefe de Maquinaria',empresa:'EMINSG',rol:'Administrador Empresa',rol_base:'Administrador Empresa',permisos:{}};
+const rental={tipo_activo:'Arrendado',empresa:'EMINSG',marca:'',horometro_inicial:0,planes_mantencion:[]};
+const equipment=[
+ {...rental,id:148,patente:'AC84645',tipo:'Manipulador 10 M',proveedor_nombre:'SK Rental',obra_nombre:'IP- MTV LIBERTAD',costo_interno:0.77,unidad_costo_interno:'UF/hr',tipo_condicion_minima:'horas_mes',cantidad_minima:180},
+ {...rental,id:149,patente:'TVZZ34',tipo:'Manipulador 14 m',proveedor_nombre:'SOFOSUR',obra_nombre:'IP- ASTURIAS III',costo_interno:165,unidad_costo_interno:'UF/mes',tipo_condicion_minima:'horas_mes',cantidad_minima:180},
+ {id:7,empresa:'EMINSG',patente:'EXC-04',tipo:'Excavadora',tipo_activo:'Propio',marca:'',horometro_inicial:0,obra_nombre:'IP- ASTURIAS III',costo_interno:510747,unidad_costo_interno:'$/día',planes_mantencion:[]}];
+const sk={empresa:'EMINSG',equipo_id:148,equipo_patente:'AC84645',equipo_tipo:'Manipulador 10 M',proveedor:'SK Rental',obra_nombre:'IP- MTV LIBERTAD',origen:'falla',tarifa:0.77,unidad_tarifa:'UF/hr',tipo_condicion_minima:'horas_mes',cantidad_minima:180,valor_hora:0.77,moneda:'UF',estado:'Pendiente',monto_acordado:null,resolucion_detalle:null};
+let stoppages=[
+ {...sk,id:1,fecha:'2026-12-02',horas_detenido:1,motivo:'Neumático derecho trasero con pinchazo de clavo'},
+ {...sk,id:2,fecha:'2026-12-03',horas_detenido:2,motivo:'Arreglo de neumático izquierdo trasero y recarga de aire acondicionado',estado:'Presentada'},
+ {...sk,id:3,fecha:'2026-12-25',horas_detenido:8,motivo:'Se rompió el parabrisas'},
+ {empresa:'EMINSG',id:4,fecha:'2026-12-10',equipo_id:149,equipo_patente:'TVZZ34',equipo_tipo:'Manipulador 14 m',proveedor:'SOFOSUR',obra_nombre:'IP- ASTURIAS III',origen:'mantencion',horas_detenido:null,motivo:'Mantención preventiva: Cambio de aceite y filtros',tarifa:165,unidad_tarifa:'UF/mes',tipo_condicion_minima:'horas_mes',cantidad_minima:180,valor_hora:0.9167,moneda:'UF',estado:'Pendiente',monto_acordado:null,resolucion_detalle:null}];
+window.writes=[];
+supabase.rpc=async()=>({data:[],error:null});
+supabase.from=table=>{let payload=null,operation=null,single=false,id=null;const q={select(){return q},eq(column,value){if(column==='id')id=value;return q},in(){return q},gte(){return q},lte(){return q},order(){return q},range(){return q},limit(){return q},maybeSingle(){single=true;return q},single(){single=true;return q},insert(p){payload=p;operation='insert';return q},update(p){payload=p;operation='update';return q},delete(){operation='delete';return q},then(resolve,reject){if(operation){window.writes.push({table,payload,operation,id});if(table==='maquinaria_detenciones_arriendo'){if(operation==='insert')stoppages=[...stoppages,...payload.map((row,i)=>({id:100+stoppages.length+i,estado:'Pendiente',...row}))];if(operation==='update')stoppages=stoppages.map(row=>row.id===id?{...row,...payload}:row);if(operation==='delete')stoppages=stoppages.filter(row=>row.id!==id);}return Promise.resolve({data:[{id:1}],error:null}).then(resolve,reject);}const rows=table==='usuarios'?[user]:table==='roles'?[{nombre:user.rol,rol_base:user.rol_base}]:table==='inventario_maquinaria'?equipment:table==='maquinaria_detenciones_arriendo'?stoppages:table==='obras'?[{id:1,nombre:'IP- MTV LIBERTAD'},{id:2,nombre:'IP- ASTURIAS III'}]:[];return Promise.resolve({data:single?(rows[0]||null):rows,error:null}).then(resolve,reject);}};return q;};
+createRoot(document.getElementById('root')).render(React.createElement(Maquinaria,{user,companyBranding:{},onBack:()=>{}}));
+</script></body></html>
