@@ -680,6 +680,11 @@ function ConfigCorreos({ user, onBack }) {
       if (error) throw error;
       fetchUsers();
     } catch (err) {
+      // 23503: otro registro todavía depende de este usuario (hoy, solo Solicitudes).
+      if (err?.code === '23503') {
+        alert(`No se pudo eliminar a ${usr.usuario} porque participa en Solicitudes (como solicitante, destinatario o responsable de un departamento). Reasigna esas solicitudes o el departamento y vuelve a intentarlo.`);
+        return;
+      }
       alert(`Error al eliminar usuario: ${err.message}`);
     }
   };
