@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 
-const migration = readFileSync(new URL('../../supabase/migrations/20261231131500_detenciones_equipos_arrendados.sql', import.meta.url), 'utf8');
+const migration = readFileSync(new URL('../../supabase/migrations/20261231190129_detenciones_equipos_arrendados.sql', import.meta.url), 'utf8');
 const base = `
   create role anon; create role authenticated;
   create schema auth; create schema private;
