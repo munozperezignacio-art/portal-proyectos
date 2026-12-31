@@ -43,3 +43,18 @@ test('invalid amounts remain blocked after rounding',()=>{
   assert.throws(()=>purchaseOrderPayload(parsed,'EMINSG','Obra','Reparaciones','confirmado'));
  }
 });
+
+test('an approval date makes the OC importable whatever later accounting state it shows',()=>{
+ for(const estado of ['OC En Proceso','OC Enviada a Proveedor','OC Aprobada']){
+  const input=[...row];input[10]=estado;
+  assert.deepEqual(parsePurchaseOrders([headers,input])[0].errors,[]);
+ }
+ const sinFecha=[...row];sinFecha[7]='';sinFecha[10]='OC En Proceso';
+ assert.match(parsePurchaseOrders([headers,sinFecha])[0].errors.join(' '),/Solo se importan OC aprobadas/);
+ const aprobadaSinFecha=[...row];aprobadaSinFecha[7]=null;
+ assert.deepEqual(parsePurchaseOrders([headers,aprobadaSinFecha])[0].errors,[]);
+ for(const estado of ['OC Anulada','Anulada','OC Rechazada']){
+  const input=[...row];input[10]=estado;
+  assert.match(parsePurchaseOrders([headers,input])[0].errors.join(' '),/anuladas o rechazadas/);
+ }
+});
