@@ -83,20 +83,22 @@ test('falla que no detuvo el equipo se carga sola y aún admite un descuento vol
   assert.equal(chargeDecisions(r,{}).pending,0);assert.equal(reviewWorkCharge(r,{}).total,100000);
   assert.equal(reviewWorkCharge(r,{'1:2026-11-02':{discount:10}}).total,90000);
 });
-test('arrendado con mínimo: la falla que lo detuvo no pide decisión y cobra los días hábiles sin reporte',()=>{
-  const r=buildWorkCharge({...week,periods:[period(1,2,50000)],usage:[use(1,2,'2026-11-02',8),use(2,2,'2026-11-03',0),use(3,2,'2026-11-07',4)],
-    failures:[row(9,'2026-11-02',0,{equipo_id:2,descripcion:'Neumático',horas_fuera_servicio:2})]});
-  assert.equal(chargeDecisions(r,{}).pending,0);
-  // lun con reporte, mar con 0 h, mié-vie sin reporte y sábado con reporte: 6 días cobrados.
-  assert.deepEqual(r.daily.map(d=>[d.date.slice(8),d.source,d.fraction]),[['02','reporte',1],['03','reporte',1],['04','minimo',1],['05','minimo',1],['06','minimo',1],['07','reporte',1]]);
-  assert.equal(reviewWorkCharge(r,{}).total,300000);assert.equal(r.skipped.length,0);
+test('arrendado: queda fuera del documento, del total y de las fallas, pero sirve de equipo principal',()=>{
+  const r=buildWorkCharge({...week,periods:[period(1,2,50000),period(2,4,30000)],usage:[use(1,2,'2026-11-02',8),use(2,2,'2026-11-03',0),use(3,2,'2026-11-07',4),use(4,1,'2026-11-02',8)],
+    failures:[row(9,'2026-11-02',0,{equipo_id:2,descripcion:'Neumático',horas_fuera_servicio:2})],dependencies:[{equipo_id:4,modo:'depende',equipo_principal_id:2}]});
+  assert.deepEqual([...new Set(r.daily.map(d=>d.code))].sort(),['BU-01','EXC-01']);assert.equal(chargeDecisions(r,{}).pending,0);
+  assert.deepEqual(r.excludedRented.map(e=>e.code),['MAN-01']);assert.equal(r.failures.length,0);assert.equal(r.reports,1);assert.equal(r.hours,8);
+  // BU-01 hereda los días en que el arrendado trabajó (lunes y sábado), no el de 0 horas.
+  assert.deepEqual(r.daily.filter(d=>d.code==='BU-01').map(d=>d.date.slice(8)),['02','07']);
+  assert.deepEqual(r.principalOptions.map(o=>[o.code,o.rented,o.days]),[['EXC-01',false,1],['MAN-01',true,2]]);
+  assert.equal(reviewWorkCharge(r,{}).total,100000+2*30000);assert.equal(r.skipped.every(x=>x.code!=='MAN-01'),true);
 });
 test('equipo propio con reportes no cobra sus días hábiles sin reporte, pero los informa',()=>{
   const r=buildWorkCharge({...week,periods:[period(1,1,100000)],usage:[use(1,1,'2026-11-02',8),use(2,1,'2026-11-04',8)]});
   assert.equal(r.daily.length,2);assert.deepEqual(r.skipped[0].dates,['2026-11-03','2026-11-05','2026-11-06']);assert.equal(r.unreported.length,0);
 });
 test('no se cobran días sin reporte posteriores a hoy',()=>{
-  const r=buildWorkCharge({...week,today:'2026-11-04',periods:[period(1,2,50000)],usage:[use(1,2,'2026-11-02',8)]});
+  const r=buildWorkCharge({...week,today:'2026-11-04',periods:[period(1,5,40000)],dependencies:[{equipo_id:5,modo:'habiles'}]});
   assert.deepEqual(r.daily.map(d=>d.date),['2026-11-02','2026-11-03','2026-11-04']);
 });
 test('aditamento sin reporte hereda los días de su equipo principal y bloquea la emisión hasta definirse',()=>{
@@ -122,11 +124,10 @@ test('equipo sin reporte y sin tarifa en CLP pide una sola tarifa para todos sus
   const edits=Object.fromEntries(d.rates[0].days.map(day=>[`${day.equipmentId}:${day.date}`,{rate:'1000',reason:'Tarifa indicada al emitir'}]));
   assert.equal(chargeDecisions(r,edits).pending,0);assert.equal(reviewWorkCharge(r,edits).total,5000);
 });
-test('equipo asignado también a otra obra se avisa; arrendado con mínimo sin reportes cobra días hábiles sin preguntar',()=>{
+test('equipo asignado también a otra obra se avisa; un arrendado sin reportes no se pregunta',()=>{
   const r=buildWorkCharge({...week,periods:[period(1,2,50000),period(2,4,30000),{...period(3,4,30000),obra_id:2},{...period(4,5,1),empresa:'OTRA'}]});
-  const byCode=Object.fromEntries(r.unreported.map(u=>[u.code,u]));
-  assert.deepEqual(Object.keys(byCode),['BU-01','MAN-01']);assert.deepEqual(byCode['BU-01'].sharedWorkIds,['2']);
-  assert.equal(byCode['MAN-01'].config.source,'minimo');assert.equal(byCode['MAN-01'].chargedDays,5);
+  assert.deepEqual(r.unreported.map(u=>u.code),['BU-01']);assert.deepEqual(r.unreported[0].sharedWorkIds,['2']);
+  assert.deepEqual(r.excludedRented.map(e=>e.code),['MAN-01']);assert.equal(r.daily.length,0);
 });
 test('tarifas distintas en un mismo día quedan como decisión con las opciones guardadas',()=>{
   const r=buildWorkCharge({...week,usage:[use(1,1,'2026-11-02',4,{tarifa_diaria_aplicada:100}),use(2,1,'2026-11-02',4,{tarifa_diaria_aplicada:200})]});

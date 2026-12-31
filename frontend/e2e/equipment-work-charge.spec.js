@@ -19,26 +19,28 @@ test('cargo a obra: define equipos sin reporte, decide solo lo necesario y emite
   await expect(page.locator('footer')).toContainText('Faltan 2 equipos sin reporte por definir');
   await page.screenshot({path:`tests/artifacts/work-charge-sin-reporte-${test.info().project.name}.png`,fullPage:true});
   await step1.getByLabel('Depende de BU-01',{exact:true}).selectOption('1');
-  await step1.getByLabel('Depende de ROT-12',{exact:true}).selectOption('none');
-  await step1.getByRole('group',{name:'Cobro de ROT-12'}).getByRole('button',{name:'No cobrar',exact:true}).click();
+  // Un arrendado no se cobra aquí, pero un aditamento propio sí puede depender de él.
+  await expect(page.getByText('Arrendados fuera de este documento: MAN-01')).toBeVisible();
+  await step1.getByLabel('Depende de ROT-12',{exact:true}).selectOption({label:'MAN-01 · Manipulador 10 M (arrendado)'});
   await page.getByRole('button',{name:'Guardar y continuar',exact:true}).click();
   const saved=await page.evaluate(()=>window.savedDependencies.map(r=>[r.equipo_id,r.modo,r.equipo_principal_id,r.obra_id]));
-  expect(saved).toEqual([[4,'depende',1,999],[3,'depende',1,999],[5,'no_cobrar',null,999]]);
+  expect(saved).toEqual([[4,'depende',1,999],[3,'depende',1,999],[5,'depende',2,999]]);
   // Paso 2: solo dos decisiones; la falla que no detuvo el equipo no aparece.
   const step2=page.getByRole('region',{name:'Por decidir'});
   await expect(step2.getByRole('listitem')).toHaveCount(2);
   await expect(step2).not.toContainText('Correas con sonido');
   await expect(step2).toContainText('Falla hidráulica');
   await page.screenshot({path:`tests/artifacts/work-charge-por-decidir-${test.info().project.name}.png`,fullPage:true});
-  // Una tarifa para todos los días del arrendado: 2 con reporte y 3 hábiles sin reporte.
-  await expect(step2).toContainText('una vez para los 5 días');
-  await step2.getByLabel('Tarifa diaria MAN-01',{exact:true}).fill('280000');
+  await expect(step2).not.toContainText('MAN-01');
+  // BU-01 no tiene tarifa en CLP: se pide una sola vez para sus 3 días.
+  await expect(step2).toContainText('una vez para los 3 días');
+  await step2.getByLabel('Tarifa diaria BU-01',{exact:true}).fill('320975');
   await step2.getByRole('button',{name:'Aplicar',exact:true}).click();
   await expect(emit).toBeDisabled();
   await step2.getByRole('group',{name:'Descuento CZM-01 2026-11-03'}).getByRole('button',{name:'50%',exact:true}).click();
   await expect(step2).toContainText('$267.933');
-  // CZM-01: 3 días con uso menos 50% de uno; MV-01 y BU-01 heredan esos 3 días; MAN-01 5 días.
-  const total=535867*2+267933+256780*3+320975*3+280000*5;
+  // CZM-01: 3 días con uso menos 50% de uno; MV-01 y BU-01 heredan esos 3 días; ROT-12 los 2 días del arrendado.
+  const total=535867*2+267933+256780*3+320975*3+233436*2;
   await expect(page.locator('footer')).toContainText(`Total $${total.toLocaleString('es-CL')} · sin pendientes`);
   await expect(emit).toBeEnabled();
   // Paso 3: agrupado por equipo, con el detalle de cada día al abrirlo.

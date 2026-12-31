@@ -21,8 +21,8 @@ const holidays = new Set(CHILEAN_HOLIDAYS);
 const nextDay = date => new Date(Date.parse(`${date}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
 /** Lunes a viernes sin feriados nacionales: la misma regla de día hábil que Costos de la obra. */
 export const isBusinessDay = date => { const d = new Date(`${date}T00:00:00Z`).getUTCDay(); return d !== 0 && d !== 6 && !holidays.has(date); };
-/** Arrendado con un mínimo contratado: se paga igual, así que se cobra aunque falle o no reporte. */
-export const rentedWithMinimum = eq => eq?.tipo_activo === 'Arrendado' && !!eq.tipo_condicion_minima && eq.tipo_condicion_minima !== 'sin_minimo' && Number(eq.cantidad_minima) > 0;
+/** El tarifario es solo de equipos propios: los arrendados se cargan a la obra en Costos de la obra. */
+export const isRented = eq => eq?.tipo_activo === 'Arrendado';
 const yes = value => value === true || value === 'si' || value === 'sí' || value === 'true';
 /** Solo una falla que detuvo el equipo (marcada así o con horas fuera de servicio) pide decidir un descuento. */
 export const failureStopped = failure => yes(failure?.detuvo_equipo) || (number(failure?.horas_fuera_servicio) ?? 0) > 0;
@@ -38,10 +38,10 @@ function assignedDates(periods, equipmentId, from, through, businessOnly) {
 }
 export const CHARGE_MODES = ['depende', 'habiles', 'no_cobrar'];
 /**
- * Arma el cargo a obra del período.
+ * Arma el cargo a obra del período, solo con equipos propios.
  * - Días con reporte: un día por equipo y fecha con más de 0 horas.
- * - Falla: solo pide decisión si detuvo un equipo que no es arrendado con mínimo.
- * - Arrendado con mínimo: cobra también sus días hábiles asignados sin reporte.
+ * - Falla: solo pide decisión si detuvo el equipo.
+ * - Arrendados: quedan fuera del documento, pero un aditamento propio puede depender de uno.
  * - Equipos asignados sin ningún reporte (aditamentos): se cobran según `dependencies`
  *   (los días de su equipo principal, sus días hábiles, o nada). Sin definir, bloquean la emisión.
  */
@@ -61,8 +61,8 @@ export function buildWorkCharge({ company, work, from, through, equipment = [], 
     const item = days.get(key) || { equipmentId: String(report.equipo_id), date: chargeDay(report.fecha), reports: [], hours: 0 };
     item.reports.push(report); item.hours += reportHours(report); days.set(key, item);
   }
-  const daily = [...days.values()].map(item => {
-    const eq = inventory.get(item.equipmentId) || {}, first = item.reports[0], minimum = rentedWithMinimum(eq);
+  const allDays = [...days.values()].map(item => {
+    const eq = inventory.get(item.equipmentId) || {}, first = item.reports[0];
     const snapshots = [...new Set(item.reports.map(r => number(r.tarifa_diaria_aplicada)).filter(v => v !== null))];
     const uf = item.reports.find(r => r.tarifa_uf)?.tarifa_uf;
     let rate = null, rateSource = '', warning = '';
@@ -73,21 +73,22 @@ export function buildWorkCharge({ company, work, from, through, equipment = [], 
       rate = number(eq.costo_interno); rateSource = 'Tarifa diaria actual'; warning = 'Sin tarifa histórica: se usa la tarifa diaria actual';
     } else warning = 'Falta tarifa diaria en CLP';
     if (rate !== null && rate < 0) { rate = null; warning = 'Tarifa diaria inválida'; }
-    // Un arrendado con mínimo se cobra aunque el reporte venga con 0 horas.
-    const fraction = minimum && item.hours === 0 ? 1 : equivalentDays(item.hours);
+    const fraction = equivalentDays(item.hours);
     const events = failures.filter(f => inScope(f) && String(f.equipo_id) === item.equipmentId && chargeDay(f.fecha) === item.date);
     const declaredFailures = item.reports.filter(r => r.reporte_datos?.hubo_falla === true);
     const failureDetails = events.length ? events : declaredFailures.map(r => r.reporte_datos);
     const hasFailure = events.length > 0 || declaredFailures.length > 0;
-    const stopped = failureDetails.some(failureStopped), failureDecision = hasFailure && stopped && !minimum && fraction > 0;
-    return { ...item, source: 'reporte', code: first.equipo_patente || eq.patente || item.equipmentId, description: first.equipo_tipo || eq.tipo || 'Equipo', minimum,
+    const stopped = failureDetails.some(failureStopped), failureDecision = hasFailure && stopped && fraction > 0;
+    return { ...item, source: 'reporte', code: first.equipo_patente || eq.patente || item.equipmentId, description: first.equipo_tipo || eq.tipo || 'Equipo', rented: isRented(eq),
       rate, rateSource, warning, rateOptions: snapshots.length > 1 ? snapshots : null, fraction, hasFailure, failureDecision,
-      failureNote: !hasFailure || failureDecision ? '' : minimum ? 'Arrendado con mínimo: se carga completo' : stopped ? '' : 'No detuvo el equipo: se carga completo',
+      failureNote: hasFailure && !stopped ? 'No detuvo el equipo: se carga completo' : '',
       discount: 0, discountConfirmed: !failureDecision, amount: fraction === 0 ? 0 : rate === null ? null : Math.round(rate * fraction),
       comments: failureDetails.map(f => [f.descripcion || 'Falla declarada en reporte', f.causa && `Causa: ${f.causa}`, number(f.horas_fuera_servicio) !== null && `Detención: ${Number(f.horas_fuera_servicio)} h`].filter(Boolean).join(' · ')).join('\n') };
   });
+  // Los arrendados no entran al documento; sus días con uso siguen sirviendo a los aditamentos que dependen de ellos.
+  const daily = allDays.filter(d => !d.rented);
   const reported = new Map();
-  for (const d of daily) if (!reported.has(d.equipmentId)) reported.set(d.equipmentId, d);
+  for (const d of allDays) if (!reported.has(d.equipmentId)) reported.set(d.equipmentId, d);
   const label = id => { const eq = inventory.get(id) || {}, p = ownPeriods.find(x => String(x.equipo_id) === id) || {}, r = reported.get(id);
     return { code: r?.code || eq.patente || p.equipo_patente || id, description: r?.description || eq.tipo || p.equipo_tipo || 'Equipo' }; };
   // Día sin reporte propio: toma la tarifa de la asignación a la obra y, si no hay, la tarifa diaria actual.
@@ -98,25 +99,23 @@ export function buildWorkCharge({ company, work, from, through, equipment = [], 
     if (rate === null) warning = period.tarifa_uf ? 'Tarifa en UF: indica la tarifa diaria en CLP' : 'Falta tarifa diaria en CLP';
     else if (rate < 0) { rate = null; warning = 'Tarifa diaria inválida'; }
     else if (rate === 0) warning = 'Tarifa $0';
-    return { equipmentId, date, reports: [], hours: 0, source, ...label(equipmentId), minimum: rentedWithMinimum(eq), rate, rateSource, warning, rateOptions: null, fraction: 1,
+    return { equipmentId, date, reports: [], hours: 0, source, ...label(equipmentId), rented: false, rate, rateSource, warning, rateOptions: null, fraction: 1,
       hasFailure: false, failureDecision: false, failureNote: '', discount: 0, discountConfirmed: true, amount: rate === null ? null : Math.round(rate), comments };
   };
   const skipped = [];
   for (const [id, first] of reported) {
     const missing = [...assignedDates(ownPeriods, id, from, limit, true)].filter(date => !days.has(`${id}:${date}`)).sort();
-    if (!missing.length) continue;
-    if (first.minimum) for (const date of missing) daily.push(extraDay(id, date, 'minimo', 'Sin reporte: arrendado con mínimo, se cobra el día hábil'));
-    else skipped.push({ equipmentId: id, code: first.code, description: first.description, dates: missing });
+    if (!missing.length || first.rented) continue;
+    skipped.push({ equipmentId: id, code: first.code, description: first.description, dates: missing });
   }
-  const chargedDates = id => daily.filter(d => d.equipmentId === id && d.fraction > 0).map(d => d.date);
-  const principalOptions = [...reported.keys()].map(id => ({ equipmentId: id, ...label(id), days: chargedDates(id).length })).sort((a, b) => a.code.localeCompare(b.code, 'es', { numeric: true }));
-  const unreported = [...new Set(ownPeriods.map(p => String(p.equipo_id)))].filter(id => !reported.has(id)).map(id => {
+  const chargedDates = id => allDays.filter(d => d.equipmentId === id && d.fraction > 0).map(d => d.date);
+  const principalOptions = [...reported.keys()].map(id => ({ equipmentId: id, ...label(id), rented: reported.get(id).rented, days: chargedDates(id).length })).sort((a, b) => a.code.localeCompare(b.code, 'es', { numeric: true }));
+  const unreported = [...new Set(ownPeriods.map(p => String(p.equipo_id)))].filter(id => !reported.has(id) && !isRented(inventory.get(id))).map(id => {
     const business = [...assignedDates(ownPeriods, id, from, limit, true)].sort();
     if (!business.length) return null;
-    const eq = inventory.get(id) || {}, minimum = rentedWithMinimum(eq), linked = eq.equipo_principal_id ? String(eq.equipo_principal_id) : null;
+    const eq = inventory.get(id) || {}, linked = eq.equipo_principal_id ? String(eq.equipo_principal_id) : null;
     const saved = dependencies.find(d => (!d.empresa || d.empresa === company) && (d.obra_id === undefined || String(d.obra_id) === String(work.id)) && String(d.equipo_id) === id && CHARGE_MODES.includes(d.modo));
     const config = saved ? { mode: saved.modo, principalId: saved.modo === 'depende' ? String(saved.equipo_principal_id) : null, source: saved.source || 'guardada' }
-      : minimum ? { mode: 'habiles', principalId: null, source: 'minimo' }
       : linked && reported.has(linked) ? { mode: 'depende', principalId: linked, source: 'horometro' } : null;
     const sample = extraDay(id, business[0], 'habiles', '');
     const sharedWorkIds = [...new Set(companyPeriods.filter(p => String(p.equipo_id) === id && String(p.obra_id) !== String(work.id)).map(p => String(p.obra_id)))];
@@ -124,8 +123,8 @@ export function buildWorkCharge({ company, work, from, through, equipment = [], 
     if (config?.mode === 'habiles') dates = business;
     if (config?.mode === 'depende') { const own = assignedDates(ownPeriods, id, from, limit, false); dates = chargedDates(config.principalId).filter(date => own.has(date)); }
     const principal = config?.mode === 'depende' ? label(config.principalId).code : '';
-    for (const date of dates) daily.push(extraDay(id, date, config.mode, config.mode === 'depende' ? `Sin reporte propio: se cobra los días de ${principal}` : minimum ? 'Sin reporte: arrendado con mínimo, se cobra el día hábil' : 'Sin reporte: se cobra el día hábil asignado'));
-    return { equipmentId: id, ...label(id), minimum, rate: sample.rate, warning: sample.warning, businessDays: business.length, linkedPrincipalId: linked, sharedWorkIds, config, chargedDays: dates.length };
+    for (const date of dates) daily.push(extraDay(id, date, config.mode, config.mode === 'depende' ? `Sin reporte propio: se cobra los días de ${principal}` : 'Sin reporte: se cobra el día hábil asignado'));
+    return { equipmentId: id, ...label(id), rate: sample.rate, warning: sample.warning, businessDays: business.length, linkedPrincipalId: linked, sharedWorkIds, config, chargedDays: dates.length };
   }).filter(Boolean).sort((a, b) => a.code.localeCompare(b.code, 'es', { numeric: true }));
   daily.sort((a, b) => a.date.localeCompare(b.date) || a.equipmentId.localeCompare(b.equipmentId));
   const grouped = new Map();
@@ -138,9 +137,11 @@ export function buildWorkCharge({ company, work, from, through, equipment = [], 
     grouped.set(key, row);
   }
   const rows = [...grouped.values()].sort((a,b) => a.code.localeCompare(b.code, 'es', {numeric:true})).map(r => ({...r, warnings:[...r.warnings]}));
-  return { company, work, from, through, rows, daily, failures: failures.filter(inScope), unreported, principalOptions, skipped,
+  const rentedIds = new Set([...allDays.filter(d => d.rented).map(d => d.equipmentId), ...ownPeriods.map(p => String(p.equipo_id)).filter(id => isRented(inventory.get(id)))]);
+  const excludedRented = [...rentedIds].map(id => ({ equipmentId: id, ...label(id) })).sort((a, b) => a.code.localeCompare(b.code, 'es', { numeric: true }));
+  return { company, work, from, through, rows, daily, failures: failures.filter(f => inScope(f) && !rentedIds.has(String(f.equipo_id))), unreported, principalOptions, skipped, excludedRented,
     total: rows.some(r => r.amount === null) ? null : rows.reduce((sum,r) => sum + r.amount, 0),
-    hours: daily.reduce((sum,r) => sum+r.hours,0), equivalentDays: daily.reduce((sum,r)=>sum+r.fraction,0), reports: seen.size };
+    hours: daily.reduce((sum,r) => sum+r.hours,0), equivalentDays: daily.reduce((sum,r)=>sum+r.fraction,0), reports: daily.reduce((sum,d)=>sum+d.reports.length,0) };
 }
 const dayKey = day => `${day.equipmentId}:${day.date}`;
 /**
@@ -153,7 +154,7 @@ export function chargeDecisions(report, edits = {}) {
   for (const day of report.daily) {
     if (day.fraction > 0 && day.rate === null) {
       if (day.rateOptions) conflicts.push({ day, resolved: set(day, 'rate') });
-      else { const item = rates.get(day.equipmentId) || { equipmentId: day.equipmentId, code: day.code, description: day.description, minimum: day.minimum, warning: day.warning, days: [], resolved: true };
+      else { const item = rates.get(day.equipmentId) || { equipmentId: day.equipmentId, code: day.code, description: day.description, warning: day.warning, days: [], resolved: true };
         item.days.push(day); item.resolved = item.resolved && set(day, 'rate'); rates.set(day.equipmentId, item); }
     }
     if (day.failureDecision) failures.push({ day, resolved: !!edits[dayKey(day)]?.confirmed });

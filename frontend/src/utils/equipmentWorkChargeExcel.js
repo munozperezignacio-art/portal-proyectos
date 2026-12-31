@@ -23,7 +23,7 @@ export function workChargeWorkbook(XLSX, report) {
   const putFormula=(ws,address,formula,value,format)=>{ws[address]={t:'n',f:formula,v:value,s:structuredClone(base),...(format?{z:format}:{})};};
   const meta=[['PERÍODO',`${labelDate(report.from)} al ${labelDate(report.through)}`],['EMPRESA',report.company],['CENTRO COSTO',report.work.centro_costo||report.work.codigo_centro_costo||'No informado'],['OBRA',report.work.nombre],['TIPO DE OBRA',report.work.tipo_obra||'No informado'],['Detalles del cobro'],['Código interno','Descripción','Valor diario','Días equivalentes','Monto a cobrar']];
   meta[6][3]='Días con uso';
-  const summary=sheet('CARGO A OBRA',[...meta,...report.rows.map(r=>[r.code,r.description,r.rate,r.days,r.amount===null?'Falta tarifa':r.amount]),['Total','','','',report.total===null?'Incompleto':report.total],[],['Regla','0 horas: sin cobro. Más de 0 horas: un día. Equipos sin reporte propio y arrendados con mínimo: según DETALLES. Descuentos por falla en DETALLES.'],['Cálculo','Monto neto después de descuentos revisados. No modifica reportes ni costos históricos.'],...report.rows.filter(r=>r.warnings.length).map(r=>[r.code,r.warnings.join('; ')])],[20,54,18,20,22]);
+  const summary=sheet('CARGO A OBRA',[...meta,...report.rows.map(r=>[r.code,r.description,r.rate,r.days,r.amount===null?'Falta tarifa':r.amount]),['Total','','','',report.total===null?'Incompleto':report.total],[],['Regla','0 horas: sin cobro. Más de 0 horas: un día. Solo equipos propios. Equipos sin reporte propio: según DETALLES. Descuentos por falla en DETALLES.'],['Cálculo','Monto neto después de descuentos revisados. No modifica reportes ni costos históricos.'],...report.rows.filter(r=>r.warnings.length).map(r=>[r.code,r.warnings.join('; ')])],[20,54,18,20,22]);
   summary['!merges']=[{s:{r:0,c:2},e:{r:4,c:4}},{s:{r:5,c:0},e:{r:5,c:4}}];
   summary['!rows'][0]={hpt:32};summary['!rows'][6]={hpt:32};
   for(let r=report.rows.length+10;r<=XLSX.utils.decode_range(summary['!ref']).e.r+1;r++){
@@ -42,7 +42,7 @@ export function workChargeWorkbook(XLSX, report) {
   details['!autofilter']={ref:`A1:M${detailData.length}`};
   report.daily.forEach((d,i)=>{
     const row=i+2;
-    // Días cobrados sin horas propias (dependencia, día hábil o arrendado con mínimo) van como valor, no como fórmula de horas.
+    // Días cobrados sin horas propias (dependencia o día hábil) van como valor, no como fórmula de horas.
     if(d.fraction===(d.hours>0?1:0))putFormula(details,`E${row}`,`IF(D${row}>0,1,0)`,d.fraction,'0');
     putFormula(details,`L${row}`,d.fraction===0?'0':`ROUND(ROUND(E${row}*F${row},0)*K${row},0)`,d.discountAmount||0,money);
     details[`K${row}`].z='0.00%';

@@ -54,8 +54,8 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
   const groups = useMemo(() => {
     const map = new Map();
     for (const day of report?.daily || []) {
-      const g = map.get(day.equipmentId) || {equipmentId: day.equipmentId, code: day.code, description: day.description, minimum: day.minimum, own: false, days: []};
-      g.days.push(day); g.own = g.own || day.source === 'reporte' || day.source === 'minimo'; map.set(day.equipmentId, g);
+      const g = map.get(day.equipmentId) || {equipmentId: day.equipmentId, code: day.code, description: day.description, own: false, days: []};
+      g.days.push(day); g.own = g.own || day.source === 'reporte'; map.set(day.equipmentId, g);
     }
     return [...map.values()].map(g => ({...g, amount: g.days.reduce((s, d) => s + (previews.get(keyOf(d)).pending ? 0 : previews.get(keyOf(d)).amount), 0)})).sort((a, b) => b.amount - a.amount);
   }, [report, previews]);
@@ -118,26 +118,25 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
   const unreportedStep = () => <section aria-label="Equipos sin reporte" className="space-y-3">
     {!report.unreported.length ? <p role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">Todos los equipos asignados a la obra tienen reportes en el período.</p> : <>
       <div><h4 className="font-black text-slate-900">{report.unreported.length} equipos y aditamentos asignados a la obra no tienen reportes en el período</h4>
-        <p className="mt-1 text-sm text-slate-500">Indica de qué equipo depende cada uno: se cobra los mismos días que ese equipo. {raw.dependenciesAvailable ? 'Se guarda para esta obra y no se vuelve a preguntar.' : 'Vale para este documento.'}</p></div>
+        <p className="mt-1 text-sm text-slate-500">Indica de qué equipo depende cada uno: se cobra los mismos días que trabajó ese equipo. {raw.dependenciesAvailable ? 'Se guarda para esta obra y no se vuelve a preguntar.' : 'Vale para este documento.'}</p></div>
       <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200">{report.unreported.map(u => {
         const value = !u.config ? '' : u.config.mode === 'depende' ? u.config.principalId : 'none';
         const principal = report.principalOptions.find(o => o.equipmentId === u.config?.principalId);
         return <li key={u.equipmentId} className="grid gap-2 p-3 sm:grid-cols-[1.2fr_15rem_1fr] sm:items-center sm:gap-4">
-          <div className="min-w-0"><p className="text-sm font-black text-slate-900">{u.code} · <span className="font-bold">{u.description}</span>{u.minimum && tag('Arrendado con mínimo', true)}</p>
+          <div className="min-w-0"><p className="text-sm font-black text-slate-900">{u.code} · <span className="font-bold">{u.description}</span></p>
             <p className="text-xs text-slate-500">{u.rate === null ? <b className="text-amber-800">{u.warning}</b> : u.rate === 0 ? <b className="text-amber-800">Tarifa $0</b> : `${money(u.rate)} por día`} · {u.businessDays} {u.businessDays === 1 ? 'día hábil' : 'días hábiles'} en la obra</p>
             {u.sharedWorkIds.length > 0 && <p className="text-xs font-bold text-amber-800">También asignado a {u.sharedWorkIds.map(workName).join(', ')}: revisa Equipos compartidos.</p>}</div>
           <select aria-label={`Depende de ${u.code}`} disabled={busy} value={value} onChange={e => choose(u.equipmentId, e.target.value)} className={`${field} font-bold ${value === '' ? 'border-dashed text-slate-500' : 'border-indigo-200 bg-indigo-50/40'}`}>
             <option value="">Elige el equipo</option>
-            {report.principalOptions.map(o => <option key={o.equipmentId} value={o.equipmentId}>{o.code} · {o.description}</option>)}
+            {report.principalOptions.map(o => <option key={o.equipmentId} value={o.equipmentId}>{o.code} · {o.description}{o.rented ? ' (arrendado)' : ''}</option>)}
             {u.config?.mode === 'depende' && !principal && <option value={u.config.principalId}>{equipment.find(e => String(e.id) === u.config.principalId)?.patente || 'Equipo guardado'} · sin reportes en el período</option>}
             <option value="none">No depende de ninguno</option></select>
           <div className="text-sm">{!u.config ? <span className="text-slate-500">Sin definir</span> : u.config.mode === 'depende' ? <>
-              <p className="font-bold text-emerald-700">{u.chargedDays} {u.chargedDays === 1 ? 'día' : 'días'}, los que cobra {principal?.code || 'su equipo'}</p>
+              <p className="font-bold text-emerald-700">{u.chargedDays} {u.chargedDays === 1 ? 'día' : 'días'}, los que trabajó {principal?.code || 'su equipo'}</p>
               {u.config.source === 'horometro' && <p className="text-xs text-slate-500">Ya estaba enlazado por horómetro</p>}</> : <>
               <div role="group" aria-label={`Cobro de ${u.code}`} className="flex flex-wrap gap-1.5">
                 <button type="button" disabled={busy} aria-pressed={u.config.mode === 'habiles'} className={chip(u.config.mode === 'habiles')} onClick={() => setChoices(old => ({...old, [u.equipmentId]: {mode: 'habiles', principalId: null}}))}>Cobrar días hábiles</button>
-                <button type="button" disabled={busy} aria-pressed={u.config.mode === 'no_cobrar'} className={chip(u.config.mode === 'no_cobrar')} onClick={() => setChoices(old => ({...old, [u.equipmentId]: {mode: 'no_cobrar', principalId: null}}))}>No cobrar</button></div>
-              {u.config.source === 'minimo' && <p className="mt-1 text-xs text-slate-500">Arrendado con mínimo: se cobra aunque no reporte</p>}</>}</div>
+                <button type="button" disabled={busy} aria-pressed={u.config.mode === 'no_cobrar'} className={chip(u.config.mode === 'no_cobrar')} onClick={() => setChoices(old => ({...old, [u.equipmentId]: {mode: 'no_cobrar', principalId: null}}))}>No cobrar</button></div></>}</div>
         </li>; })}</ul></>}
     {report.skipped.length > 0 && <details className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm"><summary className="cursor-pointer font-bold text-slate-900">Días hábiles sin reporte en equipos propios que sí reportan: {report.skipped.reduce((s, x) => s + x.dates.length, 0)}. No se cobran.</summary>
       <ul className="mt-2 space-y-1 text-xs text-slate-600">{report.skipped.map(x => <li key={x.equipmentId}><b>{x.code}</b>: {x.dates.map(d => d.slice(8)).join(', ')}</li>)}</ul></details>}
@@ -148,14 +147,14 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
   const decisionsStep = () => <section aria-label="Por decidir" className="space-y-3">
     {!decisions.rates.length && !decisions.conflicts.length && !decisions.failures.length ? <p role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">Nada por decidir: todos los días se calcularon solos.</p> :
     <ul className="space-y-3">
-      {decisions.rates.map(item => decisionCard(`rate:${item.equipmentId}`, false, `${item.code} · ${item.description}`, item.minimum && tag('Arrendado con mínimo', true),
+      {decisions.rates.map(item => decisionCard(`rate:${item.equipmentId}`, false, `${item.code} · ${item.description}`, null,
         <><p className="text-xs text-slate-500">{item.days.length} {item.days.length === 1 ? 'día' : 'días'} · {item.days.reduce((s, d) => s + d.hours, 0).toLocaleString('es-CL')} h</p><p className="mt-1 text-sm font-bold text-amber-800">{item.warning || 'Falta tarifa diaria en CLP'}</p></>,
         item.resolved ? <p className="text-sm"><b>{money(Number(edits[keyOf(item.days[0])].rate))}</b> por día · <button type="button" className="font-bold text-primary" onClick={() => clearRate(item)}>Cambiar</button></p> :
         <form className="flex items-end gap-2 sm:justify-end" onSubmit={e => { e.preventDefault(); applyRate(item); }}><label className="text-xs text-slate-500">Tarifa diaria CLP, una vez para {item.days.length === 1 ? 'el día' : `los ${item.days.length} días`}
           <input aria-label={`Tarifa diaria ${item.code}`} inputMode="decimal" disabled={busy} className={`${field} mt-1 w-44`} placeholder="Escribe la tarifa" value={drafts[`rate:${item.equipmentId}`] || ''} onChange={e => setDrafts(old => ({...old, [`rate:${item.equipmentId}`]: e.target.value}))}/></label>
           <button disabled={busy} className="rounded-xl bg-primary px-3 py-2 text-sm font-bold text-white">Aplicar</button></form>))}
       {decisions.failures.map(({day}) => { const edit = edits[keyOf(day)] || {}, preview = previews.get(keyOf(day)), custom = edit.confirmed && !DISCOUNTS.includes(Number(edit.discount || 0)) || drafts[`other:${keyOf(day)}`];
-        return decisionCard(`failure:${keyOf(day)}`, true, `${day.code} · ${day.description}`, tag(day.minimum ? 'Arrendado con mínimo' : 'Propio', day.minimum),
+        return decisionCard(`failure:${keyOf(day)}`, true, `${day.code} · ${day.description}`, null,
           <><p className="text-xs text-slate-500">{shortDate(day.date)} · {day.hours.toLocaleString('es-CL')} h trabajadas{preview.rate !== null && ` · tarifa ${money(preview.rate)}`}</p><p className="mt-1 whitespace-pre-line text-sm font-bold text-red-700">Falla: {day.comments} · detuvo el equipo</p></>,
           <><p className="mb-1 text-xs text-slate-500">Descuento por la falla</p><div role="group" aria-label={`Descuento ${day.code} ${day.date}`} className="flex flex-wrap gap-1.5 sm:justify-end">
             {DISCOUNTS.map(n => <button key={n} type="button" disabled={busy} aria-pressed={!!edit.confirmed && !custom && Number(edit.discount || 0) === n} className={chip(!!edit.confirmed && !custom && Number(edit.discount || 0) === n)} onClick={() => { setDrafts(old => ({...old, [`other:${keyOf(day)}`]: false})); setDay(day, {discount: n, confirmed: true}); }}>{n ? `${n}%` : 'Sin descuento'}</button>)}
@@ -193,7 +192,7 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
       const failures = g.days.filter(d => d.hasFailure).length, pending = g.days.filter(d => previews.get(keyOf(d)).pending).length, shown = open[g.equipmentId];
       return <article key={g.equipmentId} className="rounded-2xl border border-slate-200">
         <div className="flex flex-wrap items-center justify-between gap-3 p-4"><div className="min-w-0">
-          <p className="text-sm font-black text-slate-900">{g.code} · {g.description}{tag(g.minimum ? 'Arrendado con mínimo' : g.own ? 'Propio' : 'Sin reporte propio', g.minimum)}</p>
+          <p className="text-sm font-black text-slate-900">{g.code} · {g.description}{!g.own && tag('Sin reporte propio', true)}</p>
           <p className="text-xs text-slate-500">{count} {count === 1 ? 'día' : 'días'}{rates.length === 1 ? ` · ${money(rates[0])} por día` : rates.length > 1 ? ' · varias tarifas' : ''}{failures ? ` · ${failures} con falla` : ''}{pending ? <b className="text-amber-800"> · {pending} por decidir</b> : ''}</p>
           {strip.length <= 62 && <div className="mt-2 flex flex-wrap gap-0.5" aria-hidden="true">{strip.map(date => { const d = byDate.get(date), p = d && previews.get(keyOf(d));
             return <i key={date} title={date.split('-').reverse().join('/')} className={`h-5 w-2.5 rounded-sm ${!d ? 'bg-slate-200' : d.fraction === 0 ? 'border border-dashed border-slate-400' : p.pending ? 'bg-amber-400' : 'bg-emerald-300'} ${d?.hasFailure ? 'ring-2 ring-inset ring-red-600' : ''}`}/>; })}</div>}</div>
@@ -211,7 +210,7 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
 
   return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-2 sm:p-4"><section role="dialog" aria-modal="true" aria-labelledby="work-charge-title" className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white">
     <div className="min-h-0 flex-1 space-y-4 overflow-auto p-4 sm:p-6">
-      <header className="flex items-start justify-between gap-4"><div><h3 id="work-charge-title" className="text-lg font-black text-slate-900">Cargo a obra · Tarifario de equipos</h3><p className="mt-1 text-sm text-slate-500">La plataforma calcula el cargo sola. Tú solo resuelves lo que necesita una decisión.</p></div><button type="button" onClick={onClose} disabled={busy} aria-label="Cerrar cargo a obra" className="rounded-xl border px-3 py-2 text-sm">Cerrar</button></header>
+      <header className="flex items-start justify-between gap-4"><div><h3 id="work-charge-title" className="text-lg font-black text-slate-900">Cargo a obra · Tarifario de equipos</h3><p className="mt-1 text-sm text-slate-500">Solo equipos propios. La plataforma calcula el cargo y tú resuelves lo que necesita una decisión.</p></div><button type="button" onClick={onClose} disabled={busy} aria-label="Cerrar cargo a obra" className="rounded-xl border px-3 py-2 text-sm">Cerrar</button></header>
       <form onSubmit={consult} className="grid items-end gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-4">
         <label className="text-xs font-bold">Obra<select required disabled={busy} className={`${field} mt-1`} value={workId} onChange={e => { invalidate(); setWorkId(e.target.value); }}><option value="">Selecciona una obra</option>{works.map(w => <option key={w.id} value={w.id}>{w.nombre}</option>)}</select></label>
         <label className="text-xs font-bold">Desde<input required disabled={busy} type="date" value={from} max={through} className={`${field} mt-1`} onChange={e => { invalidate(); setFrom(e.target.value); }}/></label>
@@ -232,6 +231,7 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
           {stepButton(1, 'Sin reporte', undefinedCount ? `${undefinedCount} por definir` : `${report.unreported.length} equipos`, undefinedCount > 0)}
           {stepButton(2, 'Por decidir', decisions.pending, decisions.pending > 0)}
           {stepButton(3, 'Listos', `${groups.length} equipos`, false)}</nav>
+        {report.excludedRented.length > 0 && <p className="text-xs text-slate-500">Arrendados fuera de este documento: {report.excludedRented.map(e => e.code).join(', ')}. Se cargan solos en Costos de la obra.</p>}
         {notice && <p role="status" className="rounded-xl bg-slate-100 p-3 text-sm text-slate-800">{notice}</p>}
         {step === 1 ? unreportedStep() : step === 2 ? decisionsStep() : readyStep()}
       </>}
