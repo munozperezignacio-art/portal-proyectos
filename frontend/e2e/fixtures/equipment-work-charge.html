@@ -22,8 +22,22 @@ const tables={maquinaria_uso_diario:usage,maquinaria_fallas:failures,
   maquinaria_decisiones_costo:[{empresa:'EMINSG',equipo_id:1,obra_id:999,fecha:'2026-11-06',tipo:'no_uso',motivo:'Interferiado recuperado'}],
   maquinaria_dependencias_cobro:JSON.parse(new URLSearchParams(location.search).get('saved')||'[]')};
 window.savedDependencies=[];
-supabase.from=table=>{const filters=[];const q={select(){return q},eq(k,v){filters.push(r=>r[k]===undefined||String(r[k])===String(v));return q},gte(k,v){filters.push(r=>r[k]>=v);return q},lte(k,v){filters.push(r=>r[k]<=v);return q},order(){return q},async single(){return {data:work}},
-  async range(a,b){if(table==='maquinaria_dependencias_cobro'&&new URLSearchParams(location.search).has('sinTabla'))return {data:null,error:{message:'relation does not exist'}};return {data:(tables[table]||[]).filter(r=>filters.every(f=>f(r))).slice(a,b+1),error:null}},
+tables.maquinaria_cargos_obra=[];tables.maquinaria_cargos_obra_eventos=[];window.tables=tables;let nextId=1;
+const without=new URLSearchParams(location.search);
+supabase.auth.getSession=async()=>({data:{session:{user:{id:'u1',email:'maquinaria@prueba.cl',user_metadata:{full_name:'Usuario de prueba'}}}}});
+supabase.from=table=>{const filters=[];let mode='select',payload=null;
+  const missing=()=>(table==='maquinaria_dependencias_cobro'&&without.has('sinTabla'))||(table.startsWith('maquinaria_cargos_obra')&&without.has('sinEmitidos'));
+  const rows=()=>(tables[table]||[]).filter(r=>filters.every(f=>f(r)));
+  const run=()=>{if(missing())return {data:null,error:{message:'relation does not exist'}};
+    if(mode==='insert'){const row={id:nextId++,emitido_at:new Date().toISOString(),creado_at:new Date().toISOString(),...payload};tables[table].push(row);return {data:[{...row}],error:null};}
+    if(mode==='update'){const hit=rows();hit.forEach(r=>Object.assign(r,payload));return {data:hit.map(r=>({...r})),error:null};}
+    if(mode==='delete'){const hit=rows();tables[table]=tables[table].filter(r=>!hit.includes(r));return {data:hit,error:null};}
+    return {data:rows().map(r=>({...r})),error:null};};
+  const q={select(){return q},eq(k,v){filters.push(r=>r[k]===undefined||String(r[k])===String(v));return q},gte(k,v){filters.push(r=>r[k]>=v);return q},lte(k,v){filters.push(r=>r[k]<=v);return q},order(){return q},
+  insert(row){mode='insert';payload=row;return q},update(row){mode='update';payload=row;return q},delete(){mode='delete';return q},
+  then(ok,fail){return Promise.resolve(run()).then(ok,fail)},
+  async single(){if(table==='obras')return {data:work};const r=run();return r.error?r:{data:r.data[0]||null,error:r.data[0]?null:{message:'sin filas'}}},
+  async range(a,b){const r=run();return r.error?r:{data:r.data.slice(a,b+1),error:null}},
   async upsert(rows){window.savedDependencies.push(...rows);return {error:null}}};return q;};
 const root=createRoot(document.getElementById('root'));
 root.render(React.createElement(EquipmentWorkCharge,{company:'EMINSG',works:[work,{id:1000,nombre:'OTRA OBRA'}],equipment,onClose:()=>root.unmount()}));

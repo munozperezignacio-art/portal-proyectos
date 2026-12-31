@@ -171,3 +171,24 @@ test('un equipo que depende de otro se cobra en el mismo porcentaje que el día 
   assert.equal(reviewWorkCharge(r,{}).total,2800);
   assert.equal(reviewWorkCharge(r,{'1:2026-11-02':{discount:50}}).total,2800-500-200);
 });
+test('un cargo emitido se guarda congelado y avisa de otro de la misma obra y período',async()=>{
+  const {issuedChargeRow,overlappingCharges}=await import('./equipmentWorkChargeStore.js');
+  const r=reviewWorkCharge(buildWorkCharge({...options,usage:[row(1,'2026-11-02',8,{tarifa_diaria_aplicada:1000})]}),{'1:2026-11-02':{discount:25}});
+  const saved=issuedChargeRow({company:'TEST',reviewed:r,adjustments:{edits:{'1:2026-11-02':{discount:25}}}});
+  assert.deepEqual([saved.obra_id,saved.obra_nombre,saved.desde,saved.hasta,saved.total],[1,'Obra A','2026-11-01','2026-11-30',750]);
+  r.daily[0].amount=1;assert.equal(saved.documento.daily[0].amount,750);
+  assert.deepEqual(saved.documento.rows.map(x=>x.amount),[750]);
+  assert.throws(()=>issuedChargeRow({company:'TEST',reviewed:buildWorkCharge({...options,usage:[]})}),/revisado/);
+  const items=[{id:1,obra_id:1,desde:'2026-11-01',hasta:'2026-11-30'},{id:2,obra_id:1,desde:'2026-10-01',hasta:'2026-10-31'},{id:3,obra_id:2,desde:'2026-11-01',hasta:'2026-11-30'}];
+  assert.deepEqual(overlappingCharges(items,1,'2026-11-15','2026-12-15').map(x=>x.id),[1]);
+  assert.deepEqual(overlappingCharges(items,1,'2026-11-15','2026-12-15',1),[]);
+});
+test('el historial distingue borrador, emisión y edición con el cambio de total',async()=>{
+  const {addChargeEvent,draftChargeRow}=await import('./equipmentWorkChargeStore.js');
+  const rows=[],db={from:()=>({insert:async r=>{rows.push(r);return {error:null}}})};
+  assert.equal(draftChargeRow({company:'TEST',work:{id:1,nombre:'Obra A'},from:'2026-11-01',through:'2026-11-30',total:10,adjustments:{}}).documento,null);
+  assert.equal((await addChargeEvent(db,{item:{id:1,empresa:'TEST',estado:'borrador',total:10}})).tipo,'borrador');
+  assert.equal((await addChargeEvent(db,{item:{id:1,empresa:'TEST',estado:'emitido',total:1000},previous:{estado:'borrador',total:10}})).tipo,'emitido');
+  const edited=await addChargeEvent(db,{item:{id:1,empresa:'TEST',estado:'emitido',total:750},previous:{estado:'emitido',total:1000},user:{name:'Ana'}});
+  assert.deepEqual([edited.tipo,edited.detalle,rows[2].autor_nombre],['editado','Total: $1.000 → $750','Ana']);
+});

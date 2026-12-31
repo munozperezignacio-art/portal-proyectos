@@ -125,3 +125,58 @@ test('cargo a obra: un día ya marcado sin uso se puede elegir y cobrar directo 
   await expect(group.getByRole('button',{name:/6 nov/})).toHaveAttribute('aria-pressed','true');
   await expect(step2.getByRole('button',{name:'Aceptar días sin reporte CZM-01',exact:true})).toHaveText('Cobrar 1 día');
 });
+test('cargo a obra: el cargo emitido queda guardado para revisar, editar, descargar y eliminar',async({page})=>{
+  const saved=JSON.stringify([{equipo_id:4,modo:'no_cobrar'},{equipo_id:5,modo:'no_cobrar'}]);
+  await consult(page,`?saved=${encodeURIComponent(saved)}`);
+  const step2=page.getByRole('region',{name:'Por decidir'}),footer=page.locator('footer');
+  // Borrador: se guarda a medio revisar y se retoma desde la lista.
+  await step2.getByRole('button',{name:'Aceptar días sin reporte CZM-01',exact:true}).click();
+  await footer.getByRole('button',{name:'Guardar borrador',exact:true}).click();
+  await expect(page.getByText('Borrador guardado.')).toBeVisible();
+  await page.getByRole('button',{name:/Emitidos y borradores \(1\)/}).click();
+  const list=page.getByRole('region',{name:'Cargos emitidos'});
+  await expect(list).toContainText('Borrador');
+  await expect(list.getByRole('button',{name:'Descargar cargo 1',exact:true})).toHaveCount(0);
+  await list.getByRole('button',{name:'Continuar cargo 1',exact:true}).click();
+  await expect(page.getByText('Sigues el borrador guardado')).toBeVisible();
+  await expect(step2).toContainText('No se cobra ninguno.');
+  // Emitir: queda guardado con su total y descarga el Excel.
+  await step2.getByRole('group',{name:'A cobrar CZM-01 2026-11-03'}).getByRole('button',{name:'100%',exact:true}).click();
+  const total=535867*3+256780*3;
+  let [download]=await Promise.all([page.waitForEvent('download'),footer.getByRole('button',{name:'Emitir y descargar Excel',exact:true}).click()]);
+  await expect(page.getByText('Cargo guardado en Emitidos')).toBeVisible();
+  expect(await page.evaluate(()=>window.tables.maquinaria_cargos_obra.map(r=>[r.estado,r.total,r.documento.daily.length>0,r.emitido_por_nombre]))).toEqual([['emitido',total,true,'Usuario de prueba']]);
+  // Editar: recalcula, muestra la diferencia y reemplaza el mismo cargo.
+  await page.getByRole('button',{name:/Listos/}).click();
+  const step3=page.getByRole('region',{name:'Listos'});
+  await step3.getByRole('button',{name:'Ver días CZM-01',exact:true}).click();
+  await step3.getByRole('button',{name:'Ajustar 1:2026-11-05',exact:true}).click();
+  await step3.getByRole('group',{name:'A cobrar 1:2026-11-05'}).getByRole('button',{name:'25%',exact:true}).click();
+  const edited=total-401900-192585;
+  await expect(page.getByText(`Con los datos y ajustes de hoy da $${edited.toLocaleString('es-CL')}.`)).toBeVisible();
+  [download]=await Promise.all([page.waitForEvent('download'),footer.getByRole('button',{name:'Guardar cambios y descargar Excel',exact:true}).click()]);
+  await expect(page.getByText('Cambios guardados')).toBeVisible();
+  // La lista: descarga el cargo guardado, muestra el historial y avisa del duplicado al consultar de nuevo.
+  await page.getByRole('button',{name:/Emitidos y borradores \(1\)/}).click();
+  await expect(list).toContainText(`$${edited.toLocaleString('es-CL')}`);
+  [download]=await Promise.all([page.waitForEvent('download'),list.getByRole('button',{name:'Descargar cargo 1',exact:true}).click()]);
+  expect(download.suggestedFilename()).toMatch(/^Cargo_a_obra_.*2026-11-01_2026-11-30\.xlsx$/);
+  await list.getByRole('button',{name:'Historial cargo 1',exact:true}).click();
+  await expect(list).toContainText('Guardó borrador');
+  await expect(list).toContainText(`Editó y volvió a emitir · $${edited.toLocaleString('es-CL')} · Total: $${total.toLocaleString('es-CL')} → $${edited.toLocaleString('es-CL')}`);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.getByRole('button',{name:'Editando cargo',exact:true}).click();
+  await page.getByRole('button',{name:'Dejar de editar',exact:true}).click();
+  await expect(page.getByText('Esta obra ya tiene un cargo emitido en este período')).toBeVisible();
+  // Eliminar pide confirmación.
+  await page.getByRole('button',{name:/Emitidos y borradores \(1\)/}).click();
+  await list.getByRole('button',{name:'Eliminar cargo 1',exact:true}).click();
+  await list.getByRole('button',{name:'Confirmar eliminar cargo 1',exact:true}).click();
+  await expect(list).toContainText('Todavía no hay cargos guardados');
+});
+test('cargo a obra: sin la tabla de cargos emitidos solo descarga el Excel',async({page})=>{
+  const saved=JSON.stringify([{equipo_id:4,modo:'no_cobrar'},{equipo_id:5,modo:'no_cobrar'}]);
+  await consult(page,`?sinEmitidos=1&saved=${encodeURIComponent(saved)}`);
+  await expect(page.getByRole('button',{name:/Emitidos y borradores/})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Guardar borrador',exact:true})).toHaveCount(0);
+});

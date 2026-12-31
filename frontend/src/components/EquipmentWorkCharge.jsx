@@ -1,7 +1,8 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {supabase} from '../supabaseClient';
 import {buildWorkCharge, chargeDecisions, readWorkChargeData, reviewWorkCharge} from '../utils/equipmentWorkCharge.js';
 import {workChargeExcelBytes} from '../utils/equipmentWorkChargeExcel.js';
+import {addChargeEvent, deleteIssuedCharge, draftChargeRow, issuedChargeRow, listChargeEvents, listIssuedCharges, overlappingCharges, readIssuedCharge, saveIssuedCharge} from '../utils/equipmentWorkChargeStore.js';
 import eminLogo from '../assets/tarifario/emin.jpeg';
 
 const field = 'block w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm';
@@ -16,6 +17,9 @@ const DISCOUNTS = [0, 25, 50, 75, 100];
 const short = day => !!day && day.source === 'reporte' && day.hours > 0 && day.hours < 5;
 // En pantalla se pregunta cuánto cobrar; el documento y el Excel guardan el descuento (100 − a cobrar).
 const flip = value => value === '' || value === undefined || value === null || !Number.isFinite(Number(value)) ? '' : Math.round((100 - Number(value)) * 100) / 100;
+const labelDate = date => String(date).slice(0, 10).split('-').reverse().join('/');
+const stamp = value => value ? new Date(value).toLocaleString('es-CL', {timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
+const EVENT_LABEL = {borrador: 'Guardó borrador', emitido: 'Emitió', editado: 'Editó y volvió a emitir'};
 const todayInChile = () => new Date().toLocaleDateString('en-CA', {timeZone: 'America/Santiago'});
 const datesBetween = (from, through) => {
   const dates = [];
@@ -38,6 +42,8 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
   const [raw, setRaw] = useState(null), [choices, setChoices] = useState({}), [edits, setEdits] = useState({}), [skips, setSkips] = useState({});
   const [step, setStep] = useState(1), [open, setOpen] = useState({}), [adjusting, setAdjusting] = useState(''), [drafts, setDrafts] = useState({});
   const [saveForWork, setSaveForWork] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
+  const [issued, setIssued] = useState({available: false, items: []}), [view, setView] = useState('nuevo'), [editing, setEditing] = useState(null), [removing, setRemoving] = useState(null), [history, setHistory] = useState({});
+  useEffect(() => { let alive = true; listIssuedCharges(supabase, company).then(r => { if (alive) setIssued(r); }); return () => { alive = false; }; }, [company]);
   const invalidate = () => { setRaw(null); setChoices({}); setEdits({}); setSkips({}); setOpen({}); setAdjusting(''); setDrafts({}); setError(''); setNotice(''); };
 
   const report = useMemo(() => {
@@ -86,10 +92,10 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
   const clearRate = item => setEdits(old => { const next = {...old}; for (const day of item.days) { const {rate: _r, reason: _m, ...rest} = next[keyOf(day)] || {}; next[keyOf(day)] = rest; } return next; });
   const choose = (id, value) => setChoices(old => ({...old, [id]: value === '' ? {mode: null, principalId: null} : value === 'none' ? {mode: old[id]?.mode === 'no_cobrar' ? 'no_cobrar' : 'habiles', principalId: null} : {mode: 'depende', principalId: value}}));
 
-  const consult = async e => {
-    e.preventDefault(); setBusy(true); invalidate();
+  const load = async (wId, f, t, restore = null) => {
+    setBusy(true); invalidate();
     try {
-      const work = works.find(w => String(w.id) === workId); if (!work) throw Error('Selecciona una obra.');
+      const work = works.find(w => String(w.id) === String(wId)); if (!work) throw Error(restore ? 'La obra de ese cargo ya no está disponible.' : 'Selecciona una obra.');
       const {data, error: workError} = await supabase.from('obras').select('*').eq('empresa', company).eq('id', work.id).single();
       if (workError) throw workError;
       const chargeWork = {...data, tipo_obra: data.tipo_obra || data.tipo || ''};
@@ -97,12 +103,15 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
         const center = await supabase.from('facturacion_centros_gestion').select('codigo').eq('empresa', company).eq('id', data.centro_gestion_id).maybeSingle();
         if (!center.error && center.data) chargeWork.centro_costo = center.data.codigo;
       }
-      const loaded = await readWorkChargeData(supabase, {company, work: chargeWork, from, through, equipment});
+      const loaded = await readWorkChargeData(supabase, {company, work: {...chargeWork, ...(restore?.work || {})}, from: f, through: t, equipment});
       const first = buildWorkCharge({...loaded, today});
       setRaw(loaded);
-      setStep(first.unreported.some(u => !u.config) ? 1 : chargeDecisions(first, {}).pending || first.skipped.some(x => !x.settled) ? 2 : 3);
+      // Al reabrir un cargo guardado se vuelven a aplicar sus decisiones sobre los datos de hoy.
+      if (restore) { setChoices(restore.choices || {}); setEdits(restore.edits || {}); setSkips(restore.skips || {}); }
+      setStep(restore?.step || (first.unreported.some(u => !u.config) ? 1 : chargeDecisions(first, {}).pending || first.skipped.some(x => !x.settled) ? 2 : 3));
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
+  const consult = e => { e.preventDefault(); load(workId, from, through); };
   const saveDependencies = async () => {
     setNotice('');
     const rows = report.unreported.filter(u => u.config).map(u => ({empresa: company, obra_id: raw.work.id, equipo_id: Number(u.equipmentId), modo: u.config.mode, equipo_principal_id: u.config.mode === 'depende' ? Number(u.config.principalId) : null, actualizado_at: new Date().toISOString()}));
@@ -114,15 +123,62 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
     }
     setStep(decisionsPending ? 2 : 3);
   };
+  const logoBytes = async () => { if (company !== 'EMINSG') return null; const response = await fetch(eminLogo); if (!response.ok) throw Error('No se pudo cargar el logo del tarifario.'); return response.arrayBuffer(); };
+  const saveFile = (bytes, work, f, t) => {
+    const url = URL.createObjectURL(new Blob([bytes], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    const a = document.createElement('a'); a.href = url; a.download = `Cargo_a_obra_${String(work).replace(/[^\p{L}\p{N}_-]/gu, '_')}_${f}_${t}.xlsx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+  };
+  const currentUser = async () => { try { const {data} = await supabase.auth.getSession(), user = data?.session?.user; return {id: user?.id || null, name: user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || ''}; } catch { return {id: null, name: ''}; } };
+  const adjustments = extra => ({choices, edits, skips, work: {centro_costo: raw.work.centro_costo || '', tipo_obra: raw.work.tipo_obra || ''}, ...extra});
+  const store = async row => {
+    const user = await currentUser(), previous = editing ? {...editing} : null, saved = await saveIssuedCharge(supabase, row, previous, user);
+    if (saved.error) return saved;
+    await addChargeEvent(supabase, {item: saved.item, previous, user});
+    setIssued(old => ({...old, items: [saved.item, ...old.items.filter(x => x.id !== saved.item.id)]})); setHistory({}); setEditing(saved.item);
+    return saved;
+  };
   const download = async () => {
     if (!reviewed || openSkips.length || !report?.daily.length) return;
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setNotice('');
     try {
-      let logo = null; if (company === 'EMINSG') { const response = await fetch(eminLogo); if (!response.ok) throw Error('No se pudo cargar el logo del tarifario.'); logo = await response.arrayBuffer(); }
-      const bytes = await workChargeExcelBytes(reviewed, logo), url = URL.createObjectURL(new Blob([bytes], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
-      const a = document.createElement('a'); a.href = url; a.download = `Cargo_a_obra_${report.work.nombre.replace(/[^\p{L}\p{N}_-]/gu, '_')}_${from}_${through}.xlsx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+      const bytes = await workChargeExcelBytes(reviewed, await logoBytes());
+      if (issued.available) {
+        const wasIssued = editing?.estado === 'emitido', saved = await store(issuedChargeRow({company, reviewed, adjustments: adjustments()}));
+        setNotice(saved.error ? `El Excel se descargó, pero el cargo no quedó guardado en Emitidos (${saved.error}).` : wasIssued ? 'Cambios guardados: el cargo emitido quedó actualizado.' : 'Cargo guardado en Emitidos, con sus montos tal como se emitió.');
+      }
+      saveFile(bytes, report.work.nombre, from, through);
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
+  const saveDraft = async () => {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const saved = await store(draftChargeRow({company, work: raw.work, from: report.from, through: report.through, total: partial, adjustments: adjustments({step})}));
+      setNotice(saved.error ? `No se pudo guardar el borrador (${saved.error}).` : 'Borrador guardado. Lo encuentras en Emitidos para seguir después.');
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
+  const openIssued = async item => {
+    setBusy(true); setError(''); setRemoving(null);
+    try {
+      const data = await readIssuedCharge(supabase, company, item.id);
+      setWorkId(String(data.obra_id)); setFrom(data.desde); setThrough(data.hasta); setEditing(item); setView('nuevo');
+      await load(String(data.obra_id), data.desde, data.hasta, {...(data.ajustes || {}), step: data.estado === 'borrador' ? data.ajustes?.step : 3});
+    } catch (e) { setError(e.message); setBusy(false); }
+  };
+  const downloadIssued = async item => {
+    setBusy(true); setError('');
+    try { const data = await readIssuedCharge(supabase, company, item.id); saveFile(await workChargeExcelBytes(data.documento, await logoBytes()), data.obra_nombre, data.desde, data.hasta); }
+    catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
+  const removeIssued = async item => {
+    setBusy(true); setError('');
+    try { await deleteIssuedCharge(supabase, company, item.id); setIssued(old => ({...old, items: old.items.filter(x => x.id !== item.id)})); if (editing?.id === item.id) setEditing(null); setRemoving(null); }
+    catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
+  const toggleHistory = async item => {
+    if (history[item.id]) { setHistory(old => ({...old, [item.id]: null})); return; }
+    try { const events = await listChargeEvents(supabase, company, item.id); setHistory(old => ({...old, [item.id]: events})); } catch (e) { setError(e.message); }
+  };
+  const duplicates = report && issued.available ? overlappingCharges(issued.items, raw.work.id, report.from, report.through, editing?.id) : [];
 
   const tag = (text, rented) => <span className={`ml-2 inline-block rounded-lg px-2 py-0.5 text-[11px] font-bold ${rented ? 'bg-indigo-50 text-indigo-800' : 'bg-slate-100 text-slate-700'}`}>{text}</span>;
   const stepButton = (n, label, count, warn) => <button type="button" onClick={() => setStep(n)} aria-current={step === n ? 'step' : undefined}
@@ -237,13 +293,39 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
       </article>; })}
   </section>;
 
+  const small = 'rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold disabled:opacity-40';
+  const issuedList = () => <section aria-label="Cargos emitidos" className="space-y-3">
+    {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+    {!issued.items.length ? <p role="status" className="rounded-2xl border border-slate-200 p-6 text-center text-sm text-slate-500">Todavía no hay cargos guardados. Al emitir un cargo queda aquí, con sus montos tal como se emitió.</p>
+      : <ul className="space-y-2">{issued.items.map(item => { const draft = item.estado === 'borrador', events = history[item.id];
+        return <li key={item.id} className="rounded-2xl border border-slate-200 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0">
+            <p className="text-sm font-black text-slate-900">{item.obra_nombre}<span className={`ml-2 inline-block rounded-lg px-2 py-0.5 text-[11px] font-bold ${draft ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'}`}>{draft ? 'Borrador' : 'Emitido'}</span></p>
+            <p className="text-xs text-slate-500">{labelDate(item.desde)} al {labelDate(item.hasta)} · {draft ? 'Guardado' : 'Emitido'} el {stamp(item.emitido_at)}{item.emitido_por_nombre ? ` por ${item.emitido_por_nombre}` : ''}{item.actualizado_at ? ` · última edición ${stamp(item.actualizado_at)}${item.actualizado_por_nombre ? ` por ${item.actualizado_por_nombre}` : ''}` : ''}</p></div>
+            <div className="flex flex-wrap items-center gap-2"><b className="mr-1 text-base">{money(item.total)}{draft ? <span className="ml-1 text-xs font-bold text-slate-500">parcial</span> : ''}</b>
+              {removing === item.id ? <><span className="text-xs font-bold text-red-800">¿Eliminar este {draft ? 'borrador' : 'cargo'}?</span>
+                <button type="button" disabled={busy} aria-label={`Confirmar eliminar cargo ${item.id}`} className="rounded-xl bg-red-700 px-3 py-1.5 text-xs font-bold text-white" onClick={() => removeIssued(item)}>Sí, eliminar</button>
+                <button type="button" disabled={busy} className={small} onClick={() => setRemoving(null)}>No</button></>
+              : <>{!draft && <button type="button" disabled={busy} aria-label={`Descargar cargo ${item.id}`} className={small} onClick={() => downloadIssued(item)}>Descargar</button>}
+                <button type="button" disabled={busy} aria-label={`${draft ? 'Continuar' : 'Editar'} cargo ${item.id}`} className={small} onClick={() => openIssued(item)}>{draft ? 'Continuar' : 'Revisar o editar'}</button>
+                <button type="button" disabled={busy} aria-expanded={!!events} aria-label={`Historial cargo ${item.id}`} className={small} onClick={() => toggleHistory(item)}>Historial</button>
+                <button type="button" disabled={busy} aria-label={`Eliminar cargo ${item.id}`} className={`${small} text-red-800`} onClick={() => setRemoving(item.id)}>Eliminar</button></>}</div></div>
+          {events && <ul className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-600">{!events.length && <li>Sin movimientos registrados.</li>}
+            {events.map(ev => <li key={ev.id}><b>{stamp(ev.creado_at)}</b> · {ev.autor_nombre || 'Sin nombre'} · {EVENT_LABEL[ev.tipo] || ev.tipo}{ev.total !== null && ev.total !== undefined ? ` · ${money(ev.total)}` : ''}{ev.detalle ? ` · ${ev.detalle}` : ''}</li>)}</ul>}
+        </li>; })}</ul>}
+    <p className="text-xs text-slate-500">Un cargo emitido conserva sus montos aunque después cambien reportes o tarifas. Al editarlo se recalcula con los datos de hoy y te muestra la diferencia antes de volver a emitir.</p>
+  </section>;
+
   return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-2 sm:p-4"><section role="dialog" aria-modal="true" aria-labelledby="work-charge-title" className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white">
     <div className="min-h-0 flex-1 space-y-4 overflow-auto p-4 sm:p-6">
       <header className="flex items-start justify-between gap-4"><div><h3 id="work-charge-title" className="text-lg font-black text-slate-900">Cargo a obra · Tarifario de equipos</h3><p className="mt-1 text-sm text-slate-500">Solo equipos propios. La plataforma calcula el cargo y tú resuelves lo que necesita una decisión.</p></div><button type="button" onClick={onClose} disabled={busy} aria-label="Cerrar cargo a obra" className="rounded-xl border px-3 py-2 text-sm">Cerrar</button></header>
+      {issued.available && <nav aria-label="Cargos" className="flex flex-wrap gap-2">
+        {[['nuevo', editing ? (editing.estado === 'borrador' ? 'Borrador en curso' : 'Editando cargo') : 'Nuevo cargo'], ['emitidos', `Emitidos y borradores (${issued.items.length})`]].map(([id, label]) => <button key={id} type="button" disabled={busy} aria-current={view === id ? 'page' : undefined} className={`rounded-xl border px-3 py-2 text-sm font-bold ${view === id ? 'border-primary bg-primary text-white' : 'border-slate-300 bg-white text-slate-700'}`} onClick={() => { setView(id); setError(''); }}>{label}</button>)}</nav>}
+      {view === 'emitidos' ? issuedList() : <>
       <form onSubmit={consult} className="grid items-end gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-4">
-        <label className="text-xs font-bold">Obra<select required disabled={busy} className={`${field} mt-1`} value={workId} onChange={e => { invalidate(); setWorkId(e.target.value); }}><option value="">Selecciona una obra</option>{works.map(w => <option key={w.id} value={w.id}>{w.nombre}</option>)}</select></label>
-        <label className="text-xs font-bold">Desde<input required disabled={busy} type="date" value={from} max={through} className={`${field} mt-1`} onChange={e => { invalidate(); setFrom(e.target.value); }}/></label>
-        <label className="text-xs font-bold">Hasta<input required disabled={busy} type="date" value={through} min={from} className={`${field} mt-1`} onChange={e => { invalidate(); setThrough(e.target.value); }}/></label>
+        <label className="text-xs font-bold">Obra<select required disabled={busy} className={`${field} mt-1`} value={workId} onChange={e => { invalidate(); setEditing(null); setWorkId(e.target.value); }}><option value="">Selecciona una obra</option>{works.map(w => <option key={w.id} value={w.id}>{w.nombre}</option>)}</select></label>
+        <label className="text-xs font-bold">Desde<input required disabled={busy} type="date" value={from} max={through} className={`${field} mt-1`} onChange={e => { invalidate(); setEditing(null); setFrom(e.target.value); }}/></label>
+        <label className="text-xs font-bold">Hasta<input required disabled={busy} type="date" value={through} min={from} className={`${field} mt-1`} onChange={e => { invalidate(); setEditing(null); setThrough(e.target.value); }}/></label>
         <button disabled={busy} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy && !report ? 'Consultando…' : report ? 'Volver a consultar' : 'Consultar'}</button>
         {report && <><label className="text-xs font-bold sm:col-span-2">Centro de costo del documento<input className={`${field} mt-1`} disabled={busy} value={raw.work.centro_costo || ''} placeholder="Completa si no está informado" onChange={e => setRaw(r => ({...r, work: {...r.work, centro_costo: e.target.value}}))}/></label>
           <label className="text-xs font-bold sm:col-span-2">Tipo de obra<input className={`${field} mt-1`} disabled={busy} value={raw.work.tipo_obra || ''} onChange={e => setRaw(r => ({...r, work: {...r.work, tipo_obra: e.target.value}}))}/></label></>}
@@ -261,17 +343,23 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
           {stepButton(2, 'Por decidir', decisionsPending, decisionsPending > 0)}
           {stepButton(3, 'Listos', `${groups.length} equipos`, false)}</nav>
         {report.excludedRented.length > 0 && <p className="text-xs text-slate-500">Arrendados fuera de este documento: {report.excludedRented.map(e => e.code).join(', ')}. Se cargan solos en Costos de la obra.</p>}
+        {editing && <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-slate-800"><span>{editing.estado === 'borrador' ? `Sigues el borrador guardado el ${stamp(editing.actualizado_at || editing.emitido_at)}.` : <>Estás editando el cargo emitido el {stamp(editing.emitido_at)} por <b>{money(editing.total)}</b>.{reviewed && reviewed.total !== Number(editing.total) ? <b className="text-amber-800"> Con los datos y ajustes de hoy da {money(reviewed.total)}.</b> : reviewed ? ' Con los datos de hoy da el mismo monto.' : ''} Al emitir se reemplaza.</>}</span>
+          <button type="button" disabled={busy} className="font-bold text-primary" onClick={() => setEditing(null)}>Dejar de editar</button></p>}
+        {duplicates.length > 0 && <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><span>Esta obra ya tiene {duplicates.length === 1 ? 'un cargo emitido' : `${duplicates.length} cargos emitidos`} en este período: {duplicates.map(d => `${labelDate(d.desde)} al ${labelDate(d.hasta)} por ${money(d.total)}`).join('; ')}. Si emites, quedará otro cargo aparte.</span>
+          <button type="button" disabled={busy} className="font-bold text-primary" onClick={() => openIssued(duplicates[0])}>Editar ese cargo</button></p>}
         {notice && <p role="status" className="rounded-xl bg-slate-100 p-3 text-sm text-slate-800">{notice}</p>}
         {step === 1 ? unreportedStep() : step === 2 ? decisionsStep() : readyStep()}
       </>}
+      </>}
     </div>
-    {report && <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-indigo-100 bg-indigo-50 px-4 py-3 sm:px-6">
+    {report && view === 'nuevo' && <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-indigo-100 bg-indigo-50 px-4 py-3 sm:px-6">
       <div className="min-w-0"><p role="status" className="text-sm font-black text-slate-900">{undefinedCount ? `Faltan ${undefinedCount} equipos sin reporte por definir` : decisionsPending ? `Faltan ${decisionsPending} ${decisionsPending === 1 ? 'decisión' : 'decisiones'} para emitir` : reviewed ? `Total ${money(reviewed.total)} · sin pendientes` : reviewError}</p>
         {step === 1 && report.unreported.length > 0 && raw.dependenciesAvailable ? <label className="mt-0.5 flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={saveForWork} disabled={busy} onChange={e => setSaveForWork(e.target.checked)}/>Guardar estas dependencias para toda la obra</label>
           : <p className="text-xs text-slate-500">{reviewed || undefinedCount || decisionsPending ? 'Los ajustes solo afectan este documento.' : ''}</p>}</div>
       <div className="flex flex-wrap gap-2">
         {step === 1 && report.unreported.length > 0 && <button type="button" disabled={busy} onClick={saveDependencies} className="rounded-xl border border-primary bg-white px-4 py-2.5 text-sm font-bold text-primary disabled:opacity-40">{undefinedCount ? 'Guardar lo definido y seguir' : 'Guardar y continuar'}</button>}
-        <button type="button" onClick={download} disabled={busy || !reviewed || openSkips.length > 0 || !report.daily.length} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40">Emitir y descargar Excel</button></div>
+        {issued.available && editing?.estado !== 'emitido' && <button type="button" disabled={busy} onClick={saveDraft} className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 disabled:opacity-40">Guardar borrador</button>}
+        <button type="button" onClick={download} disabled={busy || !reviewed || openSkips.length > 0 || !report.daily.length} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40">{editing?.estado === 'emitido' ? 'Guardar cambios y descargar Excel' : 'Emitir y descargar Excel'}</button></div>
     </footer>}
   </section></div>;
 }
