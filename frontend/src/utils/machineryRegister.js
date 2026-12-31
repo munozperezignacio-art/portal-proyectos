@@ -36,7 +36,24 @@ export function filterChecklists(rows, filters = {}, alertIds = new Set()) {
 
 export function equipmentLabel(equipment, fallback = '') {
   if (!equipment) return fallback || 'Equipo no disponible';
-  return [equipment.tipo, equipment.patente ? `(${equipment.patente})` : ''].filter(Boolean).join(' ') || fallback || `Equipo ${equipment.id}`;
+  if (!equipment.tipo) return equipment.patente || fallback || `Equipo ${equipment.id}`;
+  return [equipment.tipo, equipment.patente ? `(${equipment.patente})` : ''].filter(Boolean).join(' ');
 }
 
 export const displayDay = day => DAY.test(String(day || '')) ? String(day).slice(0, 10).split('-').reverse().join('-') : (day || 'Sin fecha');
+
+// Equipos para el filtro y las etiquetas: el inventario manda; los registros completan
+// los equipos que el inventario recibido no trae (por ejemplo, dentro de una obra).
+export function registerEquipment(equipment = [], reports = [], checklists = []) {
+  const map = new Map();
+  for (const row of reports || []) {
+    const id = String(row?.equipo_id ?? '');
+    if (id && !map.has(id)) map.set(id, {id, tipo: row.equipo_tipo || '', patente: row.equipo_patente || ''});
+  }
+  for (const row of checklists || []) {
+    const id = checklistEquipmentId(row);
+    if (id && !map.has(id)) map.set(id, {id, tipo: '', patente: row.identidad?.patente || ''});
+  }
+  for (const item of equipment || []) if (item?.id != null) map.set(String(item.id), item);
+  return map;
+}

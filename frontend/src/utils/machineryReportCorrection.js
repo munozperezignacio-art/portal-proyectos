@@ -33,15 +33,26 @@ export function validateCorrection(report, form) {
   return { initial, final, hours, reason };
 }
 
-export async function correctMachineryReport(client, user, report, form, permissions = user?.permisos || {}) {
+// Readings of every report a saved correction changed: the corrected one and the neighbours adjusted with it.
+export function correctedReadings(result) {
+  const rows = [{ id: result.id, horometro_inicial: result.horometro_inicial, horometro_final: result.horometro_final, horas_trabajadas: result.horas_trabajadas },
+    ...(result.ajustes || []).map(item => ({ id: item.id, ...item.despues }))];
+  return new Map(rows.map(row => [String(row.id), row]));
+}
+export const applyCorrection = (list, result) => { const changed = correctedReadings(result); return list.map(item => changed.has(String(item.id)) ? { ...item, ...changed.get(String(item.id)), id: item.id } : item); };
+
+// Without `confirmNeighbours`, a correction that would break continuity is not saved: the server answers
+// with the neighbouring reports it would have to adjust, for the person to confirm.
+export async function correctMachineryReport(client, user, report, form, permissions = user?.permisos || {}, confirmNeighbours = false) {
   if (!canCorrectMachineryReport(user, report, permissions)) throw new Error('No tienes permiso para corregir reportes de maquinaria de esta empresa.');
   const checked = validateCorrection(report, form);
   if (checked.error) throw new Error(checked.error);
   const { data, error } = await client.rpc('corregir_reporte_maquinaria', { p_id: report.id, p_datos: {
     horometro_inicial: checked.initial, horometro_final: checked.final, horas_trabajadas: checked.hours, motivo: checked.reason,
-    anterior_inicial: report.horometro_inicial, anterior_final: report.horometro_final,
+    anterior_inicial: report.horometro_inicial, anterior_final: report.horometro_final, ajustar_vecinos: confirmNeighbours === true,
   } });
   if (error) throw new Error(error.message || 'No se guardó la corrección.');
+  if (data?.requiere_confirmacion && !confirmNeighbours) return data;
   if (!data?.ok) throw new Error('No se guardó la corrección. Actualiza el historial.');
   return data;
 }

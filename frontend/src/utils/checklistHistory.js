@@ -18,6 +18,8 @@ export function historicalPreventionForm(form) {
   const category=String(form?.categoria||'general').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   return ['prevencion','general','maquinaria'].includes(category);
 }
+// Checklist llenado para un equipo (QR de maquinaria): pertenece a los registros de Maquinaria.
+export const isEquipmentChecklist = row => Boolean(row?.checklist_equipo_id || row?.identidad?.equipo_id || row?.respuestas?._qr_identidad?.equipo_id);
 export async function loadChecklistDetail(db, row, company) {
   if(!row._summary)return row;
   const {data,error}=await db.from('prevencion_respuestas').select('*,prevencion_formularios!inner(*)')

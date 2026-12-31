@@ -89,3 +89,18 @@ test('sin permiso de descarga el checklist no ofrece PDF',async({page})=>{
   await expect(page.getByRole('listitem')).toHaveCount(3);
   await expect(page.getByRole('button',{name:/Descargar PDF/})).toHaveCount(0);
 });
+
+test('dentro de una obra solo se piden sus checklists y el filtro usa los equipos de sus registros',async({page})=>{
+  const seen=await mock(page);
+  await page.goto(`${fixture}?work=${encodeURIComponent('Edificio Costanera')}`);
+  await expect(page.getByRole('button',{name:'Registrar Horómetro / Uso'})).toHaveCount(0);
+  await expect(page.getByRole('columnheader',{name:'Obra'})).toHaveCount(0);
+  await expect(page.getByRole('columnheader',{name:'Observaciones'})).toBeVisible();
+  await expect(page.getByText('Sonido correa')).toBeVisible();
+  await page.getByLabel('Equipo').selectOption({label:'Pilotera LRB18 (PIL-02)'});
+  await expect(page.getByRole('status')).toHaveText('2 de 4 registros');
+  await page.getByRole('tab',{name:'Checklists'}).click();
+  await expect(page.getByRole('listitem')).toHaveCount(2);
+  expect(new URL(seen[0]).searchParams.get('proyecto_nombre')).toBe('eq.Edificio Costanera');
+  await expect(page.getByText('Tiene observación')).toHaveCount(1);
+});
