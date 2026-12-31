@@ -77,6 +77,16 @@ test('equipo con falla no se reparte solo y el cargo parcial conserva la tarifa 
  assert.deepEqual(held.get('21:2026-10-13'),{motivo:'presentó falla ese día'});
  assert.ok(held.get('20:2026-10-14').distribucion);
  assert.ok(auto.get('20:2026-10-13').distribucion,'no modifica el mapa original');
+ const {rentedWithMinimum}=await import('./costControl.js');
+ // Una falla que no detuvo el equipo no retiene el cargo; con horas fuera de servicio sí.
+ const light=holdFailedDays(auto,rows,[{equipo_id:20,fecha:'2026-10-13',detuvo_equipo:false,horas_fuera_servicio:0},{equipo_id:20,fecha:'2026-10-14',detuvo_equipo:false,horas_fuera_servicio:2}]);
+ assert.ok(light.get('20:2026-10-13').distribucion);assert.equal(light.get('20:2026-10-14').motivo,'presentó falla ese día');
+ // Un equipo arrendado con mínimo se carga solo aunque tenga falla o mantenimiento.
+ const rented=holdFailedDays(auto,rows,[{equipo_id:20,fecha:'2026-10-13'},{equipo_id:21,fecha:'2026-10-13'}],[{equipo_id:20,fecha:'2026-10-14'}],[20]);
+ assert.ok(rented.get('20:2026-10-13').distribucion);assert.ok(rented.get('20:2026-10-14').distribucion);assert.equal(rented.get('21:2026-10-13').motivo,'presentó falla ese día');
+ assert.equal(rentedWithMinimum({tipo_activo:'Arrendado',tipo_condicion_minima:'horas_mes',cantidad_minima:180}),true);
+ assert.equal(rentedWithMinimum({tipo_activo:'Arrendado',tipo_condicion_minima:'sin_minimo',cantidad_minima:0}),false);
+ assert.equal(rentedWithMinimum({tipo_activo:'Propio',tipo_condicion_minima:'horas_mes',cantidad_minima:180}),false);
  const serviced=holdFailedDays(auto,rows,[{equipo_id:20,fecha:'2026-10-13'}],[{equipo_id:20,fecha:'2026-10-13'},{equipo_id:20,fecha:'2026-10-14'}]);
  assert.equal(serviced.get('20:2026-10-13').motivo,'presentó falla ese día','con ambos manda la falla');
  assert.deepEqual(serviced.get('20:2026-10-14'),{cuadrilla_id:4,motivo:'tuvo mantenimiento ese día'});
