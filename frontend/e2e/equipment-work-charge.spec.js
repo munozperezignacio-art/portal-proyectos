@@ -1,0 +1,76 @@
+import {test,expect} from '@playwright/test';
+const consult=async(page,query='')=>{
+  await page.goto(`/e2e/fixtures/equipment-work-charge.html${query}`);
+  await page.getByRole('combobox',{name:'Obra',exact:true}).selectOption('999');
+  await page.getByLabel('Desde',{exact:true}).fill('2026-11-01');
+  await page.getByLabel('Hasta',{exact:true}).fill('2026-11-30');
+  await page.getByRole('button',{name:'Consultar',exact:true}).click();
+};
+test('cargo a obra: define equipos sin reporte, decide solo lo necesario y emite',async({page})=>{
+  await consult(page);
+  // Paso 1: tres equipos asignados sin reporte; MV-01 ya viene enlazado por horómetro.
+  const step1=page.getByRole('region',{name:'Equipos sin reporte'});
+  await expect(step1.getByRole('heading')).toContainText('3 equipos y aditamentos');
+  await expect(step1.getByLabel('Depende de MV-01',{exact:true})).toHaveValue('1');
+  await expect(step1).toContainText('Ya estaba enlazado por horómetro');
+  await expect(step1).toContainText('También asignado a OTRA OBRA');
+  const emit=page.getByRole('button',{name:'Emitir y descargar Excel',exact:true});
+  await expect(emit).toBeDisabled();
+  await expect(page.locator('footer')).toContainText('Faltan 2 equipos sin reporte por definir');
+  await page.screenshot({path:`tests/artifacts/work-charge-sin-reporte-${test.info().project.name}.png`,fullPage:true});
+  await step1.getByLabel('Depende de BU-01',{exact:true}).selectOption('1');
+  await step1.getByLabel('Depende de ROT-12',{exact:true}).selectOption('none');
+  await step1.getByRole('group',{name:'Cobro de ROT-12'}).getByRole('button',{name:'No cobrar',exact:true}).click();
+  await page.getByRole('button',{name:'Guardar y continuar',exact:true}).click();
+  const saved=await page.evaluate(()=>window.savedDependencies.map(r=>[r.equipo_id,r.modo,r.equipo_principal_id,r.obra_id]));
+  expect(saved).toEqual([[4,'depende',1,999],[3,'depende',1,999],[5,'no_cobrar',null,999]]);
+  // Paso 2: solo dos decisiones; la falla que no detuvo el equipo no aparece.
+  const step2=page.getByRole('region',{name:'Por decidir'});
+  await expect(step2.getByRole('listitem')).toHaveCount(2);
+  await expect(step2).not.toContainText('Correas con sonido');
+  await expect(step2).toContainText('Falla hidráulica');
+  await page.screenshot({path:`tests/artifacts/work-charge-por-decidir-${test.info().project.name}.png`,fullPage:true});
+  // Una tarifa para todos los días del arrendado: 2 con reporte y 3 hábiles sin reporte.
+  await expect(step2).toContainText('una vez para los 5 días');
+  await step2.getByLabel('Tarifa diaria MAN-01',{exact:true}).fill('280000');
+  await step2.getByRole('button',{name:'Aplicar',exact:true}).click();
+  await expect(emit).toBeDisabled();
+  await step2.getByRole('group',{name:'Descuento CZM-01 2026-11-03'}).getByRole('button',{name:'50%',exact:true}).click();
+  await expect(step2).toContainText('$267.933');
+  // CZM-01: 3 días con uso menos 50% de uno; MV-01 y BU-01 heredan esos 3 días; MAN-01 5 días.
+  const total=535867*2+267933+256780*3+320975*3+280000*5;
+  await expect(page.locator('footer')).toContainText(`Total $${total.toLocaleString('es-CL')} · sin pendientes`);
+  await expect(emit).toBeEnabled();
+  // Paso 3: agrupado por equipo, con el detalle de cada día al abrirlo.
+  await page.getByRole('button',{name:/Listos/}).click();
+  const step3=page.getByRole('region',{name:'Listos'});
+  await expect(step3.getByRole('article')).toHaveCount(4);
+  await step3.getByRole('button',{name:'Ver días CZM-01',exact:true}).click();
+  await expect(step3).toContainText('No detuvo el equipo: se carga completo');
+  await expect(step3).toContainText('descuento 50%');
+  await expect(step3).toContainText('Reporte con 0 horas: sin cobro');
+  await page.screenshot({path:`tests/artifacts/work-charge-listos-${test.info().project.name}.png`,fullPage:true});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  const [download]=await Promise.all([page.waitForEvent('download'),emit.click()]);
+  expect(download.suggestedFilename()).toMatch(/^Cargo_a_obra_.*2026-11-01_2026-11-30\.xlsx$/);
+});
+test('cargo a obra: con las dependencias guardadas no vuelve a preguntar',async({page})=>{
+  const saved=JSON.stringify([{equipo_id:4,modo:'depende',equipo_principal_id:1},{equipo_id:5,modo:'habiles'}]);
+  await consult(page,`?saved=${encodeURIComponent(saved)}`);
+  await expect(page.getByRole('region',{name:'Por decidir'})).toBeVisible();
+  await expect(page.getByRole('button',{name:/Sin reporte/})).toContainText('3 equipos');
+  await page.getByRole('button',{name:/Sin reporte/}).click();
+  await expect(page.getByLabel('Depende de BU-01',{exact:true})).toHaveValue('1');
+  await expect(page.getByRole('group',{name:'Cobro de ROT-12'}).getByRole('button',{name:'Cobrar días hábiles',exact:true})).toHaveAttribute('aria-pressed','true');
+});
+test('cargo a obra: sin la tabla de dependencias sigue funcionando para el documento',async({page})=>{
+  await consult(page,'?sinTabla=1');
+  const step1=page.getByRole('region',{name:'Equipos sin reporte'});
+  await expect(step1).toContainText('Vale para este documento.');
+  await expect(page.getByText('Guardar estas dependencias para toda la obra')).toHaveCount(0);
+  await step1.getByLabel('Depende de BU-01',{exact:true}).selectOption('1');
+  await step1.getByLabel('Depende de ROT-12',{exact:true}).selectOption('none');
+  await page.getByRole('button',{name:'Guardar y continuar',exact:true}).click();
+  expect(await page.evaluate(()=>window.savedDependencies.length)).toBe(0);
+  await expect(page.getByRole('region',{name:'Por decidir'})).toBeVisible();
+});
