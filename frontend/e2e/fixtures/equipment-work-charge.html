@@ -3,6 +3,7 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import EquipmentWorkCharge from '../../src/components/EquipmentWorkCharge.jsx';
 import {supabase} from '../../src/supabaseClient.js';
+import {installFlow,seededCharge} from './chargeFlowMock.js';
 import '../../src/index.css';
 // Noviembre de 2026: el lunes 2 abre la semana. Datos de prueba, sin registros reales.
 const work={id:999,nombre:'PRUEBA — CAM COQUIMBO',centro_costo:'CC820',tipo_obra:'IP',empresa:'EMINSG'};
@@ -39,6 +40,8 @@ supabase.from=table=>{const filters=[];let mode='select',payload=null;
   async single(){if(table==='obras')return {data:work};const r=run();return r.error?r:{data:r.data[0]||null,error:r.data[0]?null:{message:'sin filas'}}},
   async range(a,b){const r=run();return r.error?r:{data:r.data.slice(a,b+1),error:null}},
   async upsert(rows){window.savedDependencies.push(...rows);return {error:null}}};return q;};
+if(without.get('cargo'))tables.maquinaria_cargos_obra.push(seededCharge(without.get('cargo'),{revisores:[1],aprobadores:[2],vistos:[],aprobaciones:[],actuaron:[]}));
+installFlow(supabase,tables,null);tables.obras[0]={...tables.obras[0],...work};
 const root=createRoot(document.getElementById('root'));
 root.render(React.createElement(EquipmentWorkCharge,{company:'EMINSG',works:[work,{id:1000,nombre:'OTRA OBRA'}],equipment}));
 </script></body></html>

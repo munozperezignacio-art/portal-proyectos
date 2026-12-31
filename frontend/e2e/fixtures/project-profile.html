@@ -21,7 +21,7 @@ if(new URLSearchParams(location.search).has('currencies')){
   budgetRows.push({id:5,obra_id:123,obra_nombre:'Proyecto inicial',empresa:'TEST',orden:4,partida:'Equipo importado USD',unidad:'UND',cantidad_presupuestada:2,costo_por_dia:1000,moneda_pu:'USD',pu_original:1,cambio_pu_clp:1000},
     {id:6,obra_id:123,obra_nombre:'Proyecto inicial',empresa:'TEST',orden:5,partida:'Servicio local CLP',unidad:'GL',cantidad_presupuestada:1,costo_por_dia:500,moneda_pu:'CLP',pu_original:500,cambio_pu_clp:1});
 }
-let work={id:123,nombre:'Proyecto inicial',empresa:'TEST',tipo:'Cimentaciones',estado:'Activa',cliente:'Mandante prueba'};
+let work={id:123,nombre:'Proyecto inicial',empresa:'TEST',tipo:'Cimentaciones',estado:'Activa',cliente:'Mandante prueba',admin_contrato:new URLSearchParams(location.search).has('sinAdmin')?null:'Administrador de prueba'};
 const multiCenterWork=new URLSearchParams(location.search).has('centers');
 if(multiCenterWork)work.centro_gestion_id=77;
 const workStaff=[{id:1,empresa:'TEST',nombre:'Persona secundaria',rut:'1-9',obra_nombre:'Otra obra',centro_gestion_id:10},{id:2,empresa:'TEST',nombre:'Persona principal',rut:'2-7',obra_nombre:'Proyecto inicial',centro_gestion_id:77}];

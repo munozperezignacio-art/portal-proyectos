@@ -1,15 +1,21 @@
 // Cargos a obra emitidos: se guardan congelados para revisarlos, editarlos, descargarlos o eliminarlos.
 const TABLE = 'maquinaria_cargos_obra';
 const EVENTS = 'maquinaria_cargos_obra_eventos';
-const LIST = 'id,empresa,estado,obra_id,obra_nombre,desde,hasta,total,emitido_por_nombre,emitido_at,actualizado_por_nombre,actualizado_at';
+const BASE = 'id,empresa,estado,obra_id,obra_nombre,desde,hasta,total,emitido_por_nombre,emitido_at,actualizado_por_nombre,actualizado_at';
+// Columnas de la revisión con la obra. Si la base aún no las tiene, la lista sigue funcionando sin ellas.
+const REVIEW = `${BASE},revision_estado,revision`;
+let LIST = BASE;
 const message = error => error?.message || 'error desconocido';
 
 /** Lista sin el documento. Si la tabla aún no existe, `available` es false y la ventana sigue funcionando. */
 export async function listIssuedCharges(db, company) {
   try {
-    const { data, error } = await db.from(TABLE).select(LIST).eq('empresa', company).order('emitido_at', { ascending: false }).range(0, 199);
-    return error ? { available: false, items: [] } : { available: true, items: data || [] };
-  } catch { return { available: false, items: [] }; }
+    const query = columns => db.from(TABLE).select(columns).eq('empresa', company).order('emitido_at', { ascending: false }).range(0, 199);
+    let result = await query(REVIEW), review = !result.error;
+    if (result.error) result = await query(BASE);
+    LIST = review ? REVIEW : BASE;
+    return result.error ? { available: false, review: false, items: [] } : { available: true, review, items: result.data || [] };
+  } catch { return { available: false, review: false, items: [] }; }
 }
 /** Fila a guardar: el documento revisado tal como se emite y los ajustes para poder reabrirlo. */
 export function issuedChargeRow({ company, reviewed, adjustments }) {

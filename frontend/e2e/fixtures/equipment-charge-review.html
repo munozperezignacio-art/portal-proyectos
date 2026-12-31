@@ -1,0 +1,32 @@
+<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body class="bg-slate-50 p-4"><div id="root"></div><script type="module">
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import EquipmentChargeReview from '../../src/components/EquipmentChargeReview.jsx';
+import {supabase} from '../../src/supabaseClient.js';
+import {flowUsers, flowWork, installFlow, seededCharge} from './chargeFlowMock.js';
+import '../../src/index.css';
+// Obra › Maquinaria › Cargos de equipos, con datos de prueba. ?user=<id> elige quién mira; ?estado= el estado del cargo.
+const params = new URLSearchParams(location.search), actorId = Number(params.get('user') || 1), estado = params.get('estado') || 'revision';
+const revision = {revisores: [1], aprobadores: params.has('manual') ? [2, 3] : [2], vistos: estado === 'aprobacion' ? [1] : [], aprobaciones: [], actuaron: estado === 'aprobacion' ? [1] : []};
+const tables = {maquinaria_cargos_obra: estado === 'ninguno' ? [] : [seededCharge(estado, revision)],
+  maquinaria_cargos_obra_eventos: [{id: 1, cargo_id: 501, empresa: 'EMINSG', tipo: 'emitido', detalle: null, total: 1339667, autor_nombre: 'Usuario de prueba', creado_at: '2026-12-01T12:00:00Z'},
+    {id: 2, cargo_id: 501, empresa: 'EMINSG', tipo: 'enviado', detalle: 'Cargo de noviembre para su revisión.', total: 1339667, autor_nombre: 'Usuario de prueba', creado_at: '2026-12-01T12:05:00Z'}],
+  maquinaria_cargos_obra_flujo: params.has('manual') ? [{empresa: 'EMINSG', obra_id: 999, revisores: [1], aprobadores: [2, 3], ausencias: params.has('suplente') ? [{usuario_id: 3, paso: 'aprobadores', suplente_id: 4, desde: '', hasta: ''}] : []}] : []};
+window.tables = tables;
+installFlow(supabase, tables, actorId);
+if (params.has('conPermiso')) tables.usuarios.find(u => u.id === 3).permisos['obras.maquinaria.aprobar'] = true;
+supabase.from = table => { const filters = []; let mode = 'select', payload = null;
+  const rows = () => (tables[table] || []).filter(r => filters.every(f => f(r)));
+  const run = () => { if (table === 'maquinaria_cargos_obra_flujo' && params.has('sinFlujo')) return {data: null, error: {message: 'relation does not exist'}};
+    if (mode === 'insert') { tables[table].push({...payload}); return {data: [{...payload}], error: null}; }
+    if (mode === 'update') { const hit = rows(); hit.forEach(r => Object.assign(r, payload)); return {data: hit, error: null}; }
+    if (mode === 'delete') { const hit = rows(); tables[table] = tables[table].filter(r => !hit.includes(r)); return {data: hit, error: null}; }
+    return {data: rows().map(r => ({...r})), error: null}; };
+  const q = {select() { return q; }, eq(k, v) { filters.push(r => r[k] === undefined || String(r[k]) === String(v)); return q; }, order() { return q; },
+    insert(row) { mode = 'insert'; payload = row; return q; }, update(row) { mode = 'update'; payload = row; return q; }, delete() { mode = 'delete'; return q; },
+    then(ok, fail) { return Promise.resolve(run()).then(ok, fail); },
+    async single() { const r = run(); return r.error ? r : {data: r.data[0] || null, error: r.data[0] ? null : {message: 'sin filas'}}; },
+    async range(a, b) { const r = run(); return r.error ? r : {data: r.data.slice(a, b + 1), error: null}; }}; return q; };
+const user = flowUsers.find(u => u.id === actorId);
+createRoot(document.getElementById('root')).render(React.createElement(EquipmentChargeReview, {company: 'EMINSG', work: flowWork, user, permissions: user.permisos, canConfigure: !params.has('soloLectura')}));
+</script></body></html>
