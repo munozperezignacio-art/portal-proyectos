@@ -6,7 +6,8 @@ import { formatAttendanceHours } from '../utils/attendanceHoursFormat';
 import WorkFormsQr from './WorkFormsQr';
 import WorkMaterialsHistory from './WorkMaterialsHistory';
 import { WorkSupplyStatistics } from './SpecialtyMaterials';
-import {FORM_SUMMARY, RESPONSE_SUMMARY, allChecklistPages, summaryForm, summaryResponse, historicalPreventionForm, loadChecklistDetail} from '../utils/checklistHistory';
+import {FORM_SUMMARY, RESPONSE_SUMMARY, allChecklistPages, summaryForm, summaryResponse, historicalPreventionForm, loadChecklistDetail, isEquipmentChecklist} from '../utils/checklistHistory';
+import MachineryUsageRegister from './MachineryUsageRegister';
 import {movementDate} from '../utils/workMaterials';
 import {WorkFrontInput} from './WorkFronts';
 import SearchSelect from './SearchSelect';
@@ -1802,7 +1803,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       let responses = [];
       responses = (await allChecklistPages(()=>supabase.from('prevencion_respuestas').select(`${RESPONSE_SUMMARY},prevencion_formularios!inner(empresa)`).eq('prevencion_formularios.empresa',user?.empresa).eq('proyecto_nombre',obraNombre))).map(summaryResponse);
       const formById = new window.Map(forms.filter(historicalPreventionForm).map(form => [String(form.id), form]));
-      setRespuestasPrevencionObra(responses.filter(response => formById.has(String(response.formulario_id))).map(response => ({
+      // Los checklists de un equipo se revisan en Maquinaria de la obra → Registros de uso.
+      setRespuestasPrevencionObra(responses.filter(response => !isEquipmentChecklist(response) && formById.has(String(response.formulario_id))).map(response => ({
         ...response,
         formulario: formById.get(String(response.formulario_id))
       })));
@@ -4827,10 +4829,18 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
               {/* CONTENIDO PESTAÑA 2: ARRIENDOS EXTERNOS */}
               {maqSubTab === 'registros' && (
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-xs">
-                  <div className="flex flex-col gap-2 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between"><div><h4 className="font-extrabold text-slate-850 text-xs uppercase tracking-wider">Registros operacionales de maquinaria</h4><p className="mt-1 text-xs text-slate-500">Horómetros, combustible y operador registrados desde el dashboard de Maquinarias.</p></div><span className="w-fit rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-black text-emerald-800">{maquinariaUsoObra.length} registro(s)</span></div>
-                  {maquinariaUsoObra.length ? <div className="overflow-x-auto rounded-xl border border-slate-200"><table className="w-full min-w-[760px] text-left text-xs"><thead className="bg-slate-50 text-[10px] font-black uppercase text-slate-600"><tr><th className="p-3">Fecha</th><th className="p-3">Equipo / patente</th><th className="p-3">Medición inicial</th><th className="p-3">Medición final</th><th className="p-3">Uso</th><th className="p-3">Combustible</th><th className="p-3">Operador</th><th className="p-3">Observaciones</th><th className="p-3">Acciones</th></tr></thead><tbody className="divide-y divide-slate-100">{maquinariaUsoObra.map((registro, index) => <tr key={registro.id || `${registro.equipo_id}-${registro.fecha}-${index}`} className="hover:bg-slate-50"><td className="p-3 font-bold text-slate-700">{registro.fecha || 'Sin fecha'}</td><td className="p-3 font-bold text-slate-800">{registro.equipo_tipo || 'Equipo'}<span className="ml-1 font-mono text-slate-500">({registro.equipo_patente || 'S/P'})</span></td><td className="p-3">{registro.horometro_inicial ?? 0}</td><td className="p-3">{registro.horometro_final ?? 0}</td><td className="p-3 font-black text-emerald-700">{registro.horas_trabajadas ?? 0} h</td><td className="p-3">{registro.combustible_cargado ?? 0} L</td><td className="p-3">{registro.operador || 'Sin informar'}</td><td className="max-w-[260px] p-3 text-slate-600">{registro.observaciones || '—'}</td><td className="p-3"><div className="flex items-center gap-2"><MachineryDownload companyBranding={companyBranding} company={user.empresa} equipmentId={registro.equipo_id} reportId={registro.id} workName={selectedObra?.nombre} allowed={recordPermission('maquinaria', 'descargar')} /><MachineryReportDelete permissions={userPermissions} permissionsLoading={permissionsLoading} user={user} report={registro} onDeleted={id => { setMaquinariaUsoObra(current => current.filter(item => String(item.id) !== String(id))); loadMachineryCharges(selectedObra.nombre); }} /></div></td></tr>)}</tbody></table></div> : <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-10 text-center text-xs text-slate-500"><p className="font-bold text-slate-700">Aún no hay registros de uso para esta obra.</p><p className="mt-1">Regístralos desde Maquinarias → Uso de Equipos. Aquí se muestran automáticamente según la obra imputada.</p></div>}
-                </div>
+                <MachineryUsageRegister
+                  company={user.empresa}
+                  workName={selectedObra?.nombre}
+                  reports={maquinariaUsoObra}
+                  companyBranding={companyBranding}
+                  title="Registros de maquinaria: reportes y checklists"
+                  subtitle="Reportes de horómetro y combustible, y checklists de los equipos de esta obra."
+                  emptyReportsHint="Regístralos desde Maquinarias → Uso de Equipos. Aquí se muestran automáticamente según la obra imputada."
+                  canReadChecklists={recordPermission('maquinaria','ver') && can(user,userPermissions,'formularios.formularios.ver')}
+                  canDownloadChecklists={recordPermission('maquinaria','descargar') && can(user,userPermissions,'formularios.formularios.descargar')}
+                  renderReportActions={registro => <div className="flex items-center gap-2"><MachineryDownload companyBranding={companyBranding} company={user.empresa} equipmentId={registro.equipo_id} reportId={registro.id} workName={selectedObra?.nombre} allowed={recordPermission('maquinaria', 'descargar')} /><MachineryReportDelete permissions={userPermissions} permissionsLoading={permissionsLoading} user={user} report={registro} onDeleted={id => { setMaquinariaUsoObra(current => current.filter(item => String(item.id) !== String(id))); loadMachineryCharges(selectedObra.nombre); }} /></div>}
+                />
               )}
 
               {maqSubTab === 'confiabilidad' && (

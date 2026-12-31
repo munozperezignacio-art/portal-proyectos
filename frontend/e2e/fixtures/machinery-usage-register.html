@@ -10,9 +10,9 @@ const reports=[report(70,8,'2026-12-29'),report(69,7,'2026-12-29',{operador:'Ped
 function Fixture(){
   const [message,setMessage]=React.useState('');
   return React.createElement('main',{className:'p-4 sm:p-6 bg-slate-100 min-h-screen'},
-    React.createElement(MachineryUsageRegister,{company:'QA',equipment,reports,
+    React.createElement(MachineryUsageRegister,{company:'QA',...(params.get('work')?{workName:params.get('work'),reports:reports.map(r=>({...r,observaciones:r.id===69?'Sonido correa':''}))}:{equipment,reports,onCreateReport:()=>setMessage('Nuevo reporte')}),
       canReadChecklists:params.get('checklists')!=='false',canDownloadChecklists:params.get('download')!=='false',
-      canCreateReport:true,onCreateReport:()=>setMessage('Nuevo reporte'),
+      canCreateReport:true,
       renderReportActions:log=>React.createElement('span',{className:'text-xs text-slate-500'},`Acciones ${log.id}`)}),
     message&&React.createElement('p',{role:'note'},message));
 }

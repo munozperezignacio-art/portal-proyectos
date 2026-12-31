@@ -7,7 +7,7 @@ import { preventionDetailEntries, detailAlerts } from '../utils/preventionDetail
 import { equipmentRecordPdf, buildEquipmentRecordDownload } from '../utils/equipmentRecordExports';
 import {
   EMPTY_REGISTER_FILTERS, registerFiltersActive, filterReports, filterChecklists,
-  checklistDay, checklistEquipmentId, equipmentLabel, displayDay,
+  checklistDay, checklistEquipmentId, equipmentLabel, displayDay, registerEquipment,
 } from '../utils/machineryRegister';
 
 const tabClass = active => `rounded-xl border px-4 py-3 text-xs font-bold ${active ? 'bg-primary text-white border-primary' : 'bg-white text-slate-700 border-slate-200'}`;
@@ -17,6 +17,9 @@ const inputClass = 'h-10 w-full rounded-xl border border-slate-200 bg-white px-3
 export default function MachineryUsageRegister({
   company, equipment = [], reports = [], canCreateReport = false, onCreateReport, renderReportActions,
   canReadChecklists = false, canDownloadChecklists = false, companyBranding,
+  // Dentro de una obra: solo sus registros, sin columna Obra y con las observaciones del reporte.
+  workName = '', title = 'Registro de uso: reportes y checklists',
+  subtitle = 'Reportes diarios de horómetro y combustible, y checklists de cada equipo.', emptyReportsHint = '',
 }) {
   const [tab, setTab] = useState('reportes');
   const [filters, setFilters] = useState(EMPTY_REGISTER_FILTERS);
@@ -31,17 +34,21 @@ export default function MachineryUsageRegister({
 
   const showChecklists = tab === 'checklists' && canReadChecklists;
   const setFilter = (key, value) => setFilters(current => ({ ...current, [key]: value }));
-  const equipmentById = useMemo(() => new Map(equipment.map(item => [String(item.id), item])), [equipment]);
-  const equipmentOptions = useMemo(() => [...equipment].sort((a, b) => equipmentLabel(a).localeCompare(equipmentLabel(b), 'es')), [equipment]);
+  // Equipos del filtro: el inventario recibido más los que aparecen en los registros.
+  const equipmentById = useMemo(() => registerEquipment(equipment, reports, checklists), [equipment, reports, checklists]);
+  const equipmentOptions = useMemo(() => [...equipmentById.values()].sort((a, b) => equipmentLabel(a).localeCompare(equipmentLabel(b), 'es')), [equipmentById]);
 
   // Los checklists se cargan recién al abrir su pestaña, sin fotos ni firmas.
   useEffect(() => {
     if (!showChecklists || !company) return undefined;
     let active = true;
     setLoading(true); setError('');
-    allChecklistPages(() => supabase.from('prevencion_respuestas')
-      .select(`${RESPONSE_SUMMARY},checklist_equipo_id,prevencion_formularios!inner(id,titulo,empresa)`)
-      .eq('prevencion_formularios.empresa', company).not('checklist_equipo_id', 'is', null))
+    allChecklistPages(() => {
+      const query = supabase.from('prevencion_respuestas')
+        .select(`${RESPONSE_SUMMARY},checklist_equipo_id,prevencion_formularios!inner(id,titulo,empresa)`)
+        .eq('prevencion_formularios.empresa', company).not('checklist_equipo_id', 'is', null);
+      return workName ? query.eq('proyecto_nombre', workName) : query;
+    })
       .then(rows => {
         if (!active) return;
         setChecklists(rows);
@@ -53,7 +60,7 @@ export default function MachineryUsageRegister({
       .catch(e => { if (active) setError(e.message || 'No se pudieron cargar los checklists.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [showChecklists, company, reload]);
+  }, [showChecklists, company, workName, reload]);
 
   const visibleReports = useMemo(() => filterReports(reports, filters), [reports, filters]);
   const visibleChecklists = useMemo(() => filterChecklists(checklists || [], filters, alertIds)
@@ -95,10 +102,10 @@ export default function MachineryUsageRegister({
     <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm animate-in fade-in duration-200 space-y-5">
       <div className="flex flex-wrap justify-between items-center gap-3 border-b border-slate-100 pb-3">
         <div>
-          <h3 className="text-sm font-extrabold text-slate-850 uppercase tracking-wider">Registro de uso: reportes y checklists</h3>
-          <p className="text-xs text-slate-500">Reportes diarios de horómetro y combustible, y checklists de cada equipo.</p>
+          <h3 className="text-sm font-extrabold text-slate-850 uppercase tracking-wider">{title}</h3>
+          <p className="text-xs text-slate-500">{subtitle}</p>
         </div>
-        {tab === 'reportes' && (
+        {tab === 'reportes' && onCreateReport && (
           <button type="button" disabled={!canCreateReport} onClick={onCreateReport}
             className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50">
             <Plus className="w-4 h-4" />
@@ -148,6 +155,7 @@ export default function MachineryUsageRegister({
         <div className="text-center py-12 text-slate-400">
           <Gauge className="w-12 h-12 mx-auto mb-2 opacity-40" />
           <p className="text-xs font-bold">No hay registros de horómetros en la bitácora.</p>
+          {emptyReportsHint && <p className="mt-1 text-xs">{emptyReportsHint}</p>}
         </div>
       ) : visibleReports.length === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">Ningún reporte coincide con los filtros.</p>
@@ -158,26 +166,28 @@ export default function MachineryUsageRegister({
               <tr className="bg-slate-100 text-slate-700 font-extrabold uppercase border-b border-slate-200">
                 <th className="p-3">Fecha</th>
                 <th className="p-3">Equipo / Patente</th>
-                <th className="p-3">Obra</th>
-                <th className="p-3">H. Inicial</th>
-                <th className="p-3">H. Final</th>
-                <th className="p-3">Hrs Operativas</th>
+                {!workName && <th className="p-3">Obra</th>}
+                <th className="p-3">{workName ? 'Medición inicial' : 'H. Inicial'}</th>
+                <th className="p-3">{workName ? 'Medición final' : 'H. Final'}</th>
+                <th className="p-3">{workName ? 'Uso' : 'Hrs Operativas'}</th>
                 <th className="p-3">Combustible</th>
                 <th className="p-3">Operador</th>
+                {workName && <th className="p-3">Observaciones</th>}
                 <th className="p-3">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {visibleReports.map(log => (
                 <tr key={log.id} className="hover:bg-slate-50 font-medium text-slate-800">
-                  <td className="p-3 font-bold text-slate-600">{log.fecha}</td>
+                  <td className="p-3 font-bold text-slate-600">{log.fecha || 'Sin fecha'}</td>
                   <td className="p-3 font-bold">{log.equipo_tipo} ({log.equipo_patente})</td>
-                  <td className="p-3 text-slate-600">{log.obra_nombre || 'Bodega Central'}</td>
-                  <td className="p-3">{log.horometro_inicial} hrs</td>
-                  <td className="p-3">{log.horometro_final} hrs</td>
-                  <td className="p-3 font-black text-emerald-700">+{log.horas_trabajadas} hrs</td>
-                  <td className="p-3">{log.combustible_cargado} Lts</td>
+                  {!workName && <td className="p-3 text-slate-600">{log.obra_nombre || 'Bodega Central'}</td>}
+                  <td className="p-3">{workName ? log.horometro_inicial ?? 0 : `${log.horometro_inicial} hrs`}</td>
+                  <td className="p-3">{workName ? log.horometro_final ?? 0 : `${log.horometro_final} hrs`}</td>
+                  <td className="p-3 font-black text-emerald-700">{workName ? `${log.horas_trabajadas ?? 0} h` : `+${log.horas_trabajadas} hrs`}</td>
+                  <td className="p-3">{workName ? `${log.combustible_cargado ?? 0} L` : `${log.combustible_cargado} Lts`}</td>
                   <td className="p-3 text-slate-600">{log.operador}</td>
+                  {workName && <td className="max-w-[260px] p-3 text-slate-600">{log.observaciones || '—'}</td>}
                   <td className="p-3">{renderReportActions ? renderReportActions(log) : null}</td>
                 </tr>
               ))}
