@@ -124,6 +124,17 @@ test('cargo a obra: un día ya marcado sin uso se puede elegir y cobrar directo 
   await group.getByRole('button',{name:/6 nov/}).click();
   await expect(group.getByRole('button',{name:/6 nov/})).toHaveAttribute('aria-pressed','true');
   await expect(step2.getByRole('button',{name:'Aceptar días sin reporte CZM-01',exact:true})).toHaveText('Cobrar 1 día');
+  // Al marcarlo se elige en la misma tarjeta qué porcentaje cobrar; por defecto 100%.
+  const pay=step2.getByRole('group',{name:'A cobrar CZM-01 2026-11-06'});
+  await expect(pay.getByRole('button')).toHaveText(['100%','75%','50%','25%','Otro']);
+  await expect(pay.getByRole('button',{name:'100%',exact:true})).toHaveAttribute('aria-pressed','true');
+  await pay.getByRole('button',{name:'50%',exact:true}).click();
+  await step2.getByRole('button',{name:'Aceptar días sin reporte CZM-01',exact:true}).click();
+  await expect(step2).toContainText('Se cobran: vie, 6 nov (50%).');
+  await step2.getByRole('group',{name:'A cobrar CZM-01 2026-11-03'}).getByRole('button',{name:'100%',exact:true}).click();
+  // CZM-01: 3 días con uso más el viernes 6 al 50%; MV-01 hereda los 4 días y ese 50%.
+  const total=535867*3+267933+256780*3+128390;
+  await expect(page.locator('footer')).toContainText(`Total $${total.toLocaleString('es-CL')} · sin pendientes`);
 });
 test('cargo a obra: el cargo emitido queda guardado para revisar, editar, descargar y eliminar',async({page})=>{
   const saved=JSON.stringify([{equipo_id:4,modo:'no_cobrar'},{equipo_id:5,modo:'no_cobrar'}]);

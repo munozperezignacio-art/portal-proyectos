@@ -13,6 +13,8 @@ const shortDate = date => new Date(`${date}T12:00:00Z`).toLocaleDateString('es-C
 const RATE_REASON = 'Tarifa indicada al emitir el cargo';
 const CONFLICT_REASON = 'Tarifa elegida entre los reportes del día';
 const DISCOUNTS = [0, 25, 50, 75, 100];
+// Porcentajes a cobrar al marcar un día sin reporte: 0% equivale a no marcarlo.
+const PAY_OPTIONS = [100, 75, 50, 25];
 // Aviso visual, no cambia el cobro: el reporte del día indica menos de 5 horas trabajadas.
 const short = day => !!day && day.source === 'reporte' && day.hours > 0 && day.hours < 5;
 // En pantalla se pregunta cuánto cobrar; el documento y el Excel guardan el descuento (100 − a cobrar).
@@ -219,11 +221,22 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
     {!decisions.rates.length && !decisions.conflicts.length && !decisions.failures.length && !report.skipped.length ? <p role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">Nada por decidir: todos los días se calcularon solos.</p> :
     <ul className="space-y-3">
       {report.skipped.map(item => { const choice = skips[item.equipmentId] || {dates: [], done: false}, done = skipDone(item), noted = item.dates.filter(d => item.notes[d]);
-        const toggle = date => setSkips(old => { const cur = old[item.equipmentId]?.dates || []; return {...old, [item.equipmentId]: {done: false, dates: cur.includes(date) ? cur.filter(d => d !== date) : [...cur, date].sort()}}; });
+        const dayKey = date => `${item.equipmentId}:${date}`, payOf = date => flip(edits[dayKey(date)]?.discount ?? 0);
+        // Al desmarcar un día se borra también el porcentaje que se le había elegido.
+        const toggle = date => { if (choice.dates.includes(date)) setEdits(old => { const {discount: _d, ...rest} = old[dayKey(date)] || {}; return {...old, [dayKey(date)]: rest}; });
+          setSkips(old => { const cur = old[item.equipmentId]?.dates || []; return {...old, [item.equipmentId]: {done: false, dates: cur.includes(date) ? cur.filter(d => d !== date) : [...cur, date].sort()}}; }); };
+        const setPay = (date, value) => setEdits(old => ({...old, [dayKey(date)]: {...old[dayKey(date)], discount: flip(value)}}));
+        const label = date => `${shortDate(date)}${payOf(date) !== 100 && payOf(date) !== '' ? ` (${payOf(date)}%)` : ''}`;
         return decisionCard(`skip:${item.equipmentId}`, false, `${item.code} · ${item.description}`, null,
           <><p className="mt-1 text-sm font-bold text-amber-800">{item.dates.length} {item.dates.length === 1 ? 'día hábil sin reporte' : 'días hábiles sin reporte'} · sugerencia: no cobrar</p>
             <div role="group" aria-label={`Días sin reporte ${item.code}`} className="mt-2 flex flex-wrap gap-1.5">{item.dates.map(date => <button key={date} type="button" disabled={busy} aria-pressed={choice.dates.includes(date)} title={item.notes[date] || ''} className={chip(choice.dates.includes(date))} onClick={() => toggle(date)}>{shortDate(date)}{item.notes[date] ? ' *' : ''}</button>)}</div>
-            <p className="mt-1 text-xs text-slate-600">{done ? (choice.dates.length ? `Se cobran: ${choice.dates.map(shortDate).join(', ')}.` : item.settled && !choice.done ? 'Ya están marcados sin uso en Costos de la obra: no se cobran.' : 'No se cobra ninguno.') + ' Puedes marcar un día para cobrarlo.' : 'Marca los días que sí quieres cobrar.'}</p>
+            <p className="mt-1 text-xs text-slate-600">{done ? (choice.dates.length ? `Se cobran: ${choice.dates.map(label).join(', ')}.` : item.settled && !choice.done ? 'Ya están marcados sin uso en Costos de la obra: no se cobran.' : 'No se cobra ninguno.') + ' Puedes marcar un día para cobrarlo.' : 'Marca los días que sí quieres cobrar.'}</p>
+            {choice.dates.length > 0 && <ul className="mt-2 space-y-1.5">{choice.dates.map(date => { const pay = payOf(date), other = drafts[`skipPay:${dayKey(date)}`] || !PAY_OPTIONS.includes(pay);
+              return <li key={date} className="flex flex-wrap items-center gap-1.5 text-xs"><b className="w-24 capitalize">{shortDate(date)}</b><span className="text-slate-500">a cobrar</span>
+                <span role="group" aria-label={`A cobrar ${item.code} ${date}`} className="flex flex-wrap items-center gap-1.5">
+                  {PAY_OPTIONS.map(n => <button key={n} type="button" disabled={busy} aria-pressed={!other && pay === n} className={chip(!other && pay === n)} onClick={() => { setDrafts(old => ({...old, [`skipPay:${dayKey(date)}`]: false})); setPay(date, n); }}>{n}%</button>)}
+                  <button type="button" disabled={busy} aria-pressed={!!other} className={chip(!!other)} onClick={() => setDrafts(old => ({...old, [`skipPay:${dayKey(date)}`]: true}))}>Otro</button>
+                  {other && <input aria-label={`Otro porcentaje ${item.code} ${date}`} type="number" min="0" max="100" step="1" disabled={busy} className={`${field} w-24`} value={pay} onChange={e => setPay(date, e.target.value)}/>}</span></li>; })}</ul>}
             {noted.length > 0 && <ul className="mt-2 space-y-0.5 text-xs text-slate-500">{noted.map(date => <li key={date}>* <b className="capitalize">{shortDate(date)}</b>: {item.notes[date]}</li>)}</ul>}</>,
           done ? <span className="text-xs font-bold text-emerald-700">Revisado</span>
             : <button type="button" disabled={busy} aria-label={`Aceptar días sin reporte ${item.code}`} className="rounded-xl bg-primary px-3 py-2 text-sm font-bold text-white" onClick={() => setSkips(old => ({...old, [item.equipmentId]: {dates: choice.dates, done: true}}))}>{choice.dates.length ? `Cobrar ${choice.dates.length} ${choice.dates.length === 1 ? 'día' : 'días'}` : 'No cobrar ninguno'}</button>); })}
