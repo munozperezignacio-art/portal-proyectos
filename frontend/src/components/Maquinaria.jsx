@@ -9,7 +9,7 @@ import {useReportDateConfirmation} from '../utils/useReportDateConfirmation';
 import ModuleHeader from './ModuleHeader';
 import CornerNotice from './CornerNotice';
 import { isSuccessNotice } from '../utils/noticeTone';
-const MACHINERY_SECTION_TITLES={inventario:'Maquinarias y Equipos',estadisticas:'Estadísticas y confiabilidad',asignaciones:'Asignación de Equipos',uso:'Uso de Equipos',reservas:'Reserva y Disponibilidad',arriendos:'Arriendos a Terceros',detenciones:'Detenciones de Arrendados',enex:'Combustible Enex'};
+const MACHINERY_SECTION_TITLES={inventario:'Maquinarias y Equipos',estadisticas:'Estadísticas y confiabilidad',asignaciones:'Asignación de Equipos',cargos:'Cargo a Obra',uso:'Uso de Equipos',reservas:'Reserva y Disponibilidad',arriendos:'Arriendos a Terceros',detenciones:'Detenciones de Arrendados',enex:'Combustible Enex'};
 import { 
   Truck, Search, Plus, Edit, Trash2, QrCode,
   Building2, Eye, Calendar, Clock, Gauge, Fuel, CheckCircle2,
@@ -30,6 +30,7 @@ import MachineryOperators, { OperatorSelect } from './MachineryOperators';
 import EquipmentQrImage from './EquipmentQrImage';
 import EquipmentBulkImport from './EquipmentBulkImport';
 import EquipmentAssignments from './EquipmentAssignments';
+import EquipmentWorkCharge from './EquipmentWorkCharge';
 import EquipmentInventory from './EquipmentInventory';
 import EquipmentGroups from './EquipmentGroups';
 import EquipmentCategories from './EquipmentCategories';
@@ -106,6 +107,8 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
   const canView = ['inventario','uso','reservas','asignaciones','estadisticas','arriendos','enex'].some(section=>allowed(section,'ver'));
   const canCreate = allowed('inventario','crear');
   const canEdit = allowed('inventario','editar');
+  // Cargo a obra: los mismos permisos que tenía su botón dentro de Asignación de equipos.
+  const canSeeWorkCharge = allowed('asignaciones','ver') && allowed('uso','descargar') && allowed('fallas','descargar');
   const canSeeStoppages = allowed('inventario','ver') || allowed('fallas','ver') || allowed('estadisticas','ver');
   const canNegotiateStoppages = allowed('inventario','editar') || allowed('fallas','editar') || allowed('fallas','revisar');
   const canDelete = allowed('inventario','eliminar');
@@ -1155,6 +1158,11 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
                 <ChevronRight className="w-3.5 h-3.5 text-amber-600 group-hover:translate-x-1 transition-transform shrink-0" />
               </div>
             </div>
+            <button type="button" onClick={() => canSeeWorkCharge && setActiveSection('cargos')} aria-disabled={!canSeeWorkCharge} className="group text-left bg-white border border-slate-200 rounded-2xl p-5 shadow-xs hover:shadow-md hover:border-emerald-600 hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-emerald-600 transition-all duration-300 flex flex-col justify-between min-h-[190px]">
+              <div className="flex items-start justify-between"><div className="p-3.5 bg-emerald-50 text-emerald-700 rounded-2xl group-hover:bg-emerald-700 group-hover:text-white transition"><DollarSign className="w-5 h-5" /></div><span className="text-[9px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 uppercase">Equipos propios</span></div>
+              <div className="space-y-1 mt-3"><h3 className="font-extrabold text-slate-850 text-xs uppercase tracking-wider group-hover:text-emerald-700">Cargo a obra</h3><p className="text-[11px] text-slate-500 leading-snug">Tarifario mensual de equipos propios por obra: emitir, revisar, editar y descargar los cargos.</p></div>
+              <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] font-extrabold text-emerald-700"><span>Ver Cargos</span><ChevronRight className="w-3.5 h-3.5" /></div>
+            </button>
             <button type="button" onClick={() => canSeeStoppages && setActiveSection('detenciones')} aria-disabled={!canSeeStoppages} className="group text-left bg-white border border-slate-200 rounded-2xl p-5 shadow-xs hover:shadow-md hover:border-rose-600 hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-rose-600 transition-all duration-300 flex flex-col justify-between min-h-[190px]">
               <div className="flex items-start justify-between"><div className="p-3.5 bg-rose-50 text-rose-700 rounded-2xl group-hover:bg-rose-700 group-hover:text-white transition"><AlertTriangle className="w-5 h-5" /></div><span className="text-[9px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 uppercase">{maquinaria.filter(m => m.tipo_activo === 'Arrendado').length} arrendados</span></div>
               <div className="space-y-1 mt-3"><h3 className="font-extrabold text-slate-850 text-xs uppercase tracking-wider group-hover:text-rose-700">Detenciones de arrendados</h3><p className="text-[11px] text-slate-500 leading-snug">Horas detenidas por falla o mantención de equipos arrendados, para negociar descuentos con el proveedor.</p></div>
@@ -1184,7 +1192,12 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
       {/* 4. SUBMÓDULO 2: ASIGNACIÓN DE EQUIPOS CON FECHA HASTA ESTIMADA */}
       {activeSection === 'asignaciones' && allowed('asignaciones','ver') && (
-        <EquipmentAssignments equipment={maquinaria} works={obras} reservations={reservasList} rentals={arriendosList} company={user.empresa} canEdit={allowed('asignaciones','editar')} canDownloadCharge={allowed('uso','descargar') && allowed('fallas','descargar')} onSaved={fetchData} />
+        <EquipmentAssignments equipment={maquinaria} works={obras} reservations={reservasList} rentals={arriendosList} company={user.empresa} canEdit={allowed('asignaciones','editar')} onSaved={fetchData} />
+      )}
+
+      {/* CARGO A OBRA: sección propia, al mismo nivel que Asignación de equipos */}
+      {activeSection === 'cargos' && canSeeWorkCharge && (
+        <EquipmentWorkCharge company={user.empresa} works={obras} equipment={maquinaria} />
       )}
 
       {/* 5. SUBMÓDULO 3: USO DE EQUIPOS */}

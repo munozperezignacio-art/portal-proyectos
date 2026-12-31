@@ -190,4 +190,10 @@ test('cargo a obra: sin la tabla de cargos emitidos solo descarga el Excel',asyn
   await consult(page,`?sinEmitidos=1&saved=${encodeURIComponent(saved)}`);
   await expect(page.getByRole('button',{name:/Emitidos y borradores/})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Guardar borrador',exact:true})).toHaveCount(0);
+  // Si no se puede guardar, emitir igual descarga el Excel pero lo avisa: nunca en silencio.
+  const step2=page.getByRole('region',{name:'Por decidir'});
+  await step2.getByRole('button',{name:'Aceptar días sin reporte CZM-01',exact:true}).click();
+  await step2.getByRole('group',{name:'A cobrar CZM-01 2026-11-03'}).getByRole('button',{name:'100%',exact:true}).click();
+  await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Emitir y descargar Excel',exact:true}).click()]);
+  await expect(page.getByRole('alert')).toContainText('este cargo NO quedó guardado en Emitidos');
 });

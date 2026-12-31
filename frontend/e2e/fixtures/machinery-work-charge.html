@@ -1,0 +1,51 @@
+<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module">
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import Maquinaria from '../../src/components/Maquinaria.jsx';
+import {PERMISSIONS_CATALOG} from '../../src/utils/permissionsCatalog.js';
+import {supabase} from '../../src/supabaseClient.js';
+import '../../src/index.css';
+// Maquinaria completa con los datos de prueba del cargo a obra, para probar la entrada desde su pantalla principal.
+// Noviembre de 2026: el lunes 2 abre la semana. Datos de prueba, sin registros reales.
+const work={id:999,nombre:'PRUEBA — CAM COQUIMBO',centro_costo:'CC820',tipo_obra:'IP',empresa:'EMINSG'};
+const equipment=[
+  {id:1,empresa:'EMINSG',patente:'CZM-01',tipo:'Perforadora CZM',tipo_activo:'Propio',costo_interno:535867,unidad_costo_interno:'$/día'},
+  {id:2,empresa:'EMINSG',patente:'MAN-01',tipo:'Manipulador 10 M',tipo_activo:'Arrendado',tipo_condicion_minima:'horas_mes',cantidad_minima:180},
+  {id:3,empresa:'EMINSG',patente:'MV-01',tipo:'Martillo vibrador',tipo_activo:'Propio',equipo_principal_id:1},
+  {id:4,empresa:'EMINSG',patente:'BU-01',tipo:'Buzón LRB 18',tipo_activo:'Propio'},
+  {id:5,empresa:'EMINSG',patente:'ROT-12',tipo:'Rotaria',tipo_activo:'Propio'}];
+const report=(id,eq,day,hours,extra={})=>({id,equipo_id:eq.id,equipo_patente:eq.patente,equipo_tipo:eq.tipo,empresa:'EMINSG',obra_nombre:work.nombre,fecha:`2026-11-${String(day).padStart(2,'0')}`,horas_trabajadas:hours,horometro_inicial:100+day*10,horometro_final:100+day*10+hours,...extra});
+const usage=[...[[2,0],[3,2],[4,8],[5,8]].map(([day,hours],i)=>report(i+1,equipment[0],day,hours,{tarifa_diaria_aplicada:535867})),
+  ...[3,4].map((day,i)=>report(20+i,equipment[1],day,8,{tarifa_uf:{valor:150,unidad:'UF/mes'}}))];
+const failures=[{...usage[1],id:90,descripcion:'Falla hidráulica',horas_fuera_servicio:4,detuvo_equipo:true},{...usage[2],id:91,descripcion:'Correas con sonido irregular',horas_fuera_servicio:0,detuvo_equipo:false}];
+const period=(id,eq,tarifa,extra={})=>({id,empresa:'EMINSG',obra_id:999,equipo_id:eq.id,equipo_patente:eq.patente,equipo_tipo:eq.tipo,desde:'2026-11-02',hasta:'2026-11-07',tarifa,...extra});
+const tables={maquinaria_uso_diario:usage,maquinaria_fallas:failures,
+  maquinaria_periodos_costo:[period(1,equipment[0],535867,{hasta:'2026-11-10'}),period(2,equipment[1],null,{tarifa_uf:{valor:150,unidad:'UF/mes'}}),period(3,equipment[2],256780),period(4,equipment[3],null),period(5,equipment[4],233436),{...period(6,equipment[4],233436),obra_id:1000}],
+  maquinaria_decisiones_costo:[{empresa:'EMINSG',equipo_id:1,obra_id:999,fecha:'2026-11-06',tipo:'no_uso',motivo:'Interferiado recuperado'}],
+  maquinaria_dependencias_cobro:JSON.parse(new URLSearchParams(location.search).get('saved')||'[]')};
+window.savedDependencies=[];
+const permissions=Object.fromEntries(PERMISSIONS_CATALOG.find(m=>m.id==='maquinaria').menus.flatMap(s=>s.actions.map(a=>[`maquinaria.${s.id}.${a}`,true])));
+if(new URLSearchParams(location.search).has('sinCargo'))permissions['maquinaria.uso.descargar']=false;
+const user={id:999,empresa:'EMINSG',rol:'Maquinarias',rol_base:'Personalizado',usuario:'TEST',permisos:permissions};
+tables.usuarios=[user];tables.roles=[{nombre:user.rol,rol_base:user.rol_base,empresa:user.empresa,permisos:permissions}];
+tables.inventario_maquinaria=equipment.map(e=>({marca:'Prueba',planes_mantencion:[],horometro_inicial:0,...e}));tables.obras=[work,{id:1000,nombre:'OTRA OBRA',empresa:'EMINSG'}];
+supabase.rpc=async()=>({data:[],error:null});
+tables.maquinaria_cargos_obra=[];tables.maquinaria_cargos_obra_eventos=[];window.tables=tables;let nextId=1;
+const without=new URLSearchParams(location.search);
+supabase.auth.getSession=async()=>({data:{session:{user:{id:'u1',email:'maquinaria@prueba.cl',user_metadata:{full_name:'Usuario de prueba'}}}}});
+supabase.from=table=>{const filters=[];let mode='select',payload=null;
+  const missing=()=>(table==='maquinaria_dependencias_cobro'&&without.has('sinTabla'))||(table.startsWith('maquinaria_cargos_obra')&&without.has('sinEmitidos'));
+  const rows=()=>(tables[table]||[]).filter(r=>filters.every(f=>f(r)));
+  const run=()=>{if(missing())return {data:null,error:{message:'relation does not exist'}};
+    if(mode==='insert'){const row={id:nextId++,emitido_at:new Date().toISOString(),creado_at:new Date().toISOString(),...payload};tables[table].push(row);return {data:[{...row}],error:null};}
+    if(mode==='update'){const hit=rows();hit.forEach(r=>Object.assign(r,payload));return {data:hit.map(r=>({...r})),error:null};}
+    if(mode==='delete'){const hit=rows();tables[table]=tables[table].filter(r=>!hit.includes(r));return {data:hit,error:null};}
+    return {data:rows().map(r=>({...r})),error:null};};
+  const q={select(){return q},eq(k,v){filters.push(r=>r[k]===undefined||String(r[k])===String(v));return q},gte(k,v){filters.push(r=>r[k]>=v);return q},lte(k,v){filters.push(r=>r[k]<=v);return q},order(){return q},in(){return q},limit(){return q},not(){return q},is(){return q},or(){return q},neq(){return q},lt(){return q},gt(){return q},maybeSingle(){return q.single().then(r=>r.error?{data:null,error:null}:r)},
+  insert(row){mode='insert';payload=row;return q},update(row){mode='update';payload=row;return q},delete(){mode='delete';return q},
+  then(ok,fail){return Promise.resolve(run()).then(ok,fail)},
+  async single(){if(table==='obras')return {data:work};const r=run();return r.error?r:{data:r.data[0]||null,error:r.data[0]?null:{message:'sin filas'}}},
+  async range(a,b){const r=run();return r.error?r:{data:r.data.slice(a,b+1),error:null}},
+  async upsert(rows){window.savedDependencies.push(...rows);return {error:null}}};return q;};
+createRoot(document.getElementById('root')).render(React.createElement(Maquinaria,{user,companyBranding:{},onBack:()=>{}}));
+</script></body></html>
