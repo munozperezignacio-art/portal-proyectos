@@ -24,6 +24,14 @@ export async function verifyProjectProfile(page,width=1440){
 }
 test('profile is discoverable and saves without losing the project',async({page})=>{await verifyProjectProfile(page);});
 test('mobile profile supports renaming',async({page})=>{await verifyProjectProfile(page,390);});
+test('la ficha de una obra abierta exige un administrador de contrato',async({page})=>{
+  await page.goto('/e2e/fixtures/project-profile.html?sinAdmin');
+  await page.getByRole('button',{name:'Ficha del proyecto',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Ficha del proyecto'});
+  await dialog.getByRole('button',{name:'Guardar ficha'}).click();
+  await expect(dialog.getByRole('alert')).toContainText('Designa un administrador de contrato');
+  expect(await page.evaluate(()=>(window.saves||[]).length)).toBe(0);
+});
 test('read only profiles cannot save',async({page})=>{
   await page.goto('/e2e/fixtures/project-profile.html?readonly');
   await page.getByRole('button',{name:'Ficha del proyecto',exact:true}).click();
