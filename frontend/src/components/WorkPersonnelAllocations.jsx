@@ -2,6 +2,8 @@ import React, {useCallback,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {supabase} from '../supabaseClient';
 import {outsideChargePeriod} from '../utils/costControl';
+import {CHILEAN_HOLIDAYS} from '../utils/chileanHolidays';
+import CompensatedDays from './CompensatedDays';
 const money=n=>'$'+Math.round(Number(n)||0).toLocaleString('es-CL');
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'});
 const initialFrom=()=>{const d=new Date();d.setDate(d.getDate()-90);return d.toISOString().slice(0,10);};
@@ -12,6 +14,7 @@ const capital=text=>text.charAt(0).toUpperCase()+text.slice(1);
 const sum=list=>list.reduce((s,r)=>s+(Number(r.monto_real)||0),0);
 const addDays=(d,n)=>{const t=new Date(`${d}T12:00:00Z`);t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10);};
 const weekend=d=>[0,6].includes(new Date(`${d}T12:00:00Z`).getUTCDay());
+const holidays=new Set(CHILEAN_HOLIDAYS);
 const shortDay=d=>new Date(`${d}T12:00:00Z`).toLocaleDateString('es-CL',{timeZone:'UTC',day:'numeric',month:'short'});
 const hints=[[/sin cuadrilla asignada/i,'Asígnalo a una cuadrilla en Maquinaria, pestaña Asignaciones, y se repartirá solo.'],[/0 horas/i,'Su reporte de maquinaria dice que no trabajó. Elige otras partidas o usa No cargar a obra.'],[/sin reporte de maquinaria/i,'Es un equipo con reporte obligatorio y ese día no lo tiene. Al cargar el reporte se reparte solo.'],[/no reportó avance/i,'La cuadrilla del equipo no registró avance ese día. Elige las partidas donde trabajó.'],[/sin reporte de avance/i,'Ese día no se registró avance en la obra. Elige las partidas donde se trabajó.'],[/cuadrilla/i,'No integra la cuadrilla que reportó avance ese día.'],[/sin vínculo/i,'La partida del reporte no calza con una sola partida de la obra.'],[/aprobación/i,'Falta indicar en qué partidas trabajó.']];
 // Color de cada motivo pendiente: el mismo en su tarjeta y en los días de la franja.
@@ -26,7 +29,7 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
  const [from,setFrom]=useState(initialFrom),[through,setThrough]=useState(today),[search,setSearch]=useState('');
  const [rows,setRows]=useState([]),[permissions,setPermissions]=useState({}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [editing,setEditing]=useState(null),[selection,setSelection]=useState({}),[reason,setReason]=useState(''),[saving,setSaving]=useState(false);
- const [workers,setWorkers]=useState([]),[batch,setBatch]=useState([]);
+ const [workers,setWorkers]=useState([]),[batch,setBatch]=useState([]),[compensated,setCompensated]=useState([]);
  const [period,setPeriod]=useState({}),[periodFrom,setPeriodFrom]=useState(''),[periodUntil,setPeriodUntil]=useState(''),[periodReason,setPeriodReason]=useState(''),[periodOpen,setPeriodOpen]=useState(false),[periodError,setPeriodError]=useState('');
  const periodDialog=useRef(null);
  useEffect(()=>{if(periodOpen&&!periodDialog.current?.open)periodDialog.current?.showModal();},[periodOpen]);
@@ -53,7 +56,9 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
     const result=await supabase.from('rrhh_costos_personal_vigentes').select('*').eq('empresa',company).eq('obra_id',obra.id).gte('fecha',from).lte('fecha',through).order('fecha',{ascending:false}).order('id').range(offset,offset+999);
     if(result.error)throw result.error;all.push(...result.data);if(result.data.length<1000)break;
    }
-   if(serial===request.current){setRows(all.map(r=>({...r,fuera_periodo:outsideChargePeriod(r.fecha,limits.data)})));setPermissions(rights.data);setPeriod(limits.data||{});setPeriodFrom(limits.data?.desde||'');setPeriodUntil(limits.data?.hasta||'');}
+   // Días compensados de la obra: solo afectan al personal. Si no se pueden leer, la franja sigue sin ellos.
+   const comp=machinery?{data:[]}:await supabase.from('obra_dias_compensados').select('*').eq('empresa',company).eq('obra_id',obra.id).order('fecha',{ascending:false});
+   if(serial===request.current){setCompensated(comp.data||[]);setRows(all.map(r=>({...r,fuera_periodo:outsideChargePeriod(r.fecha,limits.data)})));setPermissions(rights.data);setPeriod(limits.data||{});setPeriodFrom(limits.data?.desde||'');setPeriodUntil(limits.data?.hasta||'');}
   }catch(e){if(serial===request.current){setRows([]);setPermissions({});setError(e.message);}}
   finally{if(serial===request.current)setBusy(false);}
  },[company,obra.id,from,through,machinery,suppliedRows]);
@@ -152,6 +157,7 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
  const activeTab=tabs.some(t=>t[0]===tab)?tab:'pendientes';
  const alertNode=error&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>;
  const badge={Pendiente:'bg-amber-100 text-amber-900',Automática:'bg-emerald-100 text-emerald-900',Manual:'bg-indigo-100 text-indigo-900','Fuera de período':'bg-slate-200 text-slate-700'};
+ const offDays=new Set(compensated.map(d=>String(d.fecha).slice(0,10)));
  const badgeText={Pendiente:'Por repartir',Automática:'Automático',Manual:'Editado a mano','Fuera de período':'Fuera de período'};
  const renderDays=(list,kind,allowed)=>[...new Set(list.map(r=>r.fecha))].sort().reverse().map(day=>{
   const daily=list.filter(r=>r.fecha===day),chosen=daily.filter(r=>workers.includes(r.id));
@@ -185,7 +191,7 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
   return <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
     <span>{count(people.length,one,many)} · mayor monto primero · franja del {shortDay(first)} al {shortDay(last)}</span>
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-1" aria-hidden="true">{kind==='Pendiente'&&<span className="flex items-center gap-1"><span className="flex gap-0.5">{[...new Set(causes.map(c=>tone(c.name)))].map(color=><span key={color} className={`h-2.5 w-2.5 rounded-sm ${color}`}/>)}</span>Por repartir, con el color de su motivo</span>}{[...(kind==='Pendiente'?[]:[['bg-amber-400','Por repartir']]),['bg-emerald-300','Repartido'],['bg-indigo-300','Editado a mano'],['bg-slate-200','Fin de semana'],...(machinery&&failureHours.size?[['bg-white ring-2 ring-red-600','Falla del equipo']]:[])].map(([color,label])=><span key={label} className="flex items-center gap-1"><span className={`h-2.5 w-2.5 rounded-sm ${color}`}/>{label}</span>)}</span>
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1" aria-hidden="true">{kind==='Pendiente'&&<span className="flex items-center gap-1"><span className="flex gap-0.5">{[...new Set(causes.map(c=>tone(c.name)))].map(color=><span key={color} className={`h-2.5 w-2.5 rounded-sm ${color}`}/>)}</span>Por repartir, con el color de su motivo</span>}{[...(kind==='Pendiente'?[]:[['bg-amber-400','Por repartir']]),['bg-emerald-300','Repartido'],['bg-indigo-300','Editado a mano'],['bg-slate-200','Fin de semana'],['bg-sky-200','Feriado'],...(offDays.size?[['bg-rose-200','Día compensado']]:[]),...(machinery&&failureHours.size?[['bg-white ring-2 ring-red-600','Falla del equipo']]:[])].map(([color,label])=><span key={label} className="flex items-center gap-1"><span className={`h-2.5 w-2.5 rounded-sm ${color}`}/>{label}</span>)}</span>
    </div>
    <ul className="divide-y divide-slate-100">{people.map(p=>{
     const mine=filtered.filter(r=>r.trabajador===p.name),state=Object.fromEntries(mine.map(r=>[r.fecha,status(r)])),why=Object.fromEntries(mine.filter(r=>status(r)==='Pendiente').map(r=>[r.fecha,statusLabel(r)])),broke=Object.fromEntries(mine.filter(failed).map(r=>[r.fecha,failureText(r)])),brokeDays=p.rows.filter(failed).length;
@@ -198,7 +204,7 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3">
       {allowed&&<input type="checkbox" className="h-4 w-4 shrink-0" aria-label={`Seleccionar todos ${kind} ${p.name}`} disabled={saving} checked={chosen.length===p.rows.length} onChange={e=>setWorkers(old=>e.target.checked?[...new Set([...old,...p.rows.map(r=>r.id)])]:old.filter(id=>!p.rows.some(r=>r.id===id)))}/>}
       <div className="min-w-0 flex-1 lg:w-48 lg:flex-none"><p className="break-words text-sm font-semibold text-slate-900">{p.name}</p><p className="break-words text-xs text-slate-500">{count(p.rows.length,'día','días')} · {note}</p>{brokeDays>0&&<p className="text-xs font-bold text-red-700">{brokeDays===1?failureText(p.rows.find(failed))+` · ${shortDay(p.rows.find(failed).fecha)}`:`Presentó falla en ${brokeDays} días`}</p>}</div>
-      <div className="order-last flex w-full gap-0.5 lg:order-none lg:w-auto lg:flex-1" aria-hidden="true">{strip.map(d=><span key={d} data-day={d} data-cause={why[d]||undefined} data-failure-day={broke[d]?d:undefined} title={`${dayTitle(d)}${state[d]?` · ${why[d]?capital(why[d]):badgeText[state[d]]}`:''}${broke[d]?` · ${broke[d]}`:''}`} className={`h-5 min-w-0 flex-1 rounded-sm lg:max-w-[14px] ${broke[d]?'ring-2 ring-inset ring-red-600 ':''}${why[d]?tone(why[d]):cell[state[d]]||(weekend(d)?'bg-slate-200':'border border-slate-200 bg-white')}`}/>)}</div>
+      <div className="order-last flex w-full gap-0.5 lg:order-none lg:w-auto lg:flex-1" aria-hidden="true">{strip.map(d=><span key={d} data-day={d} data-cause={why[d]||undefined} data-failure-day={broke[d]?d:undefined} title={`${dayTitle(d)}${offDays.has(d)?' · Día compensado':holidays.has(d)?' · Feriado':''}${state[d]?` · ${why[d]?capital(why[d]):badgeText[state[d]]}`:''}${broke[d]?` · ${broke[d]}`:''}`} className={`h-5 min-w-0 flex-1 rounded-sm lg:max-w-[14px] ${broke[d]?'ring-2 ring-inset ring-red-600 ':''}${why[d]?tone(why[d]):cell[state[d]]||(offDays.has(d)?'bg-rose-200':holidays.has(d)?'bg-sky-200':weekend(d)?'bg-slate-200':'border border-slate-200 bg-white')}`}/>)}</div>
       <span className="w-24 shrink-0 text-right text-sm font-bold tabular-nums">{money(sum(p.rows))}</span>
       <div className="order-last flex w-full gap-2 lg:order-none lg:w-auto">
        <button type="button" aria-label={`Ver días ${p.name}`} aria-expanded={opened} onClick={()=>setOpen(old=>opened?old.filter(name=>name!==p.name):[...old,p.name])} className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 lg:flex-none">{opened?'Ocultar días':'Ver días'}</button>
@@ -242,6 +248,7 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
    <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">{inRange>0&&[[sum(autoRows),'bg-emerald-500'],[sum(manualRows),'bg-indigo-500'],[sum(pendingRows),'bg-amber-400']].map(([value,color])=>value>0&&<div key={color} className={color} style={{width:`${value/inRange*100}%`}}/>)}</div>
    <dl className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">{[['Repartido automático',autoRows,'bg-emerald-500'],['Editado a mano',manualRows,'bg-indigo-500'],['Por repartir',pendingRows,'bg-amber-400']].map(([label,list,color])=><div key={label} className="flex items-center gap-2"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${color}`}/><dt className="text-slate-600">{label}</dt><dd className="ml-auto font-bold tabular-nums text-slate-900 sm:ml-0">{money(sum(list))} <span className="font-normal text-slate-500">· {count(list.length,'cargo','cargos')}</span></dd></div>)}</dl>
   </div>
+  {!machinery&&permissions.ver&&<CompensatedDays obra={obra} company={company} canEdit={!!permissions.editar} days={compensated} onChanged={async()=>{await load();await onSaved?.();}}/>}
   {!editing&&alertNode}{notice&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm">{notice}</p>}
   {machinery&&rows.some(r=>r.monto_real==null)&&<p className="rounded-lg bg-amber-50 p-3 text-sm">Hay equipos sin tarifa. Corrige sus tarifas antes de imputar; sus montos no están incluidos en el total.</p>}
   <div className="flex flex-wrap items-center gap-3 border-b border-slate-200">

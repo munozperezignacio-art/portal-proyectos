@@ -11,3 +11,7 @@ test('preview suma otras horas al valor de hora extra, haberes de obra y usa el 
  assert.equal(p.monto_horas_extra,5000);assert.equal(p.monto_otras_horas,10000);assert.equal(p.gratificacion,10000);
  assert.equal(p.cargas_empleador,5600);assert.equal(p.total,62100);
 });
+test('preview no cobra como extra las horas que recuperan un día compensado',()=>{
+ const p=laborCostPreview({listo:true,base:20000,gratificacion:0,colacion:0,movilizacion:0,horas_extra:2,horas_recuperacion:1},{},{sueldo_base:600000},{horas_semanales:42,factor_hora_extra:1.5,cargas_empleador_pct:10});
+ assert.equal(p.monto_horas_extra,5000);assert.equal(p.total,27500);
+});

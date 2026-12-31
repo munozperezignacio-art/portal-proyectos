@@ -9,7 +9,8 @@ export function laborCostPreview(detail, edits, worker, parameters) {
   const recurringTaxable=(Number(detail.asignaciones_imponibles)||0)+(Number(detail.haberes_obra_imponibles)||0);
   const recurringNonTaxable=(Number(detail.asignaciones_no_imponibles)||0)+(Number(detail.haberes_obra_no_imponibles)||0);
   const hourRate=Number(worker?.sueldo_base)*7/(30*Number(parameters.horas_semanales))*Number(parameters.factor_hora_extra);
-  const overtime=round2(hourRate*hours);
+  // Las horas que recuperan un día compensado ya están pagadas en el sueldo.
+  const overtime=round2(hourRate*Math.max(0,hours-(Number(detail.horas_recuperacion)||0)));
   // Las otras horas se costean al valor de la hora extra.
   const otherHours=round2(hourRate*(Number(detail.otras_horas)||0));
   // El tope diario ya considera el reparto del mes entre días hábiles.
