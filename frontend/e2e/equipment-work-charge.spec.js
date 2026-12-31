@@ -50,14 +50,17 @@ test('cargo a obra: define equipos sin reporte, decide solo lo necesario y emite
   await expect(step2).toContainText('$401.900');
   await charge.getByRole('button',{name:'50%',exact:true}).click();
   await expect(step2).toContainText('$267.933');
-  // CZM-01: 3 días con uso menos 50% de uno; MV-01 y BU-01 heredan esos 3 días; ROT-12 los 2 días del arrendado.
-  const total=535867*2+267933+256780*3+320975*3+233436*2;
+  // CZM-01: 3 días con uso, uno al 50%; MV-01 y BU-01 heredan esos 3 días y ese 50%; ROT-12 los 2 días del arrendado.
+  const total=535867*2+267933+256780*2+128390+320975*2+160487+233436*2;
   await expect(page.locator('footer')).toContainText(`Total $${total.toLocaleString('es-CL')} · sin pendientes`);
   await expect(emit).toBeEnabled();
   // Paso 3: agrupado por equipo, con el detalle de cada día al abrirlo.
   await page.getByRole('button',{name:/Listos/}).click();
   const step3=page.getByRole('region',{name:'Listos'});
-  await expect(step3.getByRole('article')).toHaveCount(4);
+  // MV-01 y BU-01 dependen de CZM-01: no tienen fila propia. ROT-12 depende de un arrendado, que no tiene fila.
+  await expect(step3.getByRole('article')).toHaveCount(2);
+  await expect(step3).toContainText('Incluye MV-01 (3 días, $641.950) y BU-01 (3 días, $802.437), que dependen de este equipo.');
+  await expect(step3).toContainText('Menos de 5 horas reportadas');
   await step3.getByRole('button',{name:'Ver días CZM-01',exact:true}).click();
   await expect(step3).toContainText('No detuvo el equipo: se carga completo');
   await expect(step3).toContainText('se cobra 50%');
@@ -98,6 +101,16 @@ test('cargo a obra: un día sin reporte se puede cobrar y lo heredan sus aditame
   // CZM-01: 3 días con uso más el lunes 9; MV-01 solo hereda los días dentro de su asignación (hasta el 6).
   const total=535867*4+256780*3;
   await expect(page.locator('footer')).toContainText(`Total $${total.toLocaleString('es-CL')} · sin pendientes`);
+  // Ajustar un día pide el porcentaje a cobrar, no la tarifa, y vale también para el equipo que depende.
+  await page.getByRole('button',{name:/Listos/}).click();
+  const step3=page.getByRole('region',{name:'Listos'});
+  await step3.getByRole('button',{name:'Ver días CZM-01',exact:true}).click();
+  await step3.getByRole('button',{name:'Ajustar 1:2026-11-05',exact:true}).click();
+  await expect(step3.getByLabel('Tarifa 1:2026-11-05')).toHaveCount(0);
+  await step3.getByRole('group',{name:'A cobrar 1:2026-11-05'}).getByRole('button',{name:'50%',exact:true}).click();
+  await expect(step3).toContainText('50% de $535.867 = $267.933 · vale también para MV-01');
+  const adjusted=535867*3+267933+256780*2+128390;
+  await expect(page.locator('footer')).toContainText(`Total $${adjusted.toLocaleString('es-CL')} · sin pendientes`);
 });
 
 test('cargo a obra: un día ya marcado sin uso se puede elegir y cobrar directo en la tarjeta',async({page})=>{

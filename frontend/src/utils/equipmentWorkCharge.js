@@ -135,7 +135,7 @@ export function buildWorkCharge({ company, work, from, through, equipment = [], 
     if (config?.mode === 'habiles') dates = business;
     if (config?.mode === 'depende') { const own = assignedDates(ownPeriods, id, from, limit, false); dates = chargedDates(config.principalId).filter(date => own.has(date)); }
     const principal = config?.mode === 'depende' ? label(config.principalId).code : '';
-    for (const date of dates) daily.push(extraDay(id, date, config.mode, config.mode === 'depende' ? `Sin reporte propio: se cobra los días de ${principal}` : 'Sin reporte: se cobra el día hábil asignado'));
+    for (const date of dates) daily.push({ ...extraDay(id, date, config.mode, config.mode === 'depende' ? `Sin reporte propio: se cobra los días de ${principal}` : 'Sin reporte: se cobra el día hábil asignado'), ...(config.mode === 'depende' ? { principalId: config.principalId } : {}) });
     return { equipmentId: id, ...label(id), rate: sample.rate, warning: sample.warning, businessDays: business.length, linkedPrincipalId: linked, sharedWorkIds, config, chargedDays: dates.length };
   }).filter(Boolean).sort((a, b) => a.code.localeCompare(b.code, 'es', { numeric: true }));
   daily.sort((a, b) => a.date.localeCompare(b.date) || a.equipmentId.localeCompare(b.equipmentId));
@@ -180,9 +180,10 @@ export function reviewWorkCharge(report, edits) {
   const daily=report.daily.map(day=>{
     const edit=edits[dayKey(day)]||{};
     const rate=number(edit.rate === undefined ? day.rate : edit.rate);
-    const discount=number(edit.discount ?? 0);
+    // Un equipo que depende de otro se cobra en el mismo porcentaje que el día de su equipo principal.
+    const discount=number((day.principalId ? edits[`${day.principalId}:${day.date}`]?.discount : edit.discount) ?? 0);
     if(day.fraction>0 && (rate===null||rate<0))throw Error(`Revisa la tarifa de ${day.code} del ${day.date}.`);
-    if(discount===null||discount<0||discount>100||(!day.hasFailure&&discount!==0))throw Error(`Descuento inválido para ${day.code}.`);
+    if(discount===null||discount<0||discount>100)throw Error(`Porcentaje a cobrar inválido para ${day.code} del ${day.date}.`);
     if(day.failureDecision&&!edit.confirmed)throw Error(`Decide el descuento por la falla de ${day.code} del ${day.date}.`);
     if(rate!==day.rate&&!String(edit.reason||'').trim())throw Error(`Indica el motivo del cambio de tarifa de ${day.code}.`);
     const gross=day.fraction===0?0:Math.round(rate);

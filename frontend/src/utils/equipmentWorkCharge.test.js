@@ -25,7 +25,10 @@ test('falla que detuvo el equipo exige decidir el descuento y permite no descont
 test('cero horas sigue sin cargo, cambios de tarifa requieren motivo, descuento acotado',()=>{
   const r=buildWorkCharge({...options,usage:[row(1,'2026-11-02',0)]});assert.equal(reviewWorkCharge(r,{}).total,0);
   assert.throws(()=>reviewWorkCharge(r,{'1:2026-11-02':{rate:999}}),/motivo/);
-  assert.throws(()=>reviewWorkCharge(r,{'1:2026-11-02':{discount:50}}),/inválido/);
+  assert.throws(()=>reviewWorkCharge(r,{'1:2026-11-02':{discount:150}}),/inválido/);
+  // El porcentaje a cobrar se puede ajustar en cualquier día, no solo en los que tienen falla.
+  const used=buildWorkCharge({...options,usage:[row(1,'2026-11-02',8,{tarifa_diaria_aplicada:1000})]});
+  assert.equal(reviewWorkCharge(used,{'1:2026-11-02':{discount:25}}).total,750);
 });
 test('tarifa histórica prevalece y tarifa ausente bloquea emisión',()=>{
   const r=buildWorkCharge({...options,usage:[row(1,'2026-11-02',2,{tarifa_diaria_aplicada:123})]});assert.equal(r.total,123);
@@ -159,4 +162,12 @@ test('días sin reporte de un equipo que reporta: sugerencia de no cobrar, con m
   assert.deepEqual(charged.skipped[0].charged,['2026-11-05']);assert.equal(charged.daily.find(d=>d.code==='EXC-01'&&d.date==='2026-11-05').source,'sin_reporte');
   assert.equal(reviewWorkCharge(charged,{}).total,3*100000+3*20000);
   const settled=buildWorkCharge({...base,through:'2026-11-03',usage:[use(1,1,'2026-11-02',8)]});assert.equal(settled.skipped[0].settled,true);
+});
+test('un equipo que depende de otro se cobra en el mismo porcentaje que el día de su principal',()=>{
+  const eq=[{id:1,empresa:'TEST',patente:'A',tipo:'Principal',costo_interno:1000,unidad_costo_interno:'$/día'},{id:2,empresa:'TEST',patente:'B',tipo:'Aditamento',costo_interno:400,unidad_costo_interno:'$/día'}];
+  const periods=[1,2].map(id=>({id,empresa:options.company,obra_id:options.work.id,equipo_id:id,desde:'2026-11-02',hasta:'2026-11-07',tarifa:id===1?1000:400}));
+  const r=buildWorkCharge({...options,equipment:eq,periods,usage:[row(1,'2026-11-02',8),row(2,'2026-11-03',8)],dependencies:[{equipo_id:2,modo:'depende',equipo_principal_id:1}],today:'2026-11-30'});
+  assert.equal(r.daily.find(d=>d.equipmentId==='2').principalId,'1');
+  assert.equal(reviewWorkCharge(r,{}).total,2800);
+  assert.equal(reviewWorkCharge(r,{'1:2026-11-02':{discount:50}}).total,2800-500-200);
 });
