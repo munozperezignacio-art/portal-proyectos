@@ -27,7 +27,13 @@ export function parsePurchaseOrders(matrix) {
     if (!result.fecha_costo) result.errors.push('Fecha de creación inválida.');
     if (result.moneda !== 'CLP') result.errors.push('Esta importación requiere montos CLP; no convierte UF ni USD.');
     if (!Number.isFinite(sourceTotal) || sourceTotal <= 0 || !Number.isSafeInteger(total) || total <= 0) result.errors.push('Monto CLP inválido.');
-    if (normalize(result.estado) !== 'OC APROBADA') result.errors.push('Solo se importan OC aprobadas.');
+    // An approval date means the OC was approved even when iConstruye shows a later accounting step
+    // (e.g. «OC En Proceso», «OC Enviada a Proveedor»). Voided or rejected orders stay blocked.
+    const estado = normalize(result.estado);
+    const approvalIndex = headers.indexOf('FECHA DE APROBACION');
+    const approved = estado === 'OC APROBADA' || (approvalIndex >= 0 && !!date(row[approvalIndex]));
+    if (/ANULAD|RECHAZAD|CANCELAD|ELIMINAD/.test(estado)) result.errors.push('No se importan OC anuladas o rechazadas.');
+    else if (!approved) result.errors.push('Solo se importan OC aprobadas (con fecha de aprobación).');
     if (seen.has(ocKey(result.num_oc))) result.errors.push('OC repetida dentro del archivo.');
     seen.add(ocKey(result.num_oc));
     result.monto = Math.round(total/1.19);
