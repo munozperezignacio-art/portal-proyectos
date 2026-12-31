@@ -11,7 +11,7 @@ const keyOf = day => `${day.equipmentId}:${day.date}`;
 const shortDate = date => new Date(`${date}T12:00:00Z`).toLocaleDateString('es-CL', {weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC'});
 const RATE_REASON = 'Tarifa indicada al emitir el cargo';
 const CONFLICT_REASON = 'Tarifa elegida entre los reportes del día';
-const DISCOUNTS = [0, 25, 50, 100];
+const DISCOUNTS = [0, 25, 50, 75, 100];
 // Aviso visual, no cambia el cobro: el reporte del día indica menos de 5 horas trabajadas.
 const short = day => !!day && day.source === 'reporte' && day.hours > 0 && day.hours < 5;
 // En pantalla se pregunta cuánto cobrar; el documento y el Excel guardan el descuento (100 − a cobrar).

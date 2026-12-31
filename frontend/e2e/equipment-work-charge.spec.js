@@ -45,7 +45,7 @@ test('cargo a obra: define equipos sin reporte, decide solo lo necesario y emite
   await expect(emit).toBeDisabled();
   // La falla pregunta cuánto cobrar: 50% a cobrar equivale a 50% de descuento.
   const charge=step2.getByRole('group',{name:'A cobrar CZM-01 2026-11-03'});
-  await expect(charge.getByRole('button')).toHaveText(['100%','75%','50%','0%','Otro']);
+  await expect(charge.getByRole('button')).toHaveText(['100%','75%','50%','25%','0%','Otro']);
   await charge.getByRole('button',{name:'75%',exact:true}).click();
   await expect(step2).toContainText('$401.900');
   await charge.getByRole('button',{name:'50%',exact:true}).click();
@@ -107,6 +107,7 @@ test('cargo a obra: un día sin reporte se puede cobrar y lo heredan sus aditame
   await step3.getByRole('button',{name:'Ver días CZM-01',exact:true}).click();
   await step3.getByRole('button',{name:'Ajustar 1:2026-11-05',exact:true}).click();
   await expect(step3.getByLabel('Tarifa 1:2026-11-05')).toHaveCount(0);
+  await expect(step3.getByRole('group',{name:'A cobrar 1:2026-11-05'}).getByRole('button')).toHaveText(['100%','75%','50%','25%','0%','Otro']);
   await step3.getByRole('group',{name:'A cobrar 1:2026-11-05'}).getByRole('button',{name:'50%',exact:true}).click();
   await expect(step3).toContainText('50% de $535.867 = $267.933 · vale también para MV-01');
   const adjusted=535867*3+267933+256780*2+128390;
