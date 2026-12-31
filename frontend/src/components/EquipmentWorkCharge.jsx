@@ -4,7 +4,7 @@ import {buildWorkCharge, chargeDecisions, readWorkChargeData, reviewWorkCharge} 
 import {workChargeExcelBytes} from '../utils/equipmentWorkChargeExcel.js';
 import {addChargeEvent, deleteIssuedCharge, draftChargeRow, issuedChargeRow, listIssuedCharges, overlappingCharges, readIssuedCharge, saveIssuedCharge} from '../utils/equipmentWorkChargeStore.js';
 import EquipmentChargeBoard from './EquipmentChargeBoard.jsx';
-import {currentMonth, refreshCharges} from '../utils/equipmentWorkChargeFlow.js';
+import {currentMonth, monthRange, refreshCharges} from '../utils/equipmentWorkChargeFlow.js';
 import eminLogo from '../assets/tarifario/emin.jpeg';
 
 const field = 'block w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm';
@@ -42,7 +42,7 @@ function previewDay(day, edit = {}, principalEdit = null) {
 // El título y la flecha para volver los pone el encabezado de Maquinaria.
 export default function EquipmentWorkCharge({company, works, equipment}) {
   const today = todayInChile();
-  const [workId, setWorkId] = useState(''), [from, setFrom] = useState(`${today.slice(0, 7)}-01`), [through, setThrough] = useState(today);
+  const [workId, setWorkId] = useState(''), [from, setFrom] = useState(`${today.slice(0, 7)}-01`), [through, setThrough] = useState(() => monthRange(today.slice(0, 7)).through);
   const [raw, setRaw] = useState(null), [choices, setChoices] = useState({}), [edits, setEdits] = useState({}), [skips, setSkips] = useState({});
   const [step, setStep] = useState(1), [open, setOpen] = useState({}), [adjusting, setAdjusting] = useState(''), [drafts, setDrafts] = useState({});
   const [saveForWork, setSaveForWork] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
@@ -307,7 +307,7 @@ export default function EquipmentWorkCharge({company, works, equipment}) {
   </section>;
 
   // Desde el tablero: emitir el cargo del mes de una obra que aún no lo tiene.
-  const emitFor = (wId, f, t) => { const end = t > today ? today : t; invalidate(); setEditing(null); setWorkId(String(wId)); setFrom(f); setThrough(end); setView('nuevo'); load(String(wId), f, end); };
+  const emitFor = (wId, f, t) => { const end = t; invalidate(); setEditing(null); setWorkId(String(wId)); setFrom(f); setThrough(end); setView('nuevo'); load(String(wId), f, end); };
   const itemChanged = item => { const {documento: _d, ajustes: _a, ...row} = item; setIssued(old => ({...old, items: old.items.map(x => x.id === row.id ? {...x, ...row} : x)})); if (editing?.id === row.id) setEditing(null); };
   const issuedList = () => <>{error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     <EquipmentChargeBoard company={company} works={works} equipment={equipment} items={issued.items} review={issued.review} busy={busy} month={month} setMonth={setMonth}

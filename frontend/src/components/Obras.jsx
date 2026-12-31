@@ -307,13 +307,14 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     setMachineryPeriods(periods.data||[]);
     setMachineryDecisions(decisions.data||[]);
     const days=machineryCostControl({periods:periods.data,reports:reports.data,decisions:decisions.data,ufValues:ufValues.data,holidays:CHILEAN_HOLIDAYS,end,cutoff:today,obraId:work.data.id,obraName:obra,chargePeriod:chargePeriods.data.find(p=>String(p.obra_id)===String(work.data.id))||{}});
-    setSharedEquipmentDays(days.filter(d=>d.pendiente_obra&&d.fecha<=today));
     // El cargo mensual que la obra aprobó pasa a ser el costo de los equipos propios en ese período.
     // Sin la lista de equipos no se rectifica, para no tocar arrendados por error.
     const chargeFleet=await all(()=>supabase.from('inventario_maquinaria').select('id,tipo_activo,tipo_condicion_minima,cantidad_minima').eq('empresa',user.empresa).order('id'));
-    const approvedCharges=await listApprovedCharges(supabase,user.empresa,work.data.id);
-    const rectified=applyApprovedCharges(days.filter(d=>!d.pendiente_obra),approvedCharges,{known:!chargeFleet.error,rentedIds:chargeFleet.error?[]:chargeFleet.data.filter(e=>e.tipo_activo==='Arrendado').map(e=>e.id),periods:periods.data,obraId:work.data.id,obraName:obra,cutoff:today});
-    const charges=rectified.rows;
+    const approvedCharges=await listApprovedCharges(supabase,user.empresa);
+    const rectified=applyApprovedCharges(days,approvedCharges,{known:!chargeFleet.error,rentedIds:chargeFleet.error?[]:chargeFleet.data.filter(e=>e.tipo_activo==='Arrendado').map(e=>e.id),periods:periods.data,obraId:work.data.id,obraName:obra,cutoff:today});
+    if(request!==machineryLoadId.current)return;
+    setSharedEquipmentDays(rectified.rows.filter(d=>d.pendiente_obra&&d.fecha<=today));
+    const charges=rectified.rows.filter(d=>!d.pendiente_obra);
     // Equipos en cuadrillas: si la consulta falla (por ejemplo, base aún sin la tabla) los cargos siguen como antes, sin reparto automático.
     const crewLinks=await all(()=>supabase.from('obra_equipos_cuadrilla').select('id,equipo_id,cuadrilla_id,desde').eq('empresa',user.empresa).eq('obra_id',work.data.id).order('id'));
     let crewAuto=new Map();

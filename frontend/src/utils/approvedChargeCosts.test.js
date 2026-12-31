@@ -45,3 +45,20 @@ test('si dos cargos aprobados se cruzan, manda el aprobado más tarde', () => {
   const first = charge([day(1, '2026-11-03', 500)]), second = charge([day(1, '2026-11-03', 300)], {id: 71, revision: {aprobado_at: '2026-12-09T10:00:00Z'}});
   assert.equal(applyApprovedCharges([row(1, '2026-11-03', 500)], [second, first], options).rows[0].monto, 300);
 });
+
+test('un día de equipo compartido por resolver queda resuelto por el cargo aprobado', () => {
+  const pending = (id, date) => row(id, date, 0, {pendiente_obra: true, monto_candidato: 500, origen_costo: 'Pendiente de elegir obra'});
+  const rows = [pending(1, '2026-11-03'), pending(1, '2026-11-04'), pending(1, '2026-12-02'), pending(4, '2026-12-03'), pending(4, '2026-12-04')];
+  const other = charge([day(4, '2026-12-03', 700), day(4, '2026-12-04', 0)], {id: 80, obra_id: 5, desde: '2026-12-01', hasta: '2026-12-31'});
+  const {rows: out, summary} = applyApprovedCharges(rows, [charge([day(1, '2026-11-03', 500)]), other], options);
+  const find = (id, date) => out.find(r => r.equipo_id === String(id) && r.fecha === date);
+  // Dentro del período aprobado de esta obra: cobrado si el cargo lo cobra, sin costo si no.
+  assert.equal(find(1, '2026-11-03').monto, 500); assert.equal(find(1, '2026-11-03').pendiente_obra, false);
+  assert.equal(find(1, '2026-11-04'), undefined);
+  // Fuera del período sigue por resolver.
+  assert.equal(find(1, '2026-12-02').pendiente_obra, true);
+  // El cargo aprobado de otra obra cobra el día 3: aquí deja de estar por resolver. El 4 no lo cobra y sigue.
+  assert.equal(find(4, '2026-12-03'), undefined);
+  assert.equal(find(4, '2026-12-04').pendiente_obra, true);
+  assert.deepEqual(summary.map(s => [s.id, s.antes, s.despues]), [[70, 0, 500]]);
+});
