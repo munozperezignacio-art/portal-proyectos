@@ -2,7 +2,9 @@ import React, {useEffect, useMemo, useState} from 'react';
 import {supabase} from '../supabaseClient';
 import {buildWorkCharge, chargeDecisions, readWorkChargeData, reviewWorkCharge} from '../utils/equipmentWorkCharge.js';
 import {workChargeExcelBytes} from '../utils/equipmentWorkChargeExcel.js';
-import {addChargeEvent, deleteIssuedCharge, draftChargeRow, issuedChargeRow, listChargeEvents, listIssuedCharges, overlappingCharges, readIssuedCharge, saveIssuedCharge} from '../utils/equipmentWorkChargeStore.js';
+import {addChargeEvent, deleteIssuedCharge, draftChargeRow, issuedChargeRow, listIssuedCharges, overlappingCharges, readIssuedCharge, saveIssuedCharge} from '../utils/equipmentWorkChargeStore.js';
+import EquipmentChargeBoard from './EquipmentChargeBoard.jsx';
+import {currentMonth} from '../utils/equipmentWorkChargeFlow.js';
 import eminLogo from '../assets/tarifario/emin.jpeg';
 
 const field = 'block w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm';
@@ -21,7 +23,6 @@ const short = day => !!day && day.source === 'reporte' && day.hours > 0 && day.h
 const flip = value => value === '' || value === undefined || value === null || !Number.isFinite(Number(value)) ? '' : Math.round((100 - Number(value)) * 100) / 100;
 const labelDate = date => String(date).slice(0, 10).split('-').reverse().join('/');
 const stamp = value => value ? new Date(value).toLocaleString('es-CL', {timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
-const EVENT_LABEL = {borrador: 'Guardó borrador', emitido: 'Emitió', editado: 'Editó y volvió a emitir'};
 const todayInChile = () => new Date().toLocaleDateString('en-CA', {timeZone: 'America/Santiago'});
 const datesBetween = (from, through) => {
   const dates = [];
@@ -45,8 +46,10 @@ export default function EquipmentWorkCharge({company, works, equipment}) {
   const [raw, setRaw] = useState(null), [choices, setChoices] = useState({}), [edits, setEdits] = useState({}), [skips, setSkips] = useState({});
   const [step, setStep] = useState(1), [open, setOpen] = useState({}), [adjusting, setAdjusting] = useState(''), [drafts, setDrafts] = useState({});
   const [saveForWork, setSaveForWork] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
-  const [issued, setIssued] = useState({available: false, items: []}), [view, setView] = useState('nuevo'), [editing, setEditing] = useState(null), [removing, setRemoving] = useState(null), [history, setHistory] = useState({});
-  useEffect(() => { let alive = true; listIssuedCharges(supabase, company).then(r => { if (alive) setIssued(r); }); return () => { alive = false; }; }, [company]);
+  const [issued, setIssued] = useState({available: false, review: false, items: []}), [view, setView] = useState('nuevo'), [editing, setEditing] = useState(null), [month, setMonth] = useState(currentMonth);
+  useEffect(() => { let alive = true; listIssuedCharges(supabase, company).then(r => { if (!alive) return; setIssued(r);
+    // Si este mes no tiene cargos, parte en el mes del cargo más reciente.
+    const now = currentMonth(); if (r.items.length && !r.items.some(x => x.desde.slice(0, 7) <= now && x.hasta.slice(0, 7) >= now)) setMonth(r.items[0].desde.slice(0, 7)); }); return () => { alive = false; }; }, [company]);
   const invalidate = () => { setRaw(null); setChoices({}); setEdits({}); setSkips({}); setOpen({}); setAdjusting(''); setDrafts({}); setError(''); setNotice(''); };
 
   const report = useMemo(() => {
@@ -137,7 +140,7 @@ export default function EquipmentWorkCharge({company, works, equipment}) {
     const user = await currentUser(), previous = editing ? {...editing} : null, saved = await saveIssuedCharge(supabase, row, previous, user);
     if (saved.error) return saved;
     await addChargeEvent(supabase, {item: saved.item, previous, user});
-    setIssued(old => ({...old, items: [saved.item, ...old.items.filter(x => x.id !== saved.item.id)]})); setHistory({}); setEditing(saved.item);
+    setIssued(old => ({...old, items: [saved.item, ...old.items.filter(x => x.id !== saved.item.id)]})); setMonth(saved.item.desde.slice(0, 7)); setEditing(saved.item);
     return saved;
   };
   const download = async () => {
@@ -160,7 +163,7 @@ export default function EquipmentWorkCharge({company, works, equipment}) {
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
   const openIssued = async item => {
-    setBusy(true); setError(''); setRemoving(null);
+    setBusy(true); setError('');
     try {
       const data = await readIssuedCharge(supabase, company, item.id);
       setWorkId(String(data.obra_id)); setFrom(data.desde); setThrough(data.hasta); setEditing(item); setView('nuevo');
@@ -174,12 +177,8 @@ export default function EquipmentWorkCharge({company, works, equipment}) {
   };
   const removeIssued = async item => {
     setBusy(true); setError('');
-    try { await deleteIssuedCharge(supabase, company, item.id); setIssued(old => ({...old, items: old.items.filter(x => x.id !== item.id)})); if (editing?.id === item.id) setEditing(null); setRemoving(null); }
+    try { await deleteIssuedCharge(supabase, company, item.id); setIssued(old => ({...old, items: old.items.filter(x => x.id !== item.id)})); if (editing?.id === item.id) setEditing(null); }
     catch (e) { setError(e.message); } finally { setBusy(false); }
-  };
-  const toggleHistory = async item => {
-    if (history[item.id]) { setHistory(old => ({...old, [item.id]: null})); return; }
-    try { const events = await listChargeEvents(supabase, company, item.id); setHistory(old => ({...old, [item.id]: events})); } catch (e) { setError(e.message); }
   };
   const duplicates = report && issued.available ? overlappingCharges(issued.items, raw.work.id, report.from, report.through, editing?.id) : [];
 
@@ -307,28 +306,12 @@ export default function EquipmentWorkCharge({company, works, equipment}) {
       </article>; })}
   </section>;
 
-  const small = 'rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold disabled:opacity-40';
-  const issuedList = () => <section aria-label="Cargos emitidos" className="space-y-3">
-    {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-    {!issued.items.length ? <p role="status" className="rounded-2xl border border-slate-200 p-6 text-center text-sm text-slate-500">Todavía no hay cargos guardados. Al emitir un cargo queda aquí, con sus montos tal como se emitió.</p>
-      : <ul className="space-y-2">{issued.items.map(item => { const draft = item.estado === 'borrador', events = history[item.id];
-        return <li key={item.id} className="rounded-2xl border border-slate-200 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0">
-            <p className="text-sm font-black text-slate-900">{item.obra_nombre}<span className={`ml-2 inline-block rounded-lg px-2 py-0.5 text-[11px] font-bold ${draft ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'}`}>{draft ? 'Borrador' : 'Emitido'}</span></p>
-            <p className="text-xs text-slate-500">{labelDate(item.desde)} al {labelDate(item.hasta)} · {draft ? 'Guardado' : 'Emitido'} el {stamp(item.emitido_at)}{item.emitido_por_nombre ? ` por ${item.emitido_por_nombre}` : ''}{item.actualizado_at ? ` · última edición ${stamp(item.actualizado_at)}${item.actualizado_por_nombre ? ` por ${item.actualizado_por_nombre}` : ''}` : ''}</p></div>
-            <div className="flex flex-wrap items-center gap-2"><b className="mr-1 text-base">{money(item.total)}{draft ? <span className="ml-1 text-xs font-bold text-slate-500">parcial</span> : ''}</b>
-              {removing === item.id ? <><span className="text-xs font-bold text-red-800">¿Eliminar este {draft ? 'borrador' : 'cargo'}?</span>
-                <button type="button" disabled={busy} aria-label={`Confirmar eliminar cargo ${item.id}`} className="rounded-xl bg-red-700 px-3 py-1.5 text-xs font-bold text-white" onClick={() => removeIssued(item)}>Sí, eliminar</button>
-                <button type="button" disabled={busy} className={small} onClick={() => setRemoving(null)}>No</button></>
-              : <>{!draft && <button type="button" disabled={busy} aria-label={`Descargar cargo ${item.id}`} className={small} onClick={() => downloadIssued(item)}>Descargar</button>}
-                <button type="button" disabled={busy} aria-label={`${draft ? 'Continuar' : 'Editar'} cargo ${item.id}`} className={small} onClick={() => openIssued(item)}>{draft ? 'Continuar' : 'Revisar o editar'}</button>
-                <button type="button" disabled={busy} aria-expanded={!!events} aria-label={`Historial cargo ${item.id}`} className={small} onClick={() => toggleHistory(item)}>Historial</button>
-                <button type="button" disabled={busy} aria-label={`Eliminar cargo ${item.id}`} className={`${small} text-red-800`} onClick={() => setRemoving(item.id)}>Eliminar</button></>}</div></div>
-          {events && <ul className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-600">{!events.length && <li>Sin movimientos registrados.</li>}
-            {events.map(ev => <li key={ev.id}><b>{stamp(ev.creado_at)}</b> · {ev.autor_nombre || 'Sin nombre'} · {EVENT_LABEL[ev.tipo] || ev.tipo}{ev.total !== null && ev.total !== undefined ? ` · ${money(ev.total)}` : ''}{ev.detalle ? ` · ${ev.detalle}` : ''}</li>)}</ul>}
-        </li>; })}</ul>}
-    <p className="text-xs text-slate-500">Un cargo emitido conserva sus montos aunque después cambien reportes o tarifas. Al editarlo se recalcula con los datos de hoy y te muestra la diferencia antes de volver a emitir.</p>
-  </section>;
+  // Desde el tablero: emitir el cargo del mes de una obra que aún no lo tiene.
+  const emitFor = (wId, f, t) => { const end = t > today ? today : t; invalidate(); setEditing(null); setWorkId(String(wId)); setFrom(f); setThrough(end); setView('nuevo'); load(String(wId), f, end); };
+  const itemChanged = item => { const {documento: _d, ajustes: _a, ...row} = item; setIssued(old => ({...old, items: old.items.map(x => x.id === row.id ? {...x, ...row} : x)})); if (editing?.id === row.id) setEditing(null); };
+  const issuedList = () => <>{error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+    <EquipmentChargeBoard company={company} works={works} equipment={equipment} items={issued.items} review={issued.review} busy={busy} month={month} setMonth={setMonth}
+      onOpen={openIssued} onDownload={downloadIssued} onRemove={removeIssued} onEmit={emitFor} onChanged={itemChanged}/></>;
 
   // Página completa dentro de Maquinaria (antes era una ventana encima de la lista).
   return <section aria-label="Cargo a obra" className="space-y-4">

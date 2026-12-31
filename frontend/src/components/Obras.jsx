@@ -128,6 +128,7 @@ const SpecializedAssistanceInbox = React.lazy(() => import('./SpecializedAssista
 import {machineryCostControl,costDate,costState,costStateLabel} from '../utils/costControl';
 import {rentalCurrency} from '../utils/rentalCurrency';
 import MachineryCostControl from './MachineryCostControl';
+import EquipmentChargeReview from './EquipmentChargeReview';
 import {applyMachineryAllocations,crewMachineryAllocations,equipmentCrewOn,holdFailedDays,rentedWithMinimum} from '../utils/costControl';
 import EquipmentCrewAssign from './EquipmentCrewAssign';
 const PredictiveScenarioPanel = React.lazy(() => import('./PredictiveScenarioPanel'));
@@ -509,6 +510,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     try { nombre=projectName(obraDetailsForm.nombre); } catch(error) {setErrorMsg(error.message);return;}
     const isClosed = ['Terminada', 'Archivada'].includes(obraDetailsForm.estado);
     if (isClosed && (!obraDetailsForm.fecha_termino_real || !obraDetailsForm.motivo_cierre.trim())) { setErrorMsg('Para cerrar una obra registra la fecha real de término y el motivo de cierre.'); return; }
+    if (!isClosed && !obraDetailsForm.admin_contrato.trim()) { setErrorMsg('Designa un administrador de contrato. Si todavía no está definido, elige uno temporal y cámbialo después: sin él nadie puede aprobar los cargos de la obra.'); return; }
     savingProfile.current=true; setModalLoading(true); setErrorMsg('');
     try {
       const payload = { tipo: obraDetailsForm.especialidad.trim() || 'Construcción General', cliente: obraDetailsForm.cliente.trim() || null, cliente_email: obraDetailsForm.cliente_email.trim() || null, cliente_telefono: obraDetailsForm.cliente_telefono.trim() || null, ubicacion: obraDetailsForm.ubicacion.trim() || null, admin_contrato: obraDetailsForm.admin_contrato.trim() || null, oficina_tecnica: obraDetailsForm.oficina_tecnica.trim() || null, prevencionista: obraDetailsForm.prevencionista.trim() || null, estado: obraDetailsForm.estado, fecha_termino_real: obraDetailsForm.fecha_termino_real || null, motivo_cierre: obraDetailsForm.motivo_cierre.trim() || null };
@@ -4716,6 +4718,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   >
                     Control de costos
                   </button>}
+                  <button
+                    onClick={() => setMaqSubTab('cargos')}
+                    className={`px-3 py-2 rounded-xl text-xs font-bold transition ${maqSubTab === 'cargos' ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                  >
+                    Cargos de equipos
+                  </button>
               </nav>
               <WorkEquipmentCompletion key={selectedObra.id} completion={workCompletion?.obra_id===selectedObra.id?workCompletion:null} periods={machineryPeriods} company={user.empresa} obra={selectedObra} onSaved={()=>loadMachineryCharges(selectedObra.nombre)}/>
                 {maqSubTab === 'arriendos' && (
@@ -4728,6 +4736,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   </button></WorkHeaderActions>
                 )}
 
+              {maqSubTab === 'cargos' && <EquipmentChargeReview key={selectedObra.id} company={user.empresa} work={selectedObra} user={user} permissions={userPermissions} canConfigure={recordPermission('maquinaria', 'configurar')}/>}
               {maqSubTab === 'costos' && canObraGestionView && <MachineryCostControl works={obras} maintenances={mantencionesMaquinariaList} failures={paralizacionesMaquinariaList} sharedDays={sharedEquipmentDays} parts={partidasList} user={user} rows={machineryCharges} periods={machineryPeriods} decisions={machineryDecisions} obra={selectedObra} company={user.empresa} canEdit={canEquipmentEdit||can(user,userPermissions,'obras.gestion.configurar')} onSaved={()=>loadMachineryCharges(selectedObra.nombre)}/>}
 
               {/* CONTENIDO PESTAÑA 1: ASIGNACIONES DE EMPRESA */}
@@ -10310,6 +10319,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               onSubmit={async (e) => {
                 e.preventDefault();
                 if (!newObraForm.nombre.trim()) return;
+                if (!newObraForm.admin_contrato.trim()) { setErrorMsg('Designa un administrador de contrato. Si todavía no está definido, elige uno temporal y cámbialo después.'); return; }
                 setModalLoading(true);
                 try {
                   const basePayload = {

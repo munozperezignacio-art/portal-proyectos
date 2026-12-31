@@ -26,7 +26,7 @@ export const PERMISSIONS_CATALOG = [
     { id: 'calidad', label: 'Calidad de obra', actions: ['ver', 'crear', 'editar', 'eliminar', 'enviar', 'revisar', 'aprobar', 'descargar', 'configurar'] },
     { id: 'prevencion', label: 'Prevención de obra', actions: ['ver', 'crear', 'editar', 'eliminar', 'enviar', 'revisar', 'aprobar', 'descargar', 'configurar'] },
     { id: 'personal', label: 'Personal, asistencia y cuadrillas', actions: ['ver', 'crear', 'editar', 'eliminar', 'enviar', 'descargar', 'configurar'] },
-    { id: 'maquinaria', label: 'Maquinaria de obra', actions: ['ver', 'crear', 'editar', 'eliminar', 'enviar', 'descargar', 'configurar'] },
+    { id: 'maquinaria', label: 'Maquinaria de obra y cargos de equipos', actions: ['ver', 'crear', 'editar', 'eliminar', 'enviar', 'revisar', 'aprobar', 'descargar', 'configurar'] },
     { id: 'subcontratos', label: 'Subcontratos de obra y sus estados de pago', actions: ['ver', 'crear', 'editar', 'eliminar', 'enviar', 'revisar', 'aprobar', 'descargar', 'configurar'] },
   ]},
   { id: 'presupuestos', label: 'Presupuestos', menus: [

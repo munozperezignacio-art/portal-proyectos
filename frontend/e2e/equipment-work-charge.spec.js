@@ -174,7 +174,8 @@ test('cargo a obra: el cargo emitido queda guardado para revisar, editar, descar
   expect(download.suggestedFilename()).toMatch(/^Cargo_a_obra_.*2026-11-01_2026-11-30\.xlsx$/);
   await list.getByRole('button',{name:'Historial cargo 1',exact:true}).click();
   await expect(list).toContainText('Guardó borrador');
-  await expect(list).toContainText(`Editó y volvió a emitir · $${edited.toLocaleString('es-CL')} · Total: $${total.toLocaleString('es-CL')} → $${edited.toLocaleString('es-CL')}`);
+  await expect(list).toContainText(`Editó · $${edited.toLocaleString('es-CL')}`);
+  await expect(list).toContainText(`Total: $${total.toLocaleString('es-CL')} → $${edited.toLocaleString('es-CL')}`);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.getByRole('button',{name:'Editando cargo',exact:true}).click();
   await page.getByRole('button',{name:'Dejar de editar',exact:true}).click();
