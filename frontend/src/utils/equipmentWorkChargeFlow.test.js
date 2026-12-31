@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
-import {decisionFor, defaultFlow, flowStatus, hasWorkAssigned, isLocked, monthBoard, monthRange, pendingPeople, shiftMonth, stepActors, waivedPeople} from './equipmentWorkChargeFlow.js';
+import {decisionFor, defaultFlow, flowStatus, hasWorkAssigned, isLocked, monthBoard, monthRange, pendingPeople, shiftMonth, stepActors, uncoveredRanges, waivedPeople} from './equipmentWorkChargeFlow.js';
 
 const all = keys => Object.fromEntries(keys.map(k => [k, true]));
 const REV = 'obras.maquinaria.revisar', APR = 'obras.maquinaria.aprobar';
@@ -107,6 +107,27 @@ test('tablero del mes: cargos del mes y obras con equipos propios sin cargo', ()
   assert.equal(board.counts.falta, 1);
 });
 
+test('el tablero no supone meses calendario: rangos parciales, entre dos meses y traslapados', () => {
+  const works = [{id: 1, nombre: 'A'}], equipment = [{tipo_activo: 'Propio', obra_nombre: 'A'}];
+  const item = (id, desde, hasta) => ({id, obra_id: 1, obra_nombre: 'A', estado: 'emitido', desde, hasta});
+  // Un cargo del 21 de noviembre al 20 de diciembre aparece en los dos meses y deja sin cubrir el resto de cada uno.
+  const cross = [item(1, '2026-11-21', '2026-12-20')];
+  const nov = monthBoard({works, equipment, items: cross, month: '2026-11', today: '2026-12-31'});
+  assert.deepEqual(nov.rows.map(r => r.state), ['falta', 'sin_enviar']);
+  assert.deepEqual(nov.rows[0].gaps, [{from: '2026-11-01', through: '2026-11-20'}]); assert.equal(nov.rows[0].whole, false);
+  const dec = monthBoard({works, equipment, items: cross, month: '2026-12', today: '2026-12-31'});
+  assert.deepEqual(dec.rows[0].gaps, [{from: '2026-12-21', through: '2026-12-31'}]);
+  // Dos cargos en el mismo mes, traslapados: los dos se muestran y no queda nada por emitir.
+  const two = [item(1, '2026-12-01', '2026-12-16'), item(2, '2026-12-15', '2026-12-31')];
+  assert.deepEqual(monthBoard({works, equipment, items: two, month: '2026-12', today: '2026-12-31'}).rows.map(r => r.state), ['sin_enviar', 'sin_enviar']);
+  // Mes en curso: solo cuenta hasta hoy, y un hueco de puro fin de semana no se pide.
+  assert.deepEqual(monthBoard({works, equipment, items: [item(1, '2026-12-01', '2026-12-04')], month: '2026-12', today: '2026-12-06'}).rows.map(r => r.state), ['sin_enviar']);
+  assert.deepEqual(monthBoard({works, equipment, items: [item(1, '2026-12-01', '2026-12-04')], month: '2026-12', today: '2026-12-09'}).rows[0].gaps, [{from: '2026-12-05', through: '2026-12-09'}]);
+  assert.deepEqual(uncoveredRanges([item(1, '2026-12-10', '2026-12-11')], 1, '2026-12-07', '2026-12-15'), [{from: '2026-12-07', through: '2026-12-09'}, {from: '2026-12-12', through: '2026-12-15'}]);
+  // Un mes que todavía no empieza no pide nada.
+  assert.deepEqual(monthBoard({works, equipment, items: [], month: '2027-02', today: '2026-12-31'}).rows, []);
+});
+
 // Las reglas que mandan están en la base: se prueban sobre la migración real.
 test('base de datos: aprueban todos, se omite la revisión sin revisores y un cargo en la obra no se toca', async () => {
   const db = new PGlite();
@@ -126,7 +147,7 @@ test('base de datos: aprueban todos, se omite la revisión sin revisores y un ca
       insert into test_permisos values ('00000000-0000-0000-0000-000000000001', 'obras.maquinaria.revisar'), ('00000000-0000-0000-0000-000000000002', 'obras.maquinaria.aprobar'),
         ('00000000-0000-0000-0000-000000000003', 'obras.maquinaria.aprobar'), ('00000000-0000-0000-0000-000000000005', 'obras.maquinaria.aprobar'),
         ('00000000-0000-0000-0000-000000000006', 'obras.maquinaria.aprobar'), ('00000000-0000-0000-0000-000000000009', 'maquinaria.asignaciones.editar');`);
-    for (const file of ['20261231190000_maquinaria_cargos_obra.sql', '20261231210000_maquinaria_cargos_obra_revision.sql'])
+    for (const file of ['20261231190000_maquinaria_cargos_obra.sql', '20261231210000_maquinaria_cargos_obra_revision.sql', '20261231220000_maquinaria_cargo_obra_aviso_rango.sql'])
       await db.exec(readFileSync(new URL(`../../../supabase/migrations/${file}`, import.meta.url), 'utf8'));
     const as = async (id, sql, params = []) => { await db.exec(`set test.uid = '00000000-0000-0000-0000-00000000000${id}'`); return (await db.query(sql, params)).rows[0]; };
     const cargo = async work => (await db.query(`insert into maquinaria_cargos_obra (empresa, obra_id, obra_nombre, desde, hasta, total, documento) values ('T', $1, 'x', '2026-12-01', '2026-12-31', 1000, '{}') returning id`, [work])).rows[0].id;
@@ -155,6 +176,7 @@ test('base de datos: aprueban todos, se omite la revisión sin revisores y un ca
     assert.deepEqual(types, ['enviado', 'visto_bueno', 'comentario', 'enviado', 'visto_bueno', 'aprobado', 'reabierto']);
     // Cada cambio de manos avisa a quien le toca: revisor, aprobador y, de vuelta, a quien lo envió.
     const notices = (await db.query(`select evento_codigo, destinatario, canal, estado, payload->>'cargo_id' cargo from notificaciones_entregas order by id`)).rows;
+    assert.equal((await db.query(`select asunto from notificaciones_entregas order by id limit 1`)).rows[0].asunto, 'Cargo de equipos del 01/12/2026 al 31/12/2026 para revisar');
     assert.deepEqual(notices.map(n => [n.evento_codigo.replace('maquinaria_cargo_obra_', ''), n.destinatario]),
       [['revision', '1'], ['aprobacion', '2'], ['comentarios', '9'], ['revision', '1'], ['aprobacion', '2'], ['aprobado', '9']]);
     assert.ok(notices.every(n => n.canal === 'Plataforma' && n.estado === 'Enviada' && n.cargo === String(a)));

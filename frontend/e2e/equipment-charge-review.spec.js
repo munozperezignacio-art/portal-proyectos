@@ -82,6 +82,7 @@ test('Quien no está designado solo puede mirar', async ({page}) => {
   await obra(page, 'user=3&estado=revision&soloLectura');
   const list = page.getByRole('region', {name: 'Cargos de equipos', exact: true});
   await list.getByRole('button', {name: 'Ver cargo 501', exact: true}).click();
+  await expect(list).toContainText('Cargo del 01/11/2026 al 30/11/2026');
   await expect(list).toContainText('No estás designado para revisar los cargos de esta obra.');
   await expect(list.getByRole('button', {name: 'Dar visto bueno', exact: true})).toHaveCount(0);
   await expect(page.getByLabel('Agregar persona que aprueba')).toHaveCount(0);

@@ -24,7 +24,8 @@ export default function EquipmentChargeBoard({company, works, equipment, items, 
   const [removing, setRemoving] = useState(null), [history, setHistory] = useState({}), [panel, setPanel] = useState(null), [people, setPeople] = useState({users: [], roles: []});
   const [working, setWorking] = useState(false), [error, setError] = useState(''), [flows, setFlows] = useState({});
   useEffect(() => { let alive = true; if (review) { listFlowPeople(supabase, company).then(r => { if (alive) setPeople(r); }).catch(() => {}); listFlows(supabase, company).then(r => { if (alive) setFlows(r); }); } return () => { alive = false; }; }, [company, review, items]);
-  const board = useMemo(() => monthBoard({works, equipment, items, month}), [works, equipment, items, month]);
+  const today = new Date().toLocaleDateString('en-CA', {timeZone: 'America/Santiago'});
+  const board = useMemo(() => monthBoard({works, equipment, items, month, today}), [works, equipment, items, month, today]);
   const off = busy || working;
 
   const toggleHistory = async item => {
@@ -70,8 +71,8 @@ export default function EquipmentChargeBoard({company, works, equipment, items, 
 
   const row = r => { const item = r.item, info = STATE[r.state], tagEl = <span className={`ml-2 inline-block rounded-lg px-2 py-0.5 text-[11px] font-bold ${TONES[info.tone]}`}>{r.state === 'sin_enviar' && !review ? 'Emitido' : info.label}</span>;
     if (!item) return <li key={r.key} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 p-4">
-      <div><p className="text-sm font-black text-slate-900">{r.workName}{tagEl}</p><p className="text-xs text-slate-500">Tiene equipos propios asignados y no tiene cargo emitido en {monthLabel(month).toLowerCase()}.</p></div>
-      <button type="button" disabled={off} aria-label={`Emitir cargo de ${r.workName}`} className={primary} onClick={() => onEmit(r.workId, board.from, board.through)}>Emitir</button></li>;
+      <div><p className="text-sm font-black text-slate-900">{r.workName}{tagEl}</p><p className="text-xs text-slate-500">Tiene equipos propios asignados y {r.whole ? `no tiene cargo emitido en ${monthLabel(month).toLowerCase()}` : `le faltan días sin cargo emitido: ${r.gaps.map(g => g.from === g.through ? `el ${labelDate(g.from)}` : `del ${labelDate(g.from)} al ${labelDate(g.through)}`).join(', ')}`}. Puedes cambiar el rango antes de emitir.</p></div>
+      <button type="button" disabled={off} aria-label={`Emitir cargo de ${r.workName}`} className={primary} onClick={() => onEmit(r.workId, r.gaps[0].from, r.whole ? board.through : r.gaps[0].through)}>Emitir</button></li>;
     const draft = item.estado === 'borrador', events = history[item.id], locked = isLocked(item), pending = pendingPeople(item, people.users, flows[item.obra_id]), waived = waivedPeople(item, people.users, flows[item.obra_id]);
     return <li key={r.key} className="rounded-2xl border border-slate-200 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0">
@@ -96,7 +97,7 @@ export default function EquipmentChargeBoard({company, works, equipment, items, 
 
   return <section aria-label="Cargos emitidos" className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h4 className="font-black text-slate-900">Cargos del mes</h4><p className="text-xs text-slate-500">Un cargo por obra y mes. {review ? 'Después de emitirlo se envía a la obra para su revisión y aprobación.' : ''}</p></div>
+      <div><h4 className="font-black text-slate-900">Cargos por mes</h4><p className="text-xs text-slate-500">Cada cargo vale por el rango de fechas con que se emite; el mes solo ordena la lista. {review ? 'Después de emitirlo se envía a la obra para su revisión y aprobación.' : ''}</p></div>
       <div className="flex items-center gap-1 rounded-xl border border-slate-300 bg-white p-1 text-sm font-black">
         <button type="button" disabled={off} aria-label="Mes anterior" className="rounded-lg px-3 py-1.5 hover:bg-slate-100" onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
         <span aria-live="polite" className="min-w-36 text-center">{monthLabel(month)}</span>

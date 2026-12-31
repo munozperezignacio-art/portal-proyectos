@@ -139,18 +139,34 @@ export function shiftMonth(month, delta) {
 }
 export const monthLabel = month => { const text = new Date(`${month}-15T12:00:00Z`).toLocaleDateString('es-CL', {month: 'long', year: 'numeric', timeZone: 'UTC'}); return text.charAt(0).toUpperCase() + text.slice(1); };
 
+/** Tramos de días, entre dos fechas, que ningún cargo emitido de la obra cubre. Un tramo de solo fin de semana no cuenta. */
+export function uncoveredRanges(items, workId, from, through) {
+  const covered = items.filter(x => x.estado === 'emitido' && String(x.obra_id) === String(workId));
+  const out = []; let start = null, prev = null, weekday = false;
+  const close = () => { if (start && weekday) out.push({from: start, through: prev}); start = null; weekday = false; };
+  for (let t = Date.parse(`${from}T12:00:00Z`), end = Date.parse(`${through}T12:00:00Z`); t <= end; t += 86400000) {
+    const d = new Date(t).toISOString().slice(0, 10);
+    if (covered.some(x => String(x.desde).slice(0, 10) <= d && String(x.hasta).slice(0, 10) >= d)) close();
+    else { start ??= d; prev = d; if (![0, 6].includes(new Date(t).getUTCDay())) weekday = true; }
+  }
+  close();
+  return out;
+}
+
 /**
- * Tablero del mes: una fila por cargo de ese mes y una fila "Falta emitir" por cada obra
- * que hoy tiene equipos propios asignados y todavía no tiene cargo emitido en el mes.
+ * Tablero del mes: el mes solo ordena la lista; cada cargo vale por su propio rango de fechas.
+ * Una fila por cargo que toca el mes y una fila "Falta emitir" por cada obra que hoy tiene equipos
+ * propios asignados y días del mes (hasta hoy) que ningún cargo emitido cubre.
  */
-export function monthBoard({works, equipment, items, month}) {
-  const {from, through} = monthRange(month);
+export function monthBoard({works, equipment, items, month, today = null}) {
+  const {from, through} = monthRange(month), limit = today && today < through ? today : through;
   const inMonth = items.filter(x => x.desde <= through && x.hasta >= from);
   const rows = inMonth.map(item => ({key: `c${item.id}`, workId: item.obra_id, workName: item.obra_nombre, item, state: item.estado === 'borrador' ? 'borrador' : reviewState(item)}));
-  const emitted = new Set(inMonth.filter(x => x.estado === 'emitido').map(x => String(x.obra_id)));
   const withOwn = new Set((equipment || []).filter(e => e.tipo_activo !== 'Arrendado' && norm(e.obra_nombre)).map(e => norm(e.obra_nombre)));
-  for (const work of works || []) if (withOwn.has(norm(work.nombre)) && !emitted.has(String(work.id)))
-    rows.push({key: `w${work.id}`, workId: work.id, workName: work.nombre, item: null, state: 'falta'});
+  for (const work of works || []) if (withOwn.has(norm(work.nombre)) && from <= limit) {
+    const gaps = uncoveredRanges(items, work.id, from, limit);
+    if (gaps.length) rows.push({key: `w${work.id}`, workId: work.id, workName: work.nombre, item: null, state: 'falta', gaps, whole: gaps.length === 1 && gaps[0].from === from && gaps[0].through === limit});
+  }
   const order = ['comentarios', 'falta', 'borrador', 'sin_enviar', 'revision', 'aprobacion', 'aprobado'];
   rows.sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || a.workName.localeCompare(b.workName, 'es'));
   const counts = Object.fromEntries(order.map(state => [state, rows.filter(r => r.state === state).length]));
