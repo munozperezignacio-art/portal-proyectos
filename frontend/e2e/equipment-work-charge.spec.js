@@ -99,3 +99,15 @@ test('cargo a obra: un día sin reporte se puede cobrar y lo heredan sus aditame
   const total=535867*4+256780*3;
   await expect(page.locator('footer')).toContainText(`Total $${total.toLocaleString('es-CL')} · sin pendientes`);
 });
+
+test('cargo a obra: un día ya marcado sin uso se puede elegir y cobrar directo en la tarjeta',async({page})=>{
+  const saved=JSON.stringify([{equipo_id:4,modo:'no_cobrar'},{equipo_id:5,modo:'no_cobrar'}]);
+  await consult(page,`?saved=${encodeURIComponent(saved)}`);
+  const step2=page.getByRole('region',{name:'Por decidir'});
+  const group=step2.getByRole('group',{name:'Días sin reporte CZM-01'});
+  await step2.getByRole('button',{name:'Aceptar días sin reporte CZM-01',exact:true}).click();
+  // Ya revisado: los días siguen a la vista y se pueden marcar sin pasar por "Cambiar".
+  await group.getByRole('button',{name:/6 nov/}).click();
+  await expect(group.getByRole('button',{name:/6 nov/})).toHaveAttribute('aria-pressed','true');
+  await expect(step2.getByRole('button',{name:'Aceptar días sin reporte CZM-01',exact:true})).toHaveText('Cobrar 1 día');
+});
