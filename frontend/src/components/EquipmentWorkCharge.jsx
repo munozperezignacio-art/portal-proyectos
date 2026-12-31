@@ -12,6 +12,8 @@ const shortDate = date => new Date(`${date}T12:00:00Z`).toLocaleDateString('es-C
 const RATE_REASON = 'Tarifa indicada al emitir el cargo';
 const CONFLICT_REASON = 'Tarifa elegida entre los reportes del día';
 const DISCOUNTS = [0, 25, 50, 100];
+// En pantalla se pregunta cuánto cobrar; el documento y el Excel guardan el descuento (100 − a cobrar).
+const flip = value => value === '' || value === undefined || value === null || !Number.isFinite(Number(value)) ? '' : Math.round((100 - Number(value)) * 100) / 100;
 const todayInChile = () => new Date().toLocaleDateString('en-CA', {timeZone: 'America/Santiago'});
 const datesBetween = (from, through) => {
   const dates = [];
@@ -31,17 +33,19 @@ function previewDay(day, edit = {}) {
 export default function EquipmentWorkCharge({company, works, equipment, onClose}) {
   const today = todayInChile();
   const [workId, setWorkId] = useState(''), [from, setFrom] = useState(`${today.slice(0, 7)}-01`), [through, setThrough] = useState(today);
-  const [raw, setRaw] = useState(null), [choices, setChoices] = useState({}), [edits, setEdits] = useState({});
+  const [raw, setRaw] = useState(null), [choices, setChoices] = useState({}), [edits, setEdits] = useState({}), [skips, setSkips] = useState({});
   const [step, setStep] = useState(1), [open, setOpen] = useState({}), [adjusting, setAdjusting] = useState(''), [drafts, setDrafts] = useState({});
   const [saveForWork, setSaveForWork] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
-  const invalidate = () => { setRaw(null); setChoices({}); setEdits({}); setOpen({}); setAdjusting(''); setDrafts({}); setError(''); setNotice(''); };
+  const invalidate = () => { setRaw(null); setChoices({}); setEdits({}); setSkips({}); setOpen({}); setAdjusting(''); setDrafts({}); setError(''); setNotice(''); };
 
   const report = useMemo(() => {
     if (!raw) return null;
     const chosen = Object.entries(choices).map(([id, c]) => ({equipo_id: id, modo: c.mode, equipo_principal_id: c.principalId, source: 'elegida'}));
     const dependencies = [...raw.dependencies.filter(d => !choices[String(d.equipo_id)]), ...chosen.filter(d => d.modo)];
-    return buildWorkCharge({...raw, dependencies, today});
-  }, [raw, choices, today]);
+    // Solo se cobran los días sin reporte que ya se confirmaron en Por decidir.
+    const chargedSkipped = Object.fromEntries(Object.entries(skips).filter(([, v]) => v.done).map(([id, v]) => [id, v.dates]));
+    return buildWorkCharge({...raw, dependencies, chargedSkipped, today});
+  }, [raw, choices, skips, today]);
   const decisions = useMemo(() => report ? chargeDecisions(report, edits) : null, [report, edits]);
   const undefinedCount = report ? report.unreported.filter(u => !u.config).length : 0;
   let reviewed = null, reviewError = '';
@@ -50,7 +54,9 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
   const charged = (report?.daily || []).filter(d => d.fraction > 0);
   const pendingDays = charged.filter(d => previews.get(keyOf(d)).pending).length;
   const partial = charged.reduce((sum, d) => sum + (previews.get(keyOf(d)).pending ? 0 : previews.get(keyOf(d)).amount), 0);
-  const pendingTotal = undefinedCount + (decisions?.pending || 0);
+  const openSkips = report ? report.skipped.filter(x => !x.settled && !skips[x.equipmentId]?.done) : [];
+  const decisionsPending = (decisions?.pending || 0) + openSkips.length;
+  const pendingTotal = undefinedCount + decisionsPending;
   const groups = useMemo(() => {
     const map = new Map();
     for (const day of report?.daily || []) {
@@ -85,7 +91,7 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
       const loaded = await readWorkChargeData(supabase, {company, work: chargeWork, from, through, equipment});
       const first = buildWorkCharge({...loaded, today});
       setRaw(loaded);
-      setStep(first.unreported.some(u => !u.config) ? 1 : chargeDecisions(first, {}).pending ? 2 : 3);
+      setStep(first.unreported.some(u => !u.config) ? 1 : chargeDecisions(first, {}).pending || first.skipped.some(x => !x.settled) ? 2 : 3);
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
   const saveDependencies = async () => {
@@ -97,10 +103,10 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
       setBusy(false);
       setNotice(saveError ? `No se pudo guardar para la obra (${saveError.message}). Lo que elegiste vale solo para este documento.` : 'Guardado para la obra: no se volverá a preguntar por estos equipos.');
     }
-    setStep(decisions.pending ? 2 : 3);
+    setStep(decisionsPending ? 2 : 3);
   };
   const download = async () => {
-    if (!reviewed || !report?.daily.length) return;
+    if (!reviewed || openSkips.length || !report?.daily.length) return;
     setBusy(true); setError('');
     try {
       let logo = null; if (company === 'EMINSG') { const response = await fetch(eminLogo); if (!response.ok) throw Error('No se pudo cargar el logo del tarifario.'); logo = await response.arrayBuffer(); }
@@ -138,15 +144,25 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
                 <button type="button" disabled={busy} aria-pressed={u.config.mode === 'habiles'} className={chip(u.config.mode === 'habiles')} onClick={() => setChoices(old => ({...old, [u.equipmentId]: {mode: 'habiles', principalId: null}}))}>Cobrar días hábiles</button>
                 <button type="button" disabled={busy} aria-pressed={u.config.mode === 'no_cobrar'} className={chip(u.config.mode === 'no_cobrar')} onClick={() => setChoices(old => ({...old, [u.equipmentId]: {mode: 'no_cobrar', principalId: null}}))}>No cobrar</button></div></>}</div>
         </li>; })}</ul></>}
-    {report.skipped.length > 0 && <details className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm"><summary className="cursor-pointer font-bold text-slate-900">Días hábiles sin reporte en equipos propios que sí reportan: {report.skipped.reduce((s, x) => s + x.dates.length, 0)}. No se cobran.</summary>
-      <ul className="mt-2 space-y-1 text-xs text-slate-600">{report.skipped.map(x => <li key={x.equipmentId}><b>{x.code}</b>: {x.dates.map(d => d.slice(8)).join(', ')}</li>)}</ul></details>}
   </section>;
 
   const decisionCard = (key, red, title, badge, lines, control) => <li key={key} className={`grid gap-3 rounded-2xl border border-slate-200 border-l-4 p-4 sm:grid-cols-[1fr_auto] sm:items-center ${red ? 'border-l-red-600' : 'border-l-amber-500'}`}>
     <div className="min-w-0"><p className="text-sm font-black text-slate-900">{title}{badge}</p>{lines}</div><div className="sm:text-right">{control}</div></li>;
   const decisionsStep = () => <section aria-label="Por decidir" className="space-y-3">
-    {!decisions.rates.length && !decisions.conflicts.length && !decisions.failures.length ? <p role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">Nada por decidir: todos los días se calcularon solos.</p> :
+    {openSkips.length > 1 && <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-100 bg-indigo-50 p-3 text-sm"><span>{openSkips.length} equipos tienen días hábiles sin reporte. La sugerencia es no cobrarlos.</span>
+      <button type="button" disabled={busy} className="rounded-xl bg-primary px-3 py-2 text-xs font-bold text-white" onClick={() => setSkips(old => ({...old, ...Object.fromEntries(openSkips.map(x => [x.equipmentId, {dates: [], done: true}]))}))}>Aceptar todas las sugerencias</button></div>}
+    {!decisions.rates.length && !decisions.conflicts.length && !decisions.failures.length && !report.skipped.length ? <p role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">Nada por decidir: todos los días se calcularon solos.</p> :
     <ul className="space-y-3">
+      {report.skipped.map(item => { const choice = skips[item.equipmentId] || {dates: [], done: false}, done = choice.done || item.settled, noted = item.dates.filter(d => item.notes[d]);
+        const toggle = date => setSkips(old => { const cur = old[item.equipmentId]?.dates || []; return {...old, [item.equipmentId]: {done: false, dates: cur.includes(date) ? cur.filter(d => d !== date) : [...cur, date].sort()}}; });
+        return decisionCard(`skip:${item.equipmentId}`, false, `${item.code} · ${item.description}`, null,
+          <><p className="mt-1 text-sm font-bold text-amber-800">{item.dates.length} {item.dates.length === 1 ? 'día hábil sin reporte' : 'días hábiles sin reporte'} · sugerencia: no cobrar</p>
+            {done ? <p className="mt-1 text-xs text-slate-600">{choice.dates.length ? `Se cobran: ${choice.dates.map(shortDate).join(', ')}.` : item.settled && !choice.done ? 'Ya están marcados sin uso en Costos de la obra: no se cobran.' : 'No se cobra ninguno.'}</p>
+              : <div role="group" aria-label={`Días sin reporte ${item.code}`} className="mt-2 flex flex-wrap gap-1.5">{item.dates.map(date => <button key={date} type="button" disabled={busy} aria-pressed={choice.dates.includes(date)} title={item.notes[date] || ''} className={chip(choice.dates.includes(date))} onClick={() => toggle(date)}>{shortDate(date)}{item.notes[date] ? ' *' : ''}</button>)}</div>}
+            {noted.length > 0 && <ul className="mt-2 space-y-0.5 text-xs text-slate-500">{noted.map(date => <li key={date}>* <b className="capitalize">{shortDate(date)}</b>: {item.notes[date]}</li>)}</ul>}
+            {!done && <p className="mt-1 text-xs text-slate-500">Marca los días que sí quieres cobrar.</p>}</>,
+          done ? <button type="button" disabled={busy} aria-label={`Cambiar días sin reporte ${item.code}`} className="text-sm font-bold text-primary" onClick={() => setSkips(old => ({...old, [item.equipmentId]: {dates: choice.dates, done: false}}))}>Cambiar</button>
+            : <button type="button" disabled={busy} aria-label={`Aceptar días sin reporte ${item.code}`} className="rounded-xl bg-primary px-3 py-2 text-sm font-bold text-white" onClick={() => setSkips(old => ({...old, [item.equipmentId]: {dates: choice.dates, done: true}}))}>{choice.dates.length ? `Cobrar ${choice.dates.length} ${choice.dates.length === 1 ? 'día' : 'días'}` : 'No cobrar ninguno'}</button>); })}
       {decisions.rates.map(item => decisionCard(`rate:${item.equipmentId}`, false, `${item.code} · ${item.description}`, null,
         <><p className="text-xs text-slate-500">{item.days.length} {item.days.length === 1 ? 'día' : 'días'} · {item.days.reduce((s, d) => s + d.hours, 0).toLocaleString('es-CL')} h</p><p className="mt-1 text-sm font-bold text-amber-800">{item.warning || 'Falta tarifa diaria en CLP'}</p></>,
         item.resolved ? <p className="text-sm"><b>{money(Number(edits[keyOf(item.days[0])].rate))}</b> por día · <button type="button" className="font-bold text-primary" onClick={() => clearRate(item)}>Cambiar</button></p> :
@@ -156,10 +172,10 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
       {decisions.failures.map(({day}) => { const edit = edits[keyOf(day)] || {}, preview = previews.get(keyOf(day)), custom = edit.confirmed && !DISCOUNTS.includes(Number(edit.discount || 0)) || drafts[`other:${keyOf(day)}`];
         return decisionCard(`failure:${keyOf(day)}`, true, `${day.code} · ${day.description}`, null,
           <><p className="text-xs text-slate-500">{shortDate(day.date)} · {day.hours.toLocaleString('es-CL')} h trabajadas{preview.rate !== null && ` · tarifa ${money(preview.rate)}`}</p><p className="mt-1 whitespace-pre-line text-sm font-bold text-red-700">Falla: {day.comments} · detuvo el equipo</p></>,
-          <><p className="mb-1 text-xs text-slate-500">Descuento por la falla</p><div role="group" aria-label={`Descuento ${day.code} ${day.date}`} className="flex flex-wrap gap-1.5 sm:justify-end">
-            {DISCOUNTS.map(n => <button key={n} type="button" disabled={busy} aria-pressed={!!edit.confirmed && !custom && Number(edit.discount || 0) === n} className={chip(!!edit.confirmed && !custom && Number(edit.discount || 0) === n)} onClick={() => { setDrafts(old => ({...old, [`other:${keyOf(day)}`]: false})); setDay(day, {discount: n, confirmed: true}); }}>{n ? `${n}%` : 'Sin descuento'}</button>)}
+          <><p className="mb-1 text-xs text-slate-500">A cobrar ese día</p><div role="group" aria-label={`A cobrar ${day.code} ${day.date}`} className="flex flex-wrap gap-1.5 sm:justify-end">
+            {DISCOUNTS.map(n => <button key={n} type="button" disabled={busy} aria-pressed={!!edit.confirmed && !custom && Number(edit.discount || 0) === n} className={chip(!!edit.confirmed && !custom && Number(edit.discount || 0) === n)} onClick={() => { setDrafts(old => ({...old, [`other:${keyOf(day)}`]: false})); setDay(day, {discount: n, confirmed: true}); }}>{100 - n}%</button>)}
             <button type="button" disabled={busy} aria-pressed={!!custom} className={chip(!!custom)} onClick={() => setDrafts(old => ({...old, [`other:${keyOf(day)}`]: true}))}>Otro</button></div>
-            {custom && <label className="mt-2 inline-flex items-center gap-2 text-xs text-slate-500">Porcentaje<input aria-label={`Otro descuento ${day.code} ${day.date}`} type="number" min="0" max="100" step="0.01" className={`${field} w-24`} value={edit.confirmed ? edit.discount : ''} onChange={e => setDay(day, {discount: e.target.value, confirmed: e.target.value !== ''})}/></label>}
+            {custom && <label className="mt-2 inline-flex items-center gap-2 text-xs text-slate-500">Porcentaje a cobrar<input aria-label={`Otro a cobrar ${day.code} ${day.date}`} type="number" min="0" max="100" step="0.01" className={`${field} w-24`} value={edit.confirmed ? flip(edit.discount) : ''} onChange={e => setDay(day, {discount: flip(e.target.value), confirmed: e.target.value !== ''})}/></label>}
             {edit.confirmed && !preview.pending && <p className="mt-2 text-sm"><b className="text-base">{money(preview.amount)}</b> <span className="text-xs text-slate-500">cargo neto</span></p>}</>); })}
       {decisions.conflicts.map(({day}) => { const edit = edits[keyOf(day)] || {}, other = drafts[`other:${keyOf(day)}`];
         return decisionCard(`conflict:${keyOf(day)}`, false, `${day.code} · ${day.description}`, null,
@@ -176,11 +192,11 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
     return <div className="grid gap-2 bg-slate-50 p-3 text-xs sm:grid-cols-4">
       <label className="font-bold">Tarifa diaria CLP<input aria-label={`Tarifa ${keyOf(day)}`} type="number" min="0" step="0.01" disabled={busy} className={`${field} mt-1`} value={edit.rate ?? day.rate ?? ''} onChange={e => setDay(day, {rate: e.target.value})}/></label>
       <label className="font-bold">Motivo si cambias la tarifa<input aria-label={`Motivo ${keyOf(day)}`} disabled={busy} className={`${field} mt-1`} value={edit.reason || ''} onChange={e => setDay(day, {reason: e.target.value})}/></label>
-      {day.hasFailure && day.fraction > 0 && <label className="font-bold">Descuento por falla (%)<input aria-label={`Descuento ${keyOf(day)}`} type="number" min="0" max="100" step="0.01" disabled={busy} className={`${field} mt-1`} value={edit.discount ?? 0} onChange={e => setDay(day, {discount: e.target.value, confirmed: true})}/></label>}
+      {day.hasFailure && day.fraction > 0 && <label className="font-bold">A cobrar por la falla (%)<input aria-label={`A cobrar ${keyOf(day)}`} type="number" min="0" max="100" step="0.01" disabled={busy} className={`${field} mt-1`} value={flip(edit.discount ?? 0)} onChange={e => setDay(day, {discount: flip(e.target.value), confirmed: true})}/></label>}
       <label className={`font-bold ${day.hasFailure && day.fraction > 0 ? '' : 'sm:col-span-2'}`}>Comentario<input aria-label={`Comentarios ${keyOf(day)}`} disabled={busy} className={`${field} mt-1`} value={edit.comments ?? day.comments} onChange={e => setDay(day, {comments: e.target.value})}/></label>
     </div>; };
-  const dayNote = (day, preview) => day.failureDecision ? `Falla: ${day.comments}${preview.pending ? ' · falta decidir el descuento' : preview.discount ? ` · descuento ${preview.discount}%` : ' · sin descuento'}`
-    : day.hasFailure ? `Falla: ${day.comments}${day.failureNote ? ` · ${day.failureNote}` : ''}${preview.discount ? ` · descuento ${preview.discount}%` : ''}`
+  const dayNote = (day, preview) => day.failureDecision ? `Falla: ${day.comments}${preview.pending ? ' · falta decidir cuánto cobrar' : ` · se cobra ${flip(preview.discount)}%`}`
+    : day.hasFailure ? `Falla: ${day.comments}${day.failureNote ? ` · ${day.failureNote}` : ''}${preview.discount ? ` · se cobra ${flip(preview.discount)}%` : ''}`
     : day.fraction === 0 ? 'Reporte con 0 horas: sin cobro' : day.source !== 'reporte' ? day.comments : preview.rate === null ? 'Falta la tarifa' : 'Sin novedades';
   const readyStep = () => <section aria-label="Listos" className="space-y-3">
     <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
@@ -222,14 +238,14 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {report && <>
         <div className="rounded-2xl border border-slate-200 p-4" aria-label="Resumen del cargo">
-          <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs text-slate-500">Cargo del período</p><p className="text-2xl font-black tracking-tight text-slate-900">{money(reviewed ? reviewed.total : partial)}{!reviewed && pendingTotal > 0 && <span className="ml-2 text-sm font-bold tracking-normal text-slate-500">+ {pendingTotal} por decidir</span>}</p></div>
+          <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs text-slate-500">Cargo del período</p><p className="text-2xl font-black tracking-tight text-slate-900">{money(reviewed ? reviewed.total : partial)}{pendingTotal > 0 && <span className="ml-2 text-sm font-bold tracking-normal text-slate-500">+ {pendingTotal} por decidir</span>}</p></div>
             <p className="text-sm font-bold">{pendingTotal ? `${charged.length - pendingDays} de ${charged.length} días listos` : 'Todo resuelto'}</p></div>
           <div className="my-3 h-2.5 overflow-hidden rounded-full bg-amber-400"><div className="h-full bg-emerald-500" style={{width: `${charged.length ? 100 * (charged.length - pendingDays) / charged.length : 100}%`}}/></div>
           <p className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-600"><span><b>{report.reports}</b> reportes</span><span><b>{report.hours.toLocaleString('es-CL')}</b> horas reales</span><span><b>{report.equivalentDays}</b> días a cobrar</span>
             {report.daily.length - charged.length > 0 && <span><b>{report.daily.length - charged.length}</b> con 0 horas, sin cobro</span>}</p></div>
         <nav aria-label="Pasos del cargo" className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
           {stepButton(1, 'Sin reporte', undefinedCount ? `${undefinedCount} por definir` : `${report.unreported.length} equipos`, undefinedCount > 0)}
-          {stepButton(2, 'Por decidir', decisions.pending, decisions.pending > 0)}
+          {stepButton(2, 'Por decidir', decisionsPending, decisionsPending > 0)}
           {stepButton(3, 'Listos', `${groups.length} equipos`, false)}</nav>
         {report.excludedRented.length > 0 && <p className="text-xs text-slate-500">Arrendados fuera de este documento: {report.excludedRented.map(e => e.code).join(', ')}. Se cargan solos en Costos de la obra.</p>}
         {notice && <p role="status" className="rounded-xl bg-slate-100 p-3 text-sm text-slate-800">{notice}</p>}
@@ -237,12 +253,12 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
       </>}
     </div>
     {report && <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-indigo-100 bg-indigo-50 px-4 py-3 sm:px-6">
-      <div className="min-w-0"><p role="status" className="text-sm font-black text-slate-900">{undefinedCount ? `Faltan ${undefinedCount} equipos sin reporte por definir` : decisions.pending ? `Faltan ${decisions.pending} decisiones para emitir` : reviewed ? `Total ${money(reviewed.total)} · sin pendientes` : reviewError}</p>
+      <div className="min-w-0"><p role="status" className="text-sm font-black text-slate-900">{undefinedCount ? `Faltan ${undefinedCount} equipos sin reporte por definir` : decisionsPending ? `Faltan ${decisionsPending} ${decisionsPending === 1 ? 'decisión' : 'decisiones'} para emitir` : reviewed ? `Total ${money(reviewed.total)} · sin pendientes` : reviewError}</p>
         {step === 1 && report.unreported.length > 0 && raw.dependenciesAvailable ? <label className="mt-0.5 flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={saveForWork} disabled={busy} onChange={e => setSaveForWork(e.target.checked)}/>Guardar estas dependencias para toda la obra</label>
-          : <p className="text-xs text-slate-500">{reviewed || undefinedCount || decisions.pending ? 'Los ajustes de tarifa y descuento solo afectan este documento.' : ''}</p>}</div>
+          : <p className="text-xs text-slate-500">{reviewed || undefinedCount || decisionsPending ? 'Los ajustes solo afectan este documento.' : ''}</p>}</div>
       <div className="flex flex-wrap gap-2">
         {step === 1 && report.unreported.length > 0 && <button type="button" disabled={busy} onClick={saveDependencies} className="rounded-xl border border-primary bg-white px-4 py-2.5 text-sm font-bold text-primary disabled:opacity-40">{undefinedCount ? 'Guardar lo definido y seguir' : 'Guardar y continuar'}</button>}
-        <button type="button" onClick={download} disabled={busy || !reviewed || !report.daily.length} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40">Emitir y descargar Excel</button></div>
+        <button type="button" onClick={download} disabled={busy || !reviewed || openSkips.length > 0 || !report.daily.length} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40">Emitir y descargar Excel</button></div>
     </footer>}
   </section></div>;
 }

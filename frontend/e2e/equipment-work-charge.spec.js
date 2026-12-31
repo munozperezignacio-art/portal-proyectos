@@ -27,7 +27,7 @@ test('cargo a obra: define equipos sin reporte, decide solo lo necesario y emite
   expect(saved).toEqual([[4,'depende',1,999],[3,'depende',1,999],[5,'depende',2,999]]);
   // Paso 2: solo dos decisiones; la falla que no detuvo el equipo no aparece.
   const step2=page.getByRole('region',{name:'Por decidir'});
-  await expect(step2.getByRole('listitem')).toHaveCount(2);
+  await expect(step2.locator('ul').first().locator(':scope > li')).toHaveCount(3);
   await expect(step2).not.toContainText('Correas con sonido');
   await expect(step2).toContainText('Falla hidráulica');
   await page.screenshot({path:`tests/artifacts/work-charge-por-decidir-${test.info().project.name}.png`,fullPage:true});
@@ -37,7 +37,18 @@ test('cargo a obra: define equipos sin reporte, decide solo lo necesario y emite
   await step2.getByLabel('Tarifa diaria BU-01',{exact:true}).fill('320975');
   await step2.getByRole('button',{name:'Aplicar',exact:true}).click();
   await expect(emit).toBeDisabled();
-  await step2.getByRole('group',{name:'Descuento CZM-01 2026-11-03'}).getByRole('button',{name:'50%',exact:true}).click();
+  // Días hábiles sin reporte de CZM-01: se sugiere no cobrarlos y se muestra el motivo conocido.
+  await expect(step2).toContainText('2 días hábiles sin reporte · sugerencia: no cobrar');
+  await expect(step2).toContainText('Marcado sin uso en Costos de la obra: Interferiado recuperado');
+  await step2.getByRole('button',{name:'Aceptar días sin reporte CZM-01',exact:true}).click();
+  await expect(step2).toContainText('No se cobra ninguno.');
+  await expect(emit).toBeDisabled();
+  // La falla pregunta cuánto cobrar: 50% a cobrar equivale a 50% de descuento.
+  const charge=step2.getByRole('group',{name:'A cobrar CZM-01 2026-11-03'});
+  await expect(charge.getByRole('button')).toHaveText(['100%','75%','50%','0%','Otro']);
+  await charge.getByRole('button',{name:'75%',exact:true}).click();
+  await expect(step2).toContainText('$401.900');
+  await charge.getByRole('button',{name:'50%',exact:true}).click();
   await expect(step2).toContainText('$267.933');
   // CZM-01: 3 días con uso menos 50% de uno; MV-01 y BU-01 heredan esos 3 días; ROT-12 los 2 días del arrendado.
   const total=535867*2+267933+256780*3+320975*3+233436*2;
@@ -49,7 +60,7 @@ test('cargo a obra: define equipos sin reporte, decide solo lo necesario y emite
   await expect(step3.getByRole('article')).toHaveCount(4);
   await step3.getByRole('button',{name:'Ver días CZM-01',exact:true}).click();
   await expect(step3).toContainText('No detuvo el equipo: se carga completo');
-  await expect(step3).toContainText('descuento 50%');
+  await expect(step3).toContainText('se cobra 50%');
   await expect(step3).toContainText('Reporte con 0 horas: sin cobro');
   await page.screenshot({path:`tests/artifacts/work-charge-listos-${test.info().project.name}.png`,fullPage:true});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -75,4 +86,16 @@ test('cargo a obra: sin la tabla de dependencias sigue funcionando para el docum
   await page.getByRole('button',{name:'Guardar y continuar',exact:true}).click();
   expect(await page.evaluate(()=>window.savedDependencies.length)).toBe(0);
   await expect(page.getByRole('region',{name:'Por decidir'})).toBeVisible();
+});
+test('cargo a obra: un día sin reporte se puede cobrar y lo heredan sus aditamentos',async({page})=>{
+  const saved=JSON.stringify([{equipo_id:4,modo:'no_cobrar'},{equipo_id:5,modo:'no_cobrar'}]);
+  await consult(page,`?saved=${encodeURIComponent(saved)}`);
+  const step2=page.getByRole('region',{name:'Por decidir'});
+  await step2.getByRole('group',{name:'Días sin reporte CZM-01'}).getByRole('button',{name:/9 nov/}).click();
+  await step2.getByRole('button',{name:'Aceptar días sin reporte CZM-01',exact:true}).click();
+  await expect(step2).toContainText('Se cobran: lun, 9 nov.');
+  await step2.getByRole('group',{name:'A cobrar CZM-01 2026-11-03'}).getByRole('button',{name:'100%',exact:true}).click();
+  // CZM-01: 3 días con uso más el lunes 9; MV-01 solo hereda los días dentro de su asignación (hasta el 6).
+  const total=535867*4+256780*3;
+  await expect(page.locator('footer')).toContainText(`Total $${total.toLocaleString('es-CL')} · sin pendientes`);
 });

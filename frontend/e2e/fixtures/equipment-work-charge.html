@@ -18,7 +18,8 @@ const usage=[...[[2,0],[3,2],[4,8],[5,8]].map(([day,hours],i)=>report(i+1,equipm
 const failures=[{...usage[1],id:90,descripcion:'Falla hidráulica',horas_fuera_servicio:4,detuvo_equipo:true},{...usage[2],id:91,descripcion:'Correas con sonido irregular',horas_fuera_servicio:0,detuvo_equipo:false}];
 const period=(id,eq,tarifa,extra={})=>({id,empresa:'EMINSG',obra_id:999,equipo_id:eq.id,equipo_patente:eq.patente,equipo_tipo:eq.tipo,desde:'2026-11-02',hasta:'2026-11-07',tarifa,...extra});
 const tables={maquinaria_uso_diario:usage,maquinaria_fallas:failures,
-  maquinaria_periodos_costo:[period(1,equipment[0],535867),period(2,equipment[1],null,{tarifa_uf:{valor:150,unidad:'UF/mes'}}),period(3,equipment[2],256780),period(4,equipment[3],null),period(5,equipment[4],233436),{...period(6,equipment[4],233436),obra_id:1000}],
+  maquinaria_periodos_costo:[period(1,equipment[0],535867,{hasta:'2026-11-10'}),period(2,equipment[1],null,{tarifa_uf:{valor:150,unidad:'UF/mes'}}),period(3,equipment[2],256780),period(4,equipment[3],null),period(5,equipment[4],233436),{...period(6,equipment[4],233436),obra_id:1000}],
+  maquinaria_decisiones_costo:[{empresa:'EMINSG',equipo_id:1,obra_id:999,fecha:'2026-11-06',tipo:'no_uso',motivo:'Interferiado recuperado'}],
   maquinaria_dependencias_cobro:JSON.parse(new URLSearchParams(location.search).get('saved')||'[]')};
 window.savedDependencies=[];
 supabase.from=table=>{const filters=[];const q={select(){return q},eq(k,v){filters.push(r=>r[k]===undefined||String(r[k])===String(v));return q},gte(k,v){filters.push(r=>r[k]>=v);return q},lte(k,v){filters.push(r=>r[k]<=v);return q},order(){return q},async single(){return {data:work}},
