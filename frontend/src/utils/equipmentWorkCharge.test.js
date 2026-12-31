@@ -146,3 +146,17 @@ test('lectura: trae períodos y dependencias, y sigue funcionando si la tabla de
   const ok=await readWorkChargeData(make(false),week);assert.equal(ok.dependenciesAvailable,true);assert.equal(buildWorkCharge(ok).unreported[0].config.mode,'habiles');
   const missing=await readWorkChargeData(make(true),week);assert.equal(missing.dependenciesAvailable,false);assert.equal(buildWorkCharge(missing).unreported[0].config,null);
 });
+
+test('días sin reporte de un equipo que reporta: sugerencia de no cobrar, con motivo, y se pueden cobrar algunos',()=>{
+  const base={...week,today:'2026-11-06',periods:[period(1,1,100000),period(2,3,20000)],usage:[use(1,1,'2026-11-02',8),use(2,1,'2026-11-04',8)],
+    noUse:[{equipo_id:1,obra_id:1,fecha:'2026-11-03',tipo:'no_uso',motivo:'Interferiado recuperado'},{equipo_id:1,obra_id:2,fecha:'2026-11-05',tipo:'no_uso',motivo:'Otra obra'}]};
+  const r=buildWorkCharge(base),item=r.skipped[0];
+  assert.deepEqual(item.dates,['2026-11-03','2026-11-05','2026-11-06']);assert.equal(item.settled,false);assert.deepEqual(item.charged,[]);
+  assert.deepEqual(item.notes,{'2026-11-03':'Marcado sin uso en Costos de la obra: Interferiado recuperado','2026-11-06':'Es hoy: el reporte puede llegar todavía'});
+  assert.equal(reviewWorkCharge(r,{}).total,2*100000+2*20000);
+  // Al cobrar el jueves 5, el martillo que depende de la excavadora también lo hereda.
+  const charged=buildWorkCharge({...base,chargedSkipped:{1:['2026-11-05']}});
+  assert.deepEqual(charged.skipped[0].charged,['2026-11-05']);assert.equal(charged.daily.find(d=>d.code==='EXC-01'&&d.date==='2026-11-05').source,'sin_reporte');
+  assert.equal(reviewWorkCharge(charged,{}).total,3*100000+3*20000);
+  const settled=buildWorkCharge({...base,through:'2026-11-03',usage:[use(1,1,'2026-11-02',8)]});assert.equal(settled.skipped[0].settled,true);
+});

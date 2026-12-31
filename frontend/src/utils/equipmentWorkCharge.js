@@ -44,8 +44,10 @@ export const CHARGE_MODES = ['depende', 'habiles', 'no_cobrar'];
  * - Arrendados: quedan fuera del documento, pero un aditamento propio puede depender de uno.
  * - Equipos asignados sin ningún reporte (aditamentos): se cobran según `dependencies`
  *   (los días de su equipo principal, sus días hábiles, o nada). Sin definir, bloquean la emisión.
+ * - Días hábiles sin reporte de un equipo que sí reporta: se sugiere no cobrarlos; `chargedSkipped`
+ *   ({equipo: [fechas]}) cobra los que se elijan. `noUse` son los días ya marcados sin uso en Costos de la obra.
  */
-export function buildWorkCharge({ company, work, from, through, equipment = [], usage = [], failures = [], periods = [], dependencies = [], today = null }) {
+export function buildWorkCharge({ company, work, from, through, equipment = [], usage = [], failures = [], periods = [], dependencies = [], noUse = [], chargedSkipped = {}, today = null }) {
   validateChargeRange(from, through);
   if (!company || !work?.nombre) throw Error('Selecciona una obra.');
   const inScope = row => row.empresa === company && row.obra_nombre === work.nombre && chargeDay(row.fecha) >= from && chargeDay(row.fecha) <= through;
@@ -106,9 +108,19 @@ export function buildWorkCharge({ company, work, from, through, equipment = [], 
   for (const [id, first] of reported) {
     const missing = [...assignedDates(ownPeriods, id, from, limit, true)].filter(date => !days.has(`${id}:${date}`)).sort();
     if (!missing.length || first.rented) continue;
-    skipped.push({ equipmentId: id, code: first.code, description: first.description, dates: missing });
+    const notes = {};
+    for (const date of missing) {
+      const marked = noUse.find(d => String(d.equipo_id) === id && chargeDay(d.fecha) === date && (d.obra_id === undefined || d.obra_id === null || String(d.obra_id) === String(work.id)));
+      if (marked) notes[date] = `Marcado sin uso en Costos de la obra${marked.motivo ? `: ${marked.motivo}` : ''}`;
+      else if (today && date === today) notes[date] = 'Es hoy: el reporte puede llegar todavía';
+    }
+    const charged = missing.filter(date => (chargedSkipped[id] || []).includes(date));
+    for (const date of charged) daily.push(extraDay(id, date, 'sin_reporte', 'Sin reporte: se cobra por decisión al emitir el cargo'));
+    // Si todos los días ya están marcados sin uso en Costos de la obra, no hay nada nuevo que decidir.
+    skipped.push({ equipmentId: id, code: first.code, description: first.description, dates: missing, notes, charged, settled: missing.every(date => notes[date]?.startsWith('Marcado sin uso')) });
   }
-  const chargedDates = id => allDays.filter(d => d.equipmentId === id && d.fraction > 0).map(d => d.date);
+  // Un día sin reporte que se decide cobrar también cuenta para los aditamentos que dependen de ese equipo.
+  const chargedDates = id => [...allDays.filter(d => d.equipmentId === id && d.fraction > 0).map(d => d.date), ...(skipped.find(x => x.equipmentId === id)?.charged || [])].sort();
   const principalOptions = [...reported.keys()].map(id => ({ equipmentId: id, ...label(id), rented: reported.get(id).rented, days: chargedDates(id).length })).sort((a, b) => a.code.localeCompare(b.code, 'es', { numeric: true }));
   const unreported = [...new Set(ownPeriods.map(p => String(p.equipo_id)))].filter(id => !reported.has(id) && !isRented(inventory.get(id))).map(id => {
     const business = [...assignedDates(ownPeriods, id, from, limit, true)].sort();
@@ -208,7 +220,13 @@ export async function readWorkChargeData(db, options) {
     const saved=await db.from('maquinaria_dependencias_cobro').select('*').eq('empresa',options.company).eq('obra_id',options.work.id).order('equipo_id').range(0,999);
     if(!saved?.error){dependencies=saved?.data||[];dependenciesAvailable=true;}
   }
-  return {...options,usage,failures,periods,dependencies,dependenciesAvailable};
+  // Días que alguien ya marcó sin uso en Costos de la obra: sirven de motivo al revisar los días sin reporte.
+  let noUse=[];
+  if(hasWork){
+    const marked=await db.from('maquinaria_decisiones_costo').select('*').eq('empresa',options.company).eq('obra_id',options.work.id).eq('tipo','no_uso').gte('fecha',options.from).lte('fecha',options.through).order('fecha').range(0,999);
+    if(!marked?.error)noUse=marked?.data||[];
+  }
+  return {...options,usage,failures,periods,dependencies,dependenciesAvailable,noUse};
 }
 export async function readWorkCharge(db, options) {
   return buildWorkCharge(await readWorkChargeData(db, options));
