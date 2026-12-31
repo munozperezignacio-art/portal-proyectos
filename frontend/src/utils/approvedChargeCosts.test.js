@@ -62,3 +62,18 @@ test('un día de equipo compartido por resolver queda resuelto por el cargo apro
   assert.equal(find(4, '2026-12-04').pendiente_obra, true);
   assert.deepEqual(summary.map(s => [s.id, s.antes, s.despues]), [[70, 0, 500]]);
 });
+
+test('manda el rango del cargo: parcial, entre dos meses y dos cargos en el mismo mes', () => {
+  const rows = ['2026-11-20', '2026-11-21', '2026-12-10', '2026-12-20', '2026-12-21', '2026-12-28'].map(date => row(1, date, 500));
+  const amounts = charges => Object.fromEntries(applyApprovedCharges(rows, charges, options).rows.map(r => [r.fecha, r.monto]));
+  // Del 21 de noviembre al 20 de diciembre: solo se corrigen esos días, en los dos meses.
+  const cross = charge([day(1, '2026-11-21', 300), day(1, '2026-12-20', 300)], {desde: '2026-11-21', hasta: '2026-12-20'});
+  assert.deepEqual(amounts([cross]), {'2026-11-20': 500, '2026-11-21': 300, '2026-12-20': 300, '2026-12-21': 500, '2026-12-28': 500});
+  // Un segundo cargo del 21 al 27 de diciembre corrige su tramo y deja el 28 como estaba.
+  const second = charge([day(1, '2026-12-21', 100)], {id: 72, desde: '2026-12-21', hasta: '2026-12-27', revision: {aprobado_at: '2026-12-30T10:00:00Z'}});
+  assert.deepEqual(amounts([cross, second]), {'2026-11-20': 500, '2026-11-21': 300, '2026-12-20': 300, '2026-12-21': 100, '2026-12-28': 500});
+  // Traslapados: el día 20 de diciembre vale una sola vez, lo del aprobado más tarde.
+  const overlap = charge([day(1, '2026-12-20', 50)], {id: 73, desde: '2026-12-15', hasta: '2026-12-20', revision: {aprobado_at: '2026-12-31T10:00:00Z'}});
+  assert.equal(amounts([cross, overlap])['2026-12-20'], 50);
+  assert.equal(applyApprovedCharges(rows, [cross, overlap], options).rows.filter(r => r.fecha === '2026-12-20').length, 1);
+});
