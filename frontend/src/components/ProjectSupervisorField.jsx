@@ -12,7 +12,7 @@ function useResponsibleUsers(company) {
 
 const roles=[['admin_contrato','Administrador de contrato'],['oficina_tecnica','Oficina técnica'],['prevencionista','Prevencionista']];
 
-export function ProjectResponsibleFields({company,form,onChange}) {
+export function ProjectResponsibleFields({company,form,onChange,showTemporary=false}) {
   const {users,error,loading}=useResponsibleUsers(company);
   const work=String(form.nombre||'').trim().toLowerCase();
   const supervisors=users.filter(u=>[u.rol,u.rol_base].some(r=>String(r||'').trim().toLowerCase()==='supervisor')&&work&&String(u.obras||'').split(',').some(w=>['todas',work].includes(w.trim().toLowerCase())));
@@ -25,6 +25,7 @@ export function ProjectResponsibleFields({company,form,onChange}) {
       return <div key={key} className="min-w-0 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
         <label className="block text-xs font-bold text-slate-700">{label}<select aria-label={label} disabled={loading||!!error} value={selectValue} onChange={e=>{const person=users.find(u=>String(u.id)===e.target.value);onChange({...form,[key]:isSupervisor?e.target.value:person?.nombre||''});}} className="mt-2 block w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm"><option value="">{loading?'Cargando usuarios…':'Sin asignar'}</option>{value&&!selected&&<option value="existing">{isSupervisor?`Usuario ${value}`:value} · asignación actual</option>}{users.map(u=><option key={u.id} value={u.id}>{u.nombre} · {u.correo}</option>)}</select></label>
         <p className="min-h-4 break-words text-xs text-slate-500">{selected?`Correo: ${selected.correo}`:value?'Se conserva la asignación existente.':'Selecciona un usuario de la empresa.'}</p>
+        {key==='admin_contrato'&&showTemporary&&<label className="flex items-start gap-2 text-xs font-bold text-slate-700"><input type="checkbox" className="mt-0.5" checked={!!form.admin_contrato_temporal} disabled={!value} onChange={e=>onChange({...form,admin_contrato_temporal:e.target.checked})}/><span>Es temporal<span className="block font-normal text-slate-500">Mientras se define el definitivo. Igual aprueba los cargos de equipos.</span></span></label>}
       </div>;
     })}
     <div className="min-w-0 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">

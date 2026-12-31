@@ -2,7 +2,7 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {supabase} from '../supabaseClient';
 import {workChargeExcelBytes} from '../utils/equipmentWorkChargeExcel.js';
 import {listChargeEvents, readIssuedCharge} from '../utils/equipmentWorkChargeStore.js';
-import {REVIEW_STATES, decideCharge, decisionFor, flowStatus, listFlowPeople, pendingPeople, readFlow, resetFlow, reviewState, saveFlow} from '../utils/equipmentWorkChargeFlow.js';
+import {REVIEW_STATES, decideCharge, decisionFor, flowStatus, listFlowPeople, pendingPeople, readFlow, refreshCharges, resetFlow, reviewState, saveFlow, waivedPeople} from '../utils/equipmentWorkChargeFlow.js';
 import {ChargeEvents} from './EquipmentChargeBoard.jsx';
 import eminLogo from '../assets/tarifario/emin.jpeg';
 
@@ -39,7 +39,8 @@ function FlowConfig({company, work, people, flow, canConfigure, userName, onSave
     return `${p.active ? 'Ausente' : 'Ausencia programada'} ${range} · ${p.substitute ? `suplente: ${p.substitute.nombre}` : 'sin suplente: no se le exige'}`; };
   return <section aria-label="Quién revisa los cargos de equipos" className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h4 className="font-black text-slate-900">Quién revisa y aprueba en esta obra</h4>
-      <p className="text-xs text-slate-500">{status.origen === 'ficha' ? 'Tomado de la ficha de la obra.' : 'Definido manualmente para esta obra.'} En cada paso deben actuar todas las personas designadas.</p></div>
+      <p className="text-xs text-slate-500">{status.origen === 'ficha' ? 'Tomado de la ficha de la obra.' : 'Definido manualmente para esta obra.'} En cada paso deben actuar todas las personas designadas.</p>
+      {work.admin_contrato_temporal && <p className="mt-1 text-xs font-bold text-amber-900">El administrador de la ficha ({work.admin_contrato}) está marcado como temporal.</p>}</div>
       {canConfigure && status.origen === 'manual' && !draft && <button type="button" disabled={busy} className={small} onClick={reset}>Volver a la ficha</button>}</div>
     {STEPS.map(([step, title, help]) => { const list = shown[step], candidates = people.users.filter(u => !current[step].includes(u.id));
       return <div key={step} className="grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-[14rem_1fr]">
@@ -59,7 +60,7 @@ function FlowConfig({company, work, people, flow, canConfigure, userName, onSave
                 <label className="font-bold">Hasta<input type="date" disabled={busy} value={a?.hasta || ''} min={a?.desde || undefined} onChange={e => setAbsence(step, p.user.id, {hasta: e.target.value})} className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm font-normal"/></label>
                 <label className="font-bold sm:col-span-2">Suplente<select disabled={busy} aria-label={`Suplente de ${p.user.nombre}`} value={a?.suplente_id || ''} onChange={e => setAbsence(step, p.user.id, {suplente_id: e.target.value ? Number(e.target.value) : null})} className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm font-normal">
                   <option value="">Sin suplente: no se le exige mientras dure</option>{people.users.filter(u => u.id !== p.user.id).map(u => <option key={u.id} value={u.id}>{u.nombre} · {u.rol || 'sin rol'}</option>)}</select></label>
-                <p className="text-slate-500 sm:col-span-3">Sin fechas vale desde hoy y hasta que la quites. Se aplica a los cargos que se envíen mientras dure. Al suplente no se le exige el permiso en su rol, pero sí tener esta obra asignada.</p>
+                <p className="text-slate-500 sm:col-span-3">Sin fechas vale desde hoy y hasta que la quites. Vale también para los cargos que ya están en la obra. Al suplente no se le exige el permiso en su rol, pero sí tener esta obra asignada.</p>
                 {a && <button type="button" disabled={busy} className="justify-self-end font-bold text-red-700" onClick={() => { setAbsence(step, p.user.id, null); setAbsenceFor(''); }}>Quitar ausencia</button>}</div>}
             </li>; })}</ul>
           {status.sinUsuario[step] && !draft && <p className="text-xs font-bold text-amber-900">La ficha nombra a {status.sinUsuario[step]}, que no es un usuario de la plataforma.</p>}
@@ -84,9 +85,11 @@ export default function EquipmentChargeReview({company, work, user, permissions,
     const {data, error: e} = await supabase.from('maquinaria_cargos_obra').select(LIST).eq('empresa', company).eq('obra_id', work.id).eq('estado', 'emitido').order('desde', {ascending: false}).range(0, 99);
     return e ? null : (data || []).filter(x => reviewState(x) !== 'sin_enviar');
   }, [company, work.id]);
-  const loadFlow = useCallback(() => readFlow(supabase, company, work.id).then(setFlow), [company, work.id]);
+  // Al cambiar personas o ausencias, los cargos en curso pueden avanzar: se vuelven a leer.
+  const loadFlow = useCallback(async () => { setFlow(await readFlow(supabase, company, work.id)); const list = await loadItems(); if (list) setItems(list); }, [company, work.id, loadItems]);
   useEffect(() => { let alive = true; setItems(null); setOpenId(null); setDetail(null);
-    loadItems().then(list => { if (alive) setItems(list || false); });
+    // Una ausencia que empezó o terminó cambia quién debe actuar: primero se pone al día.
+    refreshCharges(supabase, company).then(loadItems).then(list => { if (alive) setItems(list || false); });
     readFlow(supabase, company, work.id).then(f => { if (alive) setFlow(f); });
     listFlowPeople(supabase, company).then(p => { if (alive) setPeople(p); }).catch(e => { if (alive) setError(e.message); });
     return () => { alive = false; }; }, [company, work.id, loadItems]);
@@ -103,7 +106,7 @@ export default function EquipmentChargeReview({company, work, user, permissions,
       const saved = await decideCharge(supabase, item.id, action, comment);
       setItems(old => old.map(x => x.id === item.id ? {...x, revision_estado: saved.revision_estado, revision: saved.revision} : x));
       setEvents(await listChargeEvents(supabase, company, item.id)); setComment('');
-      setNotice(action === 'comentar' ? 'Comentario enviado. El cargo volvió a Maquinaria.' : saved.revision_estado === 'aprobado' ? 'Cargo aprobado.' : saved.revision_estado === 'aprobacion' ? 'Visto bueno registrado. El cargo pasó a aprobación.' : 'Registrado. Falta que actúe el resto de las personas de este paso.');
+      setNotice(action === 'comentar' ? 'Comentario enviado. El cargo volvió a Maquinaria.' : saved.revision_estado === 'aprobado' ? 'Cargo aprobado.' : saved.revision_estado === 'aprobacion' && reviewState(item) === 'revision' ? 'Visto bueno registrado. El cargo pasó a aprobación.' : 'Registrado. Falta que actúe el resto de las personas de este paso.');
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
   const download = async () => {
@@ -115,7 +118,7 @@ export default function EquipmentChargeReview({company, work, user, permissions,
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
 
-  const detailPanel = item => { const doc = detail?.documento || {}, decision = decisionFor(item, user, permissions, work.nombre), pending = pendingPeople(item, people.users);
+  const detailPanel = item => { const doc = detail?.documento || {}, decision = decisionFor(item, user, permissions, work.nombre, flow.saved), pending = pendingPeople(item, people.users, flow.saved), waived = waivedPeople(item, people.users, flow.saved);
     return <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
       <div className="overflow-x-auto rounded-xl border border-slate-200"><table className="w-full min-w-[34rem] text-left text-xs">
         <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500"><tr><th className="px-3 py-2">Equipo</th><th className="px-3 py-2 text-right">Días</th><th className="px-3 py-2 text-right">Horas</th><th className="px-3 py-2 text-right">Tarifa diaria</th><th className="px-3 py-2 text-right">Monto</th><th className="px-3 py-2"/></tr></thead>
@@ -126,6 +129,7 @@ export default function EquipmentChargeReview({company, work, user, permissions,
           <tr className="border-t border-slate-200 bg-slate-50 font-black"><td className="px-3 py-2" colSpan={4}>Total del cargo</td><td className="px-3 py-2 text-right">{money(doc.total)}</td><td/></tr></tbody></table></div>
       <div><p className="text-xs font-black uppercase tracking-wide text-slate-500">Conversación e historial</p><ChargeEvents events={events}/></div>
       {pending.length > 0 && <p className="text-xs font-bold text-slate-700">Falta que actúe: {pending.join(', ')}</p>}
+      {waived.length > 0 && <p className="text-xs text-slate-600">{pending.length ? 'No se exige por ausencia' : 'Todas las personas de este paso están ausentes y sin suplente. Designa un suplente o quita la ausencia'}: {waived.join(', ')}.</p>}
       {decision.can ? <div className="space-y-2 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3">
         <label className="block text-xs font-bold">Comentario para Maquinaria<textarea rows={2} value={comment} disabled={busy} onChange={e => setComment(e.target.value)} placeholder="Obligatorio para devolver el cargo. Opcional al aprobar." className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal"/></label>
         <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={busy} className={small} onClick={download}>Descargar Excel</button>
@@ -142,7 +146,7 @@ export default function EquipmentChargeReview({company, work, user, permissions,
     {items === null ? <p role="status" className="text-sm text-slate-500">Cargando cargos…</p>
       : items === false ? <p role="status" className="rounded-2xl border border-slate-200 p-6 text-center text-sm text-slate-500">La revisión de cargos todavía no está habilitada en la base de datos.</p>
       : !items.length ? <p role="status" className="rounded-2xl border border-slate-200 p-6 text-center text-sm text-slate-500">Maquinaria todavía no ha enviado cargos a esta obra.</p>
-      : <ul className="space-y-2">{items.map(item => { const state = reviewState(item), info = REVIEW_STATES[state], mine = decisionFor(item, user, permissions, work.nombre).can;
+      : <ul className="space-y-2">{items.map(item => { const state = reviewState(item), info = REVIEW_STATES[state], mine = decisionFor(item, user, permissions, work.nombre, flow.saved).can;
         return <li key={item.id} className={`rounded-2xl border p-4 ${mine ? 'border-indigo-300 bg-indigo-50/30' : 'border-slate-200 bg-white'}`}>
           <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0">
             <p className="text-sm font-black text-slate-900">Cargo de {monthOf(item.desde).toLowerCase()}<span className={`ml-2 inline-block rounded-lg px-2 py-0.5 text-[11px] font-bold ${TONES[info.tone]}`}>{state === 'comentarios' ? 'Devuelto a Maquinaria' : info.label}</span>{mine && <span className="ml-2 inline-block rounded-lg bg-primary px-2 py-0.5 text-[11px] font-bold text-white">Te toca</span>}</p>

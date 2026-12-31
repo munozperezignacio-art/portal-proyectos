@@ -7,13 +7,14 @@ import {flowUsers, flowWork, installFlow, seededCharge} from './chargeFlowMock.j
 import '../../src/index.css';
 // Obra › Maquinaria › Cargos de equipos, con datos de prueba. ?user=<id> elige quién mira; ?estado= el estado del cargo.
 const params = new URLSearchParams(location.search), actorId = Number(params.get('user') || 1), estado = params.get('estado') || 'revision';
-const revision = {revisores: [1], aprobadores: [2], vistos: estado === 'aprobacion' ? [1] : [], aprobaciones: [], reemplazos: {}};
+const revision = {revisores: [1], aprobadores: params.has('manual') ? [2, 3] : [2], vistos: estado === 'aprobacion' ? [1] : [], aprobaciones: [], actuaron: estado === 'aprobacion' ? [1] : []};
 const tables = {maquinaria_cargos_obra: estado === 'ninguno' ? [] : [seededCharge(estado, revision)],
   maquinaria_cargos_obra_eventos: [{id: 1, cargo_id: 501, empresa: 'EMINSG', tipo: 'emitido', detalle: null, total: 1339667, autor_nombre: 'Usuario de prueba', creado_at: '2026-12-01T12:00:00Z'},
     {id: 2, cargo_id: 501, empresa: 'EMINSG', tipo: 'enviado', detalle: 'Cargo de noviembre para su revisión.', total: 1339667, autor_nombre: 'Usuario de prueba', creado_at: '2026-12-01T12:05:00Z'}],
-  maquinaria_cargos_obra_flujo: params.has('manual') ? [{empresa: 'EMINSG', obra_id: 999, revisores: [1], aprobadores: [2, 3], ausencias: []}] : []};
+  maquinaria_cargos_obra_flujo: params.has('manual') ? [{empresa: 'EMINSG', obra_id: 999, revisores: [1], aprobadores: [2, 3], ausencias: params.has('suplente') ? [{usuario_id: 3, paso: 'aprobadores', suplente_id: 4, desde: '', hasta: ''}] : []}] : []};
 window.tables = tables;
 installFlow(supabase, tables, actorId);
+if (params.has('conPermiso')) tables.usuarios.find(u => u.id === 3).permisos['obras.maquinaria.aprobar'] = true;
 supabase.from = table => { const filters = []; let mode = 'select', payload = null;
   const rows = () => (tables[table] || []).filter(r => filters.every(f => f(r)));
   const run = () => { if (table === 'maquinaria_cargos_obra_flujo' && params.has('sinFlujo')) return {data: null, error: {message: 'relation does not exist'}};

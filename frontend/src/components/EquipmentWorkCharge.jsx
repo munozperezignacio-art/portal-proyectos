@@ -4,7 +4,7 @@ import {buildWorkCharge, chargeDecisions, readWorkChargeData, reviewWorkCharge} 
 import {workChargeExcelBytes} from '../utils/equipmentWorkChargeExcel.js';
 import {addChargeEvent, deleteIssuedCharge, draftChargeRow, issuedChargeRow, listIssuedCharges, overlappingCharges, readIssuedCharge, saveIssuedCharge} from '../utils/equipmentWorkChargeStore.js';
 import EquipmentChargeBoard from './EquipmentChargeBoard.jsx';
-import {currentMonth} from '../utils/equipmentWorkChargeFlow.js';
+import {currentMonth, refreshCharges} from '../utils/equipmentWorkChargeFlow.js';
 import eminLogo from '../assets/tarifario/emin.jpeg';
 
 const field = 'block w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm';
@@ -47,7 +47,7 @@ export default function EquipmentWorkCharge({company, works, equipment}) {
   const [step, setStep] = useState(1), [open, setOpen] = useState({}), [adjusting, setAdjusting] = useState(''), [drafts, setDrafts] = useState({});
   const [saveForWork, setSaveForWork] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [issued, setIssued] = useState({available: false, review: false, items: []}), [view, setView] = useState('nuevo'), [editing, setEditing] = useState(null), [month, setMonth] = useState(currentMonth);
-  useEffect(() => { let alive = true; listIssuedCharges(supabase, company).then(r => { if (!alive) return; setIssued(r);
+  useEffect(() => { let alive = true; refreshCharges(supabase, company).then(() => listIssuedCharges(supabase, company)).then(r => { if (!alive) return; setIssued(r);
     // Si este mes no tiene cargos, parte en el mes del cargo más reciente.
     const now = currentMonth(); if (r.items.length && !r.items.some(x => x.desde.slice(0, 7) <= now && x.hasta.slice(0, 7) >= now)) setMonth(r.items[0].desde.slice(0, 7)); }); return () => { alive = false; }; }, [company]);
   const invalidate = () => { setRaw(null); setChoices({}); setEdits({}); setSkips({}); setOpen({}); setAdjusting(''); setDrafts({}); setError(''); setNotice(''); };

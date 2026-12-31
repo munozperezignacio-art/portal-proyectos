@@ -83,25 +83,47 @@ export function flowStatus(work, users, roles, saved, day = today()) {
   return {...flow, revisores, aprobadores, actuanRevisores, actuanAprobadores, blocked, stuck, skipsReview: !actuanRevisores.length, canSend: !blocked && !stuck.length};
 }
 
-const names = (list, users) => list.map(id => users.find(u => u.id === id)?.nombre || 'Usuario eliminado');
+const nameOf = (id, users) => users.find(u => u.id === id)?.nombre || 'Usuario eliminado';
+
+/**
+ * Quién actúa hoy por cada persona designada en un cargo ya enviado: ella misma, su suplente
+ * si tiene una ausencia vigente, o nadie (actor nulo) si está ausente sin suplente.
+ * Las ausencias se leen de lo guardado en la obra, así valen también para cargos en curso.
+ */
+export function stepActors(titulares, step, saved, day = today()) {
+  const absences = Array.isArray(saved?.ausencias) ? saved.ausencias : [];
+  return ids(titulares).map(id => {
+    const absence = absences.find(x => Number(x.usuario_id) === id && x.paso === step && absenceActive(x, day));
+    return {titular: id, actor: !absence ? id : absence.suplente_id ? Number(absence.suplente_id) : null};
+  });
+}
+const stepOf = item => { const state = reviewState(item), r = item?.revision || {};
+  return state === 'revision' ? {step: 'revisores', done: ids(r.vistos), titulares: r.revisores} : state === 'aprobacion' ? {step: 'aprobadores', done: ids(r.aprobaciones), titulares: r.aprobadores} : null; };
 
 /** Quién falta por actuar en el paso actual del cargo. */
-export function pendingPeople(item, users) {
-  const state = reviewState(item), r = item?.revision || {};
-  if (state === 'revision') return names(ids(r.revisores).filter(id => !ids(r.vistos).includes(id)), users);
-  if (state === 'aprobacion') return names(ids(r.aprobadores).filter(id => !ids(r.aprobaciones).includes(id)), users);
-  return [];
+export function pendingPeople(item, users, saved, day = today()) {
+  const now = stepOf(item);
+  if (!now) return [];
+  return stepActors(now.titulares, now.step, saved, day).filter(a => a.actor !== null && !now.done.includes(a.titular))
+    .map(a => a.actor === a.titular ? nameOf(a.actor, users) : `${nameOf(a.actor, users)} (suplente de ${nameOf(a.titular, users)})`);
+}
+/** Personas a las que hoy no se les exige actuar, por estar ausentes sin suplente. */
+export function waivedPeople(item, users, saved, day = today()) {
+  const now = stepOf(item);
+  return now ? stepActors(now.titulares, now.step, saved, day).filter(a => a.actor === null && !now.done.includes(a.titular)).map(a => nameOf(a.titular, users)) : [];
 }
 
 /** Lo que el usuario puede hacer con el cargo en la obra, o por qué no puede. */
-export function decisionFor(item, user, permissions, workName) {
-  const state = reviewState(item), r = item?.revision || {};
-  if (!['revision', 'aprobacion'].includes(state)) return {can: false, reason: ''};
-  const step = state === 'revision' ? 'revisores' : 'aprobadores', done = state === 'revision' ? r.vistos : r.aprobaciones;
+export function decisionFor(item, user, permissions, workName, saved, day = today()) {
+  const now = stepOf(item);
+  if (!now) return {can: false, reason: ''};
+  const {step} = now, state = reviewState(item), me = Number(user?.id);
   const verb = state === 'revision' ? 'revisar' : 'aprobar';
-  if (!ids(r[step]).includes(Number(user?.id))) return {can: false, reason: `No estás designado para ${verb} los cargos de esta obra.`};
-  if (ids(done).includes(Number(user?.id))) return {can: false, reason: state === 'revision' ? 'Ya diste tu visto bueno. Falta el resto de los revisores.' : 'Ya aprobaste. Falta el resto de los aprobadores.'};
-  if (!Object.hasOwn(r.reemplazos || {}, String(user?.id)) && !can(user, permissions, REVIEW_PERMISSIONS[step])) return {can: false, reason: `Tu rol no tiene permiso para ${verb} cargos de equipos.`};
+  const mine = stepActors(now.titulares, step, saved, day).filter(a => a.actor === me), open = mine.filter(a => !now.done.includes(a.titular));
+  if (!mine.length) return {can: false, reason: `No estás designado para ${verb} los cargos de esta obra.`};
+  if (!open.length) return {can: false, reason: state === 'revision' ? 'Ya diste tu visto bueno. Falta el resto de los revisores.' : 'Ya aprobaste. Falta el resto de los aprobadores.'};
+  // Al suplente no se le exige el permiso del rol.
+  if (open.some(a => a.titular === me) && !can(user, permissions, REVIEW_PERMISSIONS[step])) return {can: false, reason: `Tu rol no tiene permiso para ${verb} cargos de equipos.`};
   if (!hasWorkAssigned(user, workName)) return {can: false, reason: 'Esta obra no está asignada a tu usuario.'};
   return {can: true, step, label: state === 'revision' ? 'Dar visto bueno' : 'Aprobar'};
 }
@@ -158,6 +180,20 @@ export async function saveFlow(db, {company, workId, revisores, aprobadores, aus
   const {error} = exists ? await db.from(TABLE).update(row).eq('empresa', company).eq('obra_id', workId) : await db.from(TABLE).insert(row);
   if (error) throw Error(`No se pudo guardar: ${message(error)}`);
   return row;
+}
+/** Flujos guardados de todas las obras de la empresa, por id de obra. */
+export async function listFlows(db, company) {
+  try { const {data, error} = await db.from(TABLE).select('*').eq('empresa', company).range(0, 999);
+    return error ? {} : Object.fromEntries((data || []).map(f => [f.obra_id, f])); } catch { return {}; }
+}
+/** Pone al día los cargos en la obra: una ausencia que empezó o terminó cambia quién debe actuar. */
+export async function refreshCharges(db, company) {
+  try { const {data, error} = await db.rpc('maquinaria_cargos_obra_reevaluar', {p_empresa: company}); return error ? 0 : Number(data) || 0; } catch { return 0; }
+}
+/** Marca al administrador de la ficha como temporal. */
+export async function setTemporaryAdmin(db, company, workId, temporary) {
+  const {error} = await db.rpc('obra_admin_contrato_temporal', {p_empresa: company, p_obra: workId, p_temporal: Boolean(temporary)});
+  if (error) throw Error(`No se pudo guardar si el administrador es temporal: ${message(error)}`);
 }
 /** Vuelve a las personas de la ficha. */
 export async function resetFlow(db, company, workId) {

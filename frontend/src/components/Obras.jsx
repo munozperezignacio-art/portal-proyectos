@@ -78,6 +78,7 @@ import { calendarTimeline } from '../utils/sCurveTimeline';
 import DailySCurve from './DailySCurve';
 import ProjectProfileModal from './ProjectProfileModal';
 import {ProjectResponsibleFields} from './ProjectSupervisorField';
+import {setTemporaryAdmin} from '../utils/equipmentWorkChargeFlow.js';
 import PartidaCurrencyField from './PartidaCurrencyField';
 import {budgetPriceView,budgetViewTotals,formatBudgetViewAmount} from '../utils/workBudgetCurrencyView';
 import {economicIndicators,loadEconomicIndicator} from '../utils/economicIndicatorsCache';
@@ -499,7 +500,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
 
   const openObraDetails = () => {
     setErrorMsg('');
-    setObraDetailsForm({ nombre: selectedObra?.nombre || '', especialidad: selectedObra?.tipo || '', cliente: selectedObra?.cliente || '', cliente_email: selectedObra?.cliente_email || '', cliente_telefono: selectedObra?.cliente_telefono || '', ubicacion: selectedObra?.ubicacion || '', admin_contrato: selectedObra?.admin_contrato || '', oficina_tecnica: selectedObra?.oficina_tecnica || '', prevencionista: selectedObra?.prevencionista || '', estado: selectedObra?.estado || 'Activa', fecha_termino_real: toDateKey(selectedObra?.fecha_termino_real), motivo_cierre: selectedObra?.motivo_cierre || '' });
+    setObraDetailsForm({ nombre: selectedObra?.nombre || '', especialidad: selectedObra?.tipo || '', cliente: selectedObra?.cliente || '', cliente_email: selectedObra?.cliente_email || '', cliente_telefono: selectedObra?.cliente_telefono || '', ubicacion: selectedObra?.ubicacion || '', admin_contrato: selectedObra?.admin_contrato || '', oficina_tecnica: selectedObra?.oficina_tecnica || '', prevencionista: selectedObra?.prevencionista || '', estado: selectedObra?.estado || 'Activa', fecha_termino_real: toDateKey(selectedObra?.fecha_termino_real), motivo_cierre: selectedObra?.motivo_cierre || '', admin_contrato_temporal: !!selectedObra?.admin_contrato_temporal });
     if(workCompletion?.obra_id===selectedObra?.id&&workCompletion.fecha_termino) setObraDetailsForm(prev=>({...prev,fecha_termino_real:workCompletion.fecha_termino}));
     setShowObraDetails(true);
   };
@@ -517,7 +518,10 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       const { data, error } = await supabase.rpc('actualizar_ficha_obra', {p_empresa:selectedObra.empresa,p_obra:selectedObra.id,p_nombre_anterior:selectedObra.nombre,p_datos:{...payload,nombre}});
       if (error) throw error;
       if (!data || data.id!==selectedObra.id) throw new Error('No se recibió la confirmación del servidor. Actualiza la página antes de reintentar.');
-      const updated = data;
+      const updated = {...data};
+      // El administrador temporal se guarda aparte: solo existe si la base ya tiene esa columna.
+      const temporal = Boolean(obraDetailsForm.admin_contrato_temporal && payload.admin_contrato);
+      if (selectedObra.admin_contrato_temporal !== undefined && temporal !== Boolean(selectedObra.admin_contrato_temporal)) { await setTemporaryAdmin(supabase, selectedObra.empresa, selectedObra.id, temporal); updated.admin_contrato_temporal = temporal; }
       if(updated.nombre!==selectedObra.nombre) {
         migrateProjectStorage(localStorage,selectedObra.nombre,updated.nombre);
         setFavorites(current=>[...new Set(current.map(name=>name===selectedObra.nombre?updated.nombre:name))]);
@@ -10349,6 +10353,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                     createdObra = resFallback.data;
                   } else {
                     createdObra = data;
+                    if (newObraForm.admin_contrato_temporal && data.admin_contrato_temporal !== undefined) { try { await setTemporaryAdmin(supabase, data.empresa, data.id, true); createdObra = {...data, admin_contrato_temporal: true}; } catch (e) { console.warn(e.message); } }
                   }
 
                   // Mantener la relación con el presupuesto para Lookahead / Last Planner y sus recursos APU.
@@ -10532,7 +10537,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
               {/* 2. Equipo responsable */}
               <div className="space-y-3 pt-2">
                 <h4 className="font-bold text-primary uppercase text-[10px] tracking-wider border-b pb-1">2. Equipo responsable (opcional)</h4>
-                <ProjectResponsibleFields company={user.empresa} form={newObraForm} onChange={setNewObraForm}/>
+                <ProjectResponsibleFields company={user.empresa} form={newObraForm} onChange={setNewObraForm} showTemporary={obras.some(o => o.admin_contrato_temporal !== undefined)}/>
               </div>
 
               {/* 3. Presupuesto y Planificación */}

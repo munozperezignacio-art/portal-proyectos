@@ -1,7 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {supabase} from '../supabaseClient';
 import {listChargeEvents} from '../utils/equipmentWorkChargeStore.js';
-import {EVENT_LABELS, REVIEW_STATES, flowStatus, isLocked, listFlowPeople, monthBoard, monthLabel, pendingPeople, readFlow, reopenCharge, sendCharge, shiftMonth} from '../utils/equipmentWorkChargeFlow.js';
+import {EVENT_LABELS, REVIEW_STATES, flowStatus, isLocked, listFlowPeople, listFlows, monthBoard, monthLabel, pendingPeople, readFlow, reopenCharge, sendCharge, shiftMonth, waivedPeople} from '../utils/equipmentWorkChargeFlow.js';
 
 const money = value => `$${Math.round(Number(value) || 0).toLocaleString('es-CL')}`;
 const labelDate = date => String(date).slice(0, 10).split('-').reverse().join('/');
@@ -22,8 +22,8 @@ export function ChargeEvents({events}) {
 /** Tablero mensual de cargos en Maquinaria: qué falta emitir, qué está en la obra y qué quedó aprobado. */
 export default function EquipmentChargeBoard({company, works, equipment, items, review, busy, month, setMonth, onOpen, onDownload, onRemove, onEmit, onChanged}) {
   const [removing, setRemoving] = useState(null), [history, setHistory] = useState({}), [panel, setPanel] = useState(null), [people, setPeople] = useState({users: [], roles: []});
-  const [working, setWorking] = useState(false), [error, setError] = useState('');
-  useEffect(() => { let alive = true; if (review) listFlowPeople(supabase, company).then(r => { if (alive) setPeople(r); }).catch(() => {}); return () => { alive = false; }; }, [company, review]);
+  const [working, setWorking] = useState(false), [error, setError] = useState(''), [flows, setFlows] = useState({});
+  useEffect(() => { let alive = true; if (review) { listFlowPeople(supabase, company).then(r => { if (alive) setPeople(r); }).catch(() => {}); listFlows(supabase, company).then(r => { if (alive) setFlows(r); }); } return () => { alive = false; }; }, [company, review, items]);
   const board = useMemo(() => monthBoard({works, equipment, items, month}), [works, equipment, items, month]);
   const off = busy || working;
 
@@ -72,12 +72,13 @@ export default function EquipmentChargeBoard({company, works, equipment, items, 
     if (!item) return <li key={r.key} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 p-4">
       <div><p className="text-sm font-black text-slate-900">{r.workName}{tagEl}</p><p className="text-xs text-slate-500">Tiene equipos propios asignados y no tiene cargo emitido en {monthLabel(month).toLowerCase()}.</p></div>
       <button type="button" disabled={off} aria-label={`Emitir cargo de ${r.workName}`} className={primary} onClick={() => onEmit(r.workId, board.from, board.through)}>Emitir</button></li>;
-    const draft = item.estado === 'borrador', events = history[item.id], locked = isLocked(item), pending = pendingPeople(item, people.users);
+    const draft = item.estado === 'borrador', events = history[item.id], locked = isLocked(item), pending = pendingPeople(item, people.users, flows[item.obra_id]), waived = waivedPeople(item, people.users, flows[item.obra_id]);
     return <li key={r.key} className="rounded-2xl border border-slate-200 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0">
         <p className="text-sm font-black text-slate-900">{item.obra_nombre}{tagEl}</p>
         <p className="text-xs text-slate-500">{labelDate(item.desde)} al {labelDate(item.hasta)} · {draft ? 'Guardado' : 'Emitido'} el {stamp(item.emitido_at)}{item.emitido_por_nombre ? ` por ${item.emitido_por_nombre}` : ''}{item.actualizado_at ? ` · última edición ${stamp(item.actualizado_at)}${item.actualizado_por_nombre ? ` por ${item.actualizado_por_nombre}` : ''}` : ''}</p>
         {pending.length > 0 && <p className="text-xs font-bold text-slate-700">Falta: {pending.join(', ')}</p>}
+        {!pending.length && waived.length > 0 && <p className="text-xs font-bold text-amber-900">Detenido: {waived.join(', ')} {waived.length > 1 ? 'están ausentes' : 'está ausente'} sin suplente. Se resuelve en la obra, en Cargos de equipos.</p>}
         {r.state === 'comentarios' && <p className="text-xs font-bold text-orange-900">La obra dejó comentarios. Corrige el cargo si corresponde y reenvíalo.</p>}</div>
         <div className="flex flex-wrap items-center gap-2"><b className="mr-1 text-base">{money(item.total)}{draft ? <span className="ml-1 text-xs font-bold text-slate-500">parcial</span> : ''}</b>
           {removing === item.id ? <><span className="text-xs font-bold text-red-800">¿Eliminar este {draft ? 'borrador' : 'cargo'}?</span>

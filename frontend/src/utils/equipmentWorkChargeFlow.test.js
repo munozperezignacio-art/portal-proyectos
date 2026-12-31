@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
-import {decisionFor, defaultFlow, flowStatus, hasWorkAssigned, isLocked, monthBoard, monthRange, pendingPeople, shiftMonth} from './equipmentWorkChargeFlow.js';
+import {decisionFor, defaultFlow, flowStatus, hasWorkAssigned, isLocked, monthBoard, monthRange, pendingPeople, shiftMonth, stepActors, waivedPeople} from './equipmentWorkChargeFlow.js';
 
 const all = keys => Object.fromEntries(keys.map(k => [k, true]));
 const REV = 'obras.maquinaria.revisar', APR = 'obras.maquinaria.aprobar';
@@ -56,7 +56,7 @@ test('ausencia: con suplente actúa el suplente, sin suplente no se le exige', (
   assert.equal(during.canSend, true);
   const noRole = users.map(u => u.id === 5 ? {...u, permisos: {[APR]: false}} : u);
   assert.equal(flowStatus(work, noRole, [], saved, '2026-12-31').canSend, true, 'al suplente no se le exige el permiso del rol');
-  assert.equal(decisionFor({estado: 'emitido', revision_estado: 'aprobacion', revision: {aprobadores: [2, 5], aprobaciones: [], reemplazos: {5: 3}}}, noRole[4], noRole[4].permisos, 'Obra A').can, true);
+  assert.equal(decisionFor({estado: 'emitido', revision_estado: 'aprobacion', revision: {aprobadores: [2, 3], aprobaciones: []}}, noRole[4], noRole[4].permisos, 'Obra A', saved, '2026-12-31').can, true);
   assert.equal(flowStatus(work, users.map(u => u.id === 5 ? {...u, obras: ''} : u), [], saved, '2026-12-31').canSend, false, 'pero sí la obra asignada');
   // Terminada la ausencia vuelve a exigirse al titular, que aquí no tiene la obra asignada.
   const after = flowStatus(work, users, [], saved, '2027-01-06');
@@ -77,6 +77,22 @@ test('quién falta y qué puede hacer cada persona', () => {
   assert.match(decisionFor(item, users[4], users[4].permisos, 'Obra Z').reason, /no está asignada/);
   assert.match(decisionFor(item, users[4], {[APR]: false}, 'Obra A').reason, /Tu rol/);
   assert.equal(isLocked({estado: 'emitido', revision_estado: 'comentarios'}), false);
+});
+
+test('una ausencia vale también para un cargo que ya está en la obra', () => {
+  const item = {estado: 'emitido', revision_estado: 'aprobacion', revision: {revisores: [1], aprobadores: [2, 3], vistos: [1], aprobaciones: [2], actuaron: [1, 2]}};
+  const day = '2026-12-31', absence = suplente_id => ({ausencias: [{usuario_id: 3, paso: 'aprobadores', suplente_id, desde: '2026-12-20', hasta: '2027-01-05'}]});
+  assert.deepEqual(pendingPeople(item, users, null, day), [users[2].nombre]);
+  // Con suplente: actúa el suplente por el titular, sin exigirle el permiso del rol.
+  assert.deepEqual(stepActors([2, 3], 'aprobadores', absence(5), day), [{titular: 2, actor: 2}, {titular: 3, actor: 5}]);
+  assert.deepEqual(pendingPeople(item, users, absence(5), day), [`Carla Suplente (suplente de ${users[2].nombre})`]);
+  assert.equal(decisionFor(item, users[4], {[APR]: false}, 'Obra A', absence(5), day).can, true);
+  assert.match(decisionFor(item, users[2], users[2].permisos, 'Obra A', absence(5), day).reason, /No estás designado/);
+  assert.match(decisionFor(item, users[4], {[APR]: false}, 'Obra Z', absence(5), day).reason, /no está asignada/);
+  // Sin suplente: no se le exige mientras dure, y vuelve a exigirse al terminar.
+  assert.deepEqual(pendingPeople(item, users, absence(null), day), []);
+  assert.deepEqual(waivedPeople(item, users, absence(null), day), [users[2].nombre]);
+  assert.deepEqual(pendingPeople(item, users, absence(null), '2027-01-06'), [users[2].nombre]);
 });
 
 test('tablero del mes: cargos del mes y obras con equipos propios sin cargo', () => {
@@ -101,6 +117,7 @@ test('base de datos: aprueban todos, se omite la revisión sin revisores y un ca
       create function private.obraxis_actor_can_access_company(text) returns boolean language sql stable as $$ select true $$;
       create function private.obraxis_permission(p_empresa text, p_key text) returns boolean language sql stable as $$ select exists(select 1 from public.test_permisos where uid = auth.uid() and clave = p_key) $$;
       create table obras(id integer primary key, nombre text, empresa text, oficina_tecnica text, admin_contrato text);
+      create table notificaciones_entregas(id bigserial primary key, empresa text, obra_nombre text, evento_codigo text, canal text, destinatario text, asunto text, estado text, payload jsonb, enviada_at timestamptz);
       create table usuarios(id integer primary key, nombre text, empresa text, auth_user_id uuid, obras text);
       insert into obras values (10, 'Obra A', 'T', 'Olga Técnica', 'Ana Admin'), (11, 'Obra B', 'T', null, null);
       insert into usuarios values (1, 'Olga Técnica', 'T', '00000000-0000-0000-0000-000000000001', 'Obra A'), (2, 'Ana Admin', 'T', '00000000-0000-0000-0000-000000000002', 'Todas'),
@@ -136,6 +153,11 @@ test('base de datos: aprueban todos, se omite la revisión sin revisores y un ca
     assert.equal((await as(9, 'select * from maquinaria_cargo_obra_reabrir($1, $2)', [a, 'Faltó un equipo'])).revision_estado, 'sin_enviar');
     const types = (await db.query(`select tipo, detalle from maquinaria_cargos_obra_eventos where cargo_id = $1 order by id`, [a])).rows.map(r => r.tipo);
     assert.deepEqual(types, ['enviado', 'visto_bueno', 'comentario', 'enviado', 'visto_bueno', 'aprobado', 'reabierto']);
+    // Cada cambio de manos avisa a quien le toca: revisor, aprobador y, de vuelta, a quien lo envió.
+    const notices = (await db.query(`select evento_codigo, destinatario, canal, estado, payload->>'cargo_id' cargo from notificaciones_entregas order by id`)).rows;
+    assert.deepEqual(notices.map(n => [n.evento_codigo.replace('maquinaria_cargo_obra_', ''), n.destinatario]),
+      [['revision', '1'], ['aprobacion', '2'], ['comentarios', '9'], ['revision', '1'], ['aprobacion', '2'], ['aprobado', '9']]);
+    assert.ok(notices.every(n => n.canal === 'Plataforma' && n.estado === 'Enviada' && n.cargo === String(a)));
 
     // Sin administrador designado no se puede enviar.
     const b = await cargo(11);
@@ -159,7 +181,8 @@ test('base de datos: aprueban todos, se omite la revisión sin revisores y un ca
     await db.query(`update maquinaria_cargos_obra_flujo set aprobadores = '{2,3}', ausencias = '[{"usuario_id":3,"paso":"aprobadores","suplente_id":5,"desde":"","hasta":""}]' where obra_id = 11`);
     const c = await cargo(11);
     const sent = await send(c);
-    assert.deepEqual(sent.revision.aprobadores, [2, 5]);
+    assert.deepEqual(sent.revision.aprobadores, [2, 3]);
+    assert.deepEqual((await db.query(`select destinatario from notificaciones_entregas where payload->>'cargo_id' = $1 order by destinatario`, [String(c)])).rows.map(r => r.destinatario), ['2', '5']);
     await assert.rejects(decide(3, c, 'aprobar'), /No estás designado/);
     // Al suplente no se le exige el permiso del rol, pero sí la obra asignada.
     await db.query(`delete from test_permisos where uid = '00000000-0000-0000-0000-000000000005'`);
@@ -171,7 +194,41 @@ test('base de datos: aprueban todos, se omite la revisión sin revisores y un ca
     assert.match(note, /En reemplazo de Beto Admin/); assert.match(note, /Conforme/);
     await db.query(`update maquinaria_cargos_obra_flujo set ausencias = '[{"usuario_id":3,"paso":"aprobadores","suplente_id":null,"desde":"","hasta":""},{"usuario_id":2,"paso":"aprobadores","suplente_id":null,"desde":"2020-01-01","hasta":"2020-01-31"}]' where obra_id = 11`);
     const d = await cargo(11);
-    assert.deepEqual((await send(d)).revision.aprobadores, [2]);
+    await send(d);
+    assert.equal((await decide(2, d, 'aprobar')).revision_estado, 'aprobado', 'al ausente sin suplente no se le exige');
+
+    // Ausencia que empieza con el cargo ya en la obra: vale sin reabrirlo.
+    await db.query(`update maquinaria_cargos_obra_flujo set ausencias = '[]' where obra_id = 11`);
+    const f = await cargo(11);
+    await send(f);
+    assert.equal((await decide(2, f, 'aprobar')).revision_estado, 'aprobacion');
+    await db.query(`update maquinaria_cargos_obra_flujo set ausencias = '[{"usuario_id":3,"paso":"aprobadores","suplente_id":null,"desde":"","hasta":""}]' where obra_id = 11`);
+    assert.equal((await db.query(`select revision_estado from maquinaria_cargos_obra where id = $1`, [f])).rows[0].revision_estado, 'aprobado');
+    // Con suplente designado después de enviar, el suplente aprueba por el titular.
+    await db.query(`update maquinaria_cargos_obra_flujo set ausencias = '[]' where obra_id = 11`);
+    const g = await cargo(11);
+    await send(g);
+    await db.query(`update maquinaria_cargos_obra_flujo set ausencias = '[{"usuario_id":3,"paso":"aprobadores","suplente_id":5,"desde":"","hasta":""}]' where obra_id = 11`);
+    await assert.rejects(decide(3, g, 'aprobar'), /No estás designado/);
+    assert.equal((await decide(5, g, 'aprobar')).revision_estado, 'aprobacion');
+    assert.equal((await decide(2, g, 'aprobar')).revision_estado, 'aprobado');
+    // Nunca queda aprobado sin que alguien apruebe: con todos ausentes sin suplente, espera.
+    await db.query(`update maquinaria_cargos_obra_flujo set ausencias = '[]' where obra_id = 11`);
+    const h = await cargo(11);
+    await send(h);
+    await db.query(`update maquinaria_cargos_obra_flujo set ausencias = '[{"usuario_id":2,"paso":"aprobadores","suplente_id":null,"desde":"","hasta":""},{"usuario_id":3,"paso":"aprobadores","suplente_id":null,"desde":"","hasta":""}]' where obra_id = 11`);
+    assert.equal((await db.query(`select revision_estado from maquinaria_cargos_obra where id = $1`, [h])).rows[0].revision_estado, 'aprobacion');
+    assert.equal((await as(9, 'select maquinaria_cargos_obra_reevaluar($1) n', ['T'])).n, 0);
+    // Al quitar las ausencias vuelven a exigirse los dos.
+    await db.query(`update maquinaria_cargos_obra_flujo set ausencias = '[]' where obra_id = 11`);
+    assert.equal((await decide(2, h, 'aprobar')).revision_estado, 'aprobacion');
+    assert.equal((await decide(3, h, 'aprobar')).revision_estado, 'aprobado');
+
+    // Administrador temporal en la ficha: lo marca quien puede editar la ficha.
+    await assert.rejects(as(1, 'select obra_admin_contrato_temporal($1, $2, $3)', ['T', 10, true]), /No tienes permiso/);
+    await db.query(`insert into test_permisos values ('00000000-0000-0000-0000-000000000009', 'obras.ficha.editar')`);
+    await as(9, 'select obra_admin_contrato_temporal($1, $2, $3)', ['T', 10, true]);
+    assert.equal((await db.query(`select admin_contrato_temporal t from obras where id = 10`)).rows[0].t, true);
 
     // Quien revisó y también aprueba no actúa dos veces.
     await db.query(`insert into test_permisos values ('00000000-0000-0000-0000-000000000002', 'obras.maquinaria.revisar')`);

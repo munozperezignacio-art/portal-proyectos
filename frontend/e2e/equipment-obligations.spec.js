@@ -55,3 +55,13 @@ test('correo mantiene formato y muestra fechas y obras',async({page})=>{
  await expect(mail.getByText('2 equipos con pendientes en 2 obras')).toBeVisible();
  await page.locator('iframe').screenshot({path:`C:/Users/ignac/AppData/Local/Temp/obraxis-correo-pendientes-${test.info().project.name}.png`});
 });
+
+test('la ficha permite marcar al administrador como temporal cuando la base lo admite',async({page})=>{
+ await page.goto(url+'?view=project');await expect(page.getByLabel('Administrador de contrato',{exact:true})).toBeVisible();
+ await expect(page.getByRole('checkbox',{name:/Es temporal/})).toHaveCount(0);
+ await page.goto(url+'?view=project&temporal');
+ const box=page.getByRole('checkbox',{name:/Es temporal/});
+ await expect(box).not.toBeChecked();await box.check();
+ await page.getByRole('button',{name:'Guardar ficha'}).click();
+ expect(await page.evaluate(()=>window.writes[0].form.admin_contrato_temporal)).toBe(true);
+});

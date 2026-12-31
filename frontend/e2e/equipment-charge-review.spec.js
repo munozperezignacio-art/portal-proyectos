@@ -120,3 +120,35 @@ test('Desde la obra se define quién revisa y aprueba, con ausencias y suplentes
   await config.getByRole('button', {name: 'Volver a la ficha', exact: true}).click();
   await expect(config).toContainText('Tomado de la ficha de la obra.');
 });
+
+test('Una ausencia vale para un cargo que ya está en la obra, sin reabrirlo', async ({page}) => {
+  // Deben aprobar Ana y Beto. Con el cargo ya en la obra, Beto sale de vacaciones sin suplente.
+  await obra(page, 'user=2&estado=aprobacion&manual&conPermiso');
+  const list = page.getByRole('region', {name: 'Cargos de equipos', exact: true}), config = page.getByRole('region', {name: 'Quién revisa los cargos de equipos'});
+  await list.getByRole('button', {name: 'Ver cargo 501', exact: true}).click();
+  await expect(list).toContainText('Falta que actúe: Ana Administradora, Beto Bodega');
+  await config.getByRole('button', {name: 'Ausencia de Beto Bodega en aprueba', exact: true}).click();
+  await expect(config).toContainText('Vale también para los cargos que ya están en la obra.');
+  await config.getByLabel('Hasta').fill('2099-01-15');
+  await config.getByRole('button', {name: 'Guardar para esta obra', exact: true}).click();
+  await expect(list).toContainText('Falta que actúe: Ana Administradora');
+  await expect(list).toContainText('No se exige por ausencia: Beto Bodega.');
+  await list.getByRole('button', {name: 'Aprobar', exact: true}).click();
+  await expect(page.getByRole('status')).toContainText('Cargo aprobado.');
+  expect(await page.evaluate(() => window.tables.maquinaria_cargos_obra[0].revision_estado)).toBe('aprobado');
+});
+
+test('Un suplente designado después de enviar aprueba por el titular', async ({page}) => {
+  await obra(page, 'user=4&estado=aprobacion&manual&conPermiso');
+  const list = page.getByRole('region', {name: 'Cargos de equipos', exact: true});
+  await list.getByRole('button', {name: 'Ver cargo 501', exact: true}).click();
+  await expect(list).toContainText('No estás designado para aprobar los cargos de esta obra.');
+  // Se designa a Carla como suplente de Beto con el cargo en curso.
+  await obra(page, 'user=4&estado=aprobacion&manual&conPermiso&suplente');
+  await expect(list).toContainText('Te toca');
+  await list.getByRole('button', {name: 'Ver cargo 501', exact: true}).click();
+  await expect(list).toContainText('Carla Suplente (suplente de Beto Bodega)');
+  await list.getByRole('button', {name: 'Aprobar', exact: true}).click();
+  await expect(page.getByRole('status')).toContainText('Registrado. Falta que actúe el resto');
+  await expect(list).toContainText('En reemplazo de Beto Bodega.');
+});
