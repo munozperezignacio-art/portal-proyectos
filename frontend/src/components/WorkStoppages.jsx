@@ -217,7 +217,7 @@ export function WorkStoppageBanner({ rows, original, isWorkday, onStats }) {
 const RESPONSIBLE_COLOR = { Mandante: '#4338ca', Propio: '#64748b', 'Clima / fuerza mayor': '#d97706', Tercero: '#0f766e' };
 
 /** Pestaña de Estadísticas: solo lectura. El registro y la aprobación viven en la Bitácora. */
-export function WorkStoppageStats({ rows, cutoff, original, isWorkday, projectedFinish, shiftedParts = [], onOpenBitacora }) {
+export function WorkStoppageStats({ rows, cutoff, original, fromSchedule = true, completed = '', isWorkday, projectedFinish, shiftedParts = [], onOpenBitacora }) {
   const s = summarizeStoppages(rows, { cutoff, original, isWorkday });
   const history = termHistory(original, rows.filter(row => !cutoff || String(row.fecha).slice(0, 10) <= cutoff), isWorkday);
   const kpi = (title, value, note, tone = 'text-slate-900') => <div className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-[10px] font-bold uppercase text-slate-500">{title}</p><p className={`mt-1 text-lg font-black ${tone}`}>{value}</p><p className="mt-0.5 text-[11px] text-slate-500">{note}</p></div>;
@@ -228,14 +228,16 @@ export function WorkStoppageStats({ rows, cutoff, original, isWorkday, projected
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><p className="text-[10px] font-bold uppercase text-slate-500">Plazo de la obra</p>
           <h4 className="mt-1 flex items-center gap-2 text-xl font-black text-slate-900"><CalendarClock className="h-5 w-5 text-indigo-700"/>{s.original ? `Término vigente ${formatStoppageDate(s.current)}` : 'Sin fecha de término'}</h4>
-          <p className="mt-1 text-xs text-slate-600">{s.original ? <>Término original {formatStoppageDate(s.original)} <b className="text-emerald-800">+ {s.granted.whole} {s.granted.whole === 1 ? 'día hábil' : 'días hábiles'} por paralizaciones aprobadas</b></> : 'Define la fecha de término de la obra en la Bitácora para calcular el término vigente.'}</p></div>
-        <span className="rounded-md bg-indigo-100 px-2 py-0.5 text-[11px] font-bold text-indigo-900">La fecha original no se modifica</span>
+          <p className="mt-1 text-xs text-slate-600">{s.original ? <>Término programado {formatStoppageDate(s.original)} <b className="text-emerald-800">+ {s.granted.whole} {s.granted.whole === 1 ? 'día hábil' : 'días hábiles'} por paralizaciones aprobadas</b></> : 'Programa las partidas en el cronograma para calcular el término de la obra.'}</p></div>
+        <span className="rounded-md bg-indigo-100 px-2 py-0.5 text-[11px] font-bold text-indigo-900">{fromSchedule ? 'El término programado sale del cronograma' : 'Sin cronograma: fecha ingresada a mano'}</span>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {kpi('Término original', formatStoppageDate(s.original), 'Fecha de término de la obra')}
+        {kpi('Término programado', formatStoppageDate(s.original), fromSchedule ? 'Última partida del cronograma' : 'Fecha de término ingresada a mano')}
         {kpi('Plazo sumado', `+${s.granted.whole} ${s.granted.whole === 1 ? 'día hábil' : 'días hábiles'}`, `${days(s.granted.total)} aprobados${s.granted.fraction ? '; la fracción queda acumulada' : ''}`, 'text-emerald-800')}
         {kpi('Si se aprueba lo pendiente', s.reviewDays ? formatStoppageDate(s.ifReviewApproved) : '—', s.reviewDays ? `+${days(s.reviewDays)} en revisión` : 'Nada en revisión con derecho a plazo')}
-        {kpi('Término proyectado', projectedFinish ? formatStoppageDate(projectedFinish) : '—', projectedFinish && s.current ? (projectedFinish > s.current ? 'Posterior al término vigente' : 'Dentro del término vigente') : 'Según la pestaña Proyección', projectedFinish && s.current && projectedFinish > s.current ? 'text-amber-700' : 'text-slate-900')}
+        {completed
+          ? kpi('Término de proyecto', formatStoppageDate(completed), s.current ? (completed > s.current ? 'Posterior al término vigente' : 'Dentro del término vigente') : 'Todas las partidas al 100%', s.current && completed > s.current ? 'text-amber-700' : 'text-emerald-800')
+          : kpi('Término proyectado', projectedFinish ? formatStoppageDate(projectedFinish) : '—', projectedFinish && s.current ? (projectedFinish > s.current ? 'Posterior al término vigente' : 'Dentro del término vigente') : 'Según la pestaña Proyección', projectedFinish && s.current && projectedFinish > s.current ? 'text-amber-700' : 'text-slate-900')}
       </div>
     </section>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
