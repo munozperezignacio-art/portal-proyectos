@@ -80,6 +80,14 @@ test('machinery allocation permissions, audit, stale edits and unchanged costs',
  await asUser(1,priced);
  assert.equal((await db.query(`select count(*) from maquinaria_decisiones_costo where tipo='no_uso'`)).rows[0].count,4);
  assert.equal((await db.query('select count(*) from maquinaria_partidas_decisiones')).rows[0].count,2);
+ // Cargo parcial: una confirmación fija cuánto del día se carga a la obra y ese monto se reparte completo.
+ await db.exec(`insert into maquinaria_periodos_costo values(5,'A',14,1,'2026-10-01',null,200,5);
+ insert into maquinaria_decisiones_costo(empresa,equipo_id,obra_id,fecha,periodo_id,tipo,monto,motivo) values('A',14,1,'2026-10-21',5,'confirmar',120,'Falla de medio día')`);
+ const partialCall=`select guardar_imputacion_maquinaria_partidas('A',1,'14:2026-10-21',0,$1,'[{"partida_id":1,"porcentaje":75},{"partida_id":2,"porcentaje":25}]','Reparto del cargo parcial')`;
+ await assert.rejects(asUser(1,partialCall,[200]),/cargo cambió/);
+ await asUser(1,partialCall,[120]);
+ assert.equal(Number((await db.query(`select historial->0->>'costo_al_aprobar' c from maquinaria_partidas_decisiones where equipo_id=14`)).rows[0].c),120);
+ assert.equal(Number((await db.query('select tarifa from maquinaria_periodos_costo where equipo_id=14')).rows[0].tarifa),200);
  await db.exec(`alter table obras add column centro_gestion_id integer;update obras set centro_gestion_id=id;
  create table generated_cost_days(fecha date);
  create function private.rrhh_sincronizar_cargo_dia(p_empresa text,p_trabajador integer,p_fecha date) returns void language plpgsql as $$

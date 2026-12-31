@@ -44,6 +44,13 @@ export function crewMachineryAllocations({rows=[],links=[],reports=[],parts=[],u
  }
  return out;
 }
+// Un equipo con falla registrada ese día no se reparte solo: su cargo queda por repartir
+// para decidir cuánto se carga a la obra. Una decisión manual sigue ganando.
+export function holdFailedDays(auto=new Map(),rows=[],failures=[]) {
+ const failed=new Set(failures.map(f=>`${f.equipo_id}:${String(f.fecha||'').slice(0,10)}`)),out=new Map(auto);
+ for(const row of rows){const k=`${row.equipo_id}:${row.fecha}`;if(!failed.has(k))continue;const crew=auto.get(k)?.cuadrilla_id;out.set(k,{...(crew!=null?{cuadrilla_id:crew}:{}),motivo:'presentó falla ese día'});}
+ return out;
+}
 // Una imputación aprobada a mano siempre gana; sin ella rige el reparto automático
 // por cuadrilla, y si tampoco hay, el cargo queda pendiente con su motivo.
 export function applyMachineryAllocations(rows, decisions, auto=new Map()) {
@@ -115,7 +122,7 @@ export function machineryCostControl({periods=[],reports=[],decisions=[],holiday
    if(d.tipo==='no_uso'&&row&&(String(row.obra_id)===String(d.obra_id)||(!row.obra_id&&row.obra_nombre===obraName&&String(d.obra_id)===String(obraId))))result.delete(k);
    if(d.tipo==='confirmar'&&d.fecha<=end){
      const p=periods.find(p=>String(p.id)===String(d.periodo_id));
-     result.set(k,{...row,...p,obra_id:d.obra_id,equipo_id:d.equipo_id,fecha:d.fecha,pendiente_obra:false,monto:d.monto,estado_costo:'confirmado',origen_costo:'Confirmación de obra',confirmado_at:d.actualizado_at});
+     result.set(k,{...row,...p,obra_id:d.obra_id,equipo_id:d.equipo_id,fecha:d.fecha,pendiente_obra:false,monto:d.monto,monto_base:row&&row.origen_costo!=='Confirmación de obra'?row.monto:amount(p,d.fecha),estado_costo:'confirmado',origen_costo:'Confirmación de obra',confirmado_at:d.actualizado_at});
    }
  }
  return [...result.values()].filter(r=>r.obra_id?String(r.obra_id)===String(obraId):r.obra_nombre===obraName).map(r=>({...r,estado_costo:costState(r,cutoff)})).sort((a,b)=>b.fecha.localeCompare(a.fecha)||String(a.equipo_id).localeCompare(String(b.equipo_id)));

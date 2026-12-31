@@ -126,7 +126,7 @@ const SpecializedAssistanceInbox = React.lazy(() => import('./SpecializedAssista
 import {machineryCostControl,costDate,costState,costStateLabel} from '../utils/costControl';
 import {rentalCurrency} from '../utils/rentalCurrency';
 import MachineryCostControl from './MachineryCostControl';
-import {applyMachineryAllocations,crewMachineryAllocations,equipmentCrewOn} from '../utils/costControl';
+import {applyMachineryAllocations,crewMachineryAllocations,equipmentCrewOn,holdFailedDays} from '../utils/costControl';
 import EquipmentCrewAssign from './EquipmentCrewAssign';
 const PredictiveScenarioPanel = React.lazy(() => import('./PredictiveScenarioPanel'));
 const OperationalOutlook = React.lazy(() => import('./OperationalOutlook'));
@@ -313,6 +313,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       ]);
       if(!crewReports.error&&!crewParts.error&&!crewFleet.error)crewAuto=crewMachineryAllocations({rows:charges.filter(d=>d.fecha<=today),links:crewLinks.data,reports:crewReports.data,parts:crewParts.data,usage:reports.data,required:crewFleet.data.filter(e=>e.reporte_obligatorio).map(e=>e.id)});
     }
+    // Equipos con falla ese día: su cargo no se reparte solo. Si la consulta falla, no se retiene nada.
+    const chargeFailures=await all(()=>supabase.from('maquinaria_fallas').select('id,equipo_id,fecha').eq('empresa',user.empresa).eq('obra_nombre',obra).order('id'));
+    if(!chargeFailures.error)crewAuto=holdFailedDays(crewAuto,charges.filter(d=>d.fecha<=today),chargeFailures.data);
     if(request!==machineryLoadId.current)return;
     setEquipmentCrewLinks(crewLinks.error?[]:crewLinks.data);
     setMachineryCharges(applyMachineryAllocations(charges,allocations.data.filter(d=>String(d.obra_id)===String(work.data.id)),crewAuto));
