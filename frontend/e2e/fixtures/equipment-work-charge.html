@@ -40,5 +40,5 @@ supabase.from=table=>{const filters=[];let mode='select',payload=null;
   async range(a,b){const r=run();return r.error?r:{data:r.data.slice(a,b+1),error:null}},
   async upsert(rows){window.savedDependencies.push(...rows);return {error:null}}};return q;};
 const root=createRoot(document.getElementById('root'));
-root.render(React.createElement(EquipmentWorkCharge,{company:'EMINSG',works:[work,{id:1000,nombre:'OTRA OBRA'}],equipment,onClose:()=>root.unmount()}));
+root.render(React.createElement(EquipmentWorkCharge,{company:'EMINSG',works:[work,{id:1000,nombre:'OTRA OBRA'}],equipment}));
 </script></body></html>

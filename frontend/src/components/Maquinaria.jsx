@@ -1197,7 +1197,7 @@ export default function Maquinaria({ companyBranding, user, onBack }) {
 
       {/* CARGO A OBRA: sección propia, al mismo nivel que Asignación de equipos */}
       {activeSection === 'cargos' && canSeeWorkCharge && (
-        <EquipmentWorkCharge company={user.empresa} works={obras} equipment={maquinaria} onClose={() => setActiveSection('')} />
+        <EquipmentWorkCharge company={user.empresa} works={obras} equipment={maquinaria} />
       )}
 
       {/* 5. SUBMÓDULO 3: USO DE EQUIPOS */}

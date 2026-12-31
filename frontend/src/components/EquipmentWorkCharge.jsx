@@ -38,7 +38,8 @@ function previewDay(day, edit = {}, principalEdit = null) {
   return {rate, discount, pending, amount: gross - Math.round(gross * discount / 100)};
 }
 
-export default function EquipmentWorkCharge({company, works, equipment, onClose}) {
+// El título y la flecha para volver los pone el encabezado de Maquinaria.
+export default function EquipmentWorkCharge({company, works, equipment}) {
   const today = todayInChile();
   const [workId, setWorkId] = useState(''), [from, setFrom] = useState(`${today.slice(0, 7)}-01`), [through, setThrough] = useState(today);
   const [raw, setRaw] = useState(null), [choices, setChoices] = useState({}), [edits, setEdits] = useState({}), [skips, setSkips] = useState({});
@@ -330,9 +331,9 @@ export default function EquipmentWorkCharge({company, works, equipment, onClose}
   </section>;
 
   // Página completa dentro de Maquinaria (antes era una ventana encima de la lista).
-  return <section aria-labelledby="work-charge-title" className="space-y-4">
+  return <section aria-label="Cargo a obra" className="space-y-4">
     <div className="space-y-4">
-      <header className="flex items-start justify-between gap-4"><div><h3 id="work-charge-title" className="text-lg font-black text-slate-900">Tarifario de equipos</h3><p className="mt-1 text-sm text-slate-500">Solo equipos propios. La plataforma calcula el cargo y tú resuelves lo que necesita una decisión.</p></div><button type="button" onClick={onClose} disabled={busy} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700">← Volver a Maquinaria</button></header>
+      <p className="text-sm text-slate-500">Tarifario de equipos propios. La plataforma calcula el cargo y tú resuelves lo que necesita una decisión.</p>
       {issued.available && <nav aria-label="Cargos" className="flex flex-wrap gap-2">
         {[['nuevo', editing ? (editing.estado === 'borrador' ? 'Borrador en curso' : 'Editando cargo') : 'Nuevo cargo'], ['emitidos', `Emitidos y borradores (${issued.items.length})`]].map(([id, label]) => <button key={id} type="button" disabled={busy} aria-current={view === id ? 'page' : undefined} className={`rounded-xl border px-3 py-2 text-sm font-bold ${view === id ? 'border-primary bg-primary text-white' : 'border-slate-300 bg-white text-slate-700'}`} onClick={() => { setView(id); setError(''); }}>{label}</button>)}</nav>}
       {view === 'emitidos' ? issuedList() : <>
