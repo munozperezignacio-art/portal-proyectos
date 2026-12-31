@@ -68,3 +68,20 @@ test('equipment follows its crew: the newest assignment already in force wins, a
  assert.match(cross({required:[20]}).motivo,/sin reporte de maquinaria/);
  assert.ok(cross({required:[21]}).distribucion);assert.ok(cross({usage:[{equipo_id:20,fecha:'2026-10-20',horas_trabajadas:0}]}).distribucion);
 });
+test('equipo con falla no se reparte solo y el cargo parcial conserva la tarifa completa',async()=>{
+ const {holdFailedDays,applyMachineryAllocations}=await import('./costControl.js');
+ const rows=[{equipo_id:20,fecha:'2026-10-13',monto:100},{equipo_id:20,fecha:'2026-10-14',monto:100},{equipo_id:21,fecha:'2026-10-13',monto:50}];
+ const auto=new Map([['20:2026-10-13',{cuadrilla_id:4,distribucion:[{partida_id:1,partida:'Pilas',porcentaje:100}]}],['20:2026-10-14',{cuadrilla_id:4,distribucion:[{partida_id:1,partida:'Pilas',porcentaje:100}]}]]);
+ const held=holdFailedDays(auto,rows,[{equipo_id:20,fecha:'2026-10-13'},{equipo_id:21,fecha:'2026-10-13T00:00:00'}]);
+ assert.deepEqual(held.get('20:2026-10-13'),{cuadrilla_id:4,motivo:'presentó falla ese día'});
+ assert.deepEqual(held.get('21:2026-10-13'),{motivo:'presentó falla ese día'});
+ assert.ok(held.get('20:2026-10-14').distribucion);
+ assert.ok(auto.get('20:2026-10-13').distribucion,'no modifica el mapa original');
+ const applied=applyMachineryAllocations(rows,[{equipo_id:21,fecha:'2026-10-13',version:1,distribucion:[{partida_id:2,partida:'B',porcentaje:100}]}],held);
+ assert.equal(applied[0].motivo_pendiente,'presentó falla ese día');assert.equal(applied[0].reparto_automatico,false);
+ assert.equal(applied[1].reparto_automatico,true);
+ assert.equal(applied[2].version_imputacion,1,'la decisión manual gana sobre la falla');
+ // Cargo parcial: la confirmación reduce el monto y monto_base guarda la tarifa del día.
+ const partial=machineryCostControl({...input,decisions:[{tipo:'confirmar',fecha:'2026-10-13',equipo_id:1,obra_id:10,periodo_id:1,monto:60}]}).find(r=>r.fecha==='2026-10-13');
+ assert.equal(partial.monto,60);assert.equal(partial.monto_base,100);
+});

@@ -108,3 +108,63 @@ test('cost sections are tabs instead of collapsible blocks',async({page})=>{
  await expect(page.getByText('No hay días excluidos ni retiros en esta obra.')).toBeVisible();
  await expect(page.getByRole('button',{name:'Dar de baja un equipo',exact:true})).toHaveCount(0);
 });
+test('un equipo con falla no se reparte solo y queda por repartir con su motivo',async({page})=>{
+ await page.goto('/e2e/fixtures/machinery-allocations.html?retenida&falla');
+ await page.getByRole('button',{name:'Por día',exact:true}).click();
+ // El martillo, sin falla, se repartió solo; la excavadora con falla quedó pendiente.
+ await expect(page.getByRole('button',{name:/^Ver detalle Excavadora EX-01/})).toContainText('Presentó falla ese día');
+ await expect(page.getByRole('button',{name:/^Ver detalle Martillo MV-01/})).toHaveCount(0);
+ await expect(page.locator('[data-cause-color="presentó falla ese día"]')).toHaveClass(/bg-red-600/);
+});
+test('se puede cargar solo una parte del día y el resto queda sin cargo',async({page})=>{
+ await page.goto('/e2e/fixtures/machinery-allocations.html?parcial');
+ await page.getByRole('button',{name:'Por día',exact:true}).click();
+ await page.getByLabel('Seleccionar Excavadora EX-01 2026-10-21',{exact:true}).check();
+ await page.getByRole('button',{name:'Distribuir seleccionados (1)',exact:true}).click();
+ const editor=page.getByRole('region',{name:'Editar distribución de maquinaria'});
+ await editor.getByLabel('Pilas').check();
+ await editor.getByLabel('Porcentaje Pilas',{exact:true}).fill('45');
+ await editor.getByLabel('Logística').check();
+ await editor.getByLabel('Porcentaje Logística',{exact:true}).fill('15');
+ await editor.getByLabel('Motivo de la aprobación o edición').fill('Falla de medio día');
+ // Sin marcar la opción sigue exigiendo el 100%.
+ await editor.getByRole('button',{name:'Aprobar distribución',exact:true}).click();
+ await expect(editor.getByRole('alert')).toContainText('sumar 100%');
+ await editor.getByLabel(/Cargar solo una parte/).check();
+ await expect(editor.locator('[data-partial-summary]')).toContainText('Se carga a la obra $61');
+ await expect(editor.locator('[data-partial-summary]')).toContainText('Queda sin cargo $40 (40%)');
+ await editor.getByRole('button',{name:'Aprobar distribución',exact:true}).click();
+ await expect(page.getByRole('status')).toContainText('Se carga a la obra el 60% del cargo');
+ // El monto del día baja al 60% y ese monto se reparte completo entre las partidas, en la misma proporción.
+ expect(await page.evaluate(()=>window.costSaves)).toEqual([expect.objectContaining({equipo_id:10,obra_id:1,fecha:'2026-10-21',tipo:'confirmar',monto:60.6,motivo:'Falla de medio día'})]);
+ const call=await page.evaluate(()=>window.calls.at(-1));
+ expect(call.p_monto).toBe(60.6);
+ expect(call.p_distribucion).toEqual([{partida_id:1,porcentaje:75},{partida_id:2,porcentaje:25}]);
+ await expect(page.getByText('Costo total: 763.6',{exact:true})).toBeVisible();
+ await page.getByRole('tab',{name:/^Repartido/}).click();
+ await expect(page.locator('[data-partial="10:2026-10-21"]')).toHaveText('Cargado 60% · $40 sin cargo');
+ // Al reabrirlo muestra los porcentajes sobre el cargo completo, y volver al 100% restituye el monto.
+ await page.getByRole('button',{name:/^Ver detalle Excavadora EX-01/}).click();
+ await page.getByRole('button',{name:/^Editar/}).click();
+ await expect(editor.getByLabel('Porcentaje Pilas',{exact:true})).toHaveValue('45.00');
+ await expect(editor.getByLabel(/Cargar solo una parte/)).toBeChecked();
+ await editor.getByLabel('Porcentaje Pilas',{exact:true}).fill('85');
+ await editor.getByLabel('Motivo de la aprobación o edición').fill('Se carga completo');
+ await editor.getByRole('button',{name:'Guardar cambios',exact:true}).click();
+ expect(await page.evaluate(()=>window.costSaves.at(-1).monto)).toBe(101);
+ expect(await page.evaluate(()=>window.calls.at(-1).p_monto)).toBe(101);
+});
+test('un equipo con tarifa en UF no admite cargo parcial',async({page})=>{
+ await page.goto('/e2e/fixtures/machinery-allocations.html?parcial');
+ await page.getByRole('button',{name:'Por día',exact:true}).click();
+ await page.getByLabel('Seleccionar Grúa GR-UF 2026-10-21',{exact:true}).check();
+ await page.getByRole('button',{name:'Distribuir seleccionados (1)',exact:true}).click();
+ const editor=page.getByRole('region',{name:'Editar distribución de maquinaria'});
+ await editor.getByLabel('Pilas').check();
+ await editor.getByLabel('Porcentaje Pilas',{exact:true}).fill('50');
+ await editor.getByLabel(/Cargar solo una parte/).check();
+ await editor.getByLabel('Motivo de la aprobación o edición').fill('Medio día');
+ await editor.getByRole('button',{name:'Aprobar distribución',exact:true}).click();
+ await expect(editor.getByRole('alert')).toContainText('tarifa en UF');
+ expect(await page.evaluate(()=>window.costSaves.length)).toBe(0);
+});

@@ -15,7 +15,7 @@ const weekend=d=>[0,6].includes(new Date(`${d}T12:00:00Z`).getUTCDay());
 const shortDay=d=>new Date(`${d}T12:00:00Z`).toLocaleDateString('es-CL',{timeZone:'UTC',day:'numeric',month:'short'});
 const hints=[[/sin cuadrilla asignada/i,'Asígnalo a una cuadrilla en Maquinaria, pestaña Asignaciones, y se repartirá solo.'],[/0 horas/i,'Su reporte de maquinaria dice que no trabajó. Elige otras partidas o usa No cargar a obra.'],[/sin reporte de maquinaria/i,'Es un equipo con reporte obligatorio y ese día no lo tiene. Al cargar el reporte se reparte solo.'],[/no reportó avance/i,'La cuadrilla del equipo no registró avance ese día. Elige las partidas donde trabajó.'],[/sin reporte de avance/i,'Ese día no se registró avance en la obra. Elige las partidas donde se trabajó.'],[/cuadrilla/i,'No integra la cuadrilla que reportó avance ese día.'],[/sin vínculo/i,'La partida del reporte no calza con una sola partida de la obra.'],[/aprobación/i,'Falta indicar en qué partidas trabajó.']];
 // Color de cada motivo pendiente: el mismo en su tarjeta y en los días de la franja.
-const tones=[[/sin cuadrilla asignada/i,'bg-purple-600'],[/0 horas/i,'bg-slate-600'],[/sin reporte de maquinaria/i,'bg-sky-500'],[/no reportó avance/i,'bg-amber-400'],[/sin reporte de avance/i,'bg-amber-400'],[/cuadrilla/i,'bg-fuchsia-500'],[/sin vínculo/i,'bg-orange-700']];
+const tones=[[/falla/i,'bg-red-600'],[/sin cuadrilla asignada/i,'bg-purple-600'],[/0 horas/i,'bg-slate-600'],[/sin reporte de maquinaria/i,'bg-sky-500'],[/no reportó avance/i,'bg-amber-400'],[/sin reporte de avance/i,'bg-amber-400'],[/cuadrilla/i,'bg-fuchsia-500'],[/sin vínculo/i,'bg-orange-700']];
 const spareTones=['bg-teal-700','bg-pink-300','bg-stone-500'];
 const hint=name=>hints.find(([pattern])=>pattern.test(name))?.[1]||'';
 const shares=r=>(r.obra_liquidaciones_partidas||[]).map(p=>({id:p.partida_id,name:p.partida,amount:Number(p.monto_imputado ?? Number(p.factor)*Number(r.monto_real))||0,pct:Number(p.factor ?? Number(p.monto_imputado)/Number(r.monto_real))*100||0,criterio:p.criterio}));
@@ -30,7 +30,7 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
  const [period,setPeriod]=useState({}),[periodFrom,setPeriodFrom]=useState(''),[periodUntil,setPeriodUntil]=useState(''),[periodReason,setPeriodReason]=useState(''),[periodOpen,setPeriodOpen]=useState(false),[periodError,setPeriodError]=useState('');
  const periodDialog=useRef(null);
  useEffect(()=>{if(periodOpen&&!periodDialog.current?.open)periodDialog.current?.showModal();},[periodOpen]);
- const [action,setAction]=useState('distribute'),[focusRequest,setFocusRequest]=useState(0);
+ const [action,setAction]=useState('distribute'),[partial,setPartial]=useState(false),[focusRequest,setFocusRequest]=useState(0);
  const [cause,setCause]=useState(null),[partSearch,setPartSearch]=useState(''),[tab,setTab]=useState('pendientes'),[origin,setOrigin]=useState('Todos'),[detail,setDetail]=useState(null),[group,setGroup]=useState('persona'),[open,setOpen]=useState([]);
  const editorRef=useRef(null);
  useEffect(()=>{if(!focusRequest)return;const frame=requestAnimationFrame(()=>{editorRef.current?.focus({preventScroll:true});});return()=>cancelAnimationFrame(frame);},[focusRequest]);
@@ -60,7 +60,9 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
  useEffect(()=>{setEditing(null);setDetail(null);setWorkers([]);setBatch([]);load();return()=>{request.current++;};},[load]);
  const available=parts.filter(p=>!p.es_titulo && p.id);
  const filtered=rows.filter(r=>String(r.trabajador||'').toLocaleLowerCase().includes(search.toLocaleLowerCase()));
- const begin=r=>{setPartSearch('');setAction('distribute');setFocusRequest(n=>n+1);setBatch([]);setEditing(r);setReason('');setError('');setNotice('');let assigned=0;const list=r.obra_liquidaciones_partidas||[];setSelection(Object.fromEntries(list.map((p,i)=>{const value=i===list.length-1?100-assigned:Math.round(Number(p.factor ?? Number(p.monto_imputado)/Number(r.monto_real))*10000)/100;assigned+=value;return[p.partida_id,value.toFixed(2)];})));};
+ // Cargo completo del día de un equipo: si ya se cargó solo una parte, monto_base guarda la tarifa del día.
+ const fullOf=r=>machinery&&Number(r.monto_base)>0?Number(r.monto_base):Number(r.monto_real)||0;
+ const begin=r=>{setPartSearch('');setAction('distribute');setFocusRequest(n=>n+1);setBatch([]);setEditing(r);setReason('');setError('');setNotice('');let assigned=0;const list=r.obra_liquidaciones_partidas||[],scale=fullOf(r)>0&&Number(r.monto_real)<fullOf(r)?Number(r.monto_real)/fullOf(r):1;setPartial(scale<1);setSelection(Object.fromEntries(list.map((p,i)=>{const share=Number(p.factor ?? Number(p.monto_imputado)/Number(r.monto_real));const value=scale<1?Math.round(share*scale*10000)/100:i===list.length-1?100-assigned:Math.round(share*10000)/100;assigned+=value;return[p.partida_id,value.toFixed(2)];})));};
  const total=Object.values(selection).reduce((s,v)=>s+(Number(v)||0),0);
  const weight=(values=selection)=>{
   const selected=available.filter(p=>Object.hasOwn(values,p.id));
@@ -71,7 +73,7 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
  };
  const beginBatch=list=>{
   if(!list.length)return;
-  begin(list[0]);setBatch(list);
+  begin(list[0]);setBatch(list);setPartial(false);
   const ids=new Set(list.flatMap(r=>(r.obra_liquidaciones_partidas||[]).map(p=>String(p.partida_id))));
   if(ids.size)weight(Object.fromEntries([...ids].map(id=>[id,''])));
   else setSelection({});
@@ -92,17 +94,31 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
   // Distribuir exige tarifa válida; sacar el cargo de la obra no, porque deja de sumar al costo.
   const noRate=r=>r.monto_real==null||String(r.monto_real).trim()===''||!Number.isFinite(Number(r.monto_real))||Number(r.monto_real)<0;
   if(machinery&&action!=='exclude'&&(batch.length?batch:[editing]).some(noRate)){setError('Falta la tarifa de algún equipo. Cárgala (puede ser $0) para repartirlo a partidas, o usa No cargar a obra.');return;}
-  if(action!=='exclude'&&(Math.abs(total-100)>0.000001||!Object.keys(selection).length||Object.values(selection).some(v=>!(Number(v)>0)))){setError('Los porcentajes deben ser positivos y sumar 100%.');return;}
+  const part=machinery&&partial&&action!=='exclude';
+  if(action!=='exclude'&&(!Object.keys(selection).length||Object.values(selection).some(v=>!(Number(v)>0))||(part?total>100.000001:Math.abs(total-100)>0.000001))){setError(part?'Los porcentajes deben ser positivos y sumar 100% o menos.':'Los porcentajes deben ser positivos y sumar 100%.');return;}
+  // La tarifa en UF queda fijada por la base al valor del día, así que no admite un monto parcial.
+  if(part&&total<99.999999&&(batch.length?batch:[editing]).some(r=>r.tarifa_uf)){setError('Los equipos con tarifa en UF no admiten cargo parcial por ahora. Cárgalos al 100% o usa No cargar a obra.');return;}
   if(reason.trim().length<5){setError('Indica un motivo de al menos 5 caracteres.');return;}
   inFlight.current=true;setSaving(true);setError('');
   try{
    const targets=batch.length?batch:[editing];let confirmed=0;
    for(const row of targets){
-    const result=await supabase.rpc(action==='exclude'?'excluir_cargo_maquinaria_obra':machinery?'guardar_imputacion_maquinaria_partidas':'guardar_imputacion_personal_partidas',{p_empresa:company,p_obra:obra.id,p_cargo:row.id,p_version:Number(row.version_imputacion)||0,p_monto:action==='exclude'&&noRate(row)?null:Number(row.monto_real),...(action==='exclude'?{}:{p_distribucion:Object.entries(selection).map(([id,porcentaje])=>({partida_id:Number(id),porcentaje:Number(porcentaje)}))}),p_motivo:reason.trim()});
+    // Cargo parcial: primero se fija cuánto del día se carga a la obra y luego ese monto se reparte completo entre las partidas.
+    let amount=Number(row.monto_real),shares=Object.entries(selection).map(([id,porcentaje])=>({partida_id:Number(id),porcentaje:Number(porcentaje)}));
+    if(machinery&&action!=='exclude'&&!row.tarifa_uf){
+     const charged=Math.round(fullOf(row)*Math.min(total,100))/100;
+     if(Math.abs(charged-amount)>0.004){
+      const fixed=await supabase.from('maquinaria_decisiones_costo').upsert({empresa:company,equipo_id:Number(row.equipo_id),obra_id:obra.id,fecha:row.fecha,tipo:'confirmar',periodo_id:row.periodo_id||null,motivo:reason.trim(),monto:charged},{onConflict:'empresa,equipo_id,fecha'});
+      if(fixed.error)throw new Error(/row-level security/i.test(fixed.error.message)?'No tienes permiso para cambiar el monto que se carga a la obra.':fixed.error.message);
+      amount=charged;
+     }
+     if(part&&total<99.999999){let given=0;shares=shares.map((x,i)=>{const porcentaje=i===shares.length-1?Math.round((100-given)*100)/100:Math.round(x.porcentaje/total*10000)/100;given+=porcentaje;return {...x,porcentaje};});}
+    }
+    const result=await supabase.rpc(action==='exclude'?'excluir_cargo_maquinaria_obra':machinery?'guardar_imputacion_maquinaria_partidas':'guardar_imputacion_personal_partidas',{p_empresa:company,p_obra:obra.id,p_cargo:row.id,p_version:Number(row.version_imputacion)||0,p_monto:action==='exclude'&&noRate(row)?null:amount,...(action==='exclude'?{}:{p_distribucion:shares}),p_motivo:reason.trim()});
     if(result.error){if(targets.length>1){setEditing(null);setBatch([]);setWorkers([]);await load();await onSaved?.();throw new Error(`${confirmed} de ${targets.length} guardados. Se detuvo el lote: ${result.error.message}. Actualiza y revisa antes de continuar.`);}throw result.error;}
     confirmed++;
    }
-   setEditing(null);setBatch([]);setWorkers([]);await load();await onSaved?.();setNotice(action==='exclude'?'Cargos excluidos del costo de la obra. Se conserva el respaldo y puedes reactivarlos en Control de costos.':'Distribución guardada. Se conserva el costo total y queda registro del cambio.');
+   setEditing(null);setBatch([]);setWorkers([]);await load();await onSaved?.();setNotice(action==='exclude'?'Cargos excluidos del costo de la obra. Se conserva el respaldo y puedes reactivarlos en Control de costos.':part&&total<99.999999?`Distribución guardada. Se carga a la obra el ${Number(total.toFixed(2)).toLocaleString('es-CL')}% del cargo y el resto queda sin cargo.`:'Distribución guardada. Se conserva el costo total y queda registro del cambio.');
   }catch(e){setError(e.message||'No se pudo confirmar el guardado. Actualiza antes de volver a intentarlo.');}
   finally{inFlight.current=false;setSaving(false);}
  };
@@ -114,6 +130,7 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
  // Fallas del equipo por día (horas fuera de servicio), para marcarlas en rojo.
  const failureHours=new Map();
  if(machinery)failures.forEach(f=>{const key=`${f.equipo_id}:${String(f.fecha||f.fecha_inicio||'').slice(0,10)}`;failureHours.set(key,(failureHours.get(key)||0)+(Number(f.horas_fuera_servicio??f.horas_parada)||0));});
+ const partialText=r=>machinery&&Number(r.monto_base)>0&&Number(r.monto_real)<Number(r.monto_base)-0.004?`Cargado ${Math.round(Number(r.monto_real)/Number(r.monto_base)*100)}% · ${money(Number(r.monto_base)-Number(r.monto_real))} sin cargo`:'';
  const failed=r=>machinery&&failureHours.has(`${r.equipo_id}:${r.fecha}`);
  const failureText=r=>{const h=failureHours.get(`${r.equipo_id}:${r.fecha}`);return h>0?`Presentó falla · ${Number(h.toFixed(1)).toLocaleString('es-CL')} h fuera de servicio`:'Presentó falla';};
  const unknownCauses=causes.map(c=>c.name).filter(name=>!tones.some(([pattern])=>pattern.test(name))).sort();
@@ -129,7 +146,7 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
  const byPart=Object.values(distributed.reduce((map,r)=>{shares(r).forEach(s=>{const item=map[s.id]??={name:s.name,amount:0,charges:0};item.amount+=s.amount;item.charges++;});return map;},{})).sort((a,b)=>b.amount-a.amount);
  const maxPart=Math.max(sum(pendingRows),...byPart.map(p=>p.amount),1);
  const detailRow=editing?null:rows.find(r=>r.id===detail);
- const base=editing?(batch.length?sum(batch):Number(editing.monto_real)||0):0;
+ const base=editing?(batch.length?batch:[editing]).reduce((n,r)=>n+fullOf(r),0):0;
  const canApprove=!!permissions.aprobar,canEdit=!!permissions.editar;
  const tabs=[['pendientes','Por repartir',pendingRows.length],['repartidos','Repartido',distributed.length],['partidas','Por partida',null],...(outsideRows.length?[['historial','Fuera de período',outsideRows.length]]:[])];
  const activeTab=tabs.some(t=>t[0]===tab)?tab:'pendientes';
@@ -150,6 +167,7 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
      <span className="block break-words text-sm font-semibold text-slate-900">{r.trabajador}</span>
      <span className="block break-words text-xs text-slate-500">{kind==='Pendiente'?capital(statusLabel(r)):parts.length?parts.map(p=>`${p.name} ${Math.round(p.pct)}%`).join(' · '):badgeText[status(r)]}</span>
      {failed(r)&&<span data-failure={r.id} className="block break-words text-xs font-bold text-red-700">{failureText(r)}</span>}
+     {partialText(r)&&<span data-partial={r.id} className="block break-words text-xs font-bold text-amber-800">{partialText(r)}</span>}
     </button>
     {kind==='Repartido'&&status(r)==='Manual'&&<span className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold sm:inline ${badge.Manual}`}>Editado a mano</span>}
     <span className="shrink-0 text-sm font-bold tabular-nums">{r.monto_real==null?'Sin tarifa':money(r.monto_real)}</span>
@@ -297,7 +315,9 @@ export default function WorkPersonnelAllocations({obra,user,parts,onSaved,machin
      </div>
      <div className="space-y-3 border-t border-slate-200 bg-slate-50 p-4">
       {alertNode}
-      {action!=='exclude'&&<div className="flex items-center justify-between gap-3 text-sm"><span className="text-slate-600">{count(Object.keys(selection).length,'partida','partidas')}</span><strong className={`rounded-full px-3 py-1 tabular-nums ${Math.abs(total-100)<0.000001?'bg-emerald-100 text-emerald-900':'bg-amber-100 text-amber-900'}`}>Total: {total.toFixed(2)}%</strong></div>}
+      {action!=='exclude'&&machinery&&<label className="flex items-start gap-2 text-xs text-slate-700"><input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0" checked={partial} onChange={e=>{setPartial(e.target.checked);setError('');}}/><span><b>Cargar solo una parte.</b> Lo que falte para el 100% queda sin cargo a la obra.</span></label>}
+      {action!=='exclude'&&<div className="flex items-center justify-between gap-3 text-sm"><span className="text-slate-600">{count(Object.keys(selection).length,'partida','partidas')}</span><strong className={`rounded-full px-3 py-1 tabular-nums ${(machinery&&partial?total>0&&total<100.000001:Math.abs(total-100)<0.000001)?'bg-emerald-100 text-emerald-900':'bg-amber-100 text-amber-900'}`}>Total: {total.toFixed(2)}%</strong></div>}
+      {action!=='exclude'&&machinery&&partial&&total>0&&total<99.999999&&<p data-partial-summary className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">Se carga a la obra <b className="tabular-nums">{money(base*total/100)}</b>. Queda sin cargo <b className="tabular-nums">{money(base*(100-total)/100)}</b> ({Number((100-total).toFixed(2)).toLocaleString('es-CL')}%).</p>}
       <label className="block text-xs font-bold">Motivo de la aprobación o edición<textarea rows={2} maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 font-normal"/></label>
       <div className="flex flex-wrap gap-2"><button type="button" onClick={save} className="flex-1 rounded-lg bg-indigo-900 px-4 py-2.5 text-sm font-bold text-white">{saving?'Guardando…':action==='exclude'?'Confirmar no cargar a obra':status(editing)==='Pendiente'?'Aprobar distribución':'Guardar cambios'}</button><button type="button" onClick={closePanel} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm">Cancelar</button></div>
      </div>
