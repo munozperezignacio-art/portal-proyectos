@@ -9,7 +9,6 @@ import eminLogo from '../assets/tarifario/emin.jpeg';
 const money = value => `$${Math.round(Number(value) || 0).toLocaleString('es-CL')}`;
 const labelDate = date => String(date).slice(0, 10).split('-').reverse().join('/');
 const shortDate = date => new Date(`${date}T12:00:00Z`).toLocaleDateString('es-CL', {weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC'});
-const monthOf = date => { const text = new Date(`${String(date).slice(0, 7)}-15T12:00:00Z`).toLocaleDateString('es-CL', {month: 'long', year: 'numeric', timeZone: 'UTC'}); return text.charAt(0).toUpperCase() + text.slice(1); };
 const small = 'rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold disabled:opacity-40';
 const TONES = {slate: 'bg-slate-100 text-slate-700', indigo: 'bg-indigo-100 text-indigo-900', violet: 'bg-violet-100 text-violet-900', orange: 'bg-orange-100 text-orange-900', emerald: 'bg-emerald-100 text-emerald-900'};
 const LIST = 'id,empresa,estado,obra_id,obra_nombre,desde,hasta,total,emitido_por_nombre,emitido_at,revision_estado,revision';
@@ -75,7 +74,7 @@ function FlowConfig({company, work, people, flow, canConfigure, userName, onSave
   </section>;
 }
 
-/** Obra › Maquinaria › Cargos de equipos: la obra revisa, comenta o aprueba el cargo mensual que emite Maquinaria. */
+/** Obra › Maquinaria › Cargos de equipos: la obra revisa, comenta o aprueba el cargo que emite Maquinaria por un rango de fechas. */
 export default function EquipmentChargeReview({company, work, user, permissions, canConfigure}) {
   const [items, setItems] = useState(null), [people, setPeople] = useState({users: [], roles: []}), [flow, setFlow] = useState({available: false, saved: null});
   const [openId, setOpenId] = useState(null), [detail, setDetail] = useState(null), [events, setEvents] = useState([]), [comment, setComment] = useState(''), [equipmentOpen, setEquipmentOpen] = useState({});
@@ -140,7 +139,7 @@ export default function EquipmentChargeReview({company, work, user, permissions,
 
   return <section aria-label="Cargos de equipos" className="space-y-4">
     <div><h3 className="text-base font-black text-slate-900">Cargos de equipos</h3>
-      <p className="text-sm text-slate-500">Cargo mensual de equipos propios que emite Maquinaria. La obra lo revisa y aprueba, o lo devuelve con comentarios. La obra no edita montos.</p></div>
+      <p className="text-sm text-slate-500">Cargo de equipos propios que emite Maquinaria por un rango de fechas. La obra lo revisa y aprueba, o lo devuelve con comentarios. La obra no edita montos.</p></div>
     {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
     {items === null ? <p role="status" className="text-sm text-slate-500">Cargando cargos…</p>
@@ -149,8 +148,8 @@ export default function EquipmentChargeReview({company, work, user, permissions,
       : <ul className="space-y-2">{items.map(item => { const state = reviewState(item), info = REVIEW_STATES[state], mine = decisionFor(item, user, permissions, work.nombre, flow.saved).can;
         return <li key={item.id} className={`rounded-2xl border p-4 ${mine ? 'border-indigo-300 bg-indigo-50/30' : 'border-slate-200 bg-white'}`}>
           <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0">
-            <p className="text-sm font-black text-slate-900">Cargo de {monthOf(item.desde).toLowerCase()}<span className={`ml-2 inline-block rounded-lg px-2 py-0.5 text-[11px] font-bold ${TONES[info.tone]}`}>{state === 'comentarios' ? 'Devuelto a Maquinaria' : info.label}</span>{mine && <span className="ml-2 inline-block rounded-lg bg-primary px-2 py-0.5 text-[11px] font-bold text-white">Te toca</span>}</p>
-            <p className="text-xs text-slate-500">{labelDate(item.desde)} al {labelDate(item.hasta)} · emitido por {item.emitido_por_nombre || 'Maquinaria'}</p></div>
+            <p className="text-sm font-black text-slate-900">Cargo del {labelDate(item.desde)} al {labelDate(item.hasta)}<span className={`ml-2 inline-block rounded-lg px-2 py-0.5 text-[11px] font-bold ${TONES[info.tone]}`}>{state === 'comentarios' ? 'Devuelto a Maquinaria' : info.label}</span>{mine && <span className="ml-2 inline-block rounded-lg bg-primary px-2 py-0.5 text-[11px] font-bold text-white">Te toca</span>}</p>
+            <p className="text-xs text-slate-500">Emitido por {item.emitido_por_nombre || 'Maquinaria'}</p></div>
             <div className="flex items-center gap-2"><b className="text-base">{money(item.total)}</b>
               <button type="button" disabled={busy} aria-expanded={openId === item.id} aria-label={`Ver cargo ${item.id}`} className={small} onClick={() => open(item)}>{openId === item.id ? 'Cerrar' : 'Revisar'}</button></div></div>
           {openId === item.id && detail?.id === item.id && detailPanel(item)}</li>; })}</ul>}
