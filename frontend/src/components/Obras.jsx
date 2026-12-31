@@ -79,6 +79,7 @@ import DailySCurve from './DailySCurve';
 import ProjectProfileModal from './ProjectProfileModal';
 import {ProjectResponsibleFields} from './ProjectSupervisorField';
 import {setTemporaryAdmin} from '../utils/equipmentWorkChargeFlow.js';
+import {applyApprovedCharges, listApprovedCharges} from '../utils/approvedChargeCosts.js';
 import PartidaCurrencyField from './PartidaCurrencyField';
 import {budgetPriceView,budgetViewTotals,formatBudgetViewAmount} from '../utils/workBudgetCurrencyView';
 import {economicIndicators,loadEconomicIndicator} from '../utils/economicIndicatorsCache';
@@ -283,6 +284,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
   const [machineryChargeError,setMachineryChargeError]=useState('');
   const [machineryPeriods,setMachineryPeriods]=useState([]);
   const [machineryDecisions,setMachineryDecisions]=useState([]);
+  const [approvedChargeSummary,setApprovedChargeSummary]=useState([]);
   const [equipmentCrewLinks,setEquipmentCrewLinks]=useState([]);
   const [equipmentPick,setEquipmentPick]=useState([]);
   const machineryLoadId=useRef(0);
@@ -305,7 +307,13 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     setMachineryPeriods(periods.data||[]);
     setMachineryDecisions(decisions.data||[]);
     const days=machineryCostControl({periods:periods.data,reports:reports.data,decisions:decisions.data,ufValues:ufValues.data,holidays:CHILEAN_HOLIDAYS,end,cutoff:today,obraId:work.data.id,obraName:obra,chargePeriod:chargePeriods.data.find(p=>String(p.obra_id)===String(work.data.id))||{}});
-    setSharedEquipmentDays(days.filter(d=>d.pendiente_obra&&d.fecha<=today));const charges=days.filter(d=>!d.pendiente_obra);
+    setSharedEquipmentDays(days.filter(d=>d.pendiente_obra&&d.fecha<=today));
+    // El cargo mensual que la obra aprobó pasa a ser el costo de los equipos propios en ese período.
+    // Sin la lista de equipos no se rectifica, para no tocar arrendados por error.
+    const chargeFleet=await all(()=>supabase.from('inventario_maquinaria').select('id,tipo_activo,tipo_condicion_minima,cantidad_minima').eq('empresa',user.empresa).order('id'));
+    const approvedCharges=await listApprovedCharges(supabase,user.empresa,work.data.id);
+    const rectified=applyApprovedCharges(days.filter(d=>!d.pendiente_obra),approvedCharges,{known:!chargeFleet.error,rentedIds:chargeFleet.error?[]:chargeFleet.data.filter(e=>e.tipo_activo==='Arrendado').map(e=>e.id),periods:periods.data,obraId:work.data.id,obraName:obra,cutoff:today});
+    const charges=rectified.rows;
     // Equipos en cuadrillas: si la consulta falla (por ejemplo, base aún sin la tabla) los cargos siguen como antes, sin reparto automático.
     const crewLinks=await all(()=>supabase.from('obra_equipos_cuadrilla').select('id,equipo_id,cuadrilla_id,desde').eq('empresa',user.empresa).eq('obra_id',work.data.id).order('id'));
     let crewAuto=new Map();
@@ -321,11 +329,11 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
     const chargeFailures=await all(()=>supabase.from('maquinaria_fallas').select('id,equipo_id,fecha,detuvo_equipo,horas_fuera_servicio').eq('empresa',user.empresa).eq('obra_nombre',obra).order('id'));
     const chargeServices=await all(()=>supabase.from('maquinaria_mantenciones').select('id,equipo_id,fecha').eq('empresa',user.empresa).eq('obra_nombre',obra).order('id'));
     // Los arrendados con mínimo se pagan igual: no se retienen. Sin esa lista no se retiene nada, para no dejar pendiente lo que debía cargarse.
-    const chargeFleet=await all(()=>supabase.from('inventario_maquinaria').select('id,tipo_activo,tipo_condicion_minima,cantidad_minima').eq('empresa',user.empresa).order('id'));
     if(!chargeFleet.error&&(!chargeFailures.error||!chargeServices.error))crewAuto=holdFailedDays(crewAuto,charges.filter(d=>d.fecha<=today),chargeFailures.error?[]:chargeFailures.data,chargeServices.error?[]:chargeServices.data,chargeFleet.data.filter(rentedWithMinimum).map(e=>e.id));
     if(request!==machineryLoadId.current)return;
     setEquipmentCrewLinks(crewLinks.error?[]:crewLinks.data);
     setMachineryCharges(applyMachineryAllocations(charges,allocations.data.filter(d=>String(d.obra_id)===String(work.data.id)),crewAuto));
+    setApprovedChargeSummary(rectified.summary);
     setMachineryChargeError('');
   };
   const { permissions: userPermissions, loading: permissionsLoading } = useUserPermissions(user);
@@ -4741,7 +4749,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                 )}
 
               {maqSubTab === 'cargos' && <EquipmentChargeReview key={selectedObra.id} company={user.empresa} work={selectedObra} user={user} permissions={userPermissions} canConfigure={recordPermission('maquinaria', 'configurar')}/>}
-              {maqSubTab === 'costos' && canObraGestionView && <MachineryCostControl works={obras} maintenances={mantencionesMaquinariaList} failures={paralizacionesMaquinariaList} sharedDays={sharedEquipmentDays} parts={partidasList} user={user} rows={machineryCharges} periods={machineryPeriods} decisions={machineryDecisions} obra={selectedObra} company={user.empresa} canEdit={canEquipmentEdit||can(user,userPermissions,'obras.gestion.configurar')} onSaved={()=>loadMachineryCharges(selectedObra.nombre)}/>}
+              {maqSubTab === 'costos' && canObraGestionView && <MachineryCostControl approved={approvedChargeSummary} works={obras} maintenances={mantencionesMaquinariaList} failures={paralizacionesMaquinariaList} sharedDays={sharedEquipmentDays} parts={partidasList} user={user} rows={machineryCharges} periods={machineryPeriods} decisions={machineryDecisions} obra={selectedObra} company={user.empresa} canEdit={canEquipmentEdit||can(user,userPermissions,'obras.gestion.configurar')} onSaved={()=>loadMachineryCharges(selectedObra.nombre)}/>}
 
               {/* CONTENIDO PESTAÑA 1: ASIGNACIONES DE EMPRESA */}
               {maqSubTab === 'asignaciones' && (

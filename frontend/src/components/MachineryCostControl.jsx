@@ -3,7 +3,7 @@ import {createPortal} from 'react-dom';
 import {supabase} from '../supabaseClient';
 import WorkPersonnelAllocations from './WorkPersonnelAllocations';
 const money=n=>n==null?'Tarifa pendiente':Number(n).toLocaleString('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0});
-export default function MachineryCostControl({rows,periods,sharedDays=[],decisions=[],obra,company,canEdit,onSaved,parts=[],user,failures=[],maintenances=[],works=[]}){
+export default function MachineryCostControl({approved=[],rows,periods,sharedDays=[],decisions=[],obra,company,canEdit,onSaved,parts=[],user,failures=[],maintenances=[],works=[]}){
  const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'});
  const [edit,setEdit]=useState(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const reactivationDialog=useRef(null),offDialog=useRef(null);
@@ -61,8 +61,12 @@ export default function MachineryCostControl({rows,periods,sharedDays=[],decisio
  const tabs=[['partidas','Reparto a partidas',null],['excluidos','No cargados',excluded.length]];
  return <section aria-label="Costos de maquinaria" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm">
   <div className="flex flex-wrap items-start justify-between gap-3">
-   <div className="min-w-0 flex-1"><h4 className="text-base font-black text-slate-900">Costos de maquinaria</h4><p className="mt-1 max-w-3xl text-xs text-slate-600">Cada equipo asignado genera un cargo por día hábil. Sábados, domingos y feriados solo cuentan si tienen reporte de uso.</p></div>
+   <div className="min-w-0 flex-1"><h4 className="text-base font-black text-slate-900">Costos de maquinaria</h4><p className="mt-1 max-w-3xl text-xs text-slate-600">Cada equipo asignado genera un cargo por día hábil. Sábados, domingos y feriados solo cuentan si tienen reporte de uso. Cuando la obra aprueba el cargo mensual de equipos propios, ese cargo reemplaza este cálculo en su período.</p></div>
    <div className="flex flex-wrap gap-2">{shared.length>0&&<button type="button" onClick={()=>{setMessage('');setEdit(null);setSharedError(false);setSharedOpen(true);}} className="shrink-0 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">Equipos compartidos por resolver <span className="ml-1 rounded-full bg-amber-200 px-2 py-0.5 tabular-nums">{shared.length}</span></button>}<span ref={setActionsHost} className="contents"/>{canEdit&&<button type="button" onClick={()=>{setMessage('');setOffOpen(true);}} className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">Dar de baja un equipo</button>}</div>
+  </div>
+  <div role="note" aria-label="Cargos aprobados" className={`rounded-xl border p-3 text-xs ${approved.length?'border-emerald-200 bg-emerald-50 text-emerald-950':'border-slate-200 bg-slate-50 text-slate-600'}`}>
+   {approved.length?<><p className="font-bold">Equipos propios rectificados con el cargo aprobado</p><ul className="mt-1 space-y-0.5">{approved.map(c=><li key={c.id}>{c.desde.split('-').reverse().join('/')} al {c.hasta.split('-').reverse().join('/')}: {money(c.despues)} según el cargo aprobado. El cálculo por asignación daba {money(c.antes)}{c.quitados?`, con ${c.quitados} ${c.quitados===1?'día que el cargo no cobra':'días que el cargo no cobra'}`:''}{c.agregados?` y ${c.agregados} ${c.agregados===1?'día agregado':'días agregados'} por el cargo`:''}.</li>)}</ul><p className="mt-1">Los demás períodos y los equipos arrendados son provisorios: siguen el cálculo por asignación y reportes.</p></>
+    :<p>Costo provisorio de equipos propios: ningún cargo mensual de esta obra está aprobado todavía. Al aprobarse, el cargo reemplaza este cálculo en su período.</p>}
   </div>
   <div role="tablist" aria-label="Secciones de costos de maquinaria" className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">{tabs.map(([id,label,n])=><button key={id} type="button" role="tab" aria-selected={tab===id} onClick={()=>setTab(id)} className="whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold text-slate-600 aria-selected:bg-white aria-selected:text-indigo-900 aria-selected:shadow-sm">{label}{n!=null&&<span className="ml-2 rounded-full bg-slate-200 px-2 py-0.5 text-[11px] tabular-nums text-slate-700">{n}</span>}</button>)}</div>
   {message&&!offOpen&&!sharedVisible&&edit?.tipo!=='restablecer'&&<p role="status" className="rounded-lg bg-blue-50 p-3 text-sm">{message}</p>}

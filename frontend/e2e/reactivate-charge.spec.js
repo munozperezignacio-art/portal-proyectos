@@ -96,3 +96,12 @@ test('los equipos compartidos pendientes se resuelven desde un botón, agrupados
  await expect(page.getByRole('button',{name:/^Equipos compartidos por resolver/})).toHaveCount(0);
  await expect(page.getByRole('status')).toContainText('Se cargó 1 día a Hospital Coronel.');
 });
+test('costos de maquinaria dice qué período está rectificado con el cargo aprobado',async({page})=>{
+ await page.goto('/e2e/fixtures/reactivate-charge.html');
+ const note=page.getByRole('note',{name:'Cargos aprobados'});
+ await expect(note).toContainText('Costo provisorio de equipos propios');
+ await page.goto('/e2e/fixtures/reactivate-charge.html?aprobado');
+ await expect(note).toContainText('01/11/2026 al 30/11/2026: $850.000 según el cargo aprobado');
+ await expect(note).toContainText('El cálculo por asignación daba $1.500.000, con 3 días que el cargo no cobra y 1 día agregado por el cargo.');
+ await note.screenshot({path:`tests/artifacts/approved-charge-note-${test.info().project.name}.png`});
+});
