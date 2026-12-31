@@ -101,8 +101,10 @@ export default function MachineryCostControl({rows,periods,sharedDays=[],decisio
    <div className="flex justify-end gap-2 border-t border-slate-200 pt-4"><button type="button" disabled={busy} onClick={()=>setOffOpen(false)} className="rounded-xl bg-slate-100 px-4 py-3 text-sm font-bold">Cancelar</button><button type="submit" disabled={busy||!offPeriod||offDate>today} className="rounded-xl bg-rose-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{busy?'Guardando…':'Dar de baja en esta obra'}</button></div>
   </form>
  </dialog>,document.body)}
- {sharedVisible&&createPortal(<dialog ref={sharedDialog} aria-labelledby="shared-equipment-title" onCancel={e=>{e.preventDefault();if(!busy)closeShared();}} className="fixed inset-0 m-auto max-h-[94dvh] w-[calc(100%-1.5rem)] max-w-2xl overflow-y-auto rounded-2xl border-0 bg-white p-5 shadow-2xl backdrop:bg-slate-950/50 sm:p-6">
-  <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-200 pb-3"><div><h3 id="shared-equipment-title" className="text-lg font-black text-slate-900">Equipos compartidos por resolver</h3><p className="text-xs text-slate-500">{shared.length===1?'1 día':`${shared.length} días`} de {sharedGroups.length===1?'1 equipo':`${sharedGroups.length} equipos`}. Están asignados a más de una obra y no suman en ninguna hasta que elijas a cuál van.{canEdit?' Marca equipos o días y elige la obra.':''}</p></div><button type="button" disabled={busy} aria-label="Cerrar equipos compartidos" onClick={closeShared} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">✕</button></div>
+ {sharedVisible&&createPortal(<dialog ref={sharedDialog} aria-labelledby="shared-equipment-title" onCancel={e=>{e.preventDefault();if(!busy)closeShared();}} className="fixed inset-0 m-auto max-h-[94dvh] w-[calc(100%-1.5rem)] max-w-2xl overflow-hidden rounded-2xl border-0 bg-white p-0 shadow-2xl backdrop:bg-slate-950/50">
+  <div className="flex max-h-[94dvh] flex-col">
+  <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 sm:px-6"><div><h3 id="shared-equipment-title" className="text-lg font-black text-slate-900">Equipos compartidos por resolver</h3><p className="text-xs text-slate-500">{shared.length===1?'1 día':`${shared.length} días`} de {sharedGroups.length===1?'1 equipo':`${sharedGroups.length} equipos`}. Están asignados a más de una obra y no suman en ninguna hasta que elijas a cuál van.{canEdit?' Marca equipos o días y elige la obra.':''}</p></div><button type="button" disabled={busy} aria-label="Cerrar equipos compartidos" onClick={closeShared} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">✕</button></div>
+  <div data-shared-list className="min-h-0 flex-1 overflow-y-auto px-5 pb-1 pt-4 sm:px-6">
   {message&&<p role={sharedError?'alert':'status'} className={`mb-3 rounded-lg p-3 text-sm ${sharedError?'bg-rose-50 text-rose-700':'bg-blue-50'}`}>{message}</p>}
   {canEdit&&<label className="mb-2 flex items-center gap-2 text-xs font-bold text-slate-700"><input type="checkbox" disabled={busy} checked={chosen.length===shared.length} ref={el=>{if(el)el.indeterminate=chosen.length>0&&chosen.length<shared.length;}} onChange={e=>toggle(shared,e.target.checked)} className="h-4 w-4"/>Seleccionar todo</label>}
   <ul aria-label="Equipos compartidos" className="space-y-2">{sharedGroups.map(g=>{const opened=sharedDaysOpen.includes(g.id),label=equipmentName(g.id),on=g.items.filter(r=>picked.includes(dayKey(r))).length;return <li key={g.id} className={`rounded-xl border p-3 ${on?'border-indigo-300 bg-indigo-50/40':'border-slate-200'}`}>
@@ -113,7 +115,8 @@ export default function MachineryCostControl({rows,periods,sharedDays=[],decisio
    </div>
    {opened&&<ul className="mt-2 divide-y divide-slate-100 border-t border-slate-100">{g.items.map(r=><li key={r.fecha}><label className="flex items-center gap-3 py-2 text-xs">{canEdit&&<input type="checkbox" disabled={busy} aria-label={`Seleccionar ${label} ${r.fecha}`} checked={picked.includes(dayKey(r))} onChange={e=>toggle([r],e.target.checked)} className="h-4 w-4"/>}<span>{longDay(r.fecha)}</span><span className="ml-auto tabular-nums">{money(r.monto_candidato)}</span></label></li>)}</ul>}
   </li>;})}</ul>
-  {canEdit&&chosen.length>0&&<form onSubmit={saveShared} aria-label="Cargar selección" className="sticky bottom-0 -mx-5 -mb-5 mt-4 space-y-3 border-t border-indigo-200 bg-indigo-50 p-4 sm:-mx-6 sm:-mb-6 sm:px-6">
+  </div>
+  {canEdit&&chosen.length>0&&<form onSubmit={saveShared} aria-label="Cargar selección" className="mx-5 mb-5 mt-3 shrink-0 space-y-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3 sm:mx-6 sm:mb-6 sm:p-4">
    <p className="text-sm font-bold text-slate-900">{chosen.length===1?'1 día marcado':`${chosen.length} días marcados`} · <span className="tabular-nums">{money(chosen.length===1&&sharedAmount!==''?Number(sharedAmount):chosenTotal)}</span></p>
    <div className="grid gap-3 sm:grid-cols-2">
     <label className="block text-xs font-bold text-slate-700">Cargar a<select required disabled={busy} value={dest} onChange={e=>{setTarget(e.target.value);setSharedAmount('');}} className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal">{targets.map(id=><option key={id} value={id}>{workName(id)}</option>)}</select></label>
@@ -124,6 +127,7 @@ export default function MachineryCostControl({rows,periods,sharedDays=[],decisio
    {chosen.length>1&&<p className="text-xs text-slate-600">Cada día queda con el monto de su tarifa en la obra elegida.</p>}
    <div className="flex justify-end gap-2"><button type="button" disabled={busy} onClick={()=>{setPicked([]);setSharedAmount('');}} className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold">Quitar selección</button><button type="submit" disabled={busy||!dest} className="rounded-xl bg-indigo-900 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{busy?'Guardando…':chosen.length===1?'Cargar 1 día':`Cargar ${chosen.length} días`}</button></div>
   </form>}
+  </div>
  </dialog>,document.body)}
  </section>;
 }
