@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
-import {neighbourReadings,validateCorrection,canCorrectMachineryReport} from '../src/utils/machineryReportCorrection.js';
+import {neighbourReadings,validateCorrection,canCorrectMachineryReport,applyCorrection} from '../src/utils/machineryReportCorrection.js';
 
-const migration=readFileSync(new URL('../../supabase/migrations/20261230150000_maquinaria_lectura_por_fecha_y_correccion.sql',import.meta.url),'utf8');
+const migration=['20261230150000_maquinaria_lectura_por_fecha_y_correccion','20261231150000_maquinaria_correccion_encadenada'].map(name=>readFileSync(new URL(`../../supabase/migrations/${name}.sql`,import.meta.url),'utf8')).join('\n');
 async function database(){
  const db=new PGlite();
  await db.exec(`create schema private;create schema auth;create role anon;create role authenticated;create role service_role;
@@ -77,18 +77,29 @@ test('manual correction: permission, validation, audit trail, warnings and equip
   await assert.rejects(fix(3,{horometro_inicial:650,horometro_final:653,motivo:'x'}),/motivo/);
   await assert.rejects(fix(3,{horometro_inicial:653,horometro_final:653,motivo:'Sin cambios'}),/No hay cambios/);
   await assert.rejects(fix(3,{horometro_inicial:650,horometro_final:653,motivo:'Fechas cruzadas',anterior_inicial:1,anterior_final:2}),/cambió mientras/);
-  // Step 1 leaves the 23rd still inconsistent: saved, with a warning.
-  const first=await fix(3,{horometro_inicial:650,horometro_final:653,motivo:'Fechas cruzadas',anterior_inicial:653,anterior_final:653});
-  assert.equal(first.horas_trabajadas,3);assert.equal(first.avisos.length,1);assert.match(first.avisos[0],/reporte siguiente \(23\/12\/2026\), que empieza en 650/);
-  const second=await fix(2,{horometro_inicial:653,horometro_final:653,motivo:'Fechas cruzadas'});
-  assert.deepEqual(second.avisos,[]);
+  // The correction would break continuity with the 23rd: nothing is saved until the neighbour change is confirmed.
+  const asked=await fix(3,{horometro_inicial:650,horometro_final:653,motivo:'Fechas cruzadas',anterior_inicial:653,anterior_final:653});
+  assert.equal(asked.ok,false);assert.equal(asked.requiere_confirmacion,true);
+  assert.deepEqual(asked.ajustes.map(a=>[a.id,a.posicion,a.despues.horometro_inicial,a.despues.horometro_final,a.despues.horas_trabajadas]),[[2,'siguiente',653,653,0]]);
+  assert.equal((await db.query('select horometro_inicial::float v from maquinaria_uso_diario where id=3')).rows[0].v,653);
+  const first=await fix(3,{horometro_inicial:650,horometro_final:653,motivo:'Fechas cruzadas',ajustar_vecinos:true});
+  assert.equal(first.ok,true);assert.equal(first.horas_trabajadas,3);assert.equal(first.ajustes.length,1);
   const rows=(await db.query('select horometro_inicial::float i,horometro_final::float f,horas_trabajadas::float h,reporte_datos from maquinaria_uso_diario order by fecha')).rows;
   assert.deepEqual(rows.map(r=>[r.i,r.f,r.h]),[[640,650,10],[650,653,3],[653,653,0]]);
   const trail=rows[1].reporte_datos.correcciones;
   assert.equal(trail.length,1);assert.equal(trail[0].por,'Admin Prueba');assert.equal(trail[0].antes.horometro_inicial,653);assert.equal(trail[0].despues.horometro_inicial,650);
   assert.equal(rows[1].reporte_datos.unidad,'h');
+  assert.match(rows[2].reporte_datos.correcciones[0].motivo,/Ajuste de continuidad por la corrección del reporte #3: Fechas cruzadas/);
   assert.equal((await db.query(`select count(*)::int n from auditoria_plataforma where accion='corregir_reporte_maquinaria' and actor_nombre='Admin Prueba'`)).rows[0].n,2);
   assert.equal((await db.query('select horometro_inicial::float v from inventario_maquinaria')).rows[0].v,653);
+  // Moving both ends adjusts both neighbours; a change that would leave a neighbour invalid is refused.
+  const both=await fix(3,{horometro_inicial:651,horometro_final:652,motivo:'Ambos extremos',ajustar_vecinos:true});
+  assert.deepEqual(both.ajustes.map(a=>a.posicion),['anterior','siguiente']);
+  const chain=(await db.query('select horometro_inicial::float i,horometro_final::float f,horas_trabajadas::float h from maquinaria_uso_diario order by fecha')).rows;
+  assert.deepEqual(chain.map(r=>[r.i,r.f,r.h]),[[640,651,11],[651,652,1],[652,653,1]]);
+  await assert.rejects(fix(3,{horometro_inicial:639,horometro_final:652,motivo:'Antes del anterior',ajustar_vecinos:true}),/no calza con el reporte anterior/);
+  await assert.rejects(fix(3,{horometro_inicial:651,horometro_final:654,motivo:'Después del siguiente',ajustar_vecinos:true}),/no calza con el reporte siguiente/);
+  await fix(3,{horometro_inicial:650,horometro_final:653,motivo:'Volver al valor real',ajustar_vecinos:true});
   // Fixing a typo in the latest report moves the equipment reading with it.
   await db.exec(`insert into maquinaria_uso_diario(equipo_id,equipo_patente,empresa,fecha,horometro_inicial,horometro_final,horas_trabajadas,reporte_datos) values('1','CZM-01','TEST','2026-12-24',653,673,20,'{"unidad":"h"}');update inventario_maquinaria set horometro_inicial=673;`);
   await fix(4,{horometro_inicial:653,horometro_final:663,motivo:'Error de digitación'});
@@ -107,10 +118,14 @@ test('hourly UF charge follows corrected hours unless the charge is already conf
    ('1','EXC-01','TEST','2026-12-10',100,108,8,'{"unidad":"h"}','{"unidad":"UF/hr","valor":2,"horas":8}',16000,now()),
    ('1','EXC-01','TEST','2026-12-11',108,116,8,'{"unidad":"h"}','{"unidad":"UF/hr","valor":2,"horas":8}',16000,now());
    insert into maquinaria_decisiones_costo values('TEST',1,'2026-12-11','confirmar');set test.uid='00000000-0000-0000-0000-000000000001';`);
-  await db.query(`select public.corregir_reporte_maquinaria(1,'{"horometro_inicial":100,"horometro_final":105,"motivo":"Lectura mal tomada"}')`);
-  const row=(await db.query('select tarifa_uf,tarifa_diaria_aplicada::float monto from maquinaria_uso_diario where id=1')).rows[0];
-  assert.equal(row.tarifa_uf.horas,5);assert.equal(row.monto,10000);
-  await assert.rejects(db.query(`select public.corregir_reporte_maquinaria(2,'{"horometro_inicial":108,"horometro_final":112,"motivo":"Lectura mal tomada"}')`),/ya fue confirmado/);
+  const fix=extra=>db.query(`select public.corregir_reporte_maquinaria(1,'${JSON.stringify({horometro_inicial:100,horometro_final:105,motivo:'Lectura mal tomada',ajustar_vecinos:true,...extra})}') r`).then(r=>r.rows[0].r);
+  // The next day would gain hours, but its hourly charge is already confirmed: nothing changes.
+  await assert.rejects(fix(),/cargo por hora del 11\/12\/2026 ya fue confirmado/);
+  assert.equal((await db.query('select horometro_final::float v from maquinaria_uso_diario where id=1')).rows[0].v,108);
+  await db.exec('delete from maquinaria_decisiones_costo');
+  await fix();
+  const rows=(await db.query('select tarifa_uf,tarifa_diaria_aplicada::float monto,horas_trabajadas::float h from maquinaria_uso_diario order by id')).rows;
+  assert.deepEqual(rows.map(r=>[r.h,r.tarifa_uf.horas,r.monto]),[[5,5,10000],[11,11,22000]]);
  }finally{await db.close();}
 });
 
@@ -125,5 +140,6 @@ test('correction helpers: neighbours by date, validation and admin-only default'
  assert.equal(canCorrectMachineryReport({empresa:'TEST',rol:'Administrador de empresa'},target,{}),true);
  assert.equal(canCorrectMachineryReport({empresa:'TEST',rol:'Jefe de obra'},target,{}),false);
  assert.equal(canCorrectMachineryReport({empresa:'TEST',rol:'Jefe de obra'},target,{'maquinaria.reportes.corregir':true}),true);
+ assert.deepEqual(applyCorrection([{id:1,horometro_final:5,x:1},{id:2,horometro_inicial:5}],{id:1,horometro_inicial:1,horometro_final:6,horas_trabajadas:5,ajustes:[{id:2,despues:{horometro_inicial:6,horometro_final:9,horas_trabajadas:3}}]}),[{id:1,horometro_inicial:1,horometro_final:6,horas_trabajadas:5,x:1},{id:2,horometro_inicial:6,horometro_final:9,horas_trabajadas:3}]);
  assert.equal(canCorrectMachineryReport({empresa:'OTRA',rol:'Administrador de empresa'},target,{}),false);
 });

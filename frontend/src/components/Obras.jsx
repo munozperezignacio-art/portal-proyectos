@@ -65,6 +65,7 @@ import useUserPermissions from '../utils/useUserPermissions';
 import { can } from '../utils/permissionsCatalog';
 import MachineryEquipmentDetailModal from './MachineryEquipmentDetailModal';
 import MachineryDownload from './MachineryDownload';
+import { applyCorrection } from '../utils/machineryReportCorrection';
 import MachineryReportDelete from './MachineryReportDelete';
 import { readAllMachineryRows } from '../utils/machineryExports';
 import { matchesWorkReport, reportedProgress, dailyTimeRate } from '../utils/workReportCalculations';
@@ -11973,7 +11974,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
           user={user}
           deletePermissions={userPermissions}
           deletePermissionsLoading={permissionsLoading}
-          onReportCorrected={result => { setMaquinariaUsoObra(current => current.map(item => String(item.id) === String(result.id) ? { ...item, horometro_inicial: result.horometro_inicial, horometro_final: result.horometro_final, horas_trabajadas: result.horas_trabajadas } : item)); loadMachineryCharges(selectedObra.nombre); }}
+          onReportCorrected={result => { setMaquinariaUsoObra(current => applyCorrection(current, result)); loadMachineryCharges(selectedObra.nombre); }}
           onReportDeleted={id => { setMaquinariaUsoObra(current => current.filter(item => String(item.id) !== String(id))); loadMachineryCharges(selectedObra.nombre); }}
           failures={paralizacionesMaquinariaList}
           maintenance={mantencionesMaquinariaList}
