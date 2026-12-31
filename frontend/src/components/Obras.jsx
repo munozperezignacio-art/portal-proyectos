@@ -128,7 +128,7 @@ const SpecializedAssistanceInbox = React.lazy(() => import('./SpecializedAssista
 import {machineryCostControl,costDate,costState,costStateLabel} from '../utils/costControl';
 import {rentalCurrency} from '../utils/rentalCurrency';
 import MachineryCostControl from './MachineryCostControl';
-import {applyMachineryAllocations,crewMachineryAllocations,equipmentCrewOn,holdFailedDays} from '../utils/costControl';
+import {applyMachineryAllocations,crewMachineryAllocations,equipmentCrewOn,holdFailedDays,rentedWithMinimum} from '../utils/costControl';
 import EquipmentCrewAssign from './EquipmentCrewAssign';
 const PredictiveScenarioPanel = React.lazy(() => import('./PredictiveScenarioPanel'));
 const OperationalOutlook = React.lazy(() => import('./OperationalOutlook'));
@@ -315,9 +315,12 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       ]);
       if(!crewReports.error&&!crewParts.error&&!crewFleet.error)crewAuto=crewMachineryAllocations({rows:charges.filter(d=>d.fecha<=today),links:crewLinks.data,reports:crewReports.data,parts:crewParts.data,usage:reports.data,required:crewFleet.data.filter(e=>e.reporte_obligatorio).map(e=>e.id)});
     }
-    // Equipos con falla ese día: su cargo no se reparte solo. Si la consulta falla, no se retiene nada.
-    const chargeFailures=await all(()=>supabase.from('maquinaria_fallas').select('id,equipo_id,fecha').eq('empresa',user.empresa).eq('obra_nombre',obra).order('id'));
-    if(!chargeFailures.error)crewAuto=holdFailedDays(crewAuto,charges.filter(d=>d.fecha<=today),chargeFailures.data);
+    // Equipos con falla o mantenimiento ese día: su cargo no se reparte solo. Si la consulta falla, no se retiene nada.
+    const chargeFailures=await all(()=>supabase.from('maquinaria_fallas').select('id,equipo_id,fecha,detuvo_equipo,horas_fuera_servicio').eq('empresa',user.empresa).eq('obra_nombre',obra).order('id'));
+    const chargeServices=await all(()=>supabase.from('maquinaria_mantenciones').select('id,equipo_id,fecha').eq('empresa',user.empresa).eq('obra_nombre',obra).order('id'));
+    // Los arrendados con mínimo se pagan igual: no se retienen. Sin esa lista no se retiene nada, para no dejar pendiente lo que debía cargarse.
+    const chargeFleet=await all(()=>supabase.from('inventario_maquinaria').select('id,tipo_activo,tipo_condicion_minima,cantidad_minima').eq('empresa',user.empresa).order('id'));
+    if(!chargeFleet.error&&(!chargeFailures.error||!chargeServices.error))crewAuto=holdFailedDays(crewAuto,charges.filter(d=>d.fecha<=today),chargeFailures.error?[]:chargeFailures.data,chargeServices.error?[]:chargeServices.data,chargeFleet.data.filter(rentedWithMinimum).map(e=>e.id));
     if(request!==machineryLoadId.current)return;
     setEquipmentCrewLinks(crewLinks.error?[]:crewLinks.data);
     setMachineryCharges(applyMachineryAllocations(charges,allocations.data.filter(d=>String(d.obra_id)===String(work.data.id)),crewAuto));
@@ -4725,7 +4728,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
                   </button></WorkHeaderActions>
                 )}
 
-              {maqSubTab === 'costos' && canObraGestionView && <MachineryCostControl works={obras} failures={paralizacionesMaquinariaList} sharedDays={sharedEquipmentDays} parts={partidasList} user={user} rows={machineryCharges} periods={machineryPeriods} decisions={machineryDecisions} obra={selectedObra} company={user.empresa} canEdit={canEquipmentEdit||can(user,userPermissions,'obras.gestion.configurar')} onSaved={()=>loadMachineryCharges(selectedObra.nombre)}/>}
+              {maqSubTab === 'costos' && canObraGestionView && <MachineryCostControl works={obras} maintenances={mantencionesMaquinariaList} failures={paralizacionesMaquinariaList} sharedDays={sharedEquipmentDays} parts={partidasList} user={user} rows={machineryCharges} periods={machineryPeriods} decisions={machineryDecisions} obra={selectedObra} company={user.empresa} canEdit={canEquipmentEdit||can(user,userPermissions,'obras.gestion.configurar')} onSaved={()=>loadMachineryCharges(selectedObra.nombre)}/>}
 
               {/* CONTENIDO PESTAÑA 1: ASIGNACIONES DE EMPRESA */}
               {maqSubTab === 'asignaciones' && (

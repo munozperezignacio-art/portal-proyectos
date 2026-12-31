@@ -46,11 +46,17 @@ export function crewMachineryAllocations({rows=[],links=[],reports=[],parts=[],u
 }
 // Un equipo con falla registrada ese día no se reparte solo: su cargo queda por repartir
 // para decidir cuánto se carga a la obra. Una decisión manual sigue ganando.
-export function holdFailedDays(auto=new Map(),rows=[],failures=[]) {
- const failed=new Set(failures.map(f=>`${f.equipo_id}:${String(f.fecha||'').slice(0,10)}`)),out=new Map(auto);
- for(const row of rows){const k=`${row.equipo_id}:${row.fecha}`;if(!failed.has(k))continue;const crew=auto.get(k)?.cuadrilla_id;out.set(k,{...(crew!=null?{cuadrilla_id:crew}:{}),motivo:'presentó falla ese día'});}
+// Lo mismo vale para un día con mantenimiento registrado; si hubo ambos, manda la falla.
+// No retienen el cargo: una falla que no detuvo el equipo, ni los equipos arrendados con mínimo
+// contratado (exempt), que se pagan igual aunque estén detenidos.
+export function holdFailedDays(auto=new Map(),rows=[],failures=[],maintenances=[],exempt=[]) {
+ const days=list=>new Set(list.map(f=>`${f.equipo_id}:${String(f.fecha||'').slice(0,10)}`));
+ const failed=days(failures.filter(f=>f.detuvo_equipo!==false||Number(f.horas_fuera_servicio)>0)),serviced=days(maintenances),free=new Set(exempt.map(String)),out=new Map(auto);
+ for(const row of rows){const k=`${row.equipo_id}:${row.fecha}`;if(free.has(String(row.equipo_id))||(!failed.has(k)&&!serviced.has(k)))continue;const crew=auto.get(k)?.cuadrilla_id;out.set(k,{...(crew!=null?{cuadrilla_id:crew}:{}),motivo:failed.has(k)?'presentó falla ese día':'tuvo mantenimiento ese día'});}
  return out;
 }
+// Equipo arrendado con mínimo contratado: se paga aunque esté detenido.
+export const rentedWithMinimum=e=>e?.tipo_activo==='Arrendado'&&Boolean(e.tipo_condicion_minima)&&e.tipo_condicion_minima!=='sin_minimo'&&Number(e.cantidad_minima)>0;
 // Una imputación aprobada a mano siempre gana; sin ella rige el reparto automático
 // por cuadrilla, y si tampoco hay, el cargo queda pendiente con su motivo.
 export function applyMachineryAllocations(rows, decisions, auto=new Map()) {

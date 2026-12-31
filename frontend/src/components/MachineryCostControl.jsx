@@ -3,7 +3,7 @@ import {createPortal} from 'react-dom';
 import {supabase} from '../supabaseClient';
 import WorkPersonnelAllocations from './WorkPersonnelAllocations';
 const money=n=>n==null?'Tarifa pendiente':Number(n).toLocaleString('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0});
-export default function MachineryCostControl({rows,periods,sharedDays=[],decisions=[],obra,company,canEdit,onSaved,parts=[],user,failures=[],works=[]}){
+export default function MachineryCostControl({rows,periods,sharedDays=[],decisions=[],obra,company,canEdit,onSaved,parts=[],user,failures=[],maintenances=[],works=[]}){
  const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Santiago'});
  const [edit,setEdit]=useState(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const reactivationDialog=useRef(null),offDialog=useRef(null);
@@ -66,7 +66,7 @@ export default function MachineryCostControl({rows,periods,sharedDays=[],decisio
   </div>
   <div role="tablist" aria-label="Secciones de costos de maquinaria" className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">{tabs.map(([id,label,n])=><button key={id} type="button" role="tab" aria-selected={tab===id} onClick={()=>setTab(id)} className="whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold text-slate-600 aria-selected:bg-white aria-selected:text-indigo-900 aria-selected:shadow-sm">{label}{n!=null&&<span className="ml-2 rounded-full bg-slate-200 px-2 py-0.5 text-[11px] tabular-nums text-slate-700">{n}</span>}</button>)}</div>
   {message&&!offOpen&&!sharedVisible&&edit?.tipo!=='restablecer'&&<p role="status" className="rounded-lg bg-blue-50 p-3 text-sm">{message}</p>}
-  <div hidden={tab!=='partidas'}><WorkPersonnelAllocations machinery actionsHost={actionsHost} failures={failures} suppliedRows={rows} obra={obra} user={user||{empresa:company}} parts={parts} onSaved={onSaved}/></div>
+  <div hidden={tab!=='partidas'}><WorkPersonnelAllocations machinery actionsHost={actionsHost} failures={failures} maintenances={maintenances} suppliedRows={rows} obra={obra} user={user||{empresa:company}} parts={parts} onSaved={onSaved}/></div>
   {tab==='excluidos'&&<div className="space-y-3">
    <p className="text-xs text-slate-600">Días que no se cargan a esta obra, agrupados por fecha y motivo.{canEdit?' Toca un equipo para reactivar su cargo.':''}</p>
    {!groups.length&&<p className="rounded-xl border border-slate-200 p-4 text-xs text-slate-500">No hay días excluidos ni retiros en esta obra.</p>}
