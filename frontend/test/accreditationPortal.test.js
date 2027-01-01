@@ -55,3 +55,16 @@ test('la marca usa el logo de la empresa y sólo cae al logo antiguo si no hay U
   assert.equal(portalBrand({ empresa: 'PRUEBA' }, { logo_url: 'javascript:alert(1)' }).logo_url, null);
   assert.equal(portalBrand({ empresa: 'PRUEBA' }, null).nombre, 'PRUEBA');
 });
+
+test('un texto en lugar del archivo se descarta y no pisa el documento guardado', () => {
+  const code = 'x"></iframe><script>alert(1)</script>';
+  const stored = { companyDocs: { rut: approved('rut') } };
+  const out = mergePortalSubmission(stored, {
+    companyDocs: { rut: { fileName: 'a.pdf', base64: code }, contrato: { fileName: 'b.pdf', base64: 'javascript:alert(1)' } },
+    personalList: [{ nombre: 'Ana', rut: '11.111.111-1', docs: { cedula: { fileName: 'c.pdf', base64: code } } }],
+  });
+  assert.equal(out.companyDocs.rut.status, 'Aprobado');
+  assert.equal(out.companyDocs.rut.base64, ref('rut'));
+  assert.equal(out.companyDocs.contrato, undefined);
+  assert.deepEqual(out.personalList[0].docs, {});
+});

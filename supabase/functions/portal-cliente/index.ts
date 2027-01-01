@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {loadCompanyBranding,publicBranding} from "../_shared/companyBranding.mjs";
+import { attemptGuard, requestIp } from "../_shared/publicAttempts.mjs";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -13,8 +14,11 @@ Deno.serve(async req => {
     const { token, clave, action = "load", obra_nombre, detalle } = await req.json();
     if (!token || !clave) return json({ error: "Token y clave son obligatorios" }, 400);
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    // Claves equivocadas: máximo 10 por conexión y 50 por enlace cada 15 minutos.
+    const guard = await attemptGuard(supabase, { scope: "portal_cliente", token: String(token).slice(0, 200), ip: requestIp(req) });
+    if (guard.blocked) return json({ error: "Demasiados intentos. Espera 15 minutos antes de volver a intentar." }, 429);
     const { data: portal } = await supabase.from("clientes_portales").select("*").eq("token", token).eq("activo", true).maybeSingle();
-    if (!portal || portal.clave_hash !== await hash(String(clave).trim().toUpperCase())) return json({ error: "Credenciales inválidas" }, 401);
+    if (!portal || portal.clave_hash !== await hash(String(clave).trim().toUpperCase())) { await guard.fail(); return json({ error: "Credenciales inválidas" }, 401); }
     const { data: accesses } = await supabase.from("clientes_portal_obras").select("*").eq("portal_id", portal.id).eq("publicada", true).order("obra_nombre");
 
     if (action === "comment") {

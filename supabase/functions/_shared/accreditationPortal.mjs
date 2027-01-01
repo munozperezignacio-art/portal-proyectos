@@ -6,10 +6,13 @@
 //   - Un documento con el mismo archivo que ya estaba guardado conserva lo que
 //     tenía en la base (estado, motivo, fecha de revisión).
 //   - Un archivo nuevo entra siempre como "Pendiente de Revisión".
+//   - Un "archivo" que no es un archivo (texto suelto en su lugar) se ignora.
 //   - Un documento o persona que ya estaba y no viene en el envío se conserva:
 //     el minisitio no borra.
 // Así una pestaña abierta desde antes no revierte una aprobación hecha después,
 // y nadie puede autoaprobar un documento armando la petición a mano.
+
+import { isDataUrl, isFileRef } from './storedFiles.mjs';
 
 export const PENDING_STATUS = 'Pendiente de Revisión';
 
@@ -23,6 +26,10 @@ function mergeDoc(stored, incoming, today) {
   const file = fileOf(incoming);
   if (!file) return stored ?? undefined;
   if (stored && fileOf(stored) === file) return stored;
+  // Sólo entra un archivo de verdad (data URL) o una referencia de Storage.
+  // Cualquier otro texto se descarta: ese valor se abre después en el
+  // navegador de quien revisa y no puede ser algo escrito a mano.
+  if (!isDataUrl(file) && !isFileRef(file)) return stored ?? undefined;
   return {
     fileName: text(incoming.fileName, 200) || 'documento',
     base64: file,

@@ -3051,6 +3051,8 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       return;
     }
 
+    // Todo dato de la base entra como texto: nunca como HTML de la hoja.
+    const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[character]));
     const filteredRecords = asistenciaList.filter(a => {
       if (libroFiltroTipo === 'persona' && libroFiltroPersona) {
         return a.trabajador.toLowerCase().includes(libroFiltroPersona.toLowerCase());
@@ -3063,18 +3065,18 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       : filteredRecords.map((a) => {
           const fechaStr = attendanceDateLabel(a);
           const firmaImg = a.firma_base64
-            ? `<div style="display:flex; flex-direction:column; align-items:center;"><img src="${a.firma_src || a.firma_base64}" style="height:36px; max-width:110px; object-fit:contain; border:1px solid #cbd5e1; border-radius:4px; padding:2px; background:#fff;" /><span style="font-size:8px; color:#065f46; font-weight:bold; margin-top:2px;">✓ Digital (QR)</span></div>`
+            ? `<div style="display:flex; flex-direction:column; align-items:center;"><img src="${esc(a.firma_src || a.firma_base64)}" style="height:36px; max-width:110px; object-fit:contain; border:1px solid #cbd5e1; border-radius:4px; padding:2px; background:#fff;" /><span style="font-size:8px; color:#065f46; font-weight:bold; margin-top:2px;">✓ Digital (QR)</span></div>`
             : `<span style="font-size:9px; background:#ecfdf5; color:#065f46; padding:3px 8px; border-radius:4px; font-weight:bold; border:1px solid #a7f3d0;">✓ Digital (QR)</span>`;
           
           return `
             <tr style="border-bottom: 1px solid #e2e8f0;">
-              <td style="padding:10px; font-family:monospace; font-weight:bold; color:#1e293b;">${fechaStr}</td>
-              <td style="padding:10px; font-weight:600; color:#0f172a;">${a.trabajador} <span style="font-size:10px; color:#64748b;">(${a.rut || 'RUT N/D'})</span></td>
-              <td style="padding:10px; font-family:monospace; color:#1e3a8a; font-weight:bold;">${a.ingreso || '08:00'}</td>
+              <td style="padding:10px; font-family:monospace; font-weight:bold; color:#1e293b;">${esc(fechaStr)}</td>
+              <td style="padding:10px; font-weight:600; color:#0f172a;">${esc(a.trabajador)} <span style="font-size:10px; color:#64748b;">(${esc(a.rut || 'RUT N/D')})</span></td>
+              <td style="padding:10px; font-family:monospace; color:#1e3a8a; font-weight:bold;">${esc(a.ingreso || '08:00')}</td>
               <td style="padding:10px; text-align:center;">${firmaImg}</td>
-              <td style="padding:10px; font-family:monospace; font-weight:bold; color:#334155;">${a.salida || '18:00'}</td>
+              <td style="padding:10px; font-family:monospace; font-weight:bold; color:#334155;">${esc(a.salida || '18:00')}</td>
               <td style="padding:10px; text-align:center;">${firmaImg}</td>
-              <td style="padding:10px; font-weight:bold; color:#047857;">${formatAttendanceHours(a.horas_extras_auto)} hrs</td>
+              <td style="padding:10px; font-weight:bold; color:#047857;">${esc(formatAttendanceHours(a.horas_extras_auto))} hrs</td>
             </tr>
           `;
         }).join('');
@@ -3083,7 +3085,7 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Libro_Digital_Asistencia_${selectedObra?.nombre || 'Obra'}_${selectedMonthLibro}</title>
+        <title>Libro_Digital_Asistencia_${esc(selectedObra?.nombre || 'Obra')}_${esc(selectedMonthLibro)}</title>
         <style>
           body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 24px; color: #0f172a; background: #fff; line-height: 1.4; }
           .header { border-bottom: 3px solid #0f172a; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-start; }
@@ -3111,9 +3113,9 @@ function Obras({ user, onBack, initialObraName, companyBranding, onOXContextChan
         </div>
 
         <div class="meta">
-          <div><strong>🏗️ Obra:</strong> ${selectedObra?.nombre || 'Obra'}</div>
-          <div><strong>📅 Periodo:</strong> ${selectedMonthLibro}</div>
-          <div><strong>🔍 Filtro:</strong> ${libroFiltroTipo === 'persona' && libroFiltroPersona ? `Trabajador: ${libroFiltroPersona}` : libroFiltroTipo === 'cuadrilla' && libroFiltroCuadrilla ? `Cuadrilla: ${libroFiltroCuadrilla}` : 'Toda la Obra Completa'}</div>
+          <div><strong>🏗️ Obra:</strong> ${esc(selectedObra?.nombre || 'Obra')}</div>
+          <div><strong>📅 Periodo:</strong> ${esc(selectedMonthLibro)}</div>
+          <div><strong>🔍 Filtro:</strong> ${esc(libroFiltroTipo === 'persona' && libroFiltroPersona ? `Trabajador: ${libroFiltroPersona}` : libroFiltroTipo === 'cuadrilla' && libroFiltroCuadrilla ? `Cuadrilla: ${libroFiltroCuadrilla}` : 'Toda la Obra Completa')}</div>
         </div>
 
         <table>

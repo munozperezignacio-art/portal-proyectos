@@ -10,6 +10,7 @@ import AccreditationAIReview from './AccreditationAIReview';
 import AccreditationScopeFields from './AccreditationScopeFields';
 import { ALL_SECTIONS, accreditationSections } from '../utils/accreditationSections';
 import { isFileRef, signedFileUrl } from '../utils/storedFiles';
+import { openInlineFile } from '../utils/openInlineFile';
 import {
   Store, ShieldCheck, Plus, Send, CheckCircle2,
   Trash2, Eye, Copy, Building2, User, Truck, Pencil, Archive, RotateCcw,
@@ -1013,10 +1014,7 @@ export default function Acreditaciones({ user, onBack, companyBranding }) {
       }
       return;
     }
-    const win = window.open();
-    if (win) {
-      win.document.write(`<iframe src="${fileData.base64}" frameborder="0" style="border:0; top:0px; left:0px; bottom:0px; right:0px; width:100%; height:100%;" allowfullscreen></iframe>`);
-    }
+    if (!openInlineFile(fileData.base64)) alert('El archivo no está disponible.');
   };
 
   if (permissionsLoading) return <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Cargando permisos…</div>;

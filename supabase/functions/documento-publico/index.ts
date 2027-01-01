@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+import { attemptGuard, requestIp } from "../_shared/publicAttempts.mjs";
 
 const origins=new Set(["https://obraxis.cl","https://www.obraxis.cl"]);
 const cors=(o:string|null)=>({"Access-Control-Allow-Origin":o&&origins.has(o)?o:"https://www.obraxis.cl","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"});
@@ -17,9 +18,12 @@ Deno.serve(async(req:Request)=>{
   const body=await req.json(),kind=clean(body?.tipo,20),action=clean(body?.accion,20),token=clean(body?.token,180),code=clean(body?.clave,20);
   if(!token||code.length<6)return reply({error:"Enlace o clave inválidos"},400,origin);
   const codeHash=await hash(code);
+  // Claves equivocadas: máximo 10 por conexión y 50 por enlace cada 15 minutos.
+  const guard=await attemptGuard(db,{scope:`doc_${kind}`,token,ip:requestIp(req)});
+  if(guard.blocked)return reply({error:"Demasiados intentos. Espera 15 minutos antes de volver a intentar."},429,origin);
   if(kind==="estado_pago"){
    const role=body?.rol==="aprobacion"?"aprobacion":"revision",tokenCol=role==="aprobacion"?"token_aprobacion":"token_revision",codeCol=role==="aprobacion"?"clave_aprobacion_hash":"clave_revision_hash";
-   const{data:item}=await db.from("estados_pago_obra").select("*").eq(tokenCol,token).eq(codeCol,codeHash).maybeSingle(); if(!item)return reply({error:"La clave o el enlace no son válidos"},404,origin);
+   const{data:item}=await db.from("estados_pago_obra").select("*").eq(tokenCol,token).eq(codeCol,codeHash).maybeSingle(); if(!item){await guard.fail();return reply({error:"La clave o el enlace no son válidos"},404,origin);}
    if(action==="cargar"){
     const{data:states}=await db.from("estados_pago_obra").select("numero,monto_bruto,retencion_monto,anticipo_descontado,monto_neto,iva_monto,monto_total,estado").eq("empresa",item.empresa).eq("obra_nombre",item.obra_nombre).lte("numero",item.numero);
     const valid=(states||[]).filter((x:any)=>x.estado!=="Rechazado"),before=valid.filter((x:any)=>Number(x.numero)<Number(item.numero));
@@ -43,7 +47,7 @@ Deno.serve(async(req:Request)=>{
    }
   }
   if(kind==="libro_obra"){
-   const{data:item}=await db.from("libro_obra_digital").select("*").eq("token_cliente",token).eq("clave_cliente_hash",codeHash).maybeSingle();if(!item)return reply({error:"La clave o el enlace no son válidos"},404,origin);
+   const{data:item}=await db.from("libro_obra_digital").select("*").eq("token_cliente",token).eq("clave_cliente_hash",codeHash).maybeSingle();if(!item){await guard.fail();return reply({error:"La clave o el enlace no son válidos"},404,origin);}
    if(action==="cargar")return reply({documento:safe(item)},200,origin);
    if(action==="resolver"){
     const identity=body?.identidad||{},accepted=body?.aceptado===true,note=clean(body?.comentario,4000);if(!clean(identity.nombre)||!clean(identity.rut)||!clean(identity.cargo)||!clean(identity.empresa)||(!accepted&&!note))return reply({error:"Completa la identidad y el comentario requerido"},400,origin);
